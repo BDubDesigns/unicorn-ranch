@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Unicorn Ranch · style test</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #cfe9ff;
+        touch-action: none;
+        user-select: none;
+        font:
+          13px/1.3 system-ui,
+          sans-serif;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+      }
+      #app canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #hud {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        color: #3a2f4a;
+        background: rgb(255 255 255 / 0.7);
+        border-radius: 8px;
+        padding: 4px 8px;
+        pointer-events: none;
+      }
+      #looks {
+        position: fixed;
+        bottom: 16px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+      }
+      #looks a {
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: rgb(255 255 255 / 0.75);
+        color: #3a2f4a;
+        text-decoration: none;
+        font-weight: 600;
+      }
+      #looks a.on {
+        background: #f3a6d6;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="hud">loading…</div>
+    <nav id="looks"></nav>
+    <script type="module" src="/src/style-test/main.ts"></script>
+  </body>
+</html>
