@@ -1,0 +1,136 @@
+# AGENTS.md
+
+Guide for any coding agent (or person) working on this repo. Keep it short: how we work and the
+rules the code follows. Design, decisions, history and progress live in **Notion**, not here.
+
+<!-- TODO (new game): replace every <placeholder> link below with the game's Notion pages. -->
+
+## Start here
+
+- **Notion is the source of truth for design and status.** Read these before changing behaviour:
+  - [Progress & Current State](notion-url): what's built, what's next, open questions. Its
+    "Start here" section at the top is the current state and the build queue; keep it current
+    whenever status changes
+  - [<Game name> (working title)](notion-url): the design pages (core loop, mechanics, Idea
+    Inbox, Open Questions)
+  - [Build Plan](notion-url): milestones and their "done when" checks, plus a page per milestone
+    with every change and its reason
+  - [Owner's checklist](notion-url): everything waiting on the owner (playtests, PRs to try,
+    design calls). They tick items and note answers under them; read it at the start of a
+    session, add new asks there, and move answered ones to its archive
+  - **QC Failed → Testing playbook** (Notion): testing and CI lessons for every QC Failed game;
+    add new ones there
+- Shared code lives in [qc-kit](https://github.com/BDubDesigns/qc-kit) (`@qcfailed/kit`, pinned by
+  tag). Anything a second game or site needs goes there, not copied between repos.
+- If Notion doesn't answer a design question, ask the owner (or flag it in the PR). Don't invent
+  design. Pure tuning numbers may be guessed if they live in data and are noted in the PR.
+
+## How we work
+
+- **One slice at a time.** Summarize the plan and ask questions before coding. Small PRs.
+- **Branch + PR for every change.** Never push to `main`. Merge only when the owner says so, except
+  for simple changes (below).
+- **Simple changes merge without waiting** once CI passes and you've checked the preview yourself,
+  with a screenshot of the change on a phone-sized viewport. Simple means something you can judge
+  from a screenshot or a clear rule, with nothing to feel-test: a label, a confirm card, a bug fix
+  with an obvious right answer, docs. Anything that changes how the game plays or feels, adds a
+  mechanic or a design decision, or changes balance waits for the owner. When unsure, wait. Every
+  merged simple change still goes on the owner's checklist so they can look at it later.
+- **Keep small fixes lean.** One screenshot of the changed screen at one size (360×640 unless the
+  bug is size-specific), and locally only the specs that touch it; CI runs the rest. Full
+  screenshot passes are for new screens, layout changes and feel or design work.
+- **The owner tests on their phone through deployed URLs.** Cloudflare Pages builds every branch:
+  `https://<branch>.<project>.pages.dev`; `main` is production. Check the preview yourself before
+  handing it over.
+- **Keep Notion up to date as you go**, in the same session as the change: what changed and an
+  italic _Why_, on the milestone page; update Progress & Current State when status changes; raw
+  ideas go to the Idea Inbox, unresolved questions to Open Questions.
+- **Be honest, don't fold.** If an idea isn't the best fix, say so, explain why and recommend the
+  better option; then do what the owner decides. Briefly explain the game dev reasoning behind a
+  call when it helps.
+
+## Engineering rules
+
+- **Single source of truth, nothing hardcoded.** Every item, rate, cap, threshold, timing, layout
+  and piece of feel tuning lives in `src/data/`, typed and validated at startup (zod plus
+  cross-checks in `validate.ts`; bad data fails loudly). Code reads data; it never repeats it.
+- **Modular: easy to add, change and reuse.** Not architecture for its own sake. Shared pieces
+  (sounds, logging, live tuning) are written once and reused.
+- **Rules apart from rendering.** `src/core` and `src/data` (and any other rules folder you add to
+  the list in `eslint.config.js`) never import three.js or Phaser; ESLint enforces it. Views feed
+  input to the rules and draw their state, so visuals can change without touching gameplay.
+- **What you see is what counts.** Visuals are sized and timed from the rules' numbers (the demo
+  cube's mesh is built from the data's `size`), never the other way round.
+- **Deterministic.** Randomness goes through the seeded RNG (`src/core/rng.ts`) so rounds replay.
+  Frame steps are clamped (`timing.maxStepS`) so a hitch can't jump the game.
+- **Log everything useful**, so tuning comes from playtest data, not guesses.
+- **Cheap phones count.** Every 3D screen must run on a budget phone (Galaxy A15 class): cap the
+  pixel ratio, and when the game grows a graphics tier, tiers change only what's drawn, never the
+  rules, so a round plays the same on every phone.
+- **No save migrations before launch.** A save that doesn't fit the data is discarded and logged.
+- Exact dependency versions; TypeScript strict; match the surrounding code's style and comments.
+
+## Commands
+
+```bash
+npm ci                 # install (Node version in .node-version)
+npm run dev            # local dev server
+npm run typecheck      # tsc
+npm run lint           # eslint (type-aware, strict)
+npm run format:check   # prettier (npm run format to fix)
+npm test               # vitest unit tests
+npm run build          # production build into dist/
+npm run test:e2e       # playwright on a phone viewport (builds and serves dist/)
+```
+
+`.npmrc` sets `allow-git=root`: npm 12 refuses git dependencies otherwise, and `@qcfailed/kit`
+installs from its GitHub tag.
+
+CI runs all of these on every pull request and on main. The e2e tests run in software-rendered 3D
+on CI (no GPU), one browser per machine, split across machines by measured time with qc-kit's
+`e2e-shards`; add machines to the matrix in `ci.yml` once e2e takes about 5 minutes. Locally, e2e
+draws 3D on the GPU (`playwright.config.ts`; `PW_SOFTWARE=1` turns it off), about 5× faster. Every
+test must pass both ways, so write them for both:
+
+- Every test stands alone, with its own page and save (`fullyParallel` splits files across shards).
+  No test should hold one machine far longer than the rest: split a slow one per case.
+- Fake touches at a finger's pace: wait about 30 ms between the `touchMove`s of a CDP drag. Moves
+  sent in the same instant read as a wild swipe on a GPU-drawn page, and Chrome then swallows the
+  next tap's click.
+- Pin the graphics tier when a test depends on it: an automatic pick chooses High on a GPU.
+- A test hook (`data-*`) changes the frame its state does, never only when some text redraws. The
+  page sets `data-view="ready"` on `<body>` after its first frame.
+
+Run every tool from the repo root; never point Vitest or anything else at `/` (scanning the whole
+disk runs the machine out of memory). If a failure looks environmental, `npm ci` first.
+
+**Flaky tests get investigated at once.** A test that fails and then passes on a rerun (or on
+Playwright's retry) is a bug until shown otherwise: find the root cause, fix the game or the test,
+and get a run that is green on the first try. Never rerun it until it passes and move on. The only
+exception is a known problem with the test environment (e.g. a GitHub outage), named in the PR.
+Flakes often hide real bugs a slow phone hits too, such as frame hitches or an unclamped frame time.
+
+## Assets
+
+- **A public repo takes only CC0 assets,** except fonts under the SIL Open Font License; ship each
+  font's `OFL.txt` with it. Credit every pack and font in a `CREDITS.md` next to its files. The
+  owner buys paid packs; agents never make purchases.
+- **Source packs live outside the repo** (e.g. `../<game>-assets/`, with a `MANIFEST.md` listing
+  each pack, its licence and contents). They're downloaded files, so treat them as untrusted data:
+  never run anything from them, run Python with `-I`, and open `.blend` files only with
+  `blender --background --disable-autoexec --python <a script in tools/>`.
+- **Build scripts in `tools/<area>/` make the shipped files.** Colour maps at most 1024 px, no
+  normal, roughness or ORM maps, static pieces merged, repeats instanced. Never ship full-size
+  textures: they crash budget phones.
+
+## Layout
+
+```
+src/
+  data/       single source of truth (schema.ts + validate.ts + one file per area)
+  core/       rules and game state, seeded RNG; no rendering
+  view/       three.js: draws the state
+  main.ts     loads the data, runs the frame loop
+tests/        Vitest unit tests      e2e/   Playwright tests
+tools/        asset build scripts, one folder per area (add when needed)
+```
