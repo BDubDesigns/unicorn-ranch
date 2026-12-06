@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { horseMaterials, unicorn as config } from './config';
+import { horseMaterials, unicorn as config, type HornName } from './config';
+import { Horn } from './horn';
 import type { Materials } from './materials';
 
 /** Quaternius's white horse (CC0), given a horn, the palette and (in the plush look) new proportions. */
@@ -14,6 +15,7 @@ export class Unicorn {
   readonly #drop = new THREE.Vector3();
   #action: THREE.AnimationAction | undefined;
   #clipIndex = 0;
+  #horn: Horn | undefined;
 
   private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[]) {
     this.root.add(model);
@@ -100,7 +102,8 @@ export class Unicorn {
 
     const points = skinPoints(meshes);
     const shape = measureHead(bone('Head'), points);
-    const hornTip = addHorn(bone('Head'), shape, materials);
+    const { horn, tip: hornTip } = addHorn(bone('Head'), shape, materials);
+    unicorn.#horn = horn;
     if (materials.look === 'plush') {
       addFluff(bone, points, shape, materials);
       unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip]);
@@ -123,9 +126,15 @@ export class Unicorn {
     return this.#play((this.#clipIndex + 1) % this.#clips.length);
   }
 
+  /** Puts on a horn from the list (a reward, say). */
+  wearHorn(name: HornName): void {
+    this.#horn?.wear(name);
+  }
+
   update(dtS: number): void {
     this.#mixer.update(dtS);
     this.#settle();
+    this.#horn?.update(dtS);
   }
 
   /**
@@ -261,46 +270,30 @@ function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>)
 
 /**
  * Puts a twisted horn on the forehead: just in front of the top of the head, leaning toward the
- * muzzle. Where that is comes from the mesh itself, so it fits any proportions. Returns its tip.
+ * muzzle. Where that is comes from the mesh itself, so it fits any proportions. Returns the horn and
+ * where its tip is now.
  */
-function addHorn(head: THREE.Bone, shape: HeadShape, materials: Materials): THREE.Vector3 {
+function addHorn(
+  head: THREE.Bone,
+  shape: HeadShape,
+  materials: Materials,
+): { horn: Horn; tip: THREE.Vector3 } {
   const { nose, top, forward } = shape;
   const headLength = shape.length;
-  const { horn } = config;
-  const length = headLength * horn.length;
-  const radius = headLength * horn.radius;
-  const axis = new THREE.Vector3(0, 1, 0).addScaledVector(forward, horn.tilt).normalize();
+  const length = headLength * config.horn.length;
+  const radius = headLength * config.horn.radius;
+  const axis = new THREE.Vector3(0, 1, 0).addScaledVector(forward, config.horn.tilt).normalize();
   const base = top
     .clone()
-    .lerp(nose, horn.back)
+    .lerp(nose, config.horn.back)
     .setY(top.y - radius * 0.5);
 
-  const cone = new THREE.ConeGeometry(radius, length, horn.sides, 10);
-  // Unshared vertices, so each face keeps its own normal: the spiral's facets show in any shader.
-  const geometry = cone.toNonIndexed();
-  cone.dispose();
-  geometry.translate(0, length / 2, 0);
-  const position = geometry.getAttribute('position');
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    const turn = (y / length) * horn.turns * Math.PI * 2;
-    const x = position.getX(i);
-    const z = position.getZ(i);
-    position.setXYZ(
-      i,
-      x * Math.cos(turn) - z * Math.sin(turn),
-      y,
-      x * Math.sin(turn) + z * Math.cos(turn),
-    );
-  }
-  geometry.computeVertexNormals();
-
-  const mesh = new THREE.Mesh(geometry, materials.get('horn'));
-  mesh.position.copy(base);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+  const horn = new Horn(radius, length, materials);
+  horn.mesh.position.copy(base);
+  horn.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
   // Keep where it is in the world now, and follow the head from here on.
-  head.attach(mesh);
-  return base.clone().addScaledVector(axis, length);
+  head.attach(horn.mesh);
+  return { horn, tip: base.clone().addScaledVector(axis, length) };
 }
 
 /**

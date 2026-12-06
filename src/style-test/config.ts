@@ -23,6 +23,7 @@ export const palette = {
   muzzle: 0xf6cfd2,
   hooves: 0xe8c268,
   horn: 0xffe08a,
+  hornPearl: 0xfffbf4,
   eyeDark: 0x2b2238,
   eyeLight: 0xffffff,
   skin: 0xf3c9a8,
@@ -31,6 +32,12 @@ export const palette = {
   pants: 0xc9b6f2,
   shoes: 0xf28fb8,
   cheeks: 0xf7a1a1,
+  rainbowRed: 0xff8f9c,
+  rainbowOrange: 0xffbd7a,
+  rainbowYellow: 0xffe577,
+  rainbowGreen: 0x9fdf8f,
+  rainbowBlue: 0x8cc8f5,
+  rainbowPurple: 0xc19af0,
 } as const;
 export type PaletteKey = keyof typeof palette;
 
@@ -54,7 +61,7 @@ export const unicorn = {
   yaw: -2.25,
   /** The clips a tap on the screen cycles through (cozy ones only: no attacks, no death). */
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'] as const,
-  /** The horn: length and base radius as shares of the head's length, its spiral and facets. */
+  /** The horn's shape: length and base radius as shares of the head's length, its spiral and facets. */
   horn: { length: 0.75, radius: 0.16, turns: 1.5, sides: 6, tilt: 0.4, back: 0.2 },
   /**
    * The plush look's proportions, as bone scales. The pack's lower legs and hooves hang off its IK
@@ -97,6 +104,42 @@ export const unicorn = {
   },
 };
 
+/**
+ * A horn's look, apart from its shape: a solid palette colour, or a rainbow. The rainbow's colours
+ * run round the horn's facets (`stripes` rainbows per turn round it) and up its length (`bands`
+ * rainbows from base to tip), and drift by `speed` rainbows a second; the horn also spins on its own
+ * axis (`spin` turns a second), so its twist seems to climb. `pastel` mixes in white (0 to 1) and
+ * `glow` lets it shine a little past the light it gets.
+ */
+export type HornLook =
+  | { kind: 'solid'; colour: PaletteKey }
+  | {
+      kind: 'rainbow';
+      stripes: number;
+      bands: number;
+      speed: number;
+      spin: number;
+      pastel: number;
+      glow: number;
+    };
+
+/** Every horn there is (the game will hand them out as rewards). The first is the one they start with. */
+export const horns = {
+  classic: { kind: 'solid', colour: 'hornPearl' },
+  gold: { kind: 'solid', colour: 'horn' },
+  rainbow: {
+    kind: 'rainbow',
+    stripes: 1,
+    bands: 0.6,
+    speed: 0.25,
+    spin: 0.35,
+    pastel: 0.3,
+    glow: 0.25,
+  },
+} as const satisfies Record<string, HornLook>;
+export type HornName = keyof typeof horns;
+export const hornNames = Object.keys(horns) as HornName[];
+
 export const girl = {
   position: [-0.88, 0, -0.35] as const,
   /** Turn about y from facing the camera (radians; positive turns her toward the unicorn). */
@@ -104,6 +147,37 @@ export const girl = {
   /** Her overall height scale (1 is about 1.05 m, a five-year-old). */
   scale: 1,
   breathe: { amount: 0.02, hz: 0.4 },
+  /**
+   * Twin pigtails: where each ties on (her left; the other mirrors it), the puffs from the tie
+   * outward (radii, m) and the gap between them, how far from straight down the first puff points
+   * (radians) and how much each next one curls back down, the tie's size, and their swing.
+   */
+  pigtails: {
+    at: [0.225, 0.11, -0.08] as const,
+    puffs: [0.07, 0.088, 0.086, 0.072, 0.052],
+    step: 0.06,
+    out: 1.12,
+    curl: 0.27,
+    tie: 0.036,
+    swing: { amount: 0.12, hz: 0.75 },
+  },
+  /**
+   * The rainbow on her shirt, sewn on like a patch: its arcs from the outside in (palette keys), the
+   * outer arc's radius, each arc's thickness, and the height of its centre (m up from her feet).
+   */
+  rainbow: {
+    arcs: [
+      'rainbowRed',
+      'rainbowOrange',
+      'rainbowYellow',
+      'rainbowGreen',
+      'rainbowBlue',
+      'rainbowPurple',
+    ] as const,
+    radius: 0.092,
+    thickness: 0.0135,
+    centreY: 0.37,
+  },
   blink: { everyS: 3.2, forS: 0.12 },
 };
 

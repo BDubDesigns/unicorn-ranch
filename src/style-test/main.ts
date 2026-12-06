@@ -1,20 +1,22 @@
 import * as THREE from 'three';
-import { defaultLook, looks, palette, view, type Look } from './config';
+import { defaultLook, hornNames, looks, palette, view, type HornName, type Look } from './config';
 import { Girl } from './girl';
 import { Materials } from './materials';
 import { Unicorn } from './unicorn';
 
 // The style test: the unicorn and the hero side by side in one of three looks (?look=pack, shared
-// or plush), with a frame-rate readout for the Kindle. A tap on the scene plays the next clip;
-// ?clip=<name> starts on one (for screenshots).
+// or plush; plush is the one chosen), with a frame-rate readout. A tap on the scene plays the next
+// clip and the buttons change the horn; ?clip=<name> and ?horn=<name> start on one (for screenshots).
 
 const params = new URLSearchParams(location.search);
 const asked = params.get('look');
 const look: Look = looks.find((l) => l === asked) ?? defaultLook;
+const askedHorn = params.get('horn');
+let horn: HornName = hornNames.find((h) => h === askedHorn) ?? 'classic';
 const host = document.getElementById('app');
 const hud = document.getElementById('hud');
-const buttons = document.getElementById('looks');
-if (!host || !hud || !buttons) throw new Error('Missing #app, #hud or #looks');
+const buttons = document.getElementById('horns');
+if (!host || !hud || !buttons) throw new Error('Missing #app, #hud or #horns');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setClearColor(palette.sky);
@@ -69,14 +71,6 @@ const girl = new Girl(materials);
 scene.add(girl.root);
 blobShadow(view.blobShadow.girl, girl.root);
 
-for (const name of looks) {
-  const button = document.createElement('a');
-  button.textContent = name;
-  button.href = `?look=${name}`;
-  if (name === look) button.className = 'on';
-  buttons.appendChild(button);
-}
-
 function resize(): void {
   const width = Math.max(1, host?.clientWidth ?? 1);
   const height = Math.max(1, host?.clientHeight ?? 1);
@@ -99,6 +93,21 @@ renderer.domElement.addEventListener('pointerdown', () => {
   clipName = unicorn.next();
 });
 
+// One button per horn: the unicorn swaps horns on the spot, as it will when it earns one.
+unicorn.wearHorn(horn);
+for (const name of hornNames) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.dataset['horn'] = name;
+  if (name === horn) button.className = 'on';
+  button.addEventListener('click', () => {
+    horn = name;
+    unicorn.wearHorn(name);
+    for (const other of buttons.children) other.classList.toggle('on', other === button);
+  });
+  buttons.appendChild(button);
+}
+
 // Frame rate over the last second, and what one frame costs to draw.
 let frames = 0;
 let since = performance.now();
@@ -120,7 +129,7 @@ renderer.setAnimationLoop((time: number) => {
     since = now;
   }
   const { calls, triangles } = renderer.info.render;
-  hud.textContent = `${look} · ${clipName} · ${fps.toFixed(0)} fps · ${String(calls)} draws · ${String(triangles)} tris · ${renderer.getPixelRatio().toFixed(2)}x`;
+  hud.textContent = `${look} · ${horn} horn · ${clipName} · ${fps.toFixed(0)} fps · ${String(calls)} draws · ${String(triangles)} tris · ${renderer.getPixelRatio().toFixed(2)}x`;
   if (!ready) {
     ready = true;
     document.body.dataset['view'] = 'ready';

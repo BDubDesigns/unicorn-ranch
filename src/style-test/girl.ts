@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { girl as config } from './config';
 import type { Materials } from './materials';
 
+/** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
+const shirt = { radius: 0.16, length: 0.12, y: 0.42, depth: 0.85 };
+
 /**
  * The hero as a plush doll, built from round shapes (no pack has a child; the base characters are
  * teens and adults). Her look is all palette keys, so a customer's kid is a config change: hair
@@ -12,6 +15,7 @@ export class Girl {
   readonly #body = new THREE.Group();
   readonly #head = new THREE.Group();
   readonly #eyes: THREE.Object3D[] = [];
+  readonly #pigtails: THREE.Object3D[] = [];
 
   constructor(materials: Materials) {
     const m = (key: Parameters<Materials['get']>[0]): THREE.Material => materials.get(key);
@@ -41,8 +45,22 @@ export class Girl {
       add(this.#body, capsule(0.075, 0.14), m('pants'), [side * 0.075, 0.17, 0]);
       add(this.#body, sphere(0.085), m('shoes'), [side * 0.078, 0.055, 0.03], [1, 0.65, 1.35]);
     }
-    // Body: a soft, round shirt.
-    add(this.#body, capsule(0.16, 0.12), m('shirt'), [0, 0.42, 0], [1, 1, 0.85]);
+    // Body: a soft, round shirt, with a rainbow sewn on the front.
+    add(
+      this.#body,
+      capsule(shirt.radius, shirt.length),
+      m('shirt'),
+      [0, shirt.y, 0],
+      [1, 1, shirt.depth],
+    );
+    for (const [index, key] of config.rainbow.arcs.entries()) {
+      const { radius, thickness, centreY } = config.rainbow;
+      const arc = new THREE.Mesh(
+        rainbowArc(radius - index * thickness, thickness, centreY),
+        materials.get(key, { rim: false }),
+      );
+      this.#body.add(arc);
+    }
     // Arms hang a little out from her sides, with round mitten hands.
     for (const side of [-1, 1]) {
       const arm = new THREE.Group();
@@ -57,13 +75,28 @@ export class Girl {
     this.#head.position.set(0, 0.79, 0);
     this.#body.add(this.#head);
     add(this.#head, sphere(0.27), m('skin'), [0, 0, 0], [1, 0.95, 0.95]);
-    // Hair: a cap over the top and back, bangs in front, and two pigtails with pink ties.
+    // Hair: a cap over the top and back, bangs in front, and twin pigtails with pink ties.
     const cap = new THREE.SphereGeometry(0.285, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
     add(this.#head, cap, m('hair'), [0, 0.01, -0.01], [1, 1, 1], [-0.42, 0, 0]);
     add(this.#head, sphere(0.2), m('hair'), [0, 0.15, 0.13], [1.2, 0.42, 0.62], [0.35, 0, 0]);
+    const { pigtails } = config;
     for (const side of [-1, 1]) {
-      add(this.#head, sphere(0.1), m('hair'), [side * 0.28, -0.01, -0.06], [0.85, 1.15, 0.85]);
-      add(this.#head, sphere(0.035), m('shoes'), [side * 0.235, 0.06, -0.06]);
+      // Each pigtail swings from its tie; its puffs start out sideways and curl down.
+      const tail = new THREE.Group();
+      tail.position.set(side * pigtails.at[0], pigtails.at[1], pigtails.at[2]);
+      this.#head.add(tail);
+      this.#pigtails.push(tail);
+      add(tail, sphere(pigtails.tie), m('shoes'), [0, 0, 0]);
+      let angle = pigtails.out;
+      let x = 0;
+      let y = 0;
+      for (const [index, radius] of pigtails.puffs.entries()) {
+        const step = index === 0 ? pigtails.tie + radius * 0.6 : pigtails.step;
+        x += Math.sin(angle) * step * side;
+        y -= Math.cos(angle) * step;
+        add(tail, sphere(radius), m('hair'), [x, y, 0], [1, 1.1, 1]);
+        angle = Math.max(0, angle - pigtails.curl);
+      }
     }
     // Face: dark oval eyes with a white glint, pink cheeks and a small smile.
     for (const side of [-1, 1]) {
@@ -106,7 +139,33 @@ export class Girl {
     );
     this.#head.rotation.z = Math.sin(timeS * 0.9) * 0.06;
     this.#head.rotation.x = Math.sin(timeS * 0.6) * 0.04;
+    // The pigtails swing a beat behind the head's sway, the way loose hair does.
+    const { swing } = config.pigtails;
+    for (const [index, tail] of this.#pigtails.entries()) {
+      tail.rotation.z = Math.sin(timeS * Math.PI * 2 * swing.hz - 0.8 + index * 0.4) * swing.amount;
+    }
     const blinking = timeS % config.blink.everyS < config.blink.forS;
     for (const eye of this.#eyes) eye.scale.y = blinking ? 0.12 : 1;
   }
+}
+
+/**
+ * One arc of the shirt's rainbow: half a ring, laid onto the front of the shirt so it hugs the
+ * curve like a sewn-on patch instead of floating in front of it.
+ */
+function rainbowArc(radius: number, thickness: number, centreY: number): THREE.BufferGeometry {
+  const tube = thickness / 2;
+  const geometry = new THREE.TorusGeometry(radius - tube, tube, 6, 28, Math.PI);
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i) + centreY;
+    // The shirt's front surface here: the capsule's round ends above and below its straight middle.
+    const dy = Math.max(0, Math.abs(y - shirt.y) - shirt.length / 2);
+    const front = shirt.depth * Math.sqrt(Math.max(0, shirt.radius ** 2 - x * x - dy * dy));
+    // Flattened, and raised just off the cloth so it never flickers into it.
+    position.setXYZ(i, x, y, front + 0.002 + (position.getZ(i) + tube) * 0.4);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
