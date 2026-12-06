@@ -50,8 +50,8 @@ export const unicorn = {
   /** Height from hoof to ear tip, in metres (a pony is about 1.2 m at the shoulder). */
   height: 1.75,
   /** Where it stands, and its turn about y from facing +x (radians): facing the girl, and us a little. */
-  position: [0.45, 0, -0.3] as const,
-  yaw: Math.PI + 0.75,
+  position: [0.5, 0, -0.15] as const,
+  yaw: -2.25,
   /** The clips a tap on the screen cycles through (cozy ones only: no attacks, no death). */
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'] as const,
   /** The horn: length and base radius as shares of the head's length, its spiral and facets. */
@@ -73,6 +73,18 @@ export const unicorn = {
    * The plush look's mane and tail puffs: the bones they sit on, each puff's radius (a share of the
    * head's length), and how far a mane puff sinks into the neck and sits back (shares of its radius).
    */
+  /**
+   * The plush look's shorter legs bring the head lower, so clips that put it down (eating, sniffing
+   * the grass) would push the muzzle and horn into the ground. Those clips bend the neck less: each
+   * of these bones' turn away from the Idle pose shrinks by one amount for the whole clip, so the
+   * motion keeps its shape and timing, the least that keeps the head this far (m) above the ground.
+   * Measured at load from this many poses across each clip.
+   */
+  reach: {
+    bones: ['Torso3', 'Neck1', 'Neck2', 'Neck3', 'Head'],
+    clearance: 0.01,
+    samples: 48,
+  },
   mane: {
     bones: ['Torso3', 'Neck1', 'Neck2', 'Neck3', 'Head'],
     radius: [0.2, 0.25, 0.28, 0.28, 0.24],
@@ -86,7 +98,7 @@ export const unicorn = {
 };
 
 export const girl = {
-  position: [-0.62, 0, 0.55] as const,
+  position: [-0.88, 0, -0.35] as const,
   /** Turn about y from facing the camera (radians; positive turns her toward the unicorn). */
   yaw: 0.45,
   /** Her overall height scale (1 is about 1.05 m, a five-year-old). */

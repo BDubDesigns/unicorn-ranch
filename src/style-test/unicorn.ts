@@ -100,8 +100,11 @@ export class Unicorn {
 
     const points = skinPoints(meshes);
     const shape = measureHead(bone('Head'), points);
-    addHorn(bone('Head'), shape, materials);
-    if (materials.look === 'plush') addFluff(bone, points, shape, materials);
+    const hornTip = addHorn(bone('Head'), shape, materials);
+    if (materials.look === 'plush') {
+      addFluff(bone, points, shape, materials);
+      unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip]);
+    }
 
     unicorn.root.position.set(...config.position);
     unicorn.root.rotation.y = config.yaw;
@@ -123,6 +126,80 @@ export class Unicorn {
   update(dtS: number): void {
     this.#mixer.update(dtS);
     this.#settle();
+  }
+
+  /**
+   * Bends the neck less in any clip that would put the head (`probes`: points on it, in world space
+   * now) into the ground. Each clip gets one amount, found by halving: the largest share of its own
+   * neck turn that keeps every probe above the ground in every sampled pose.
+   */
+  #fitReach(
+    model: THREE.Object3D,
+    bone: (name: string) => THREE.Bone,
+    probes: THREE.Vector3[],
+  ): void {
+    const { reach } = config;
+    const head = bone('Head');
+    const local = probes.map((p) => head.worldToLocal(p.clone()));
+    const idle = this.#clips[0];
+    if (!idle) throw new Error('No clips');
+    const trackOf = (clip: THREE.AnimationClip, name: string): THREE.KeyframeTrack | undefined =>
+      clip.tracks.find(
+        (t) => t.name === `${THREE.PropertyBinding.sanitizeNodeName(name)}.quaternion`,
+      );
+    this.#mixer.stopAllAction();
+    this.#action = undefined;
+    const at = new THREE.Vector3();
+    for (const clip of this.#clips) {
+      // Each neck track's keys, and the Idle pose's first key for that bone (where a share of 0 lands).
+      const tracks = reach.bones.flatMap((name) => {
+        const track = trackOf(clip, name);
+        const rest = trackOf(idle, name);
+        if (!track || !rest) return [];
+        return [
+          { values: track.values, keys: track.values.slice(), rest: rest.values.slice(0, 4) },
+        ];
+      });
+      const q = new THREE.Quaternion();
+      const from = new THREE.Quaternion();
+      const bend = (share: number): void => {
+        for (const { values, keys, rest } of tracks) {
+          for (let i = 0; i < keys.length; i += 4) {
+            q.fromArray(keys, i);
+            from.fromArray(rest).slerp(q, share).toArray(values, i);
+          }
+        }
+      };
+      const action = this.#mixer.clipAction(clip);
+      const lowest = (): number => {
+        action.reset().play();
+        let low = Infinity;
+        for (let s = 0; s < reach.samples; s++) {
+          action.time = (clip.duration * s) / reach.samples;
+          this.#mixer.update(0);
+          this.#settle();
+          model.updateMatrixWorld(true);
+          for (const p of local) low = Math.min(low, at.copy(p).applyMatrix4(head.matrixWorld).y);
+        }
+        action.stop();
+        return low;
+      };
+      if (tracks.length === 0 || lowest() >= reach.clearance) continue;
+      let ok = 0;
+      let bad = 1;
+      for (let i = 0; i < 12; i++) {
+        const share = (ok + bad) / 2;
+        bend(share);
+        if (lowest() >= reach.clearance) ok = share;
+        else bad = share;
+      }
+      bend(ok);
+      console.info(`${clip.name}: neck bends ${(ok * 100).toFixed(0)}% as far (the plush legs)`);
+    }
+    this.#play(0);
+    this.#mixer.update(0);
+    this.#settle();
+    model.updateMatrixWorld(true);
   }
 
   #settle(): void {
@@ -184,9 +261,9 @@ function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>)
 
 /**
  * Puts a twisted horn on the forehead: just in front of the top of the head, leaning toward the
- * muzzle. Where that is comes from the mesh itself, so it fits any proportions.
+ * muzzle. Where that is comes from the mesh itself, so it fits any proportions. Returns its tip.
  */
-function addHorn(head: THREE.Bone, shape: HeadShape, materials: Materials): void {
+function addHorn(head: THREE.Bone, shape: HeadShape, materials: Materials): THREE.Vector3 {
   const { nose, top, forward } = shape;
   const headLength = shape.length;
   const { horn } = config;
@@ -223,6 +300,7 @@ function addHorn(head: THREE.Bone, shape: HeadShape, materials: Materials): void
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
   // Keep where it is in the world now, and follow the head from here on.
   head.attach(mesh);
+  return base.clone().addScaledVector(axis, length);
 }
 
 /**
