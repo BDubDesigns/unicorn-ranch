@@ -1,28 +1,41 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { horns, unicorn, type HornLook, type HornName } from './config';
+import type { HornLook, UnicornData, Wardrobe } from '../data';
 import type { Materials } from './materials';
 
 type RainbowLook = Extract<HornLook, { kind: 'rainbow' }>;
+/** The horn's shape: how many turns its groove makes, how deep, and how finely it's drawn. */
+type HornShape = UnicornData['horn'];
 
 /**
- * The unicorn's horn: a cone with a groove spiralling up it, whose look (a solid colour or a rainbow) can change
- * while the game runs, so a unicorn can earn and wear new horns. Its base sits at the mesh's origin
- * and it points up its local y.
+ * The unicorn's horn: a cone with a groove spiralling up it, whose look (a solid colour or a
+ * rainbow, from the wardrobe) can change while the game runs, so a unicorn can earn and wear new
+ * horns. Its base sits at the mesh's origin and it points up its local y.
  */
 export class Horn {
   readonly mesh: THREE.Mesh;
   readonly #length: number;
+  readonly #turns: number;
+  readonly #looks: Wardrobe['horns'];
   readonly #materials: Materials;
-  readonly #rainbows = new Map<HornName, THREE.Material>();
+  readonly #rainbows = new Map<string, THREE.Material>();
   /** The rainbow's clock, in rainbows travelled (kept in 0 to 1), shared by every rainbow horn. */
   readonly #time = { value: 0 };
-  #look: HornLook = horns.classic;
+  #look: HornLook | undefined;
+  #worn = '';
 
-  constructor(radius: number, length: number, materials: Materials) {
+  constructor(
+    radius: number,
+    length: number,
+    shape: HornShape,
+    looks: Wardrobe['horns'],
+    materials: Materials,
+  ) {
     this.#length = length;
+    this.#turns = shape.turns;
+    this.#looks = looks;
     this.#materials = materials;
-    const { segments, rows, turns, groove } = unicorn.horn;
+    const { segments, rows, turns, groove } = shape;
     const cone = new THREE.ConeGeometry(radius, length, segments, rows);
     cone.translate(0, length / 2, 0);
     // One smooth surface (the seam's doubled points joined), so the groove shades softly all round.
@@ -44,13 +57,19 @@ export class Horn {
     }
     geometry.computeVertexNormals();
     this.mesh = new THREE.Mesh(geometry);
-    this.wear('classic');
   }
 
-  /** Puts on a horn from the list. */
-  wear(name: HornName): void {
-    const look: HornLook = horns[name];
+  /** The horn it has on (a name in the wardrobe). */
+  get worn(): string {
+    return this.#worn;
+  }
+
+  /** Puts on a horn from the wardrobe. */
+  wear(name: string): void {
+    const look = this.#looks[name];
+    if (!look) throw new Error(`No horn ${name} in the wardrobe`);
     this.#look = look;
+    this.#worn = name;
     if (look.kind === 'solid') {
       this.mesh.material = this.#materials.get(look.colour);
       return;
@@ -65,7 +84,7 @@ export class Horn {
 
   /** Moves a rainbow horn's colours along and spins it. */
   update(dtS: number): void {
-    if (this.#look.kind !== 'rainbow') return;
+    if (this.#look?.kind !== 'rainbow') return;
     this.#time.value = (this.#time.value + dtS * this.#look.speed) % 1;
     this.mesh.rotateY(this.#look.spin * Math.PI * 2 * dtS);
   }
@@ -78,7 +97,7 @@ export class Horn {
     const uniforms = {
       hornTime: this.#time,
       hornLength: { value: this.#length },
-      hornTurns: { value: unicorn.horn.turns },
+      hornTurns: { value: this.#turns },
       hornStripes: { value: look.stripes },
       hornBands: { value: look.bands },
       hornPastel: { value: look.pastel },

@@ -1,14 +1,5 @@
 import * as THREE from 'three';
-import {
-  girl as config,
-  hairStyles,
-  shirts,
-  type HairName,
-  type HairStyle,
-  type PaletteKey,
-  type ShirtLook,
-  type ShirtName,
-} from './config';
+import type { HairStyle, Hero, Wardrobe } from '../data';
 import type { Materials } from './materials';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
@@ -16,12 +7,14 @@ const shirt = { radius: 0.16, length: 0.12, y: 0.42, depth: 0.85 };
 
 /**
  * The hero as a plush doll, built from round shapes (no pack has a child; the base characters are
- * teens and adults). Her look is all palette keys, and her hairstyle and shirt come from lists she
- * can change while the game runs, so she can unlock new ones (and a customer's kid is a config
- * change).
+ * teens and adults). Her look is all palette names, and her hairstyle and shirt come from the
+ * wardrobe and can change while the game runs, so she can unlock new ones (and a customer's kid is
+ * a data change).
  */
-export class Girl {
+export class HeroDoll {
   readonly root = new THREE.Group();
+  readonly #config: Hero['doll'];
+  readonly #wardrobe: Pick<Wardrobe, 'hair' | 'shirts'>;
   readonly #materials: Materials;
   readonly #body = new THREE.Group();
   readonly #head = new THREE.Group();
@@ -29,14 +22,19 @@ export class Girl {
   /** The hairstyle's own pieces (the cap and bangs stay), and the ones that swing. */
   readonly #hair = new THREE.Group();
   #swinging: THREE.Object3D[] = [];
-  #swing: { amount: number; hz: number } = hairStyles.pigtails.swing;
+  #swing: HairStyle['swing'] = { amount: 0, hz: 1 };
+  #hairWorn = '';
+  #shirtWorn = '';
   /** The shirt's cloth (body and sleeves) and the patch on its front. */
   readonly #cloth: THREE.Mesh[] = [];
   readonly #patch = new THREE.Group();
 
-  constructor(materials: Materials) {
+  constructor(hero: Hero, wardrobe: Wardrobe, materials: Materials) {
+    this.#config = hero.doll;
+    this.#wardrobe = wardrobe;
     this.#materials = materials;
-    const m = (key: PaletteKey): THREE.Material => materials.get(key);
+    const config = hero.doll;
+    const m = (key: string): THREE.Material => materials.get(key);
 
     this.root.add(this.#body);
 
@@ -115,37 +113,49 @@ export class Girl {
       [0, 0, Math.PI],
     );
 
-    this.wearHair(config.hair);
-    this.wearShirt(config.shirt);
-    this.root.position.set(...config.position);
-    this.root.rotation.y = config.yaw;
+    this.wearHair(hero.hair);
+    this.wearShirt(hero.shirt);
     this.root.scale.setScalar(config.scale);
   }
 
-  /** Puts on a hairstyle from the list. */
-  wearHair(name: HairName): void {
+  /** The hairstyle and shirt she has on (names in the wardrobe). */
+  get hair(): string {
+    return this.#hairWorn;
+  }
+
+  get shirt(): string {
+    return this.#shirtWorn;
+  }
+
+  /** Puts on a hairstyle from the wardrobe. */
+  wearHair(name: string): void {
+    const style = this.#wardrobe.hair[name];
+    if (!style) throw new Error(`No hairstyle ${name} in the wardrobe`);
     for (const piece of [...this.#hair.children]) {
       piece.traverse((part) => {
         if (part instanceof THREE.Mesh) (part.geometry as THREE.BufferGeometry).dispose();
       });
       this.#hair.remove(piece);
     }
-    const style: HairStyle = hairStyles[name];
     this.#swing = style.swing;
     this.#swinging = style.kind === 'pigtails' ? this.#pigtails(style) : this.#loose(style);
     for (const piece of this.#swinging) this.#hair.add(piece);
+    this.#hairWorn = name;
   }
 
-  /** Puts on a shirt from the list. */
-  wearShirt(name: ShirtName): void {
-    const look: ShirtLook = shirts[name];
+  /** Puts on a shirt from the wardrobe. */
+  wearShirt(name: string): void {
+    const look = this.#wardrobe.shirts[name];
+    if (!look) throw new Error(`No shirt ${name} in the wardrobe`);
     const cloth = this.#materials.get(look.colour);
     for (const mesh of this.#cloth) mesh.material = cloth;
     this.#patch.visible = look.patch === 'rainbow';
+    this.#shirtWorn = name;
   }
 
   /** Breathes, sways her head a little, swings her hair, and blinks. */
   update(timeS: number): void {
+    const config = this.#config;
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);
     this.#body.scale.set(
       1 - breathe * config.breathe.amount * 0.5,

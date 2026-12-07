@@ -1,26 +1,227 @@
 import { z } from 'zod';
 
 const positive = z.number().positive();
-/** A colour as a 0xRRGGBB number. */
+const share = z.number().min(0).max(1);
+/** A colour as a 0xRRGGBB number (sRGB). */
 const colour = z.number().int().min(0).max(0xffffff);
+/** A point or scale in 3D: x, y, z. */
+const vec3 = z.tuple([z.number(), z.number(), z.number()]);
+/** A colour by its name in the palette (checked against the palette at startup). */
+const paletteKey = z.string().min(1);
+/** A name in one of the data's tables (checked against that table at startup). */
+const name = z.string().min(1);
 
-/** The demo's one piece of gameplay: a cube that spins. */
-export const cubeSchema = z.object({
-  /** Edge length in world units. The view sizes the mesh from this, never the other way round. */
-  size: positive,
-  /** Spin speed in radians per second. */
-  spinRadPerS: z.number(),
-  colour,
+/** One pastel palette for the whole ranch: every material takes its colour from here, by name. */
+export const paletteSchema = z.record(z.string(), colour);
+
+/**
+ * A horn's look, apart from its shape: a solid palette colour, or a rainbow. The rainbow's colours
+ * run round the horn (`stripes` rainbows per turn round it) and up its length (`bands` rainbows from
+ * base to tip), and drift by `speed` rainbows a second; the horn also spins on its own axis (`spin`
+ * turns a second), so its twist seems to climb. `pastel` mixes in white and `glow` lets it shine a
+ * little past the light it gets.
+ */
+export const hornLookSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('solid'), colour: paletteKey }),
+  z.object({
+    kind: z.literal('rainbow'),
+    stripes: positive,
+    bands: z.number().min(0),
+    speed: z.number(),
+    spin: z.number(),
+    pastel: share,
+    glow: z.number().min(0),
+  }),
+]);
+
+/** One way of swinging: how far (radians) and how often (a second). */
+const swingSchema = z.object({ amount: z.number().min(0), hz: positive });
+
+/**
+ * A hairstyle, on top of the cap and bangs every style has.
+ * - pigtails: one each side, from where it ties on (her left; the other mirrors it), its puffs from
+ *   the tie outward (radii, m) and the gap between them, how far from straight down the first puff
+ *   points (radians) and how much each next one curls back down, and the tie's size.
+ * - loose: long hair down her back, as columns of puffs hanging from round the back of her head:
+ *   each column's angle round from straight behind her (radians), how far out from the head's centre
+ *   they hang and from what height, their puffs (radii, m, from the top down) and the gap between.
+ * Each pigtail or column swings from its top, a beat behind her head.
+ */
+export const hairStyleSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('pigtails'),
+    at: vec3,
+    puffs: z.array(positive).min(1),
+    step: positive,
+    out: z.number(),
+    curl: z.number(),
+    tie: positive,
+    swing: swingSchema,
+  }),
+  z.object({
+    kind: z.literal('loose'),
+    columns: z.array(z.number()).min(1),
+    ring: positive,
+    top: z.number(),
+    puffs: z.array(positive).min(1),
+    step: positive,
+    swing: swingSchema,
+  }),
+]);
+
+/** A shirt: its colour (the sleeves too) and what's sewn on the front. */
+export const shirtLookSchema = z.object({
+  colour: paletteKey,
+  patch: z.enum(['rainbow', 'none']),
+});
+
+/** Everything that can be worn: the tables unlocks hand out from. Lists keep their order. */
+export const wardrobeSchema = z.object({
+  /** Every horn there is. Unicorns start with `unicorn.startHorn`. */
+  horns: z.record(z.string(), hornLookSchema),
+  /** Every hairstyle there is. */
+  hair: z.record(z.string(), hairStyleSchema),
+  /** Every shirt there is. */
+  shirts: z.record(z.string(), shirtLookSchema),
+});
+
+/** The hero: the child the game is made for, and the plush doll that plays her. */
+export const heroSchema = z.object({
+  /** Her name, as the game says and shows it. */
+  name: z.string().trim().min(1).max(24),
+  /** What she wears when a new game starts (names in the wardrobe). */
+  hair: name,
+  shirt: name,
+  doll: z.object({
+    /** Her overall height scale (1 is about 1.05 m, a five-year-old). */
+    scale: positive,
+    breathe: z.object({ amount: z.number().min(0), hz: positive }),
+    blink: z.object({ everyS: positive, forS: positive }),
+    /**
+     * The rainbow patch on her shirt: its arcs from the outside in (palette keys), the outer arc's
+     * radius, each arc's thickness and the height of its centre (m up from her feet).
+     */
+    rainbow: z.object({
+      arcs: z.array(paletteKey).min(1),
+      radius: positive,
+      thickness: positive,
+      centreY: positive,
+    }),
+  }),
+});
+
+/** Where a character stands on the ranch, and its turn about y (radians). */
+const placeSchema = z.object({ position: vec3, yaw: z.number() });
+
+/** The ranch's layout. */
+export const ranchSchema = z.object({
+  hero: placeSchema,
+  unicorn: placeSchema,
+});
+
+/**
+ * The unicorn: Quaternius's CC0 white horse, given a horn, the palette and plush proportions. All
+ * lengths here are shares of something the model measures (its height, its head), so they fit any
+ * size it's drawn at.
+ */
+export const unicornSchema = z.object({
+  /** The model's path under public/. */
+  model: z.string().min(1),
+  /** Height from hoof to ear tip, in metres (a pony is about 1.2 m at the shoulder). */
+  height: positive,
+  /** The clips it uses (cozy ones only); the first is its resting pose. */
+  clips: z.array(z.string().min(1)).min(1),
+  /** The model's materials (by their names in the pack) and the palette colour each takes. */
+  materials: z.record(z.string(), paletteKey),
+  /** The horn every unicorn starts with (a name in the wardrobe's horns). */
+  startHorn: name,
+  /**
+   * The horn: its length and base radius as shares of the head's length; its spiral groove (how many
+   * times it winds round from base to tip, and how deep it cuts, as a share of the radius), drawn
+   * with this many points round and rows up; and where it sits. It roots on the forehead (`at`: a
+   * share of the way from the back of the skull to the nose) and stands square to the face's line
+   * (from there to `face`), leaning back toward upright by `lean` (radians). `band` is how thin a
+   * slice of the head (a share of its length) finds the forehead between the ears.
+   */
+  horn: z.object({
+    length: positive,
+    radius: positive,
+    turns: z.number().min(0),
+    groove: share,
+    segments: z.int().min(3),
+    rows: z.int().min(1),
+    at: share,
+    face: share,
+    lean: z.number(),
+    band: positive,
+  }),
+  /**
+   * The plush proportions, as bone scales. The pack's lower legs and hooves hang off its IK bones,
+   * outside the leg chain, so they stay planted: a bigger body grows down toward the ground and the
+   * legs come out short. The head grows on top of the body's scale. `drop` is how far the body sits
+   * lower than the pack's (a share of the unicorn's height).
+   */
+  plush: z.object({
+    body: positive,
+    head: positive,
+    lowerLegs: positive,
+    upperLegs: vec3,
+    drop: share,
+  }),
+  /**
+   * The shorter legs bring the head lower, so clips that put it down (eating, sniffing the grass)
+   * would push the muzzle and horn into the ground. Those clips bend the neck less: each of these
+   * bones' turn away from the resting pose shrinks by one amount for the whole clip, so the motion
+   * keeps its shape and timing, the least that keeps the head this far (m) above the ground.
+   * Measured at load from this many poses across each clip.
+   */
+  reach: z.object({
+    bones: z.array(z.string().min(1)).min(1),
+    clearance: z.number().min(0),
+    samples: z.int().min(2),
+  }),
+  /**
+   * The mane and tail: round puffs on these bones, each puff's radius a share of the head's length.
+   * A mane puff sinks into the neck and sits back by shares of its radius.
+   */
+  mane: z.object({
+    bones: z.array(z.string().min(1)).min(1),
+    radius: z.array(positive),
+    drop: z.number(),
+    back: z.number(),
+  }),
+  tail: z.object({
+    bones: z.array(z.string().min(1)).min(1),
+    radius: z.array(positive),
+  }),
 });
 
 /** How the scene is drawn. Looks only: none of it changes the rules. */
 export const sceneSchema = z.object({
-  background: colour,
+  /** Palette names for the sky, the ground and the soft shadows under characters. */
+  sky: paletteKey,
+  ground: paletteKey,
+  shadow: paletteKey,
+  /** The ground disc's radius (m). */
+  groundRadius: positive,
   cameraFovDeg: z.number().min(10).max(120),
-  /** Camera distance from the cube's centre. Must leave the whole cube in front of the camera. */
-  cameraDistance: positive,
+  camera: vec3,
+  target: vec3,
+  /**
+   * Portrait screens widen the view so the scene fits across: the field of view grows with how much
+   * taller than `aspect` the screen is, up to `maxWiden` times.
+   */
+  portrait: z.object({ aspect: positive, maxWiden: z.number().min(1) }),
   /** Cap on devicePixelRatio: cheap phones with 3x screens can't fill every pixel. */
   maxPixelRatio: z.number().min(1).max(4),
+  /** Lights: the hemisphere's sky and ground colours and strength, and the sun's. */
+  hemi: z.object({ sky: colour, ground: colour, strength: positive }),
+  sun: z.object({ from: vec3, strength: positive }),
+  /** The plush shader's light steps (0 to 255, darkest first) and its soft rim light. */
+  plushSteps: z.array(z.int().min(0).max(255)).min(2),
+  rim: z.object({ colour, strength: z.number().min(0), power: positive }),
+  /** Soft round shadows under each character: radius (m) and darkness. */
+  blobShadow: z.object({ unicorn: positive, hero: positive, opacity: share }),
 });
 
 export const timingSchema = z.object({
@@ -28,15 +229,12 @@ export const timingSchema = z.object({
   maxStepS: positive,
 });
 
-/** The hero: the child the game is made for. */
-export const heroSchema = z.object({
-  /** Her name, as the game says and shows it. */
-  name: z.string().trim().min(1).max(24),
-});
-
 export const gameDataShape = z.object({
   hero: heroSchema,
-  cube: cubeSchema,
+  palette: paletteSchema,
+  wardrobe: wardrobeSchema,
+  unicorn: unicornSchema,
+  ranch: ranchSchema,
   scene: sceneSchema,
   timing: timingSchema,
 });
@@ -46,5 +244,11 @@ export type GameDataInput = z.input<typeof gameDataShape>;
 /** The validated data the game reads. */
 export type GameData = z.output<typeof gameDataShape>;
 export type Hero = GameData['hero'];
-export type Cube = GameData['cube'];
+export type Palette = GameData['palette'];
+export type Wardrobe = GameData['wardrobe'];
+export type HornLook = z.output<typeof hornLookSchema>;
+export type HairStyle = z.output<typeof hairStyleSchema>;
+export type ShirtLook = z.output<typeof shirtLookSchema>;
+export type UnicornData = GameData['unicorn'];
+export type Ranch = GameData['ranch'];
 export type Scene = GameData['scene'];

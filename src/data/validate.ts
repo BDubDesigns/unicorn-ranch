@@ -11,13 +11,51 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const issue = (path: Path, message: string): void => {
     ctx.addIssue({ code: 'custom', path, message });
   };
-  // The cube's corners reach sqrt(3)/2 of its edge from the centre; the camera must sit outside.
-  const reach = (Math.sqrt(3) / 2) * data.cube.size;
-  if (data.scene.cameraDistance <= reach) {
-    issue(
-      ['scene', 'cameraDistance'],
-      `Camera at ${data.scene.cameraDistance} is inside the cube (corners reach ${reach.toFixed(2)})`,
-    );
+  const known = (table: Record<string, unknown>, key: string, path: Path, what: string): void => {
+    if (!(key in table)) {
+      issue(path, `No ${what} called "${key}" (there are: ${Object.keys(table).join(', ')})`);
+    }
+  };
+  const colour = (key: string, path: Path): void => {
+    known(data.palette, key, path, 'palette colour');
+  };
+
+  // What she and the unicorns start wearing must be in the wardrobe.
+  const { wardrobe } = data;
+  known(wardrobe.hair, data.hero.hair, ['hero', 'hair'], 'hairstyle');
+  known(wardrobe.shirts, data.hero.shirt, ['hero', 'shirt'], 'shirt');
+  known(wardrobe.horns, data.unicorn.startHorn, ['unicorn', 'startHorn'], 'horn');
+
+  // Every colour named anywhere must be in the palette.
+  for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);
+  for (const [material, key] of Object.entries(data.unicorn.materials)) {
+    colour(key, ['unicorn', 'materials', material]);
+  }
+  for (const [hornName, look] of Object.entries(wardrobe.horns)) {
+    if (look.kind === 'solid') colour(look.colour, ['wardrobe', 'horns', hornName, 'colour']);
+  }
+  for (const [shirtName, look] of Object.entries(wardrobe.shirts)) {
+    colour(look.colour, ['wardrobe', 'shirts', shirtName, 'colour']);
+  }
+  for (const [index, key] of data.hero.doll.rainbow.arcs.entries()) {
+    colour(key, ['hero', 'doll', 'rainbow', 'arcs', index]);
+  }
+
+  // One puff size per mane and tail bone.
+  for (const part of ['mane', 'tail'] as const) {
+    const { bones, radius } = data.unicorn[part];
+    if (radius.length !== bones.length) {
+      issue(
+        ['unicorn', part, 'radius'],
+        `${String(radius.length)} puff sizes for ${String(bones.length)} bones`,
+      );
+    }
+  }
+
+  // The horn roots on the forehead, behind where the face's line is measured to.
+  const { horn } = data.unicorn;
+  if (horn.face <= horn.at) {
+    issue(['unicorn', 'horn', 'face'], `face (${horn.face}) must be past at (${horn.at})`);
   }
 }
 

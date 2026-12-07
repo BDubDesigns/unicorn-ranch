@@ -7,23 +7,40 @@ describe('game data', () => {
   });
 
   it('fails loudly on a bad field', () => {
-    const bad = { ...rawGameData, cube: { ...rawGameData.cube, size: -1 } };
+    const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, height: -1 } };
     expect(() => parseGameData(bad)).toThrow(GameDataError);
-    expect(() => parseGameData(bad)).toThrow(/cube\.size/);
+    expect(() => parseGameData(bad)).toThrow(/unicorn\.height/);
   });
 
   it('fails loudly on a missing area', () => {
-    const bad = { cube: rawGameData.cube, scene: rawGameData.scene };
+    const bad = { hero: rawGameData.hero, scene: rawGameData.scene };
     expect(() => parseGameData(bad)).toThrow(GameDataError);
   });
 
   it('needs a hero with a name', () => {
-    const bad = { ...rawGameData, hero: { name: '  ' } };
+    const bad = { ...rawGameData, hero: { ...rawGameData.hero, name: '  ' } };
     expect(() => parseGameData(bad)).toThrow(/hero\.name/);
   });
 
-  it('fails loudly when numbers disagree across files', () => {
-    const bad = { ...rawGameData, scene: { ...rawGameData.scene, cameraDistance: 0.5 } };
-    expect(() => parseGameData(bad)).toThrow(/inside the cube/);
+  it('starts her in clothes that are in the wardrobe', () => {
+    const bad = { ...rawGameData, hero: { ...rawGameData.hero, hair: 'mohawk' } };
+    expect(() => parseGameData(bad)).toThrow(/No hairstyle called "mohawk"/);
+  });
+
+  it('starts unicorns with a horn that is in the wardrobe', () => {
+    const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, startHorn: 'antler' } };
+    expect(() => parseGameData(bad)).toThrow(/unicorn\.startHorn/);
+  });
+
+  it('names only colours that are in the palette', () => {
+    const shirts = { ...rawGameData.wardrobe.shirts, plaid: { colour: 'tartan', patch: 'none' } };
+    const bad = { ...rawGameData, wardrobe: { ...rawGameData.wardrobe, shirts } };
+    expect(() => parseGameData(bad)).toThrow(/wardrobe\.shirts\.plaid\.colour/);
+  });
+
+  it('has one puff size per mane bone', () => {
+    const mane = { ...rawGameData.unicorn.mane, radius: [0.2] };
+    const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, mane } };
+    expect(() => parseGameData(bad)).toThrow(/1 puff sizes for 5 bones/);
   });
 });
