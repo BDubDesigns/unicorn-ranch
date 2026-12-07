@@ -1,3 +1,4 @@
+import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
@@ -268,14 +269,28 @@ if (params.has('test')) {
     fillTrough: () => {
       state = { ...state, trough: 1 };
     },
+    // Where the hose's water lands, and whether the rules count it as in the trough.
+    landing: () => {
+      const { at, into } = view.landing();
+      return { at, inTrough: into && inTrough([at[0], at[2]], data) };
+    },
+    // The trough this full (0 to 1), so a test can see it fill from there.
+    setTrough: (level: number) => {
+      state = { ...state, trough: level };
+    },
     // Straight to the trough, in the water view (so a test of the valve needn't walk there).
     atTrough: () => {
       state = { ...leave(state, data), watering: true, valve: 0 };
       state = { ...state, hero: { ...state.hero, at: standPoint('trough', data), goal: null } };
     },
+    // Where to put a finger to aim the hose at a point in the trough's own frame (m).
+    aimAt: (x: number, y: number, z: number) => {
+      const [sx, sy] = view.troughPointOnScreen(x, y, z);
+      return [sx, sy + data.camera.hand.aimPx];
+    },
     troughAt: () => {
       const [x, y] = view.troughOnScreen();
-      return [x, y + data.camera.hand.liftPx];
+      return [x, y + data.camera.hand.aimPx];
     },
   });
 }

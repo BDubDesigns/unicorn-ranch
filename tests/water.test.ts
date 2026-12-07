@@ -15,7 +15,7 @@ import {
   type GameState,
   type UnicornState,
 } from '../src/core/state';
-import { drinkSpot, inTrough, troughPoint } from '../src/core/water';
+import { drinkSpot, inTrough, intoTrough, troughPoint } from '../src/core/water';
 import { standPoint, type Point } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 
@@ -216,5 +216,21 @@ describe('the save, with water', () => {
     expect(unicorn(loaded.state).thirst).toBe(0.33);
     expect(unicorn(loaded.state).drinking).toBe(false);
     expect(loaded.state.watering).toBe(false);
+  });
+});
+
+describe('water landing in the trough', () => {
+  it('moves a point by the walls into the trough, and leaves one already in it alone', () => {
+    const [length, , width] = data.ranch.spots.trough.size;
+    for (const [x, z] of [
+      [0, -width / 2 + 0.04],
+      [-length / 2 + 0.04, 0.1],
+      [length, width],
+    ] as const) {
+      expect(inTrough(intoTrough(troughPoint(x, z, data), data), data)).toBe(true);
+    }
+    const middle = troughPoint(0.1, 0.05, data);
+    expect(intoTrough(middle, data)[0]).toBeCloseTo(middle[0], 9);
+    expect(intoTrough(middle, data)[1]).toBeCloseTo(middle[1], 9);
   });
 });

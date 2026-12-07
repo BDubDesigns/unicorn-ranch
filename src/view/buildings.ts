@@ -168,6 +168,8 @@ export interface TroughShape {
   /** The pressure gauge on top of the post: its face's middle and radius (it faces +z). */
   gauge: { at: THREE.Vector3; radius: number };
   water: { floor: number; top: number; length: number; width: number };
+  /** The height of the top of its walls (m). */
+  rim: number;
   hoseEnd: THREE.Vector3;
 }
 
@@ -178,6 +180,7 @@ export function troughShape(f: Fixture): TroughShape {
     wheel: { at: new THREE.Vector3(postX, 0.72, 0.13), radius: 0.17 },
     gauge: { at: new THREE.Vector3(postX, 1.2, 0.05), radius: 0.12 },
     water: { floor: 0.18, top: 0.1 + height * 0.9, length: length - 0.12, width: width - 0.12 },
+    rim: 0.1 + height,
     hoseEnd: new THREE.Vector3(postX + 0.1, 0.05, 0.42),
   };
 }

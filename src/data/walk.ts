@@ -25,7 +25,9 @@ export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
   swoopS: 0.9,
   care: { eye: [1.3, 1.22, 1.8], look: [0, 1.15, 0.85], hideM: 0.8 },
-  water: { eye: [2.1, 1.6, 2.4], look: [0.5, 0.45, 0] },
+  // High enough to see down into the trough (lower, its near wall hid the water till it was nearly
+  // half full), with the valve and gauge still in view.
+  water: { eye: [1.9, 2.1, 2.1], look: [0.4, 0.35, 0] },
   hand: {
     rest: [0.02, -0.2, -0.6],
     hold: [0.16, -0.36, -1.05],
@@ -33,6 +35,8 @@ export const camera = {
     nozzleColour: 'brass',
     wheelPx: 70,
     liftPx: 46,
+    // The hose aims about a finger and a quarter above her finger (a fingertip is about 60 px).
+    aimPx: 75,
     size: 0.13,
     sleeve: 1.1,
     tilt: 0.8,

@@ -147,6 +147,15 @@ export class TroughView {
     };
   }
 
+  /** The height of the top of its walls, and of its floor inside (m). */
+  get rim(): number {
+    return this.#shape.rim;
+  }
+
+  get floor(): number {
+    return this.#shape.water.floor;
+  }
+
   /** The water's surface height (m) at this level, and whether there's any to see. */
   surface(level: number): number {
     const { floor, top } = this.#shape.water;

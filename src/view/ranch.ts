@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
 import { atStop, isFull, isThirsty, type GameState } from '../core/state';
-import { inTrough, troughPoint } from '../core/water';
+import { inTrough, intoTrough, troughPoint } from '../core/water';
 import type { Point } from '../core/walk';
 import { spotNames, type GameData, type SpotName } from '../data';
 import { feed, house, school, stable, trough } from './buildings';
@@ -89,6 +89,8 @@ export class RanchView {
   readonly #unicornBody: Character;
   /** Each spot's pieces in a group of its own, so a tap can tell which was hit. */
   readonly #spots: THREE.Group[] = [];
+  /** The trough (its walls, post and hose), for where the hose's water lands. */
+  readonly #troughSpot: THREE.Group | undefined;
   readonly #ground: THREE.Mesh;
   readonly #raycaster = new THREE.Raycaster();
   readonly #hearts: Pops;
@@ -101,6 +103,8 @@ export class RanchView {
   #turning: { angle: number } | null = null;
   /** Where the hose's water lands (it stays there when she lifts her finger). */
   readonly #aim = new THREE.Vector3();
+  /** Whether it's landing in the trough (it went in through the opening, not under it). */
+  #aimIn = false;
   /** The state as last drawn (for input between frames: is the valve at a stop?). */
   #state: GameState | undefined;
   readonly #sparkles: Pops;
@@ -180,6 +184,7 @@ export class RanchView {
       this.#scene.add(group);
     }
     for (const mesh of rest.merge(materials)) this.#scene.add(mesh);
+    this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
 
     this.#hero = new HeroDoll(data.hero, data.wardrobe, materials);
     this.#hero.root.add(blobShadow(scene.blobShadow.hero, data, materials));
@@ -347,6 +352,7 @@ export class RanchView {
   #aimAtGrass(): void {
     const [x, z] = troughPoint(0, this.#data.ranch.spots.trough.size[2], this.#data);
     this.#aim.set(x, 0, z);
+    this.#aimIn = false;
   }
 
   /** The valve wheel's middle on the screen (CSS px). */
@@ -363,6 +369,12 @@ export class RanchView {
   }
 
   /** The trough's opening's middle on the screen (CSS px), for the end-to-end tests. */
+  /** A point in the trough's own frame (m: x along it, y up, z out its front) on the screen. */
+  troughPointOnScreen(x: number, y: number, z: number): [number, number] {
+    this.#trough.group.updateMatrixWorld();
+    return this.#screenOfPoint(this.#trough.group.localToWorld(new THREE.Vector3(x, y, z)));
+  }
+
   troughOnScreen(): [number, number] {
     const [x, z] = this.#data.ranch.spots.trough.at;
     return this.#screenOfPoint(new THREE.Vector3(x, this.#trough.surface(1), z));
@@ -381,6 +393,14 @@ export class RanchView {
     return { at: [at.x, at.y, at.z], under };
   }
 
+  /**
+   * Where the hose's water lands now (in the world), and whether it went into the trough, for the
+   * end-to-end tests.
+   */
+  landing(): { at: [number, number, number]; into: boolean } {
+    return { at: [this.#aim.x, this.#aim.y, this.#aim.z], into: this.#aimIn };
+  }
+
   /** The valve wheel's middle on the screen (CSS px), for the end-to-end tests. */
   wheelOnScreen(): [number, number] {
     const { x, y } = this.#wheelOnScreen();
@@ -388,9 +408,9 @@ export class RanchView {
   }
 
   /** The ray from the camera through the point her hand is at for a finger here (a little above). */
-  #handRay(clientX: number, clientY: number): THREE.Ray {
+  #handRay(clientX: number, clientY: number, liftPx = this.#data.camera.hand.liftPx): THREE.Ray {
     const rect = this.canvas.getBoundingClientRect();
-    const y = clientY - this.#data.camera.hand.liftPx;
+    const y = clientY - liftPx;
     const ndc = new THREE.Vector2(
       ((clientX - rect.left) / rect.width) * 2 - 1,
       -((y - rect.top) / rect.height) * 2 + 1,
@@ -459,20 +479,48 @@ export class RanchView {
       return;
     }
     if (finger) {
-      const ray = this.#handRay(finger.x, finger.y);
-      const onWater = ray.intersectPlane(
-        new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.#trough.surface(1)),
-        new THREE.Vector3(),
-      );
+      // What you see is what counts: the water goes where she points, `aimPx` above her finger (a
+      // finger's width or so, so her finger never hides where it's going). The first thing the
+      // line from her eye through that point meets is where it lands: into the
+      // trough's opening (its floor or the inside of its walls), in the trough; on its walls, rim,
+      // post or hose, it splashes there; past it all, on the grass.
+      const ray = this.#handRay(finger.x, finger.y, this.#data.camera.hand.aimPx);
+      const hit = this.#troughSpot
+        ? this.#raycaster.intersectObject(this.#troughSpot, true)[0]
+        : undefined;
       const onGround = ray.intersectPlane(
         new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
         new THREE.Vector3(),
       );
-      if (onWater && inTrough([onWater.x, onWater.z], this.#data)) this.#aim.copy(onWater);
-      else if (onGround) this.#aim.copy(onGround);
+      if (hit) {
+        const p: Point = [hit.point.x, hit.point.z];
+        // Inside it is between its floor and its rim, within its walls (its feet are below).
+        const { rim, floor } = this.#trough;
+        if (hit.point.y < rim - 0.01 && hit.point.y > floor - 0.01 && inTrough(p, this.#data, 0)) {
+          // In: where the line meets the water if it does in there, else below where it went in.
+          const onWater = ray.intersectPlane(
+            new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.#trough.surface(state.trough)),
+            new THREE.Vector3(),
+          );
+          const water: Point | null = onWater ? [onWater.x, onWater.z] : null;
+          const [x, z] = intoTrough(
+            water && inTrough(water, this.#data, 0) ? water : p,
+            this.#data,
+          );
+          this.#aim.set(x, 0, z);
+          this.#aimIn = true;
+        } else {
+          this.#aim.copy(hit.point);
+          this.#aimIn = false;
+        }
+      } else if (onGround) {
+        // On the grass (even the grass under the trough, through the gap below it: not in it).
+        this.#aim.copy(onGround);
+        this.#aimIn = false;
+      }
     }
     // Landing in the trough, it lands on the water, as high as it is now.
-    if (inTrough([this.#aim.x, this.#aim.z], this.#data)) {
+    if (this.#aimIn) {
       this.#aim.y = this.#trough.surface(state.trough);
     }
     const at = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.hold));
@@ -494,7 +542,8 @@ export class RanchView {
     this.#hand.nozzle(tip, nozzle);
     const lands = this.#aim.clone();
     this.#trough.hold({ nozzle, tip, lands, flow: state.valve }, dtS, this.#camera);
-    if (state.valve > 0) this.#input?.pour([lands.x, lands.z], dtS);
+    // Only water that went in through the opening can fill it (the rules check it's in there).
+    if (state.valve > 0) this.#input?.pour(this.#aimIn ? [lands.x, lands.z] : null, dtS);
   }
 
   /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */

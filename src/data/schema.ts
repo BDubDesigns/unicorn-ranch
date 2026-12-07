@@ -584,6 +584,8 @@ export const cameraSchema = z.object({
     nozzleColour: paletteKey,
     wheelPx: positive,
     liftPx: z.number().min(0),
+    /** At the trough, the hose aims `aimPx` above her finger (CSS px), so it never hides the aim. */
+    aimPx: z.number().min(0),
     size: positive,
     sleeve: positive,
     tilt: z.number(),
