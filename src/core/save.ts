@@ -35,7 +35,10 @@ const savedSchema = z.object({
   }),
 });
 
-/** The state as a save. Where anyone was walking to isn't kept: they start standing. */
+/**
+ * The state as a save. Where anyone was walking to isn't kept, nor the care view: they start
+ * standing, on the ranch.
+ */
 export function toSave(state: GameState): string {
   const still = { goal: null, stuckS: 0, slide: 0 };
   return JSON.stringify({
@@ -80,6 +83,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     state: {
       elapsedS: saved.elapsedS,
       rng: saved.rng,
+      caring: null,
       hero: { ...saved.hero, ...still },
       unicorns: saved.unicorns.map((unicorn) => ({ ...unicorn, ...still, pace: 1 })),
     },

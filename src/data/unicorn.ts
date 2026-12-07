@@ -7,7 +7,22 @@ export const unicorn = {
   height: 1.75,
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'],
   gait: { clip: 'Walk', speed: 0.9 },
-  nuzzle: { bones: ['Neck1', 'Neck2', 'Neck3', 'Head'], turnDeg: 35, dipDeg: 14, seconds: 1.6 },
+  nuzzle: {
+    bones: ['Neck1', 'Neck2', 'Neck3', 'Head'],
+    turnDeg: 40,
+    dipDeg: 6,
+    easeS: 0.45,
+    holdS: 2.5,
+  },
+  eyes: {
+    width: 1.6,
+    thickness: 0.3,
+    raise: 0.05,
+    forward: 1.2,
+    openS: 1.2,
+    colour: 'eyeDark',
+    lid: 'coat',
+  },
   toss: { liftDeg: 22, seconds: 0.7 },
   materials: {
     Main: 'coat',

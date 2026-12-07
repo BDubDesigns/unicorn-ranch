@@ -1,5 +1,5 @@
 import type { GameData } from '../data';
-import { obstacles, type Point } from './walk';
+import { obstacles, type Obstacle, type Point } from './walk';
 
 /** Where a unicorn is and which way it faces (yaw; 0 faces +z). */
 export interface Pose {
@@ -14,13 +14,20 @@ export function inFrame(pose: Pose, x: number, z: number): Point {
   return [pose.at[0] + x * c + z * s, pose.at[1] - x * s + z * c];
 }
 
-/** The two places Lara can stand to pet a unicorn: at its shoulder, one each side. */
+/** Which side of a unicorn a point is on: 1 its left (+x in its frame), -1 its right. */
+export function sideOf(pose: Pose, p: Point): 1 | -1 {
+  const x =
+    (p[0] - pose.at[0]) * Math.cos(pose.heading) - (p[1] - pose.at[1]) * Math.sin(pose.heading);
+  return x >= 0 ? 1 : -1;
+}
+
+/** The two places Lara can stand to care for a unicorn: at its shoulder, one each side. */
 export function petSpots(pose: Pose, data: GameData): [Point, Point] {
   const { side, forward } = data.care.spots;
   return [inFrame(pose, side, forward), inFrame(pose, -side, forward)];
 }
 
-/** The point on a unicorn's neck she faces while petting. */
+/** The point on a unicorn's neck she faces while caring for it. */
 export function neckOf(pose: Pose, data: GameData): Point {
   return inFrame(pose, 0, data.care.spots.neck);
 }
@@ -39,16 +46,21 @@ export function fits(p: Point, radius: number, data: GameData): boolean {
   });
 }
 
+/** A unicorn's body on the ground, as something to walk round. */
+export function bodyOf(pose: Pose, data: GameData): Obstacle {
+  const { half, forward } = data.care.body;
+  return { spot: null, at: inFrame(pose, 0, forward), yaw: pose.heading, half };
+}
+
 /**
- * The pet spot she'll use: of the two at its shoulders that she fits in, the one more toward
- * `care.spots.prefer` (the camera's side, so the unicorn never hides her). Null if neither fits.
+ * The spot she'll care for it from: of the two at its shoulders that she fits in, the one nearer
+ * her (`from`), so she never walks round it to the far side. Null if neither fits.
  */
-export function freeSpot(pose: Pose, data: GameData): Point | null {
+export function freeSpot(pose: Pose, data: GameData, from: Point): Point | null {
   const radius = data.walk.hero.radius;
-  const [px, pz] = data.care.spots.prefer;
-  const toward = (p: Point): number => (p[0] - pose.at[0]) * px + (p[1] - pose.at[1]) * pz;
+  const away = (p: Point): number => Math.hypot(p[0] - from[0], p[1] - from[1]);
   const free = petSpots(pose, data).filter((p) => fits(p, radius, data));
-  free.sort((a, b) => toward(b) - toward(a));
+  free.sort((a, b) => away(a) - away(b));
   return free[0] ?? null;
 }
 
@@ -67,7 +79,7 @@ export function comeOut(pose: Pose, toward: Point, data: GameData): Pose | null 
       pose.at[1] + Math.cos(heading) * distance,
     ];
     const there = { at, heading };
-    if (fits(at, data.walk.unicorn.radius, data) && freeSpot(there, data)) return there;
+    if (fits(at, data.walk.unicorn.radius, data) && freeSpot(there, data, toward)) return there;
   }
   return null;
 }

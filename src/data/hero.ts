@@ -11,7 +11,6 @@ export const hero = {
   doll: {
     scale: 1,
     breathe: { amount: 0.02, hz: 0.4 },
-    reach: { lift: 1.55, forward: 0.07, seconds: 0.6 },
     walk: { stride: 0.55, legSwing: 0.7, armSwing: 0.55, bob: 0.035 },
     blink: { everyS: 3.2, forS: 0.12 },
     rainbow: {

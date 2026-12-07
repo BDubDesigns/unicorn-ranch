@@ -83,6 +83,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
 
   colour(data.scene.hearts.colour, ['scene', 'hearts', 'colour']);
+  colour(data.unicorn.eyes.colour, ['unicorn', 'eyes', 'colour']);
+  colour(data.unicorn.eyes.lid, ['unicorn', 'eyes', 'lid']);
 
   // One puff size per mane and tail bone.
   for (const part of ['mane', 'tail'] as const) {

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { inFrame, sideOf } from '../core/care';
 import type { GameState } from '../core/state';
 import type { Point } from '../core/walk';
 import { spotNames, type GameData, type SpotName } from '../data';
 import { feed, house, school, stable, trough } from './buildings';
+import { CareHand } from './hand';
 import { Hearts } from './hearts';
 import { HeroDoll } from './hero';
 import { Materials } from './materials';
@@ -23,8 +25,17 @@ export type Tap =
   | { kind: 'unicorn'; index: number }
   | { kind: 'ground'; at: Point };
 
-/** Which view the camera is in: following Lara up close, or the whole ranch (the map). */
-export type CameraMode = 'follow' | 'map';
+/**
+ * Which view the camera is in: following Lara, the whole ranch (the map), or up close at her eyes
+ * caring for a unicorn (the care view, whenever the state says she's caring).
+ */
+export type CameraMode = 'follow' | 'map' | 'care';
+
+/** What the view hands back to the rules: taps on the ranch, and strokes in the care view. */
+export interface Input {
+  tap: (tap: Tap) => void;
+  stroke: () => void;
+}
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
 const tapMs = 600;
@@ -70,6 +81,11 @@ export class RanchView {
   readonly #ground: THREE.Mesh;
   readonly #raycaster = new THREE.Raycaster();
   readonly #hearts: Hearts;
+  readonly #hand: CareHand;
+  /** Where the finger is on the screen (CSS px) while it's down, in the care view. */
+  #finger: { x: number; y: number } | null = null;
+  /** Where her hand last touched the unicorn. */
+  readonly #touched = new THREE.Vector3();
   /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
   #heartsSeen: number[] | undefined;
   /** The unicorn's pace as last drawn: when it rises, it's setting off to meet her. */
@@ -83,6 +99,8 @@ export class RanchView {
   readonly #look = new THREE.Vector3();
   readonly #fromEye = new THREE.Vector3();
   readonly #fromLook = new THREE.Vector3();
+  /** Where the camera settles in the care view. */
+  readonly #careEye = new THREE.Vector3();
   /** How far through a swoop between views (s); past `camera.swoopS` it's done. */
   #swoopS = Infinity;
   #placed = false;
@@ -143,6 +161,11 @@ export class RanchView {
     this.#hearts = new Hearts(scene.hearts, materials);
     this.#scene.add(this.#hearts.group);
 
+    // Her hand in the care view rides on the camera (so the camera joins the scene).
+    this.#hand = new CareHand(data.camera.hand, data.hero.doll.rainbow.arcs, materials);
+    this.#camera.add(this.#hand.group);
+    this.#scene.add(this.#camera);
+
     this.resize();
   }
 
@@ -191,6 +214,9 @@ export class RanchView {
     this.#swoopS = 0;
     document.body.dataset['camera'] = mode;
     delete document.body.dataset['mapReady'];
+    delete document.body.dataset['careReady'];
+    this.#finger = null;
+    this.#hand.aim(null);
   }
 
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
@@ -209,43 +235,84 @@ export class RanchView {
   }
 
   /**
-   * Calls `onTap` with what each tap on the canvas lands on. A press that drags or lingers isn't a
-   * tap, so a finger resting on the screen does nothing, except on a unicorn: rubbing a finger
-   * across it touches it again every `rubPx` of the rub (petting it, when she can reach).
+   * Hands input back to the rules. On the ranch, a tap says what it landed on (a press that drags
+   * or lingers isn't a tap, so a finger resting on the screen does nothing). In the care view her
+   * hand follows the finger, and each `strokePx` the finger travels with her hand on the unicorn
+   * is a stroke.
    */
-  listen(onTap: (tap: Tap) => void, rubPx: number): void {
+  listen(input: Input, strokePx: number): void {
     let down: { x: number; y: number; t: number } | undefined;
-    let rub: { tap: Tap; x: number; y: number; px: number } | undefined;
+    let travelled = 0;
     const canvas = this.canvas;
     canvas.addEventListener('pointerdown', (event) => {
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
-      const hit = this.#hit(event.clientX, event.clientY);
-      rub =
-        hit?.kind === 'unicorn'
-          ? { tap: hit, x: event.clientX, y: event.clientY, px: 0 }
-          : undefined;
+      travelled = 0;
+      if (this.#mode === 'care') this.#finger = { x: event.clientX, y: event.clientY };
     });
     canvas.addEventListener('pointermove', (event) => {
-      if (!rub) return;
-      rub.px += Math.hypot(event.clientX - rub.x, event.clientY - rub.y);
-      rub.x = event.clientX;
-      rub.y = event.clientY;
-      for (; rub.px >= rubPx; rub.px -= rubPx) onTap(rub.tap);
+      const finger = this.#finger;
+      if (this.#mode !== 'care' || !finger) return;
+      const moved = Math.hypot(event.clientX - finger.x, event.clientY - finger.y);
+      this.#finger = { x: event.clientX, y: event.clientY };
+      if (!this.#touching(event.clientX, event.clientY)) return;
+      travelled += moved;
+      for (; travelled >= strokePx; travelled -= strokePx) input.stroke();
     });
-    canvas.addEventListener('pointercancel', () => {
+    const lift = (): void => {
       down = undefined;
-      rub = undefined;
-    });
+      this.#finger = null;
+    };
+    canvas.addEventListener('pointercancel', lift);
     canvas.addEventListener('pointerup', (event) => {
-      if (!down) return;
-      const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
-      const quick = performance.now() - down.t < tapMs;
-      down = undefined;
-      rub = undefined;
+      const was = down;
+      lift();
+      if (!was || this.#mode === 'care') return;
+      const moved = Math.hypot(event.clientX - was.x, event.clientY - was.y);
+      const quick = performance.now() - was.t < tapMs;
       if (moved > tapPx || !quick) return;
       const tap = this.#hit(event.clientX, event.clientY);
-      if (tap) onTap(tap);
+      if (tap) input.tap(tap);
     });
+  }
+
+  /** The ray from the camera through the point her hand is at for a finger here (a little above). */
+  #handRay(clientX: number, clientY: number): THREE.Ray {
+    const rect = this.canvas.getBoundingClientRect();
+    const y = clientY - this.#data.camera.hand.liftPx;
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((y - rect.top) / rect.height) * 2 + 1,
+    );
+    this.#raycaster.setFromCamera(ndc, this.#camera);
+    return this.#raycaster.ray;
+  }
+
+  /**
+   * Where her hand touches the unicorn, for a finger here; null if it's off the unicorn. The last
+   * place it touched is kept, for hearts to pop from.
+   */
+  #touching(clientX: number, clientY: number): THREE.Vector3 | null {
+    this.#handRay(clientX, clientY);
+    const hit = this.#raycaster.intersectObject(this.#unicorn.root, true)[0]?.point ?? null;
+    if (hit) this.#touched.copy(hit);
+    return hit;
+  }
+
+  /**
+   * Aims her hand at the finger: `depth` in front of the camera along the finger's ray, so on the
+   * screen it's right over where it touches, while her arm stays her arm's length.
+   */
+  #aimHand(): void {
+    const finger = this.#finger;
+    if (!finger) {
+      this.#hand.aim(null);
+      return;
+    }
+    const at = this.#handRay(finger.x, finger.y).at(
+      this.#data.camera.hand.depth,
+      new THREE.Vector3(),
+    );
+    this.#hand.aim(this.#camera.worldToLocal(at));
   }
 
   /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
@@ -270,6 +337,9 @@ export class RanchView {
 
   /** Puts on whatever the state says is worn, moves everything on by `dtS` and draws a frame. */
   render(state: GameState, dtS: number): void {
+    // The care view whenever the state says she's caring, and back to her when she's done.
+    if (state.caring !== null && this.#mode !== 'care') this.setMode('care');
+    if (state.caring === null && this.#mode === 'care') this.setMode('follow');
     this.#dress(state);
     this.#timeS += dtS;
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
@@ -280,16 +350,25 @@ export class RanchView {
       this.#unicorn.move(dtS > 0 ? moved / dtS : 0);
     }
     this.#petted(state);
-    this.#hero.update(this.#timeS, dtS);
+    this.#hero.update(this.#timeS);
+    // Up close, it leans its head to her, and holds it there as long as she stays.
+    if (state.caring !== null) this.#unicorn.lean(this.#camera.position);
     this.#unicorn.update(dtS);
     this.#frame(state, dtS);
+    // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
+    this.#hero.root.visible =
+      this.#mode !== 'care' || this.#eye.distanceTo(this.#careEye) > this.#data.camera.care.hideM;
+    this.#hand.group.visible = this.#mode === 'care';
+    this.#aimHand();
+    this.#hand.update(dtS);
     this.#hearts.update(dtS, this.#camera);
     this.#renderer.render(this.#scene, this.#camera);
   }
 
   /**
-   * When a unicorn's hearts go up, hearts pop up where she's petting it, it nuzzles her and she
-   * reaches up to pet it. (Not for the hearts it already had when the game loaded.)
+   * When a unicorn's hearts go up, hearts pop up from where her hand is on it, and it closes its eyes
+   * happily. (Not
+   * for the hearts it already had when the game loaded.)
    */
   #petted(state: GameState): void {
     // Stepping out to meet her: a happy toss of its head, as it sets off.
@@ -302,13 +381,8 @@ export class RanchView {
     if (!seen) return;
     for (const [index, hearts] of given.entries()) {
       if (hearts <= (seen[index] ?? hearts)) continue;
-      // From where she's petting: between her hand and its head.
-      const at = this.#unicorn.root.position.clone().lerp(this.#hero.root.position, 0.5);
-      at.y = this.#data.scene.hearts.from;
-      this.#hearts.burst(at);
-      // It turns its head to hers.
-      this.#unicorn.nuzzle(this.#hero.root.position.clone().setY(0.8));
-      this.#hero.reach();
+      this.#hearts.burst(this.#touched, this.#data.scene.hearts.care);
+      this.#unicorn.content();
     }
   }
 
@@ -327,9 +401,19 @@ export class RanchView {
     const { camera, scene } = this.#data;
     const eye = new THREE.Vector3();
     const look = new THREE.Vector3();
+    const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
     if (this.#mode === 'map') {
       eye.set(...scene.camera);
       look.set(...scene.target);
+    } else if (this.#mode === 'care' && unicorn) {
+      // About her eyes, a step back from her, on her side of it: looking at its face.
+      const side = sideOf(unicorn, state.hero.at);
+      const { eye: e, look: l } = camera.care;
+      const [ex, ez] = inFrame(unicorn, e[0] * side, e[2]);
+      const [lx, lz] = inFrame(unicorn, l[0] * side, l[2]);
+      eye.set(ex, e[1], ez);
+      look.set(lx, l[1], lz);
+      this.#careEye.copy(eye);
     } else {
       const [x, z] = state.hero.at;
       look.set(x, camera.follow.lookAt, z);
@@ -347,6 +431,7 @@ export class RanchView {
       this.#eye.lerpVectors(this.#fromEye, eye, eased);
       this.#look.lerpVectors(this.#fromLook, look, eased);
       if (t >= 1 && this.#mode === 'map') this.#markMap();
+      if (t >= 1 && this.#mode === 'care') document.body.dataset['careReady'] = '';
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);

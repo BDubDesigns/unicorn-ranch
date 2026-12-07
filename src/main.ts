@@ -1,10 +1,13 @@
+import { inFrame, sideOf } from './core/care';
 import { fromSave, toSave } from './core/save';
 import {
   dress,
+  leaveCare,
   newGame,
   sendToGround,
   sendToSpot,
   step,
+  stroke,
   touchUnicorn,
   type GameState,
 } from './core/state';
@@ -16,7 +19,10 @@ const data = loadGameData();
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
 const heartBadge = document.getElementById('hearts');
-if (!host || !mapButton || !heartBadge) throw new Error('Missing #app, #map or #hearts');
+const doneButton = document.getElementById('done');
+if (!host || !mapButton || !heartBadge || !doneButton) {
+  throw new Error('Missing #app, #map, #hearts or #done');
+}
 const params = new URLSearchParams(location.search);
 
 /**
@@ -67,18 +73,32 @@ window.addEventListener('resize', () => {
 });
 
 /**
- * A tap sends Lara there: to a spot, or to that patch of grass; a tap (or a rub) on the unicorn
- * pets it, walking her over first if she can't reach. From the map, the camera swoops back down to
- * follow her. Test hook: <body>'s data-goal says what she was sent to.
+ * A tap sends Lara there: to a spot, or to that patch of grass; a tap on the unicorn walks her over
+ * to care for it, up close. From the map, the camera swoops back down to follow her. In the care
+ * view, each stroke of her hand along it is a stroke. Test hook: <body>'s data-goal says what she
+ * was sent to.
  */
-view.listen((tap: Tap) => {
-  if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
-  else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
-  else state = sendToGround(state, tap.at, data);
-  document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
-  view.setMode('follow');
-  showMode();
-}, data.care.rubPx);
+view.listen(
+  {
+    tap: (tap: Tap) => {
+      if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
+      else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
+      else state = sendToGround(state, tap.at, data);
+      document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
+      view.setMode('follow');
+      showMode();
+    },
+    stroke: () => {
+      state = stroke(state, data);
+    },
+  },
+  data.care.strokePx,
+);
+
+/** The ✓ button: done caring, back to the ranch. */
+doneButton.addEventListener('click', () => {
+  state = leaveCare(state, data);
+});
 
 /** The map button: the whole ranch to tap on, or back to following Lara. */
 function showMode(): void {
@@ -91,6 +111,21 @@ mapButton.addEventListener('click', () => {
   showMode();
 });
 showMode();
+
+/**
+ * In the care view the ✓ shows in place of the map button. Test hook: <body>'s data-caring is the
+ * unicorn she's with (gone on the ranch), from the frame the state says so.
+ */
+let caringShown: number | null | undefined;
+function showCaring(): void {
+  if (state.caring === caringShown) return;
+  caringShown = state.caring;
+  const caring = state.caring !== null;
+  if (doneButton) doneButton.hidden = !caring;
+  if (mapButton) mapButton.hidden = caring;
+  if (caring) document.body.dataset['caring'] = String(state.caring);
+  else delete document.body.dataset['caring'];
+}
 
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
 let heartsShown = -1;
@@ -112,10 +147,21 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('pagehide', save);
 
-// ?test: hooks for the end-to-end tests (where the unicorn is on the screen).
+// ?test: hooks for the end-to-end tests: where the unicorn is on the screen, and where to put a
+// finger to stroke its side in the care view (her hand is drawn a little above the finger).
 if (params.has('test')) {
   Object.assign(window, {
     unicornOnScreen: () => (state.unicorns[0] ? view.screenOf(state.unicorns[0].at) : null),
+    strokeAt: () => {
+      const unicorn = state.unicorns[0];
+      if (!unicorn) return null;
+      // Its neck, on her side.
+      const [x, y] = view.screenOf(
+        inFrame(unicorn, 0.15 * sideOf(unicorn, state.hero.at), 0.45),
+        1.05,
+      );
+      return [x, y + data.camera.hand.liftPx];
+    },
   });
 }
 
@@ -141,6 +187,7 @@ function frame(now: number): void {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
   }
   showHearts();
+  showCaring();
   if (state.elapsedS - savedAtS >= data.save.everyS) {
     savedAtS = state.elapsedS;
     save();

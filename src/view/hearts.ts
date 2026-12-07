@@ -8,6 +8,8 @@ interface Flying {
   from: THREE.Vector3;
   drift: THREE.Vector3;
   t: number;
+  /** Its size, as a share of the data's. */
+  scale: number;
 }
 
 /**
@@ -34,15 +36,17 @@ export class Hearts {
     }
   }
 
-  /** Sends a burst of hearts up from a point (the unicorn's back). */
-  burst(at: THREE.Vector3): void {
+  /** Sends a burst of hearts up from a point (where she's stroking), at a share of their size. */
+  burst(at: THREE.Vector3, scale = 1): void {
     for (let i = 0; i < this.#config.count; i++) {
       const mesh = this.#pool.find((m) => !m.visible);
       if (!mesh) return;
       // Spread round the point, a little different every burst (looks only, so no seeded RNG).
       const angle = (this.#seed++ * 2.4 + i * ((Math.PI * 2) / this.#config.count)) % (Math.PI * 2);
-      const drift = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(0.25);
-      this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08 });
+      const drift = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(
+        0.25 * scale,
+      );
+      this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale });
       mesh.visible = true;
       mesh.scale.setScalar(0);
     }
@@ -64,12 +68,16 @@ export class Hearts {
       // Pop in fast with a little overshoot, hold, then shrink away.
       const size =
         t < 0.2 ? Math.sin((t / 0.2) * Math.PI * 0.6) * 1.15 : t > 0.7 ? (1 - t) / 0.3 : 1;
-      heart.mesh.scale.setScalar(Math.max(0, size));
+      heart.mesh.scale.setScalar(Math.max(0, size) * heart.scale);
       heart.mesh.position
         .copy(heart.from)
         .addScaledVector(heart.drift, t)
         .add(
-          new THREE.Vector3(Math.sin(t * Math.PI * 3) * 0.05, rise * (1 - (1 - t) * (1 - t)), 0),
+          new THREE.Vector3(
+            Math.sin(t * Math.PI * 3) * 0.05 * heart.scale,
+            rise * heart.scale * (1 - (1 - t) * (1 - t)),
+            0,
+          ),
         );
       heart.mesh.quaternion.copy(camera.quaternion);
     }

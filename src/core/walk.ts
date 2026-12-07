@@ -28,9 +28,12 @@ export interface Walker {
   slide: number;
 }
 
-/** A rectangle on the ground nobody walks through: a spot's footprint, turned by `yaw`. */
+/**
+ * A rectangle on the ground nobody walks through, turned by `yaw`: a spot's footprint, or (with no
+ * spot) a unicorn's body.
+ */
 export interface Obstacle {
-  spot: SpotName;
+  spot: SpotName | null;
   at: Point;
   yaw: number;
   half: Point;
@@ -84,7 +87,7 @@ function toLocal(o: Obstacle, p: Point): Point {
  * If a circle this wide at `p` overlaps the obstacle, where to put it so it just touches, and
  * which way is out (a unit vector); otherwise null.
  */
-function pushOut(o: Obstacle, p: Point, radius: number): { at: Point; out: Point } | null {
+export function pushOut(o: Obstacle, p: Point, radius: number): { at: Point; out: Point } | null {
   const [x, z] = toLocal(o, p);
   const hx = o.half[0] + radius;
   const hz = o.half[1] + radius;
@@ -155,11 +158,11 @@ function withinBounds(p: Point, data: GameData): Point {
   return r <= max ? p : [(p[0] / r) * max, (p[1] / r) * max];
 }
 
-/** Keeps a walker this wide out of every footprint and on the ranch. */
-function settle(p: Point, radius: number, data: GameData): Point {
+/** Keeps a walker this wide out of every footprint (and these others) and on the ranch. */
+function settle(p: Point, radius: number, data: GameData, others: readonly Obstacle[]): Point {
   let at = withinBounds(p, data);
   for (let pass = 0; pass < 2; pass++) {
-    for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
+    for (const o of [...others, ...obstacles(data)]) at = pushOut(o, at, radius)?.at ?? at;
   }
   return at;
 }
@@ -172,7 +175,8 @@ export function headingTo(from: Point, to: Point): number {
 /**
  * Moves a walker toward their goal for one step: straight there, and where something's in the way,
  * sliding along its side (toward the goal) until the way is clear. On arrival they face what the
- * goal says and the goal clears; if they make no headway for a while, they give up.
+ * goal says and the goal clears; if they make no headway for a while, they give up. `others` are
+ * in the way too (unicorns' bodies, for Lara).
  */
 export function walkStep(
   w: Walker,
@@ -180,6 +184,7 @@ export function walkStep(
   radius: number,
   dtS: number,
   data: GameData,
+  others: readonly Obstacle[] = [],
 ): Walker {
   const { goal } = w;
   if (!goal) return w;
@@ -194,7 +199,7 @@ export function walkStep(
   const dir: Point = [dx / distance, dz / distance];
   let move: Point = dir;
   let slide = 0;
-  const blocked = obstacles(data)
+  const blocked = [...others, ...obstacles(data)]
     .map((o) => pushOut(o, [w.at[0] + dir[0] * stride, w.at[1] + dir[1] * stride], radius))
     .find((hit) => hit !== null);
   if (blocked) {
@@ -206,7 +211,7 @@ export function walkStep(
     slide = w.slide !== 0 ? w.slide : toward >= 0 ? 1 : -1;
     move = [along[0] * slide, along[1] * slide];
   }
-  const at = settle([w.at[0] + move[0] * stride, w.at[1] + move[1] * stride], radius, data);
+  const at = settle([w.at[0] + move[0] * stride, w.at[1] + move[1] * stride], radius, data, others);
   const left = Math.hypot(goal.at[0] - at[0], goal.at[1] - at[1]);
   const stuck = left > distance - stride * 0.25 ? w.stuckS + dtS : 0;
   if (stuck > stuckS) return { ...w, at, goal: null, stuckS: 0, slide: 0 };
