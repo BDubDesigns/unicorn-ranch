@@ -8,16 +8,19 @@ rules the code follows. Design, decisions, history and progress live in **Notion
 ## Start here
 
 - **Notion is the source of truth for design and status.** Read these before changing behaviour:
-  - [Progress & Current State](notion-url): what's built, what's next, open questions. Its
-    "Start here" section at the top is the current state and the build queue; keep it current
-    whenever status changes
-  - [<Game name> (working title)](notion-url): the design pages (core loop, mechanics, Idea
-    Inbox, Open Questions)
-  - [Build Plan](notion-url): milestones and their "done when" checks, plus a page per milestone
-    with every change and its reason
-  - [Owner's checklist](notion-url): everything waiting on the owner (playtests, PRs to try,
-    design calls). They tick items and note answers under them; read it at the start of a
-    session, add new asks there, and move answered ones to its archive
+  - [Progress & Current State](https://app.notion.com/p/42f2a9ef9db28185b814f98f49d84ae6):
+    what's built, what's next, open questions. Its "Start here" section at the top is the current
+    state and the build queue; keep it current whenever status changes
+  - [Unicorn Ranch (working title)](https://app.notion.com/p/42f2a9ef9db281bf9daac8ba6810a5dc):
+    the design pages (core loop, unicorns and foals, caring, school, ranch, Idea Inbox, Open
+    Questions)
+  - [Build Plan](https://app.notion.com/p/42f2a9ef9db2819eae66d5e4d465904e): milestones back
+    from Christmas, their "done when" checks and the cut list, plus a page per milestone with
+    every change and its reason
+  - [Owner's checklist](https://app.notion.com/p/42f2a9ef9db281138e59e9b79d59a198): everything
+    waiting on the owner (playtests, PRs to try, design calls). They tick items and note answers
+    under them; read it at the start of a session, add new asks there, and move answered ones to
+    its archive
   - **QC Failed → Testing playbook** (Notion): testing and CI lessons for every QC Failed game;
     add new ones there
 - Shared code lives in [qc-kit](https://github.com/BDubDesigns/qc-kit) (`@qcfailed/kit`, pinned by
