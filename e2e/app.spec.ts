@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
+import { checkHits, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
@@ -11,17 +12,22 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-test('opens on the ranch and draws its first frame with no console errors', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('/');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await expect(page.locator('#app canvas')).toBeVisible();
-  // She starts in her starting clothes, and her unicorn in the starting horn.
-  await expect(body).toHaveAttribute('data-hair', 'pigtails');
-  await expect(body).toHaveAttribute('data-shirt', 'rainbow');
-  await expect(body).toHaveAttribute('data-horn', 'classic');
-  expect(errors).toEqual([]);
+test.describe("at the phone's own resolution", () => {
+  // The rest draw at 1x to keep CI's software drawing quick; this one draws what a phone does.
+  test.use({ deviceScaleFactor: devices['Pixel 7'].deviceScaleFactor });
+
+  test('opens on the ranch and draws its first frame with no console errors', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expect(page.locator('#app canvas')).toBeVisible();
+    // She starts in her starting clothes, and her unicorn in the starting horn.
+    await expect(body).toHaveAttribute('data-hair', 'pigtails');
+    await expect(body).toHaveAttribute('data-shirt', 'rainbow');
+    await expect(body).toHaveAttribute('data-horn', 'classic');
+    expect(errors).toEqual([]);
+  });
 });
 
 // Everything in the wardrobe draws (try-on links start in it).
@@ -199,8 +205,9 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
 
 /**
  * Turns the valve wheel round with a finger: clockwise on the screen (`way` 1) or anticlockwise
- * (-1), an eighth of a turn a move (each move is a round trip to the page, slow on a loaded,
- * software-drawn one), for `moves` moves or till `done` says so.
+ * (-1), a quarter of a turn a move (each move waits a frame, slow on CI's software drawing: at an
+ * eighth a move, two turns to open it ran the valve test out of time; the game counts turning the
+ * short way round, so a quarter is safe), for `moves` moves or till `done` says so.
  */
 async function turnWheel(
   page: Page,
@@ -212,8 +219,8 @@ async function turnWheel(
   await page.mouse.move(wx - 30, wy);
   await page.mouse.down();
   for (let i = 1; i <= moves; i++) {
-    if (i % 4 === 0 && (await done())) break;
-    const a = Math.PI + way * (i / 4) * Math.PI;
+    if (i % 2 === 0 && (await done())) break;
+    const a = Math.PI + way * (i / 2) * Math.PI;
     await page.mouse.move(wx + Math.cos(a) * 30, wy + Math.sin(a) * 30);
     await page.waitForTimeout(30);
   }
@@ -277,9 +284,16 @@ test('with the valve open, aiming the hose into the trough fills it', async ({ p
   expect(errors).toEqual([]);
 });
 
-/** Where to put a finger to aim the hose at a point in the trough's own frame (m). */
-async function aimAt(page: Page, x: number, y: number, z: number): Promise<[number, number]> {
-  return page.evaluate(
+/**
+ * Where to put a finger to aim the hose at a point in the trough's own frame (m), named for
+ * hit-map's failure messages.
+ */
+async function aimAt(
+  page: Page,
+  label: string,
+  [x, y, z]: readonly [number, number, number],
+): Promise<CheckPoint> {
+  const [fx, fy] = await page.evaluate(
     ([px, py, pz]) =>
       (window as unknown as { aimAt: (x: number, y: number, z: number) => [number, number] }).aimAt(
         px,
@@ -288,22 +302,16 @@ async function aimAt(page: Page, x: number, y: number, z: number): Promise<[numb
       ),
     [x, y, z] as const,
   );
+  return { x: fx, y: fy, label };
 }
 
-/** Whether the hose's water lands in the trough (where it fills), with a finger at this point. */
-async function landsIn(page: Page, [fx, fy]: [number, number]): Promise<boolean> {
-  await page.mouse.move(fx, fy);
-  await page.mouse.down();
-  await page.mouse.move(fx + 1, fy);
-  await page.mouse.move(fx, fy);
-  // A few frames for the aim to follow the finger.
-  await page.waitForTimeout(200);
-  const lands = await page.evaluate(
-    () => (window as unknown as { landing: () => { inTrough: boolean } }).landing().inTrough,
-  );
-  await page.mouse.up();
-  return lands;
-}
+/** Asks the game whether the hose's water lands in the trough (where it fills). */
+const landsInTrough = {
+  probe: (page: Page): Promise<boolean> =>
+    page.evaluate(
+      () => (window as unknown as { landing: () => { inTrough: boolean } }).landing().inTrough,
+    ),
+};
 
 test('the water lands where she aims: anywhere in the opening, not on the walls or under it', async ({
   page,
@@ -312,17 +320,24 @@ test('the water lands where she aims: anywhere in the opening, not on the walls 
   await goWater(page);
   const [length, height, width] = ranch.spots.trough.size;
   const rim = 0.1 + height;
-  // Through the opening, near the back (the line from her eye goes in at the front rim): in, even
-  // though the same line carries on to the grass behind it (it used to land there).
-  expect(await landsIn(page, await aimAt(page, 0, rim - 0.05, -width / 2 + 0.06))).toBe(true);
-  expect(await landsIn(page, await aimAt(page, -length / 3, rim - 0.1, 0))).toBe(true);
-  // The inside of its back wall just under the rim: what Brandon's playtest hit. (From her eye, what
-  // shows through the opening is the inside of the back wall; the line to its top crossed the
-  // water's top height behind the trough, so it counted the grass back there.)
-  expect(await landsIn(page, await aimAt(page, 0.2, rim - 0.02, -width / 2 + 0.045))).toBe(true);
-  // The front of its wall, and the gap under it on its feet: not in.
-  expect(await landsIn(page, await aimAt(page, 0, rim - 0.2, width / 2 + 0.05))).toBe(false);
-  expect(await landsIn(page, await aimAt(page, 0, 0.05, width / 2))).toBe(false);
+  await checkHits(
+    page,
+    {
+      hit: [
+        await aimAt(page, 'the back of the opening', [0, rim - 0.05, -width / 2 + 0.06]),
+        await aimAt(page, 'the opening, to the left', [-length / 3, rim - 0.1, 0]),
+        // What Brandon's playtest hit: from her eye, what shows through the opening is the inside
+        // of the back wall, and the line to its top crossed the water's top height behind the
+        // trough, so the old aim counted the grass back there.
+        await aimAt(page, 'the back wall, under the rim', [0.2, rim - 0.02, -width / 2 + 0.045]),
+      ],
+      miss: [
+        await aimAt(page, 'the front of its wall', [0, rim - 0.2, width / 2 + 0.05]),
+        await aimAt(page, 'the gap under it, by its feet', [0, 0.05, width / 2]),
+      ],
+    },
+    landsInTrough,
+  );
   expect(errors).toEqual([]);
 });
 
