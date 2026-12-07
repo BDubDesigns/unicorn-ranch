@@ -22,12 +22,26 @@ export function troughLocal(p: Point, data: GameData): Point {
   return [dx * c - dz * s, dx * s + dz * c];
 }
 
-/** Whether water landing here goes in the trough (inside its walls, less a margin). */
-export function inTrough(p: Point, data: GameData): boolean {
+/**
+ * Whether water landing here goes in the trough: inside its walls, `margin` m in from its outside
+ * edges (by default `water.inside`, past the walls' thickness).
+ */
+export function inTrough(p: Point, data: GameData, margin = data.water.inside): boolean {
   const [x, z] = troughLocal(p, data);
   const [length, , width] = data.ranch.spots.trough.size;
-  const { inside } = data.water;
-  return Math.abs(x) <= length / 2 - inside && Math.abs(z) <= width / 2 - inside;
+  return Math.abs(x) <= length / 2 - margin && Math.abs(z) <= width / 2 - margin;
+}
+
+/**
+ * The nearest point to `p` that's in the trough (`p` itself if it already is), a millimetre clear
+ * of the edge, so turning it into and out of the trough's frame can't round it back out.
+ */
+export function intoTrough(p: Point, data: GameData): Point {
+  const [x, z] = troughLocal(p, data);
+  const [length, , width] = data.ranch.spots.trough.size;
+  const inside = data.water.inside + 0.001;
+  const clamp = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
+  return troughPoint(clamp(x, length / 2 - inside), clamp(z, width / 2 - inside), data);
 }
 
 /**

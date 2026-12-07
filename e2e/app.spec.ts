@@ -277,6 +277,55 @@ test('with the valve open, aiming the hose into the trough fills it', async ({ p
   expect(errors).toEqual([]);
 });
 
+/** Where to put a finger to aim the hose at a point in the trough's own frame (m). */
+async function aimAt(page: Page, x: number, y: number, z: number): Promise<[number, number]> {
+  return page.evaluate(
+    ([px, py, pz]) =>
+      (window as unknown as { aimAt: (x: number, y: number, z: number) => [number, number] }).aimAt(
+        px,
+        py,
+        pz,
+      ),
+    [x, y, z] as const,
+  );
+}
+
+/** Whether the hose's water lands in the trough (where it fills), with a finger at this point. */
+async function landsIn(page: Page, [fx, fy]: [number, number]): Promise<boolean> {
+  await page.mouse.move(fx, fy);
+  await page.mouse.down();
+  await page.mouse.move(fx + 1, fy);
+  await page.mouse.move(fx, fy);
+  // A few frames for the aim to follow the finger.
+  await page.waitForTimeout(200);
+  const lands = await page.evaluate(
+    () => (window as unknown as { landing: () => { inTrough: boolean } }).landing().inTrough,
+  );
+  await page.mouse.up();
+  return lands;
+}
+
+test('the water lands where she aims: anywhere in the opening, not on the walls or under it', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await goWater(page);
+  const [length, height, width] = ranch.spots.trough.size;
+  const rim = 0.1 + height;
+  // Through the opening, near the back (the line from her eye goes in at the front rim): in, even
+  // though the same line carries on to the grass behind it (it used to land there).
+  expect(await landsIn(page, await aimAt(page, 0, rim - 0.05, -width / 2 + 0.06))).toBe(true);
+  expect(await landsIn(page, await aimAt(page, -length / 3, rim - 0.1, 0))).toBe(true);
+  // The inside of its back wall just under the rim: what Brandon's playtest hit. (From her eye, what
+  // shows through the opening is the inside of the back wall; the line to its top crossed the
+  // water's top height behind the trough, so it counted the grass back there.)
+  expect(await landsIn(page, await aimAt(page, 0.2, rim - 0.02, -width / 2 + 0.045))).toBe(true);
+  // The front of its wall, and the gap under it on its feet: not in.
+  expect(await landsIn(page, await aimAt(page, 0, rim - 0.2, width / 2 + 0.05))).toBe(false);
+  expect(await landsIn(page, await aimAt(page, 0, 0.05, width / 2))).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle in the water', async ({
   page,
 }) => {
