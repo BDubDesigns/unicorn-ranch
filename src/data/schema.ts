@@ -219,8 +219,20 @@ export const unicornSchema = z.object({
    * speed. Walking faster or slower plays it faster or slower, so the hooves don't slide.
    */
   gait: z.object({ clip: z.string().min(1), speed: positive }),
-  /** When petted it nuzzles her: this clip (its head low, toward her), for this long (s). */
-  nuzzle: z.object({ clip: z.string().min(1), seconds: positive }),
+  /**
+   * When petted it nuzzles her: its neck and head (these bones, the turn shared between them) turn
+   * toward her by up to `turnDeg` and dip by `dipDeg`, easing in and out over `seconds`. Its body
+   * doesn't turn: its head is a long way in front of its middle, and turning all of it swung its
+   * head into hers.
+   */
+  nuzzle: z.object({
+    bones: z.array(z.string().min(1)).min(1),
+    turnDeg: z.number().min(0).max(90),
+    dipDeg: z.number().min(0).max(60),
+    seconds: positive,
+  }),
+  /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
+  toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
   /** The model's materials (by their names in the pack) and the palette colour each takes. */
   materials: z.record(z.string(), paletteKey),
   /** The horn every unicorn starts with (a name in the wardrobe's horns). */
@@ -366,11 +378,32 @@ export const walkSchema = z.object({
  */
 export const careSchema = z.object({
   pet: z.object({
-    reach: positive,
     hearts: z.int().min(1),
     cooldownS: z.number().min(0),
     restS: positive,
   }),
+  /**
+   * Where Lara stands to pet a unicorn, in its own frame (m): `side` out from its middle on its
+   * left or right, `forward` toward its head, so she's at its shoulder; she faces its neck, `neck`
+   * in front of its middle. Within `near` of a spot she's there. A spot she can't stand in (a
+   * building, the trough, the ranch's edge) is no good; of two free ones she takes the `prefer` one.
+   */
+  spots: z.object({
+    side: positive,
+    forward: z.number(),
+    neck: z.number(),
+    near: positive,
+    /**
+     * Which shoulder she picks when both are free: the one more this way (x, z). Toward the
+     * camera (+z), so the unicorn never hides her.
+     */
+    prefer: vec2,
+  }),
+  /**
+   * When neither side is free, the unicorn comes to her: it steps out this far (m) into the open,
+   * this many times its usual pace, with a happy toss of its head.
+   */
+  come: z.object({ distance: positive, pace: positive }),
   rubPx: positive,
 });
 

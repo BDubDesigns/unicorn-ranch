@@ -81,7 +81,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       elapsedS: saved.elapsedS,
       rng: saved.rng,
       hero: { ...saved.hero, ...still },
-      unicorns: saved.unicorns.map((unicorn) => ({ ...unicorn, ...still })),
+      unicorns: saved.unicorns.map((unicorn) => ({ ...unicorn, ...still, pace: 1 })),
     },
   };
 }

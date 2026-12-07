@@ -72,6 +72,8 @@ export class RanchView {
   readonly #hearts: Hearts;
   /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
   #heartsSeen: number[] | undefined;
+  /** The unicorn's pace as last drawn: when it rises, it's setting off to meet her. */
+  #pace = 1;
   /** The view's own clock (s): breathing, blinking and swinging hair. Looks only. */
   #timeS = 0;
 
@@ -290,6 +292,10 @@ export class RanchView {
    * reaches up to pet it. (Not for the hearts it already had when the game loaded.)
    */
   #petted(state: GameState): void {
+    // Stepping out to meet her: a happy toss of its head, as it sets off.
+    const pace = state.unicorns[0]?.pace ?? 1;
+    if (pace > 1 && this.#pace <= 1) this.#unicorn.toss();
+    this.#pace = pace;
     const given = state.unicorns.map((u) => u.hearts);
     const seen = this.#heartsSeen;
     this.#heartsSeen = given;
@@ -300,7 +306,8 @@ export class RanchView {
       const at = this.#unicorn.root.position.clone().lerp(this.#hero.root.position, 0.5);
       at.y = this.#data.scene.hearts.from;
       this.#hearts.burst(at);
-      this.#unicorn.nuzzle();
+      // It turns its head to hers.
+      this.#unicorn.nuzzle(this.#hero.root.position.clone().setY(0.8));
       this.#hero.reach();
     }
   }

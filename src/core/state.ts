@@ -1,4 +1,5 @@
 import type { GameData, SpotName } from '../data';
+import { comeOut, freeSpot, neckOf, type Pose } from './care';
 import { Rng } from './rng';
 import {
   goToGround,
@@ -25,7 +26,8 @@ export interface UnicornState extends Walker {
   /** The hearts it's been given by being cared for. */
   hearts: number;
   /** When (s of play) it last gave a heart, for the petting cooldown. */
-  heartAtS: number;
+  heartAtS: number; /** How many times its usual pace it's walking at (more when it steps out to meet her). */
+  pace: number;
 }
 
 /** The whole game state: plain data, no rendering, so it's easy to test, save and replay. */
@@ -63,6 +65,7 @@ export function newGame(data: GameData): GameState {
         restS: data.walk.unicorn.rest[0],
         hearts: 0,
         heartAtS: -1e6,
+        pace: 1,
       },
     ],
     rng: new Rng(data.walk.seed).state,
@@ -79,57 +82,118 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     ...state.hero,
     ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data),
   };
-  // A unicorn she's coming to pet waits for her.
+  // A unicorn she's coming to pet waits for her (or finishes stepping out to meet her).
   const unicorns = state.unicorns.map((unicorn, index) =>
-    going?.pet === index ? waitFor(unicorn) : wander(unicorn, dt, rng, data),
+    going?.pet === index ? meet(unicorn, dt, data) : wander(unicorn, dt, rng, data),
   );
   const next = { elapsedS: state.elapsedS + dt, hero, unicorns, rng: rng.state };
-  // Arriving beside the unicorn she came to pet, she pets it.
-  if (going && going.pet !== null && !hero.goal) return pet(next, going.pet, data);
+  if (going && going.pet !== null && !hero.goal) {
+    // There before the unicorn (still stepping out to meet her): she waits for it.
+    if (unicorns[going.pet]?.goal) return { ...next, hero: { ...hero, goal: going } };
+    // Arriving at the unicorn she came to pet, she pets it.
+    return pet(next, going.pet, data);
+  }
   return next;
 }
 
-/** A unicorn stopping where it is, to wait for her. */
-function waitFor(unicorn: UnicornState): UnicornState {
-  return { ...unicorn, goal: null, restS: Math.max(unicorn.restS, 1), slide: 0, stuckS: 0 };
+/** A unicorn she's on her way to pet: it stays put, or finishes walking out to meet her. */
+function meet(unicorn: UnicornState, dt: number, data: GameData): UnicornState {
+  if (!unicorn.goal) return { ...unicorn, restS: Math.max(unicorn.restS, 1) };
+  const speed = data.walk.unicorn.speed * unicorn.pace;
+  const moved = walkStep(unicorn, speed, data.walk.unicorn.radius, dt, data);
+  return { ...unicorn, ...moved, pace: moved.goal ? unicorn.pace : 1 };
 }
 
-/** Whether Lara is close enough to reach a unicorn to pet it. */
-export function inReach(state: GameState, index: number, data: GameData): boolean {
-  const unicorn = state.unicorns[index];
-  if (!unicorn) return false;
-  const [x, z] = state.hero.at;
-  return Math.hypot(unicorn.at[0] - x, unicorn.at[1] - z) <= data.care.pet.reach;
+/** A unicorn stopping where it is. */
+function stop(unicorn: UnicornState): UnicornState {
+  return {
+    ...unicorn,
+    goal: null,
+    restS: Math.max(unicorn.restS, 1),
+    slide: 0,
+    stuckS: 0,
+    pace: 1,
+  };
+}
+
+/** Where a unicorn will be once it's done walking (where it's going, facing the way it went). */
+function poseAfter(unicorn: UnicornState): Pose {
+  if (!unicorn.goal) return unicorn;
+  return { at: unicorn.goal.at, heading: headingTo(unicorn.at, unicorn.goal.at) };
 }
 
 /**
- * Lara pets a unicorn she can reach: they turn to each other, it stays put a while (it's enjoying
- * it), and it gives hearts, no more often than the cooldown allows.
+ * Lara pets a unicorn beside her: she faces its neck, it stays put a while (it's enjoying it), and
+ * it gives hearts, no more often than the cooldown allows. It doesn't turn: the view turns its neck
+ * and head to her.
  */
 export function pet(state: GameState, index: number, data: GameData): GameState {
   const unicorn = state.unicorns[index];
-  if (!unicorn || !inReach(state, index, data)) return state;
+  if (!unicorn) return state;
+  // Beside it: no farther than a pet spot, give or take.
+  const { side, forward, near } = data.care.spots;
+  const [x, z] = state.hero.at;
+  const reach = Math.hypot(side, forward) + near * 2;
+  if (Math.hypot(unicorn.at[0] - x, unicorn.at[1] - z) > reach) return state;
   const { pet: care } = data.care;
   const due = state.elapsedS - unicorn.heartAtS >= care.cooldownS;
   const petted: UnicornState = {
-    ...waitFor(unicorn),
-    heading: headingTo(unicorn.at, state.hero.at),
+    ...stop(unicorn),
     restS: Math.max(unicorn.restS, care.restS),
     hearts: unicorn.hearts + (due ? care.hearts : 0),
     heartAtS: due ? state.elapsedS : unicorn.heartAtS,
   };
-  const hero = { ...state.hero, goal: null, heading: headingTo(state.hero.at, unicorn.at) };
+  const hero = {
+    ...state.hero,
+    goal: null,
+    heading: headingTo(state.hero.at, neckOf(unicorn, data)),
+  };
   const unicorns = state.unicorns.map((u, i) => (i === index ? petted : u));
   return { ...state, hero, unicorns };
 }
 
 /**
- * A touch on a unicorn (a tap, or a rub across it): she pets it if she can reach it, and otherwise
- * walks over to pet it.
+ * A touch on a unicorn (a tap, or a rub across it). It stops. If she's at one of its pet spots, she
+ * pets it; otherwise she walks to a free spot at its shoulder (the camera's side, if both are free)
+ * to pet it there. If
+ * neither side is free, it steps out into the open to meet her, with a happy toss of its head, and
+ * she goes to its side there.
  */
 export function touchUnicorn(state: GameState, index: number, data: GameData): GameState {
-  if (inReach(state, index, data)) return pet(state, index, data);
-  return sendToUnicorn(state, index, data);
+  const was = state.unicorns[index];
+  if (!was) return state;
+  // Still stepping out to meet her: let it finish.
+  const unicorn = was.pace > 1 && was.goal ? was : stop(was);
+  const pose = poseAfter(unicorn);
+  const withUnicorn = (u: UnicornState): GameState => ({
+    ...state,
+    unicorns: state.unicorns.map((other, i) => (i === index ? u : other)),
+  });
+  const send = (s: GameState, spot: Point, at: Pose): GameState => ({
+    ...s,
+    hero: {
+      ...s.hero,
+      goal: { at: spot, spot: null, face: neckOf(at, data), pet: index },
+      stuckS: 0,
+      slide: 0,
+    },
+  });
+  const spot = freeSpot(pose, data);
+  if (spot) {
+    const here = withUnicorn(unicorn);
+    const there = Math.hypot(spot[0] - state.hero.at[0], spot[1] - state.hero.at[1]);
+    if (there <= data.care.spots.near && !unicorn.goal) return pet(here, index, data);
+    return send(here, spot, pose);
+  }
+  const out = comeOut(unicorn, state.hero.at, data);
+  if (!out) return sendToUnicorn(withUnicorn(unicorn), index, data);
+  const coming: UnicornState = {
+    ...unicorn,
+    goal: { at: out.at, spot: null, face: null, pet: null },
+    pace: data.care.come.pace,
+  };
+  const meetAt = freeSpot(out, data) ?? out.at;
+  return send(withUnicorn(coming), meetAt, out);
 }
 
 /**
@@ -163,7 +227,10 @@ export function sendToGround(state: GameState, at: Point, data: GameData): GameS
   return { ...state, hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
 }
 
-/** Lara heads for a unicorn, to stand beside it facing it and pet it. */
+/**
+ * Lara heads for a unicorn, to stand beside it facing it and pet it: the fallback when neither of
+ * its pet spots is free and it can't step out (it's nearly never needed).
+ */
 export function sendToUnicorn(state: GameState, index: number, data: GameData): GameState {
   const unicorn = state.unicorns[index];
   if (!unicorn) return state;

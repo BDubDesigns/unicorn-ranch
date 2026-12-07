@@ -82,12 +82,6 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     );
   }
 
-  if (!data.unicorn.clips.includes(data.unicorn.nuzzle.clip)) {
-    issue(
-      ['unicorn', 'nuzzle', 'clip'],
-      `The nuzzle clip ${data.unicorn.nuzzle.clip} isn't in its clips`,
-    );
-  }
   colour(data.scene.hearts.colour, ['scene', 'hearts', 'colour']);
 
   // One puff size per mane and tail bone.

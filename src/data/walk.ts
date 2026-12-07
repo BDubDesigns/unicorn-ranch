@@ -27,7 +27,9 @@ export const camera = {
 } satisfies GameDataInput['camera'];
 
 export const care = {
-  pet: { reach: 1.6, hearts: 1, cooldownS: 0.3, restS: 4 },
+  pet: { hearts: 1, cooldownS: 0.3, restS: 4 },
+  spots: { side: 0.95, forward: 0.2, neck: 0.6, near: 0.3, prefer: [0, 1] },
+  come: { distance: 2.2, pace: 1.6 },
   rubPx: 40,
 } satisfies GameDataInput['care'];
 
