@@ -38,6 +38,19 @@ describe('game data', () => {
     expect(() => parseGameData(bad)).toThrow(/wardrobe\.shirts\.plaid\.colour/);
   });
 
+  it('sets down only nature models that are shipped', () => {
+    const scenery = [{ model: 'tree_palm', at: [0, 0], yaw: 0, scale: 1 }];
+    const bad = { ...rawGameData, ranch: { ...rawGameData.ranch, scenery } };
+    expect(() => parseGameData(bad)).toThrow(/No model called "tree_palm"/);
+  });
+
+  it('colours every part of a building from the palette', () => {
+    const { spots } = rawGameData.ranch;
+    const stable = { ...spots.stable, colours: { ...spots.stable.colours, roof: 'tartan' } };
+    const bad = { ...rawGameData, ranch: { ...rawGameData.ranch, spots: { ...spots, stable } } };
+    expect(() => parseGameData(bad)).toThrow(/ranch\.spots\.stable\.colours\.roof/);
+  });
+
   it('has one puff size per mane bone', () => {
     const mane = { ...rawGameData.unicorn.mane, radius: [0.2] };
     const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, mane } };

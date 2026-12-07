@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import type { GameState } from '../core/state';
 import type { GameData } from '../data';
+import { feed, house, school, stable, trough } from './buildings';
 import { HeroDoll } from './hero';
 import { Materials } from './materials';
+import { Parts } from './parts';
+import { fence, loadNature, paths, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
 /** What one frame cost to draw: for the ?hud readout and budget-phone checks. */
@@ -13,8 +16,9 @@ export interface FrameStats {
 }
 
 /**
- * The ranch, drawn in the plush look: the hero and her unicorn on the grass. It draws the game
- * state and never changes it: when the state says she's wearing something new, the view puts it on.
+ * The ranch, drawn in the plush look: its six spots, the trees and flowers round them, and the hero
+ * and her unicorn in the yard. It draws the game state and never changes it: when the state says
+ * she's wearing something new, the view puts it on.
  */
 export class RanchView {
   readonly #renderer: THREE.WebGLRenderer;
@@ -33,6 +37,7 @@ export class RanchView {
     renderer: THREE.WebGLRenderer,
     materials: Materials,
     unicorn: Unicorn,
+    statics: Parts,
   ) {
     this.#host = host;
     this.#data = data;
@@ -40,7 +45,7 @@ export class RanchView {
     this.#unicorn = unicorn;
     const { scene } = data;
 
-    this.#camera = new THREE.PerspectiveCamera(scene.cameraFovDeg, 1, 0.1, 50);
+    this.#camera = new THREE.PerspectiveCamera(scene.fit.verticalDeg, 1, 0.1, scene.fog.far + 10);
     this.#camera.position.set(...scene.camera);
     this.#camera.lookAt(...scene.target);
 
@@ -57,6 +62,10 @@ export class RanchView {
     );
     ground.rotation.x = -Math.PI / 2;
     this.#scene.add(ground);
+    // The edge of the world fades into the sky instead of ending.
+    this.#scene.fog = new THREE.Fog(materials.colour(scene.sky), scene.fog.near, scene.fog.far);
+    // Everything that never moves, one mesh per colour.
+    for (const mesh of statics.merge(materials)) this.#scene.add(mesh);
 
     this.#hero = new HeroDoll(data.hero, data.wardrobe, materials);
     place(this.#hero.root, data.ranch.hero);
@@ -76,9 +85,22 @@ export class RanchView {
     const materials = new Materials(data.palette, data.scene);
     renderer.setClearColor(materials.colour(data.scene.sky));
     host.appendChild(renderer.domElement);
-    const unicorn = await Unicorn.load(data.unicorn, data.wardrobe.horns, materials);
+    const [unicorn, nature] = await Promise.all([
+      Unicorn.load(data.unicorn, data.wardrobe.horns, materials),
+      loadNature(data.ranch.nature),
+    ]);
     unicorn.play(data.unicorn.clips[0] ?? 'Idle');
-    return new RanchView(host, data, renderer, materials, unicorn);
+    const { spots } = data.ranch;
+    const statics = new Parts()
+      .take(stable(spots.stable))
+      .take(house(spots.house))
+      .take(school(spots.school))
+      .take(trough(spots.trough))
+      .take(feed(spots.feed))
+      .take(fence(spots.field, nature))
+      .take(paths(data.ranch))
+      .take(scenery(data.ranch, nature));
+    return new RanchView(host, data, renderer, materials, unicorn, statics);
   }
 
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
@@ -89,12 +111,10 @@ export class RanchView {
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, scene.maxPixelRatio));
     this.#renderer.setSize(width, height, false);
     this.#camera.aspect = width / height;
-    // Portrait screens: widen the view so both characters fit across.
-    const { aspect, maxWiden } = scene.portrait;
-    this.#camera.fov =
-      width < height
-        ? scene.cameraFovDeg * Math.min(maxWiden, height / width / aspect)
-        : scene.cameraFovDeg;
+    // Wide enough across and tall enough up and down, whichever the screen's shape limits.
+    const { verticalDeg, horizontalDeg } = scene.fit;
+    const across = Math.tan(THREE.MathUtils.degToRad(horizontalDeg) / 2) / this.#camera.aspect;
+    this.#camera.fov = Math.max(verticalDeg, THREE.MathUtils.radToDeg(2 * Math.atan(across)));
     this.#camera.updateProjectionMatrix();
   }
 
