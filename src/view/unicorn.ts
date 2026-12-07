@@ -21,6 +21,12 @@ export class Unicorn {
   /** The neck and head bones a lean or a toss turns, from the shoulders up. */
   #neck: THREE.Bone[] = [];
   /**
+   * Each of those bones' pose before it was bent last frame. The bend is laid on top of whatever
+   * the clip sets, but a clip with no keys for a bone (Eating has none for Neck3) never sets it:
+   * so each frame they go back to this first, or the bend piles up and spins its head round.
+   */
+  #unbent: THREE.Quaternion[] = [];
+  /**
    * Leaning its head to her: how far in it is (0 to 1, easing toward 1 while held), how much longer
    * it's held (s), and the point it turns to.
    */
@@ -41,6 +47,9 @@ export class Unicorn {
   /** How much it droops its head, thirsty (0 to 1, eased), and how much it should. */
   #droop = 0;
   #droopTo = 0;
+  /** Whether it's walking (it only droops standing), and how far its head's up for it (0 to 1). */
+  #walking = false;
+  #stride = 0;
   readonly #droopData: UnicornData['droop'];
   /** How far down into the trough its head is, drinking (0 to 1, eased), and its lapping. */
   #drink = 0;
@@ -168,6 +177,7 @@ export class Unicorn {
    */
   move(speed: number): void {
     const walking = speed > 0.05;
+    this.#walking = walking;
     const clip = walking ? this.#gait.clip : (this.#clips[0]?.name ?? this.#gait.clip);
     if (this.#action?.getClip().name !== clip) this.play(clip);
     if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
@@ -226,19 +236,33 @@ export class Unicorn {
     const by = dtS / this.#nuzzle.easeS;
     this.#lean = toward > this.#lean ? Math.min(1, this.#lean + by) : Math.max(0, this.#lean - by);
     this.#contentS = Math.max(0, this.#contentS - dtS);
+    const stride = dtS / this.#gait.easeS;
+    this.#stride = this.#walking
+      ? Math.min(1, this.#stride + stride)
+      : Math.max(0, this.#stride - stride);
     const dip = dtS / this.#drinkData.easeS;
     this.#drink = this.#drinking ? Math.min(1, this.#drink + dip) : Math.max(0, this.#drink - dip);
     this.#lapS += dtS;
     const sag = dtS / this.#droopData.easeS;
+    // Only standing: walking, its walk carries its head (a droop on top of the walk's own nod
+    // would put its nose in the grass).
+    const droopTo = this.#walking ? 0 : this.#droopTo;
     this.#droop =
-      this.#droopTo > this.#droop ? Math.min(1, this.#droop + sag) : Math.max(0, this.#droop - sag);
+      droopTo > this.#droop ? Math.min(1, this.#droop + sag) : Math.max(0, this.#droop - sag);
     const closed = this.#contentS > 0;
     for (const { mesh, open } of this.#openEyes)
       mesh.material = closed ? (this.#lid ?? open) : open;
     for (const eye of this.#closedEyes) eye.visible = closed;
     this.#tossS = Math.max(0, this.#tossS - dtS);
+    for (const [index, bone] of this.#neck.entries()) {
+      const unbent = this.#unbent[index];
+      if (unbent) bone.quaternion.copy(unbent);
+    }
     this.#mixer.update(dtS);
     this.#settle();
+    for (const [index, bone] of this.#neck.entries()) {
+      (this.#unbent[index] ??= new THREE.Quaternion()).copy(bone.quaternion);
+    }
     this.#bend();
     this.#horn?.update(dtS);
   }
@@ -253,9 +277,10 @@ export class Unicorn {
     const toss = this.#tossS > 0 ? Math.sin((1 - this.#tossS / this.#toss.seconds) * Math.PI) : 0;
     const droop = this.#droop * this.#droop * (3 - 2 * this.#droop);
     const drink = this.#drink * this.#drink * (3 - 2 * this.#drink);
+    const walk = this.#stride * this.#stride * (3 - 2 * this.#stride);
     const { dipDeg, bobDeg, hz } = this.#drinkData;
     const lap = Math.sin(this.#lapS * Math.PI * 2 * hz) * bobDeg;
-    if (nuzzle === 0 && toss === 0 && droop === 0 && drink === 0) return;
+    if (nuzzle === 0 && toss === 0 && droop === 0 && drink === 0 && walk === 0) return;
     this.root.updateMatrixWorld(true);
     // Its forward and the way to her, on the ground.
     const heading = this.root.rotation.y;
@@ -274,6 +299,7 @@ export class Unicorn {
       THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle +
       THREE.MathUtils.degToRad(this.#droopData.dipDeg) * droop +
       THREE.MathUtils.degToRad(dipDeg + lap) * drink -
+      THREE.MathUtils.degToRad(this.#gait.liftDeg) * walk -
       THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss;
     // Down is a turn about the axis across its body (up × forward).
     const across = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));

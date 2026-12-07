@@ -6,7 +6,7 @@ export const unicorn = {
   model: 'models/horse/horse_white.glb',
   height: 1.75,
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'],
-  gait: { clip: 'Walk', speed: 0.9 },
+  gait: { clip: 'Walk', speed: 0.9, liftDeg: 8, easeS: 0.5 },
   nuzzle: {
     bones: ['Neck1', 'Neck2', 'Neck3', 'Head'],
     turnDeg: 40,

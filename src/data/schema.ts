@@ -218,7 +218,16 @@ export const unicornSchema = z.object({
    * Its walk: the clip, and how fast (m/s) it goes over the ground when that clip plays at normal
    * speed. Walking faster or slower plays it faster or slower, so the hooves don't slide.
    */
-  gait: z.object({ clip: z.string().min(1), speed: positive }),
+  gait: z.object({
+    clip: z.string().min(1),
+    speed: positive,
+    /**
+     * It holds its head up by `liftDeg` while it walks, easing in and out over `easeS` (the clip's
+     * own head carriage, on the plush legs, has its nose near the grass).
+     */
+    liftDeg: z.number().min(0).max(60),
+    easeS: positive,
+  }),
   /**
    * While she cares for it, it leans its head to her: its neck and head (these bones, the turn
    * shared between them) turn toward her, at most `turnDeg`, and dip `dipDeg`. It eases in and out
