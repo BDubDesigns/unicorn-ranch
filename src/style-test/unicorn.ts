@@ -247,12 +247,17 @@ function skinPoints(meshes: THREE.SkinnedMesh[]): Map<THREE.Bone, THREE.Vector3[
   return points;
 }
 
-/** The head's measurements: the muzzle's tip (farthest from the bone), the top, and forward. */
+/**
+ * The head's measurements: the muzzle's tip (farthest from the bone), the top (an ear's tip), its
+ * length (the two apart), forward, and the face's profile: the top of the head along its middle
+ * (between the ears), from the back of the skull (0) to the nose (1).
+ */
 interface HeadShape {
   nose: THREE.Vector3;
   top: THREE.Vector3;
   length: number;
   forward: THREE.Vector3;
+  profile: (share: number) => THREE.Vector3;
 }
 
 function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>): HeadShape {
@@ -264,29 +269,54 @@ function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>)
     if (!top || v.y > top.y) top = v;
   }
   if (!nose || !top) throw new Error('Found no head on the horse');
-  const forward = nose.clone().sub(top).setY(0).normalize();
-  return { nose, top, length: nose.distanceTo(top), forward };
+  // Forward from the bone (which runs down the head's middle) to the nose; an ear's tip is off to one side.
+  const forward = nose.clone().sub(origin).setY(0).normalize();
+  const length = nose.distanceTo(top);
+  // Along the head (forward) and across it (side), from the bone.
+  const side = new THREE.Vector3(0, 1, 0).cross(forward);
+  const along = (v: THREE.Vector3): number => v.clone().sub(origin).dot(forward);
+  const across = (v: THREE.Vector3): number => Math.abs(v.clone().sub(origin).dot(side));
+  const all = points.get(head) ?? [];
+  const back = Math.min(...all.map(along));
+  const front = along(nose);
+  const { band } = config.horn;
+  // The highest point in a thin slice across the head, near its middle: the ears stand to the side.
+  const profile = (share: number): THREE.Vector3 => {
+    const at = back + (front - back) * share;
+    let best: THREE.Vector3 | undefined;
+    for (const v of all) {
+      if (Math.abs(along(v) - at) > band * length || across(v) > band * length) continue;
+      if (!best || v.y > best.y) best = v;
+    }
+    if (!best) throw new Error(`Found no face ${String(share)} of the way to the nose`);
+    return best.clone();
+  };
+  return { nose, top, length, forward, profile };
 }
 
 /**
- * Puts a twisted horn on the forehead: just in front of the top of the head, leaning toward the
- * muzzle. Where that is comes from the mesh itself, so it fits any proportions. Returns the horn and
- * where its tip is now.
+ * Puts a twisted horn on the forehead, in front of the ears, standing square to the face and so
+ * leaning toward the muzzle, as a drawn unicorn's does. Where that is comes from the mesh itself, so
+ * it fits any proportions. Returns the horn and where its tip is now.
  */
 function addHorn(
   head: THREE.Bone,
   shape: HeadShape,
   materials: Materials,
 ): { horn: Horn; tip: THREE.Vector3 } {
-  const { nose, top, forward } = shape;
-  const headLength = shape.length;
-  const length = headLength * config.horn.length;
-  const radius = headLength * config.horn.radius;
-  const axis = new THREE.Vector3(0, 1, 0).addScaledVector(forward, config.horn.tilt).normalize();
-  const base = top
+  const { at, lean } = config.horn;
+  const length = shape.length * config.horn.length;
+  const radius = shape.length * config.horn.radius;
+  // The face's line, from the forehead down to the top of the muzzle; the horn stands square to it.
+  const forehead = shape.profile(at);
+  const face = shape.profile(config.horn.face).sub(forehead).normalize();
+  const square = new THREE.Vector3().crossVectors(face, new THREE.Vector3(0, 1, 0)).normalize();
+  const axis = face
     .clone()
-    .lerp(nose, config.horn.back)
-    .setY(top.y - radius * 0.5);
+    .applyAxisAngle(square, Math.PI / 2 + lean)
+    .normalize();
+  // Sunk into the forehead a little, so its base never shows a gap.
+  const base = forehead.addScaledVector(axis, -radius * 0.6);
 
   const horn = new Horn(radius, length, materials);
   horn.mesh.position.copy(base);

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { horns, unicorn, type HornLook, type HornName } from './config';
 import type { Materials } from './materials';
 
 type RainbowLook = Extract<HornLook, { kind: 'rainbow' }>;
 
 /**
- * The unicorn's horn: a twisted, faceted cone whose look (a solid colour or a rainbow) can change
+ * The unicorn's horn: a cone with a groove spiralling up it, whose look (a solid colour or a rainbow) can change
  * while the game runs, so a unicorn can earn and wear new horns. Its base sits at the mesh's origin
  * and it points up its local y.
  */
@@ -21,24 +22,25 @@ export class Horn {
   constructor(radius: number, length: number, materials: Materials) {
     this.#length = length;
     this.#materials = materials;
-    const { sides, turns } = unicorn.horn;
-    const cone = new THREE.ConeGeometry(radius, length, sides, 10);
-    // Unshared vertices, so each face keeps its own normal: the spiral's facets show in any shader.
-    const geometry = cone.toNonIndexed();
+    const { segments, rows, turns, groove } = unicorn.horn;
+    const cone = new THREE.ConeGeometry(radius, length, segments, rows);
+    cone.translate(0, length / 2, 0);
+    // One smooth surface (the seam's doubled points joined), so the groove shades softly all round.
+    cone.deleteAttribute('normal');
+    cone.deleteAttribute('uv');
+    const geometry = mergeVertices(cone);
     cone.dispose();
-    geometry.translate(0, length / 2, 0);
+    // A groove winds up the horn `turns` times: each point sinks in by how close it is to the groove,
+    // measured round the horn along the twist (the rainbow shader measures it the same way).
     const position = geometry.getAttribute('position');
+    const point = new THREE.Vector3();
     for (let i = 0; i < position.count; i++) {
-      const y = position.getY(i);
-      const turn = (y / length) * turns * Math.PI * 2;
-      const x = position.getX(i);
-      const z = position.getZ(i);
-      position.setXYZ(
-        i,
-        x * Math.cos(turn) - z * Math.sin(turn),
-        y,
-        x * Math.sin(turn) + z * Math.cos(turn),
-      );
+      point.fromBufferAttribute(position, i);
+      const up = point.y / length;
+      const round = Math.atan2(point.z, point.x) / (Math.PI * 2) - up * turns;
+      const ridge = 0.5 + 0.5 * Math.cos(round * Math.PI * 2);
+      const sink = 1 - groove * (1 - ridge) ** 3;
+      position.setXYZ(i, point.x * sink, point.y, point.z * sink);
     }
     geometry.computeVertexNormals();
     this.mesh = new THREE.Mesh(geometry);

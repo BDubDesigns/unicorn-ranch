@@ -1,22 +1,40 @@
 import * as THREE from 'three';
-import { defaultLook, hornNames, looks, palette, view, type HornName, type Look } from './config';
+import { loadGameData } from '../data';
+import {
+  defaultLook,
+  girl as girlConfig,
+  hairNames,
+  hornNames,
+  looks,
+  palette,
+  shirtNames,
+  view,
+  type HairName,
+  type HornName,
+  type Look,
+  type ShirtName,
+} from './config';
 import { Girl } from './girl';
 import { Materials } from './materials';
 import { Unicorn } from './unicorn';
 
 // The style test: the unicorn and the hero side by side in one of three looks (?look=pack, shared
 // or plush; plush is the one chosen), with a frame-rate readout. A tap on the scene plays the next
-// clip and the buttons change the horn; ?clip=<name> and ?horn=<name> start on one (for screenshots).
+// clip and the buttons change the horn, her hair and her shirt; ?clip=, ?horn=, ?hair= and ?shirt=
+// start on one (for screenshots).
 
+const { hero } = loadGameData();
 const params = new URLSearchParams(location.search);
 const asked = params.get('look');
 const look: Look = looks.find((l) => l === asked) ?? defaultLook;
 const askedHorn = params.get('horn');
 let horn: HornName = hornNames.find((h) => h === askedHorn) ?? 'classic';
+let hair: HairName = hairNames.find((h) => h === params.get('hair')) ?? girlConfig.hair;
+let shirt: ShirtName = shirtNames.find((s) => s === params.get('shirt')) ?? girlConfig.shirt;
 const host = document.getElementById('app');
 const hud = document.getElementById('hud');
-const buttons = document.getElementById('horns');
-if (!host || !hud || !buttons) throw new Error('Missing #app, #hud or #horns');
+const wardrobe = document.getElementById('wardrobe');
+if (!host || !hud || !wardrobe) throw new Error('Missing #app, #hud or #wardrobe');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setClearColor(palette.sky);
@@ -68,6 +86,8 @@ function blobShadow(radius: number, at: THREE.Object3D): void {
 }
 
 const girl = new Girl(materials);
+girl.wearHair(hair);
+girl.wearShirt(shirt);
 scene.add(girl.root);
 blobShadow(view.blobShadow.girl, girl.root);
 
@@ -93,20 +113,44 @@ renderer.domElement.addEventListener('pointerdown', () => {
   clipName = unicorn.next();
 });
 
-// One button per horn: the unicorn swaps horns on the spot, as it will when it earns one.
-unicorn.wearHorn(horn);
-for (const name of hornNames) {
-  const button = document.createElement('button');
-  button.textContent = name;
-  button.dataset['horn'] = name;
-  if (name === horn) button.className = 'on';
-  button.addEventListener('click', () => {
-    horn = name;
-    unicorn.wearHorn(name);
-    for (const other of buttons.children) other.classList.toggle('on', other === button);
-  });
-  buttons.appendChild(button);
+/**
+ * A row of buttons, one per choice (data-<kind>=<name>), the one worn lit: they swap on the spot,
+ * as they will when she earns or unlocks one.
+ */
+function choices<T extends string>(
+  kind: string,
+  names: readonly T[],
+  worn: T,
+  wear: (name: T) => void,
+): void {
+  const row = document.createElement('div');
+  for (const name of names) {
+    const button = document.createElement('button');
+    button.textContent = name;
+    button.dataset[kind] = name;
+    if (name === worn) button.className = 'on';
+    button.addEventListener('click', () => {
+      wear(name);
+      for (const other of row.children) other.classList.toggle('on', other === button);
+    });
+    row.appendChild(button);
+  }
+  wardrobe?.appendChild(row);
 }
+
+unicorn.wearHorn(horn);
+choices('horn', hornNames, horn, (name) => {
+  horn = name;
+  unicorn.wearHorn(name);
+});
+choices('hair', hairNames, hair, (name) => {
+  hair = name;
+  girl.wearHair(name);
+});
+choices('shirt', shirtNames, shirt, (name) => {
+  shirt = name;
+  girl.wearShirt(name);
+});
 
 // Frame rate over the last second, and what one frame costs to draw.
 let frames = 0;
@@ -129,7 +173,7 @@ renderer.setAnimationLoop((time: number) => {
     since = now;
   }
   const { calls, triangles } = renderer.info.render;
-  hud.textContent = `${look} · ${horn} horn · ${clipName} · ${fps.toFixed(0)} fps · ${String(calls)} draws · ${String(triangles)} tris · ${renderer.getPixelRatio().toFixed(2)}x`;
+  hud.textContent = `${hero.name} · ${look} · ${horn} horn · ${hair} hair · ${shirt} shirt · ${clipName} · ${fps.toFixed(0)} fps · ${String(calls)} draws · ${String(triangles)} tris · ${renderer.getPixelRatio().toFixed(2)}x`;
   if (!ready) {
     ready = true;
     document.body.dataset['view'] = 'ready';

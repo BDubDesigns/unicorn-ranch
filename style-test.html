@@ -40,17 +40,22 @@
         padding: 4px 8px;
         pointer-events: none;
       }
-      #horns {
+      #wardrobe {
         position: fixed;
-        bottom: 16px;
+        bottom: 12px;
         left: 0;
         right: 0;
         display: flex;
-        justify-content: center;
-        gap: 8px;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
       }
-      #horns button {
-        padding: 10px 16px;
+      #wardrobe div {
+        display: flex;
+        gap: 6px;
+      }
+      #wardrobe button {
+        padding: 8px 14px;
         border-radius: 999px;
         background: rgb(255 255 255 / 0.75);
         color: #3a2f4a;
@@ -58,7 +63,7 @@
         font: inherit;
         font-weight: 600;
       }
-      #horns button.on {
+      #wardrobe button.on {
         background: #f3a6d6;
       }
     </style>
@@ -66,7 +71,7 @@
   <body>
     <div id="app"></div>
     <div id="hud">loading…</div>
-    <nav id="horns"></nav>
+    <nav id="wardrobe"></nav>
     <script type="module" src="/src/style-test/main.ts"></script>
   </body>
 </html>

@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { girl as config } from './config';
+import {
+  girl as config,
+  hairStyles,
+  shirts,
+  type HairName,
+  type HairStyle,
+  type PaletteKey,
+  type ShirtLook,
+  type ShirtName,
+} from './config';
 import type { Materials } from './materials';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
@@ -7,36 +16,27 @@ const shirt = { radius: 0.16, length: 0.12, y: 0.42, depth: 0.85 };
 
 /**
  * The hero as a plush doll, built from round shapes (no pack has a child; the base characters are
- * teens and adults). Her look is all palette keys, so a customer's kid is a config change: hair
- * colour and style, outfit colours. The public demo's hero is made up.
+ * teens and adults). Her look is all palette keys, and her hairstyle and shirt come from lists she
+ * can change while the game runs, so she can unlock new ones (and a customer's kid is a config
+ * change).
  */
 export class Girl {
   readonly root = new THREE.Group();
+  readonly #materials: Materials;
   readonly #body = new THREE.Group();
   readonly #head = new THREE.Group();
   readonly #eyes: THREE.Object3D[] = [];
-  readonly #pigtails: THREE.Object3D[] = [];
+  /** The hairstyle's own pieces (the cap and bangs stay), and the ones that swing. */
+  readonly #hair = new THREE.Group();
+  #swinging: THREE.Object3D[] = [];
+  #swing: { amount: number; hz: number } = hairStyles.pigtails.swing;
+  /** The shirt's cloth (body and sleeves) and the patch on its front. */
+  readonly #cloth: THREE.Mesh[] = [];
+  readonly #patch = new THREE.Group();
 
   constructor(materials: Materials) {
-    const m = (key: Parameters<Materials['get']>[0]): THREE.Material => materials.get(key);
-    const add = (
-      parent: THREE.Object3D,
-      geometry: THREE.BufferGeometry,
-      material: THREE.Material,
-      position: readonly [number, number, number],
-      scale: readonly [number, number, number] = [1, 1, 1],
-      rotation: readonly [number, number, number] = [0, 0, 0],
-    ): THREE.Mesh => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(...position);
-      mesh.scale.set(...scale);
-      mesh.rotation.set(...rotation);
-      parent.add(mesh);
-      return mesh;
-    };
-    const sphere = (r: number): THREE.SphereGeometry => new THREE.SphereGeometry(r, 20, 14);
-    const capsule = (r: number, length: number): THREE.CapsuleGeometry =>
-      new THREE.CapsuleGeometry(r, length, 6, 14);
+    this.#materials = materials;
+    const m = (key: PaletteKey): THREE.Material => materials.get(key);
 
     this.root.add(this.#body);
 
@@ -45,21 +45,24 @@ export class Girl {
       add(this.#body, capsule(0.075, 0.14), m('pants'), [side * 0.075, 0.17, 0]);
       add(this.#body, sphere(0.085), m('shoes'), [side * 0.078, 0.055, 0.03], [1, 0.65, 1.35]);
     }
-    // Body: a soft, round shirt, with a rainbow sewn on the front.
-    add(
-      this.#body,
-      capsule(shirt.radius, shirt.length),
-      m('shirt'),
-      [0, shirt.y, 0],
-      [1, 1, shirt.depth],
+    // Body: a soft, round shirt, with a patch sewn on the front.
+    this.#cloth.push(
+      add(
+        this.#body,
+        capsule(shirt.radius, shirt.length),
+        m('shirt'),
+        [0, shirt.y, 0],
+        [1, 1, shirt.depth],
+      ),
     );
+    this.#body.add(this.#patch);
     for (const [index, key] of config.rainbow.arcs.entries()) {
       const { radius, thickness, centreY } = config.rainbow;
       const arc = new THREE.Mesh(
         rainbowArc(radius - index * thickness, thickness, centreY),
         materials.get(key, { rim: false }),
       );
-      this.#body.add(arc);
+      this.#patch.add(arc);
     }
     // Arms hang a little out from her sides, with round mitten hands.
     for (const side of [-1, 1]) {
@@ -67,7 +70,7 @@ export class Girl {
       arm.position.set(side * 0.15, 0.53, 0);
       arm.rotation.z = side * 0.38;
       this.#body.add(arm);
-      add(arm, capsule(0.052, 0.13), m('shirt'), [0, -0.1, 0]);
+      this.#cloth.push(add(arm, capsule(0.052, 0.13), m('shirt'), [0, -0.1, 0]));
       add(arm, sphere(0.058), m('skin'), [0, -0.21, 0]);
     }
 
@@ -75,35 +78,23 @@ export class Girl {
     this.#head.position.set(0, 0.79, 0);
     this.#body.add(this.#head);
     add(this.#head, sphere(0.27), m('skin'), [0, 0, 0], [1, 0.95, 0.95]);
-    // Hair: a cap over the top and back, bangs in front, and twin pigtails with pink ties.
+    // Hair: a cap over the top and back and bangs in front, whatever the style.
     const cap = new THREE.SphereGeometry(0.285, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
     add(this.#head, cap, m('hair'), [0, 0.01, -0.01], [1, 1, 1], [-0.42, 0, 0]);
     add(this.#head, sphere(0.2), m('hair'), [0, 0.15, 0.13], [1.2, 0.42, 0.62], [0.35, 0, 0]);
-    const { pigtails } = config;
-    for (const side of [-1, 1]) {
-      // Each pigtail swings from its tie; its puffs start out sideways and curl down.
-      const tail = new THREE.Group();
-      tail.position.set(side * pigtails.at[0], pigtails.at[1], pigtails.at[2]);
-      this.#head.add(tail);
-      this.#pigtails.push(tail);
-      add(tail, sphere(pigtails.tie), m('shoes'), [0, 0, 0]);
-      let angle = pigtails.out;
-      let x = 0;
-      let y = 0;
-      for (const [index, radius] of pigtails.puffs.entries()) {
-        const step = index === 0 ? pigtails.tie + radius * 0.6 : pigtails.step;
-        x += Math.sin(angle) * step * side;
-        y -= Math.cos(angle) * step;
-        add(tail, sphere(radius), m('hair'), [x, y, 0], [1, 1.1, 1]);
-        angle = Math.max(0, angle - pigtails.curl);
-      }
-    }
-    // Face: dark oval eyes with a white glint, pink cheeks and a small smile.
+    this.#head.add(this.#hair);
+    // Face: brown oval eyes with a white glint, pink cheeks and a small smile.
     for (const side of [-1, 1]) {
       const eye = new THREE.Group();
       eye.position.set(side * 0.09, -0.01, 0.235);
       this.#head.add(eye);
-      add(eye, sphere(0.036), materials.get('eyeDark', { rim: false }), [0, 0, 0], [0.8, 1.1, 0.5]);
+      add(
+        eye,
+        sphere(0.036),
+        materials.get('eyeBrown', { rim: false }),
+        [0, 0, 0],
+        [0.8, 1.1, 0.5],
+      );
       add(eye, sphere(0.012), materials.get('eyeLight', { rim: false }), [0.01, 0.016, 0.015]);
       this.#eyes.push(eye);
       add(
@@ -124,12 +115,36 @@ export class Girl {
       [0, 0, Math.PI],
     );
 
+    this.wearHair(config.hair);
+    this.wearShirt(config.shirt);
     this.root.position.set(...config.position);
     this.root.rotation.y = config.yaw;
     this.root.scale.setScalar(config.scale);
   }
 
-  /** Breathes, sways her head a little, and blinks. */
+  /** Puts on a hairstyle from the list. */
+  wearHair(name: HairName): void {
+    for (const piece of [...this.#hair.children]) {
+      piece.traverse((part) => {
+        if (part instanceof THREE.Mesh) (part.geometry as THREE.BufferGeometry).dispose();
+      });
+      this.#hair.remove(piece);
+    }
+    const style: HairStyle = hairStyles[name];
+    this.#swing = style.swing;
+    this.#swinging = style.kind === 'pigtails' ? this.#pigtails(style) : this.#loose(style);
+    for (const piece of this.#swinging) this.#hair.add(piece);
+  }
+
+  /** Puts on a shirt from the list. */
+  wearShirt(name: ShirtName): void {
+    const look: ShirtLook = shirts[name];
+    const cloth = this.#materials.get(look.colour);
+    for (const mesh of this.#cloth) mesh.material = cloth;
+    this.#patch.visible = look.patch === 'rainbow';
+  }
+
+  /** Breathes, sways her head a little, swings her hair, and blinks. */
   update(timeS: number): void {
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);
     this.#body.scale.set(
@@ -139,14 +154,74 @@ export class Girl {
     );
     this.#head.rotation.z = Math.sin(timeS * 0.9) * 0.06;
     this.#head.rotation.x = Math.sin(timeS * 0.6) * 0.04;
-    // The pigtails swing a beat behind the head's sway, the way loose hair does.
-    const { swing } = config.pigtails;
-    for (const [index, tail] of this.#pigtails.entries()) {
-      tail.rotation.z = Math.sin(timeS * Math.PI * 2 * swing.hz - 0.8 + index * 0.4) * swing.amount;
+    // The hair swings a beat behind the head's sway, the way loose hair does.
+    const { amount, hz } = this.#swing;
+    for (const [index, piece] of this.#swinging.entries()) {
+      piece.rotation.z = Math.sin(timeS * Math.PI * 2 * hz - 0.8 + index * 0.4) * amount;
     }
     const blinking = timeS % config.blink.everyS < config.blink.forS;
     for (const eye of this.#eyes) eye.scale.y = blinking ? 0.12 : 1;
   }
+
+  /** Twin pigtails: each a pink tie and a chain of puffs that starts out sideways and curls down. */
+  #pigtails(style: Extract<HairStyle, { kind: 'pigtails' }>): THREE.Object3D[] {
+    const hair = this.#materials.get('hair');
+    const tie = this.#materials.get('shoes');
+    return [-1, 1].map((side) => {
+      const tail = new THREE.Group();
+      tail.position.set(side * style.at[0], style.at[1], style.at[2]);
+      add(tail, sphere(style.tie), tie, [0, 0, 0]);
+      let angle = style.out;
+      let x = 0;
+      let y = 0;
+      for (const [index, radius] of style.puffs.entries()) {
+        const step = index === 0 ? style.tie + radius * 0.6 : style.step;
+        x += Math.sin(angle) * step * side;
+        y -= Math.cos(angle) * step;
+        add(tail, sphere(radius), hair, [x, y, 0], [1, 1.1, 1]);
+        angle = Math.max(0, angle - style.curl);
+      }
+      return tail;
+    });
+  }
+
+  /** Long hair down her back: columns of puffs hanging from round the back of her head. */
+  #loose(style: Extract<HairStyle, { kind: 'loose' }>): THREE.Object3D[] {
+    const hair = this.#materials.get('hair');
+    return style.columns.map((angle) => {
+      const column = new THREE.Group();
+      column.position.set(Math.sin(angle) * style.ring, style.top, -Math.cos(angle) * style.ring);
+      for (const [index, radius] of style.puffs.entries()) {
+        add(column, sphere(radius), hair, [0, -index * style.step, 0], [1, 1.1, 0.8]);
+      }
+      return column;
+    });
+  }
+}
+
+function sphere(r: number): THREE.SphereGeometry {
+  return new THREE.SphereGeometry(r, 20, 14);
+}
+
+function capsule(r: number, length: number): THREE.CapsuleGeometry {
+  return new THREE.CapsuleGeometry(r, length, 6, 14);
+}
+
+/** Adds a mesh to a parent at a position, scale and turn. */
+function add(
+  parent: THREE.Object3D,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  position: readonly [number, number, number],
+  scale: readonly [number, number, number] = [1, 1, 1],
+  rotation: readonly [number, number, number] = [0, 0, 0],
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  mesh.scale.set(...scale);
+  mesh.rotation.set(...rotation);
+  parent.add(mesh);
+  return mesh;
 }
 
 /**
