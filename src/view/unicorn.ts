@@ -15,6 +15,8 @@ export class Unicorn {
   readonly #drop = new THREE.Vector3();
   #action: THREE.AnimationAction | undefined;
   #horn: Horn | undefined;
+  /** A marker on the tip of its muzzle, riding along with its head (for the portrait). */
+  readonly #nose = new THREE.Object3D();
   readonly #gait: UnicornData['gait'];
   readonly #nuzzle: UnicornData['nuzzle'];
   readonly #toss: UnicornData['toss'];
@@ -154,6 +156,8 @@ export class Unicorn {
     const shape = measureHead(bone('Head'), points, config.horn.band);
     const { horn, tip: hornTip } = addHorn(bone('Head'), shape, config, horns, materials);
     unicorn.#horn = horn;
+    unicorn.#nose.position.copy(shape.nose);
+    bone('Head').attach(unicorn.#nose);
     horn.wear(config.startHorn);
     addFluff(bone, points, shape, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
@@ -213,6 +217,16 @@ export class Unicorn {
   /** A happy toss of its head (it's stepping out to meet her). */
   toss(): void {
     this.#tossS = this.#toss.seconds;
+  }
+
+  /** Fixes something to its head where it is now in the world (it moves with its head after). */
+  mountOnHead(thing: THREE.Object3D): void {
+    this.#nose.parent?.attach(thing);
+  }
+
+  /** Where the tip of its muzzle is, in the world. */
+  nosePosition(target: THREE.Vector3): THREE.Vector3 {
+    return this.#nose.getWorldPosition(target);
   }
 
   /** Where its forehead is (the horn's base), in the world. */
@@ -525,10 +539,11 @@ function addFluff(
   materials: Materials,
 ): void {
   const { mane, tail } = config;
-  const puff = (b: THREE.Bone, at: THREE.Vector3, radius: number): void => {
+  const puff = (b: THREE.Bone, at: THREE.Vector3, radius: number): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), materials.get('mane'));
     mesh.position.copy(at);
     b.attach(mesh);
+    return mesh;
   };
   // Each neck bone's crest: its highest point, dropped into the neck a little and pushed back.
   const crests = mane.bones.map((name, index) => {
@@ -557,7 +572,8 @@ function addFluff(
     const middle = list
       .reduce((sum, v) => sum.add(v), new THREE.Vector3())
       .divideScalar(list.length);
-    puff(b, middle, shape.length * (tail.radius[index] ?? 0.25));
+    // Never in its portrait (a headshot): no need to draw it there.
+    puff(b, middle, shape.length * (tail.radius[index] ?? 0.25)).userData['portrait'] = false;
   }
 }
 

@@ -10,6 +10,7 @@ import { HeroDoll } from './hero';
 import { Materials } from './materials';
 import { Parts } from './parts';
 import { Pops } from './pops';
+import { Portrait } from './portrait';
 import { TroughView } from './trough';
 import { fence, loadNature, paths, scenery } from './scenery';
 import { Unicorn } from './unicorn';
@@ -92,6 +93,10 @@ export class RanchView {
   readonly #raycaster = new THREE.Raycaster();
   readonly #hearts: Pops;
   readonly #trough: TroughView;
+  readonly #lights: THREE.Object3D[];
+  /** The unicorn's live portrait, and the element on the page it's drawn behind (its window). */
+  readonly #portrait: Portrait;
+  #portraitWindow: HTMLElement | null = null;
   /** Turning the valve wheel: the finger's last angle round its middle on the screen. */
   #turning: { angle: number } | null = null;
   /** Where the hose's water lands (it stays there when she lifts her finger). */
@@ -150,12 +155,11 @@ export class RanchView {
 
     this.#camera = new THREE.PerspectiveCamera(scene.fit.verticalDeg, 1, 0.1, scene.fog.far + 10);
 
-    this.#scene.add(
-      new THREE.HemisphereLight(scene.hemi.sky, scene.hemi.ground, scene.hemi.strength),
-    );
+    const hemi = new THREE.HemisphereLight(scene.hemi.sky, scene.hemi.ground, scene.hemi.strength);
     const sun = new THREE.DirectionalLight(0xffffff, scene.sun.strength);
     sun.position.set(...scene.sun.from);
-    this.#scene.add(sun);
+    this.#scene.add(hemi, sun);
+    this.#lights = [hemi, sun];
 
     this.#ground = new THREE.Mesh(
       new THREE.CircleGeometry(scene.groundRadius, 48),
@@ -191,6 +195,12 @@ export class RanchView {
     this.#scene.add(this.#hearts.group, this.#sparkles.group);
     this.#trough = new TroughView(data, materials);
     this.#scene.add(...this.#trough.objects);
+    this.#portrait = new Portrait(
+      scene.portrait,
+      materials.colour(scene.portrait.background),
+      unicorn,
+      this.#lights,
+    );
 
     // Her hand in the care view.
     this.#hand = new CareHand(data.camera.hand, data.hero.doll.rainbow.arcs, materials);
@@ -202,6 +212,7 @@ export class RanchView {
   /** Builds the ranch into `host`, once the models have loaded. */
   static async create(host: HTMLElement, data: GameData): Promise<RanchView> {
     const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.info.autoReset = false;
     const materials = new Materials(data.palette, data.scene);
     renderer.setClearColor(materials.colour(data.scene.sky));
     host.appendChild(renderer.domElement);
@@ -534,7 +545,18 @@ export class RanchView {
     this.#watering(state, dtS);
     this.#hearts.update(dtS, this.#camera);
     this.#sparkles.update(dtS, this.#camera);
+    // The frame's stats count both passes (the ranch and the portrait), for ?hud.
+    this.#renderer.info.reset();
     this.#renderer.render(this.#scene, this.#camera);
+    if (this.#portraitWindow) {
+      const rect = this.#portraitWindow.getBoundingClientRect();
+      this.#portrait.draw(this.#renderer, this.#scene, rect);
+    }
+  }
+
+  /** Draws the unicorn's live portrait under this element (a window in the corner tab). */
+  showPortrait(window: HTMLElement): void {
+    this.#portraitWindow = window;
   }
 
   /**
@@ -724,5 +746,7 @@ function blobShadow(radius: number, data: GameData, materials: Materials): THREE
   shadow.position.y = 0.005;
   // Not a target for taps: a tap on the grass under someone is the grass.
   shadow.raycast = () => undefined;
+  // Nor in the unicorn's portrait.
+  shadow.userData['portrait'] = false;
   return shadow;
 }

@@ -3,6 +3,8 @@ import type { GameDataInput } from './schema';
 // The unicorn: Quaternius's CC0 white horse (public/models/horse), made plush. See the schema for
 // what each number means.
 export const unicorn = {
+  // A placeholder: Lara names her (on the owner's checklist).
+  name: 'Unicorn',
   model: 'models/horse/horse_white.glb',
   height: 1.75,
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'],

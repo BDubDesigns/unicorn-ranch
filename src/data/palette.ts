@@ -56,6 +56,8 @@ export const palette = {
   apple: 0xff7f8e,
   carrot: 0xffa15c,
   heart: 0xff7fb0,
+  // Behind the unicorn's portrait in the corner tab.
+  portrait: 0xc6e6ff,
   // Sparkles from a unicorn that's full of love: warm gold.
   sparkle: 0xffd86b,
 } satisfies GameDataInput['palette'];

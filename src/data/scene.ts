@@ -28,6 +28,7 @@ export const scene = {
     seconds: 1.1,
     colour: 'heart',
   },
+  portrait: { from: [1.05, 0.1, 0.45], fov: 32, below: 0.4, background: 'portrait' },
   stream: {
     droop: 0.25,
     drops: 26,
