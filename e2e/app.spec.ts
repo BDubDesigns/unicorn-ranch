@@ -312,3 +312,31 @@ test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle i
     .toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("the unicorn's tab opens its card (thirsty at first), and a tap outside closes it", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  const tab = page.getByRole('button', { name: 'Your unicorn' });
+  const card = page.getByRole('dialog', { name: 'How your unicorn feels' });
+  await expect(card).toBeHidden();
+  await tab.click();
+  await expect(card).toBeVisible();
+  await expect(body).toHaveAttribute('data-card', '');
+  await expect(card).toHaveAttribute('data-mood', 'thirsty');
+  await expect(card).toHaveAttribute('data-water', /\d+/);
+  // The tab again closes it; open again, and a tap on the grass closes it without walking Lara.
+  await tab.click();
+  await expect(card).toBeHidden();
+  await tab.click();
+  await expect(card).toBeVisible();
+  const box = await page.locator('#app canvas').boundingBox();
+  await page.mouse.click((box?.width ?? 0) / 2, (box?.height ?? 0) * 0.72);
+  await expect(card).toBeHidden();
+  await expect(body).not.toHaveAttribute('data-card');
+  await expect(body).not.toHaveAttribute('data-goal');
+  expect(errors).toEqual([]);
+});

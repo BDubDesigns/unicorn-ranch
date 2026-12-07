@@ -208,6 +208,8 @@ export const ranchSchema = z.object({
  * size it's drawn at.
  */
 export const unicornSchema = z.object({
+  /** Its name, on its card (a placeholder until Lara names it). */
+  name,
   /** The model's path under public/. */
   model: z.string().min(1),
   /** Height from hoof to ear tip, in metres (a pony is about 1.2 m at the shoulder). */
@@ -390,6 +392,21 @@ export const sceneSchema = z.object({
     rise: positive,
     seconds: positive,
     colour: paletteKey,
+  }),
+  /**
+   * The unicorn's live portrait in the corner tab: a camera with a `fov` (degrees) mounted on its
+   * body, `from` away (m, in its body's frame: x to its side, y up, z ahead) from the middle of its
+   * face in its resting pose (`below` of the way from its forehead to its muzzle), looking at its
+   * face, over a `background` colour. It eases after its face (most of the way in `followS`), and
+   * rides `ride` of the way with it when its head moves, so its head moves in the frame.
+   */
+  portrait: z.object({
+    from: vec3,
+    fov: z.number().min(5).max(90),
+    below: share,
+    followS: positive,
+    ride: share,
+    background: paletteKey,
   }),
   /**
    * The hose's water: `drops` droplets `size` across, flowing `speed` (shares of the stream a

@@ -561,10 +561,11 @@ function addFluff(
   materials: Materials,
 ): void {
   const { mane, tail } = config;
-  const puff = (b: THREE.Bone, at: THREE.Vector3, radius: number): void => {
+  const puff = (b: THREE.Bone, at: THREE.Vector3, radius: number): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), materials.get('mane'));
     mesh.position.copy(at);
     b.attach(mesh);
+    return mesh;
   };
   // Each neck bone's crest: its highest point, dropped into the neck a little and pushed back.
   const crests = mane.bones.map((name, index) => {
@@ -593,7 +594,8 @@ function addFluff(
     const middle = list
       .reduce((sum, v) => sum.add(v), new THREE.Vector3())
       .divideScalar(list.length);
-    puff(b, middle, shape.length * (tail.radius[index] ?? 0.25));
+    // Never in its portrait (a headshot): no need to draw it there.
+    puff(b, middle, shape.length * (tail.radius[index] ?? 0.25)).userData['portrait'] = false;
   }
 }
 

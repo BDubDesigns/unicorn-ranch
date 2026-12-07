@@ -1,4 +1,5 @@
 import { inFrame, sideOf } from './core/care';
+import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
 import { standPoint } from './core/walk';
 import {
@@ -103,6 +104,76 @@ view.listen({
     state = pour(state, at, seconds, data);
   },
 });
+
+/**
+ * The unicorn's tab, top left: its live portrait (the view draws it under the tab's window). A tap
+ * opens its card (how it feels); a tap on the tab again, or anywhere else, closes it, and that tap
+ * does nothing else. Test hook: <body>'s data-card is there while the card's open.
+ */
+const tab = document.getElementById('tab');
+const card = document.getElementById('card');
+const portraitWindow = document.getElementById('window');
+if (!tab || !card || !portraitWindow) throw new Error('Missing #tab, #card or #window');
+view.showPortrait(portraitWindow);
+const nameTag = document.getElementById('name');
+if (nameTag) nameTag.textContent = data.unicorn.name;
+function openCard(open: boolean): void {
+  if (!card || !tab) return;
+  card.hidden = !open;
+  tab.setAttribute('aria-expanded', String(open));
+  if (open) document.body.setAttribute('data-card', '');
+  else document.body.removeAttribute('data-card');
+  shownCard = '';
+}
+tab.addEventListener('click', () => {
+  openCard(card.hidden !== false);
+});
+// A tap outside the card closes it, and goes no further (it doesn't send Lara off walking).
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    const target = event.target as Node | null;
+    if (card.hidden || !target || card.contains(target) || tab.contains(target)) return;
+    event.stopPropagation();
+    event.preventDefault();
+    openCard(false);
+  },
+  { capture: true },
+);
+
+/** What each mood looks like on the card: a face and a few words. */
+const moodLook: Record<Mood, { face: string; note: string }> = {
+  happy: { face: '😊', note: 'Happy' },
+  thirsty: { face: '🥺', note: 'Thirsty! Fill the trough' },
+  full: { face: '🥰', note: 'Full of love!' },
+};
+/**
+ * Keeps the open card up to date (only when something on it changes). Test hook: the card's
+ * data-water and data-love are its bars in hundredths, data-mood its mood.
+ */
+let shownCard = '';
+function showCard(): void {
+  if (!card || card.hidden) return;
+  const feels = mood(state, 0, data);
+  const bars = needs(state, 0, data);
+  const water = Math.round(bars.water * 100);
+  const love = Math.round(bars.love * 100);
+  const now = `${feels} ${String(water)} ${String(love)}`;
+  if (now === shownCard) return;
+  shownCard = now;
+  const look = moodLook[feels];
+  const set = (id: string, change: (el: HTMLElement) => void): void => {
+    const el = document.getElementById(id);
+    if (el) change(el);
+  };
+  set('face', (el) => (el.textContent = look.face));
+  set('note', (el) => (el.textContent = look.note));
+  set('water-bar', (el) => (el.style.width = `${String(water)}%`));
+  set('love-bar', (el) => (el.style.width = `${String(love)}%`));
+  card.dataset['water'] = String(water);
+  card.dataset['love'] = String(love);
+  card.dataset['mood'] = feels;
+}
 
 /** The ✓ button: done caring or watering, back to the ranch. */
 doneButton.addEventListener('click', () => {
@@ -241,6 +312,7 @@ function frame(now: number): void {
   }
   showHearts();
   showCaring();
+  showCard();
   if (state.elapsedS - savedAtS >= data.save.everyS) {
     savedAtS = state.elapsedS;
     save();
