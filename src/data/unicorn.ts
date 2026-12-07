@@ -6,6 +6,7 @@ export const unicorn = {
   model: 'models/horse/horse_white.glb',
   height: 1.75,
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'],
+  gait: { clip: 'Walk', speed: 0.9 },
   materials: {
     Main: 'coat',
     Main_Light: 'coatLight',

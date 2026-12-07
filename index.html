@@ -28,6 +28,25 @@
         width: 100%;
         height: 100%;
       }
+      /* The map button: big and round in the bottom corner, easy for small fingers. */
+      #map {
+        position: fixed;
+        right: max(16px, env(safe-area-inset-right));
+        bottom: max(16px, env(safe-area-inset-bottom));
+        width: 72px;
+        height: 72px;
+        border: 4px solid #fff;
+        border-radius: 50%;
+        background: #c9a8e8;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        font-size: 34px;
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #map:active {
+        transform: scale(0.92);
+      }
       /* ?hud: the frame-rate readout. */
       #hud {
         position: fixed;
@@ -46,6 +65,7 @@
   </head>
   <body>
     <div id="app"></div>
+    <button id="map" type="button" aria-label="Map">🗺️</button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

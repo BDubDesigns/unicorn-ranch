@@ -7,8 +7,9 @@ const data = loadGameData();
 describe('game state', () => {
   it('starts her in her starting clothes, with one unicorn in the starting horn', () => {
     const state = newGame(data);
-    expect(state.hero).toEqual({ hair: data.hero.hair, shirt: data.hero.shirt });
-    expect(state.unicorns).toEqual([{ horn: data.unicorn.startHorn }]);
+    expect(state.hero).toMatchObject({ hair: data.hero.hair, shirt: data.hero.shirt });
+    expect(state.unicorns).toHaveLength(1);
+    expect(state.unicorns[0]?.horn).toBe(data.unicorn.startHorn);
   });
 
   it('clamps a long frame to the data step', () => {
@@ -18,7 +19,7 @@ describe('game state', () => {
 
   it('puts on what the wardrobe has and keeps the rest', () => {
     const { state, unknown } = dress(newGame(data), { hair: 'loose', horn: 'rainbow' }, data);
-    expect(state.hero).toEqual({ hair: 'loose', shirt: data.hero.shirt });
+    expect(state.hero).toMatchObject({ hair: 'loose', shirt: data.hero.shirt });
     expect(state.unicorns[0]?.horn).toBe('rainbow');
     expect(unknown).toEqual([]);
   });

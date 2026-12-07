@@ -28,6 +28,13 @@ export class HeroDoll {
   /** The shirt's cloth (body and sleeves) and the patch on its front. */
   readonly #cloth: THREE.Mesh[] = [];
   readonly #patch = new THREE.Group();
+  /** Legs and arms, each hung from its hip or shoulder so it can swing when she walks. */
+  readonly #legs: THREE.Group[] = [];
+  readonly #arms: THREE.Group[] = [];
+  /** How far through her stride she is (radians: a full turn is a step with each foot). */
+  #stride = 0;
+  /** How much she's walking (0 standing, 1 walking), eased so she starts and stops softly. */
+  #walking = 0;
 
   constructor(hero: Hero, wardrobe: Wardrobe, materials: Materials) {
     this.#config = hero.doll;
@@ -38,10 +45,15 @@ export class HeroDoll {
 
     this.root.add(this.#body);
 
-    // Legs (her unicorn pants) and shoes.
+    // Legs (her unicorn pants) and shoes, hung from the hip.
+    const hip = 0.27;
     for (const side of [-1, 1]) {
-      add(this.#body, capsule(0.075, 0.14), m('pants'), [side * 0.075, 0.17, 0]);
-      add(this.#body, sphere(0.085), m('shoes'), [side * 0.078, 0.055, 0.03], [1, 0.65, 1.35]);
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.075, hip, 0);
+      this.#body.add(leg);
+      add(leg, capsule(0.075, 0.14), m('pants'), [0, 0.17 - hip, 0]);
+      add(leg, sphere(0.085), m('shoes'), [side * 0.003, 0.055 - hip, 0.03], [1, 0.65, 1.35]);
+      this.#legs.push(leg);
     }
     // Body: a soft, round shirt, with a patch sewn on the front.
     this.#cloth.push(
@@ -68,6 +80,7 @@ export class HeroDoll {
       arm.position.set(side * 0.15, 0.53, 0);
       arm.rotation.z = side * 0.38;
       this.#body.add(arm);
+      this.#arms.push(arm);
       this.#cloth.push(add(arm, capsule(0.052, 0.13), m('shirt'), [0, -0.1, 0]));
       add(arm, sphere(0.058), m('skin'), [0, -0.21, 0]);
     }
@@ -154,8 +167,27 @@ export class HeroDoll {
   }
 
   /** Breathes, sways her head a little, swings her hair, and blinks. */
+  /**
+   * Moves her stride on by how far she walked this frame (m): her legs and arms swing in time with
+   * the ground going by, so her feet don't slide. She eases into walking and out of it.
+   */
+  walk(distance: number, dtS: number): void {
+    const moving = distance > 1e-4 ? 1 : 0;
+    this.#walking += (moving - this.#walking) * Math.min(1, dtS * 10);
+    this.#stride =
+      (this.#stride + (distance / this.#config.walk.stride) * Math.PI * 2) % (Math.PI * 2);
+  }
+
   update(timeS: number): void {
     const config = this.#config;
+    // Walking: legs and arms swing opposite ways, and she bobs up on each step.
+    const { legSwing, armSwing, bob } = config.walk;
+    const swing = Math.sin(this.#stride) * this.#walking;
+    for (const [index, leg] of this.#legs.entries())
+      leg.rotation.x = swing * legSwing * (index === 0 ? 1 : -1);
+    for (const [index, arm] of this.#arms.entries())
+      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1);
+    this.#body.position.y = Math.abs(Math.sin(this.#stride)) * bob * this.#walking;
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);
     this.#body.scale.set(
       1 - breathe * config.breathe.amount * 0.5,

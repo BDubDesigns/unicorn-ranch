@@ -62,6 +62,26 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['scene', 'fog', 'far'], 'The fog must end farther away than it starts');
   }
 
+  // The unicorn's wander points are on the ranch.
+  for (const [index, [x, z]] of data.walk.wander.entries()) {
+    if (Math.hypot(x, z) > data.walk.bounds) {
+      issue(
+        ['walk', 'wander', index],
+        `(${x}, ${z}) is past the ranch's edge (${data.walk.bounds} m)`,
+      );
+    }
+  }
+  if (data.walk.unicorn.rest[1] < data.walk.unicorn.rest[0]) {
+    issue(['walk', 'unicorn', 'rest'], 'The longest rest is shorter than the shortest');
+  }
+
+  if (!data.unicorn.clips.includes(data.unicorn.gait.clip)) {
+    issue(
+      ['unicorn', 'gait', 'clip'],
+      `The walk clip ${data.unicorn.gait.clip} isn't in its clips`,
+    );
+  }
+
   // One puff size per mane and tail bone.
   for (const part of ['mane', 'tail'] as const) {
     const { bones, radius } = data.unicorn[part];
