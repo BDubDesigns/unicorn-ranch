@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { Ranch } from '../data';
+import { Parts } from './parts';
+
+type Building = Ranch['spots']['stable'];
+type Fixture = Ranch['spots']['trough'];
+
+// The ranch's buildings, trough and feed bin, as chunky toys from rounded shapes (like Lara and the
+// owl), in the palette's colours. Each is built facing +z with its middle on the origin, then set on
+// its spot. Sizes come from the data; where the door and windows go is worked out from them.
+
+/** A rounded box: soft edges read as plush and stuffed. */
+function box(width: number, height: number, depth: number, round = 0.08): THREE.BufferGeometry {
+  const radius = Math.min(round, width / 2, height / 2, depth / 2);
+  // Two steps round each edge: soft enough at the ranch's distance, at half the triangles of three.
+  return new RoundedBoxGeometry(width, height, depth, 2, radius);
+}
+
+/**
+ * A pitched roof with soft edges. `front`: its gable (the triangle) faces the front, as a barn's
+ * does; otherwise it faces the sides and the front sees the slope.
+ */
+function roof(b: Building, front: boolean, overhang: number): THREE.BufferGeometry {
+  const [width, , depth] = b.size;
+  const span = (front ? width : depth) / 2 + overhang;
+  const length = (front ? depth : width) + overhang * 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-span, 0);
+  shape.lineTo(span, 0);
+  shape.lineTo(0, b.roofHeight);
+  shape.closePath();
+  const bevel = 0.07;
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: length - bevel * 2,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
+  geometry.translate(0, 0, -(length - bevel * 2) / 2);
+  if (!front) geometry.rotateY(Math.PI / 2);
+  return geometry;
+}
+
+/** A window with a white frame, on a wall facing +z at `z`. */
+function window(parts: Parts, b: Building, x: number, y: number, z: number, size: number): void {
+  parts.add(box(size + 0.12, size + 0.12, 0.06, 0.03), b.colours['trim'] ?? 'trim', [x, y, z]);
+  parts.add(box(size, size, 0.08, 0.03), b.colours['window'] ?? 'window', [x, y, z + 0.01]);
+}
+
+/** A round window high in a gable. */
+function roundWindow(parts: Parts, b: Building, y: number, z: number, radius: number): void {
+  const ring = new THREE.TorusGeometry(radius, 0.06, 8, 24);
+  parts.add(ring, b.colours['trim'] ?? 'trim', [0, y, z]);
+  const pane = new THREE.CylinderGeometry(radius, radius, 0.06, 24);
+  parts.add(pane, b.colours['window'] ?? 'window', [0, y, z - 0.01], [Math.PI / 2, 0, 0]);
+}
+
+/** Walls and roof every building has. */
+function shell(b: Building, front: boolean): Parts {
+  const [width, height, depth] = b.size;
+  const parts = new Parts();
+  parts.add(box(width, height, depth, 0.14), b.colours['wall'] ?? 'trim', [0, height / 2, 0]);
+  parts.add(roof(b, front, 0.25), b.colours['roof'] ?? 'trim', [0, height - 0.02, 0]);
+  return parts;
+}
+
+/** The stable: a barn with its gable to the front, a wide dark opening and stall half-doors. */
+export function stable(b: Building): Parts {
+  const [width, height, depth] = b.size;
+  const parts = shell(b, true);
+  const front = depth / 2;
+  const opening = [width * 0.56, height * 0.78] as const;
+  parts.add(box(opening[0], opening[1], 0.1, 0.12), b.colours['opening'] ?? 'opening', [
+    0,
+    opening[1] / 2,
+    front,
+  ]);
+  // Two stall half-doors across the bottom of the opening, with white frames.
+  for (const side of [-1, 1]) {
+    const x = (side * opening[0]) / 4;
+    parts.add(box(opening[0] / 2 - 0.08, height * 0.36, 0.08, 0.05), b.colours['door'] ?? 'door', [
+      x,
+      height * 0.18,
+      front + 0.06,
+    ]);
+    parts.add(box(opening[0] / 2 - 0.08, 0.07, 0.1, 0.03), b.colours['trim'] ?? 'trim', [
+      x,
+      height * 0.36 - 0.02,
+      front + 0.08,
+    ]);
+  }
+  roundWindow(parts, b, height + b.roofHeight * 0.36, front + 0.3, 0.32);
+  return parts.place(b.at, b.yaw);
+}
+
+/** Lara's house: a cottage with its gable to the front, a door, a window and a chimney. */
+export function house(b: Building): Parts {
+  const [width, height, depth] = b.size;
+  const parts = shell(b, true);
+  const front = depth / 2;
+  parts.add(box(0.62, 1.1, 0.1, 0.1), b.colours['door'] ?? 'door', [-width * 0.2, 0.55, front]);
+  window(parts, b, width * 0.22, height * 0.55, front, 0.5);
+  roundWindow(parts, b, height + b.roofHeight * 0.38, front + 0.3, 0.22);
+  // The chimney pokes up through the roof's right slope.
+  const x = width * 0.25;
+  const roofAt = b.roofHeight * (1 - x / (width / 2 + 0.25));
+  parts.add(box(0.36, 1, 0.36, 0.06), b.colours['chimney'] ?? 'chimney', [
+    x,
+    height + roofAt,
+    -depth * 0.15,
+  ]);
+  return parts.place(b.at, b.yaw);
+}
+
+/** The schoolhouse: its slope to the front, a door between two windows, and a bell on top. */
+export function school(b: Building): Parts {
+  const [width, height, depth] = b.size;
+  const parts = shell(b, false);
+  const front = depth / 2;
+  parts.add(box(0.66, 1.15, 0.1, 0.1), b.colours['door'] ?? 'door', [0, 0.575, front]);
+  for (const side of [-1, 1]) window(parts, b, side * width * 0.3, height * 0.55, front, 0.48);
+  // The bell tower on the ridge: a base, four posts, a pointed roof, and the bell hanging inside.
+  const ridge = height + b.roofHeight - 0.1;
+  const trim = b.colours['trim'] ?? 'trim';
+  parts.add(box(0.8, 0.16, 0.8, 0.05), trim, [0, ridge + 0.08, 0]);
+  for (const [x, z] of [
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+    [1, 1],
+  ] as const) {
+    parts.add(box(0.1, 0.55, 0.1, 0.03), trim, [x * 0.32, ridge + 0.43, z * 0.32]);
+  }
+  const top = new THREE.ConeGeometry(0.62, 0.6, 4, 1);
+  parts.add(top, b.colours['roof'] ?? 'trim', [0, ridge + 1, 0], [0, Math.PI / 4, 0]);
+  const bell = new THREE.CylinderGeometry(0.1, 0.2, 0.28, 16);
+  parts.add(bell, b.colours['bell'] ?? 'bell', [0, ridge + 0.4, 0]);
+  return parts.place(b.at, b.yaw);
+}
+
+/** An open box (a bottom and four sides) for a trough or a bin, with feet. */
+function openBox(parts: Parts, f: Fixture, wood: string, feet: string): void {
+  const [length, height, width] = f.size;
+  const wall = 0.08;
+  const lift = 0.1;
+  parts.add(box(length, wall, width, 0.03), wood, [0, lift + wall / 2, 0]);
+  for (const side of [-1, 1]) {
+    parts.add(box(length, height, wall, 0.04), wood, [0, lift + height / 2, side * (width / 2)]);
+    parts.add(box(wall, height, width, 0.04), wood, [side * (length / 2), lift + height / 2, 0]);
+    parts.add(box(0.16, lift + 0.04, width * 0.9, 0.03), feet, [
+      side * (length / 2 - 0.2),
+      (lift + 0.04) / 2,
+      0,
+    ]);
+  }
+}
+
+/** The trough, nearly full, with the valve on its post and the hose curled on the grass. */
+export function trough(f: Fixture): Parts {
+  const [length, height, width] = f.size;
+  const c = (part: string): string => f.colours[part] ?? 'trim';
+  const parts = new Parts();
+  openBox(parts, f, c('wood'), c('post'));
+  parts.add(box(length - 0.12, 0.05, width - 0.12, 0.02), c('water'), [0, 0.1 + height * 0.75, 0]);
+  // The valve: a post past the trough's end, a spout over the rim, and a wheel to turn.
+  const postX = length / 2 + 0.35;
+  parts.add(new THREE.CylinderGeometry(0.07, 0.08, 1, 12), c('post'), [postX, 0.5, 0]);
+  parts.add(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.4, 10),
+    c('post'),
+    [postX - 0.2, 0.92, 0],
+    [0, 0, Math.PI / 2],
+  );
+  parts.add(new THREE.TorusGeometry(0.17, 0.04, 8, 20), c('valve'), [postX, 0.78, 0.12]);
+  for (const angle of [0, Math.PI / 2]) {
+    parts.add(box(0.3, 0.04, 0.04, 0.015), c('valve'), [postX, 0.78, 0.12], [0, 0, angle]);
+  }
+  // The hose: from the post's foot, in a loose curl on the grass in front.
+  const curve = new THREE.CatmullRomCurve3(
+    [
+      [postX, 0.06, 0.08],
+      [postX + 0.35, 0.05, 0.4],
+      [postX + 0.1, 0.05, 0.75],
+      [postX - 0.35, 0.05, 0.6],
+      [postX - 0.25, 0.05, 0.3],
+      [postX + 0.1, 0.05, 0.42],
+    ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+  );
+  parts.add(new THREE.TubeGeometry(curve, 48, 0.045, 8, false), c('hose'));
+  return parts.place(f.at, f.yaw);
+}
+
+/** The feed bin: apples heaped at one end, carrots at the other. */
+export function feed(f: Fixture): Parts {
+  const [length, height] = f.size;
+  const c = (part: string): string => f.colours[part] ?? 'trim';
+  const parts = new Parts();
+  openBox(parts, f, c('wood'), c('wood'));
+  const top = 0.1 + height * 0.85;
+  // Apples in a heap on the left half (a grid, the middle ones a little higher).
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      const x = -length / 4 + (i - 1) * 0.15;
+      const z = (j - 1) * 0.17;
+      const heap = i === 1 && j === 1 ? 0.06 : 0;
+      parts.add(new THREE.SphereGeometry(0.1, 12, 9), c('apple'), [x, top + heap, z]);
+    }
+  }
+  // Carrots lying across the right half, their leaves to the front.
+  for (let i = 0; i < 4; i++) {
+    const x = length / 4 + (i - 1.5) * 0.11;
+    const lean = (i % 2 === 0 ? 1 : -1) * 0.15;
+    parts.add(
+      new THREE.ConeGeometry(0.05, 0.36, 10),
+      c('carrot'),
+      [x, top, -0.02],
+      [-Math.PI / 2, 0, lean],
+    );
+    parts.add(
+      new THREE.ConeGeometry(0.05, 0.14, 6),
+      c('leaf'),
+      [x, top + 0.01, 0.22],
+      [Math.PI / 2, 0, lean],
+    );
+  }
+  return parts.place(f.at, f.yaw);
+}

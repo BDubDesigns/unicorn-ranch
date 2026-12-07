@@ -41,6 +41,27 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     colour(key, ['hero', 'doll', 'rainbow', 'arcs', index]);
   }
 
+  // The ranch: every part's colour, and every model it sets down, must exist.
+  const { ranch } = data;
+  for (const [spot, place] of Object.entries(ranch.spots)) {
+    if (!('colours' in place)) continue;
+    for (const [part, key] of Object.entries(place.colours)) {
+      colour(key, ['ranch', 'spots', spot, 'colours', part]);
+    }
+  }
+  colour(ranch.paths.colour, ['ranch', 'paths', 'colour']);
+  for (const [material, key] of Object.entries(ranch.nature.materials)) {
+    colour(key, ['ranch', 'nature', 'materials', material]);
+  }
+  const models = Object.fromEntries(ranch.nature.models.map((model) => [model, true]));
+  known(models, ranch.spots.field.fence.model, ['ranch', 'spots', 'field', 'fence'], 'model');
+  for (const [index, item] of ranch.scenery.entries()) {
+    known(models, item.model, ['ranch', 'scenery', index, 'model'], 'model');
+  }
+  if (data.scene.fog.far <= data.scene.fog.near) {
+    issue(['scene', 'fog', 'far'], 'The fog must end farther away than it starts');
+  }
+
   // One puff size per mane and tail bone.
   for (const part of ['mane', 'tail'] as const) {
     const { bones, radius } = data.unicorn[part];

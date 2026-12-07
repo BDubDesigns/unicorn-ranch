@@ -3,7 +3,8 @@
 
 import { hero } from './hero';
 import { palette } from './palette';
-import { ranch, scene, timing } from './scene';
+import { ranch } from './ranch';
+import { scene, timing } from './scene';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { parseGameData } from './validate';

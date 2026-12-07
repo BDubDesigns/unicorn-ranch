@@ -112,11 +112,84 @@ export const heroSchema = z.object({
 
 /** Where a character stands on the ranch, and its turn about y (radians). */
 const placeSchema = z.object({ position: vec3, yaw: z.number() });
+/** A point on the ground: x, z (m). */
+const vec2 = z.tuple([z.number(), z.number()]);
+/** A palette name for each part of something (checked against the palette at startup). */
+const coloursSchema = z.record(z.string(), paletteKey);
 
-/** The ranch's layout. */
+/**
+ * A toy building from rounded shapes, standing on its spot facing its yaw (radians; 0 faces the
+ * camera, +z): its walls' width, height and depth (m), its roof's height above the walls, and a
+ * palette name for each part.
+ */
+const buildingSchema = z.object({
+  at: vec2,
+  yaw: z.number(),
+  size: vec3,
+  roofHeight: positive,
+  colours: coloursSchema,
+});
+
+/** A thing on its spot (a trough, a feed bin): its size (m) and a palette name for each part. */
+const fixtureSchema = z.object({
+  at: vec2,
+  yaw: z.number(),
+  size: vec3,
+  colours: coloursSchema,
+});
+
+/** A model from the nature kit, set on the ground: which, where, turned how far, and how big. */
+const sceneryItemSchema = z.object({
+  model: name,
+  at: vec2,
+  yaw: z.number(),
+  scale: positive,
+});
+
+/**
+ * The ranch's layout: one screen, six spots. Where the hero and the unicorn start, each spot's
+ * building or fixture, the field's fence, stepping-stone paths, and the trees, bushes and flowers.
+ */
 export const ranchSchema = z.object({
   hero: placeSchema,
   unicorn: placeSchema,
+  spots: z.object({
+    stable: buildingSchema,
+    house: buildingSchema,
+    school: buildingSchema,
+    trough: fixtureSchema,
+    feed: fixtureSchema,
+    /**
+     * The field: a fenced paddock round `at`, its width and depth (m), with a gap for a gate in
+     * its back side (-z, facing the yard), this wide. The fence is the nature kit's model, at this
+     * scale.
+     */
+    field: z.object({
+      at: vec2,
+      size: vec2,
+      gate: positive,
+      fence: z.object({ model: name, scale: positive }),
+    }),
+  }),
+  /** Stepping stones from the yard to each spot: discs this big, this far apart, this colour. */
+  paths: z.object({
+    routes: z.array(z.object({ from: vec2, to: vec2 })),
+    radius: positive,
+    gap: positive,
+    colour: paletteKey,
+  }),
+  /**
+   * The nature kit (Kenney's, CC0): the models shipped (in public/<folder>), the palette colour each
+   * of its materials takes, and the angle (radians) under which its facets' shading is smoothed into
+   * one soft surface (sharper corners stay sharp).
+   */
+  nature: z.object({
+    folder: z.string().min(1),
+    models: z.array(name).min(1),
+    materials: coloursSchema,
+    crease: positive,
+  }),
+  scenery: z.array(sceneryItemSchema),
 });
 
 /**
@@ -202,16 +275,20 @@ export const sceneSchema = z.object({
   sky: paletteKey,
   ground: paletteKey,
   shadow: paletteKey,
-  /** The ground disc's radius (m). */
+  /** The ground disc's radius (m), and the fog that fades it into the sky (from, to: m away). */
   groundRadius: positive,
-  cameraFovDeg: z.number().min(10).max(120),
+  fog: z.object({ near: positive, far: positive }),
   camera: vec3,
   target: vec3,
   /**
-   * Portrait screens widen the view so the scene fits across: the field of view grows with how much
-   * taller than `aspect` the screen is, up to `maxWiden` times.
+   * The camera shows at least this much of the ranch, as angles (degrees) up and down and across,
+   * whatever the screen's shape: a phone held upright runs out of width first, a Chromebook's wide
+   * screen out of height, and the view widens until both fit.
    */
-  portrait: z.object({ aspect: positive, maxWiden: z.number().min(1) }),
+  fit: z.object({
+    verticalDeg: z.number().min(10).max(120),
+    horizontalDeg: z.number().min(10).max(120),
+  }),
   /** Cap on devicePixelRatio: cheap phones with 3x screens can't fill every pixel. */
   maxPixelRatio: z.number().min(1).max(4),
   /** Lights: the hemisphere's sky and ground colours and strength, and the sun's. */
