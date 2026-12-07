@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ranch } from '../src/data/ranch';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -276,7 +277,7 @@ test('with the valve open, aiming the hose into the trough fills it', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('the thirsty unicorn walks to the trough by itself and drinks what is in it', async ({
+test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle in the water', async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -291,6 +292,24 @@ test('the thirsty unicorn walks to the trough by itself and drinks what is in it
   await expect
     .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 25_000 })
     .toBeLessThan(100);
+  // What you see is what counts: while it drinks, its muzzle is under the water, inside the walls.
+  const [length, , width] = ranch.spots.trough.size;
+  await expect
+    .poll(
+      async () => {
+        const nose = await page.evaluate(() =>
+          (
+            window as unknown as {
+              noseInTrough: () => { at: [number, number, number]; under: number };
+            }
+          ).noseInTrough(),
+        );
+        const [x, , z] = nose.at;
+        return nose.under > 0 && Math.abs(x) < length / 2 && Math.abs(z) < width / 2;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
   expect(errors).toEqual([]);
 });
 

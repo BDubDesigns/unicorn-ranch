@@ -61,6 +61,7 @@ export const ranch = {
         water: 'water',
         valve: 'valve',
         hose: 'hose',
+        coupling: 'brass',
         post: 'woodDark',
         gauge: 'trim',
         hint: 'sparkle',

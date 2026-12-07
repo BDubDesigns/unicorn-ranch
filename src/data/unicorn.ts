@@ -27,7 +27,17 @@ export const unicorn = {
   },
   toss: { liftDeg: 22, seconds: 0.7 },
   droop: { dipDeg: 18, easeS: 1.2 },
-  drink: { dipDeg: 45, bobDeg: 4, hz: 1.6, easeS: 0.8 },
+  // Its neck reaches out and down to drink, bending mostly at its base (a share for each nuzzle bone).
+  drink: {
+    dipDeg: 45,
+    reachDeg: 120,
+    sink: 0.03,
+    aim: 600,
+    share: [0.5, 0.3, 0.15, 0.05],
+    bobDeg: 4,
+    hz: 1.6,
+    easeS: 0.8,
+  },
   materials: {
     Main: 'coat',
     Main_Light: 'coatLight',

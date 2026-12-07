@@ -30,6 +30,7 @@ export const camera = {
     rest: [0.02, -0.2, -0.6],
     hold: [0.16, -0.36, -1.05],
     nozzle: 0.12,
+    nozzleColour: 'brass',
     wheelPx: 70,
     liftPx: 46,
     size: 0.13,
@@ -55,13 +56,13 @@ export const care = {
 export const water = {
   // An empty trough and a thirsty unicorn waiting by it: she finds out what the trough is for.
   start: { level: 0, thirst: 0.7 },
-  valve: { turns: 1 },
+  valve: { turns: 2 },
   // Filling (a full trough in 5 s) is quicker than a unicorn drinks it down, so it always rises.
   fillPerS: 0.2,
   inside: 0.05,
   // Thirsty again about 4 minutes after a good drink.
-  thirst: { perS: 1 / 240, thirsty: 0.6 },
-  drink: { gap: 0.3, perS: 0.2, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
+  thirst: { perS: 1 / 240, thirsty: 0.5 },
+  drink: { gap: 0.02, perS: 0.1, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
 } satisfies GameDataInput['water'];
 
 export const save = {

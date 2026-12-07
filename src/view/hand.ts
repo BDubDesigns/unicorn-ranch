@@ -73,7 +73,7 @@ export class CareHand {
         size * 0.45 + config.nozzle / 2,
         size * 0.1,
       ),
-      materials.get('hose'),
+      materials.get(config.nozzleColour),
     );
     this.#nozzle.visible = false;
     this.group.add(this.#nozzle);

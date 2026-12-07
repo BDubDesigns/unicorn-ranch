@@ -53,6 +53,8 @@ export const palette = {
   bell: 0xffe08a,
   valve: 0xff8f9c,
   hose: 0x9fdf8f,
+  // The hose's nozzle and its coupling at the tap: brass, as real ones are.
+  brass: 0xe2b85c,
   apple: 0xff7f8e,
   carrot: 0xffa15c,
   heart: 0xff7fb0,
