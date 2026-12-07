@@ -38,6 +38,10 @@ export class Unicorn {
   #lid: THREE.Material | undefined;
   /** How much longer (s) its eyes stay closed. */
   #contentS = 0;
+  /** How much it droops its head, thirsty (0 to 1, eased), and how much it should. */
+  #droop = 0;
+  #droopTo = 0;
+  readonly #droopData: UnicornData['droop'];
   /** How far through a happy toss of its head (s left). */
   #tossS = 0;
 
@@ -49,6 +53,7 @@ export class Unicorn {
     this.#nuzzle = config.nuzzle;
     this.#toss = config.toss;
     this.#eyesData = config.eyes;
+    this.#droopData = config.droop;
   }
 
   /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
@@ -153,11 +158,11 @@ export class Unicorn {
 
   /**
    * Walks at this speed (m/s), playing its walk clip in time with the ground going by, or, at a
-   * standstill, its resting clip.
+   * standstill, its resting clip (or `still`, a clip of its own, such as drinking).
    */
-  move(speed: number): void {
+  move(speed: number, still?: string): void {
     const walking = speed > 0.05;
-    const clip = walking ? this.#gait.clip : (this.#clips[0]?.name ?? this.#gait.clip);
+    const clip = walking ? this.#gait.clip : (still ?? this.#clips[0]?.name ?? this.#gait.clip);
     if (this.#action?.getClip().name !== clip) this.play(clip);
     if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
   }
@@ -169,6 +174,11 @@ export class Unicorn {
   lean(to: THREE.Vector3): void {
     this.#leanHoldS = this.#nuzzle.holdS;
     this.#leanAt.copy(to);
+  }
+
+  /** Droops its head a little (it's thirsty), or holds it up again. */
+  droop(drooping: boolean): void {
+    this.#droopTo = drooping ? 1 : 0;
   }
 
   /** Closes its eyes happily (^ ^) for a moment: it loves being stroked. Again, it stays closed. */
@@ -202,6 +212,9 @@ export class Unicorn {
     const by = dtS / this.#nuzzle.easeS;
     this.#lean = toward > this.#lean ? Math.min(1, this.#lean + by) : Math.max(0, this.#lean - by);
     this.#contentS = Math.max(0, this.#contentS - dtS);
+    const sag = dtS / this.#droopData.easeS;
+    this.#droop =
+      this.#droopTo > this.#droop ? Math.min(1, this.#droop + sag) : Math.max(0, this.#droop - sag);
     const closed = this.#contentS > 0;
     for (const { mesh, open } of this.#openEyes)
       mesh.material = closed ? (this.#lid ?? open) : open;
@@ -221,7 +234,8 @@ export class Unicorn {
   #bend(): void {
     const nuzzle = this.#lean * this.#lean * (3 - 2 * this.#lean);
     const toss = this.#tossS > 0 ? Math.sin((1 - this.#tossS / this.#toss.seconds) * Math.PI) : 0;
-    if (nuzzle === 0 && toss === 0) return;
+    const droop = this.#droop * this.#droop * (3 - 2 * this.#droop);
+    if (nuzzle === 0 && toss === 0 && droop === 0) return;
     this.root.updateMatrixWorld(true);
     // Its forward and the way to her, on the ground.
     const heading = this.root.rotation.y;
@@ -237,7 +251,8 @@ export class Unicorn {
         limit,
       ) * nuzzle;
     const dip =
-      THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle -
+      THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle +
+      THREE.MathUtils.degToRad(this.#droopData.dipDeg) * droop -
       THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss;
     // Down is a turn about the axis across its body (up × forward).
     const across = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));

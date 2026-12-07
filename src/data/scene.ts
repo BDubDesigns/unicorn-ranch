@@ -28,6 +28,16 @@ export const scene = {
     seconds: 1.1,
     colour: 'heart',
   },
+  stream: {
+    droop: 0.25,
+    drops: 26,
+    size: 0.045,
+    speed: 1.6,
+    arc: 0.35,
+    colour: 'water',
+    splashS: 0.18,
+  },
+  splash: { count: 3, size: 0.06, rise: 0.18, seconds: 0.5, colour: 'water' },
   sparkles: { count: 4, size: 0.07, rise: 0.35, seconds: 0.8, colour: 'sparkle', everyS: 0.35 },
 } satisfies GameDataInput['scene'];
 

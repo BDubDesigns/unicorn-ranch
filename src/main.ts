@@ -1,15 +1,18 @@
 import { inFrame, sideOf } from './core/care';
 import { fromSave, toSave } from './core/save';
+import { standPoint } from './core/walk';
 import {
   dress,
   isFull,
-  leaveCare,
+  leave,
   newGame,
   sendToGround,
   sendToSpot,
   step,
+  pour,
   stroke,
   touchUnicorn,
+  turnValve,
   type GameState,
 } from './core/state';
 import { loadGameData } from './data';
@@ -75,8 +78,9 @@ window.addEventListener('resize', () => {
 
 /**
  * A tap sends Lara there: to a spot, or to that patch of grass; a tap on the unicorn walks her over
- * to care for it, up close. From the map, the camera swoops back down to follow her. In the care
- * view, each stroke of her hand along it is a stroke. Test hook: <body>'s data-goal says what she
+ * to care for it, up close; a tap on the trough, to water. From the map, the camera swoops back
+ * down to follow her. Up close, the view hands back her strokes, turns of the valve and the hose's
+ * water. Test hook: <body>'s data-goal says what she
  * was sent to.
  */
 view.listen({
@@ -91,11 +95,17 @@ view.listen({
   stroke: (seconds: number) => {
     state = stroke(state, seconds, data);
   },
+  turn: (radians: number) => {
+    state = turnValve(state, radians, data);
+  },
+  pour: (at, seconds: number) => {
+    state = pour(state, at, seconds, data);
+  },
 });
 
-/** The ✓ button: done caring, back to the ranch. */
+/** The ✓ button: done caring or watering, back to the ranch. */
 doneButton.addEventListener('click', () => {
-  state = leaveCare(state, data);
+  state = leave(state, data);
 });
 
 /** The map button: the whole ranch to tap on, or back to following Lara. */
@@ -111,27 +121,35 @@ mapButton.addEventListener('click', () => {
 showMode();
 
 /**
- * In the care view the ✓ shows in place of the map button, and pulses once the unicorn is full of
- * love (time to go and do something else). Test hooks: <body>'s data-caring is the unicorn she's
- * with (gone on the ranch), and data-full is there while it's full, from the frame the state says.
+ * Up close (the care or water view) the ✓ shows in place of the map button, and pulses once the
+ * unicorn is full of love (time to go and do something else). Test hooks, from the frame the state
+ * says so: <body>'s data-caring is the unicorn she's with, data-full is there while it's full,
+ * data-watering while she's at the trough; data-trough is how full the trough is (in hundredths)
+ * and data-valve how far the valve's open (likewise).
  */
-let caringShown: string | undefined;
+let shown: string | undefined;
 function showCaring(): void {
   const full = state.caring !== null && isFull(state, state.caring);
-  const now = `${String(state.caring)} ${String(full)}`;
-  if (now === caringShown) return;
-  caringShown = now;
-  const caring = state.caring !== null;
+  const trough = Math.round(state.trough * 100);
+  const valve = Math.round(state.valve * 100);
+  const now = [state.caring, full, state.watering, trough, valve].join(' ');
+  if (now === shown) return;
+  shown = now;
+  const close = state.caring !== null || state.watering;
   if (doneButton) {
-    doneButton.hidden = !caring;
+    doneButton.hidden = !close;
     doneButton.classList.toggle('full', full);
   }
-  if (mapButton) mapButton.hidden = caring;
-  const tags = document.body.dataset;
-  if (caring) tags['caring'] = String(state.caring);
-  else delete tags['caring'];
-  if (full) tags['full'] = '';
-  else delete tags['full'];
+  if (mapButton) mapButton.hidden = close;
+  const tag = (name: string, value: string | null): void => {
+    if (value === null) document.body.removeAttribute(`data-${name}`);
+    else document.body.setAttribute(`data-${name}`, value);
+  };
+  tag('caring', state.caring === null ? null : String(state.caring));
+  tag('full', full ? '' : null);
+  tag('watering', state.watering ? '' : null);
+  tag('trough', String(trough));
+  tag('valve', String(valve));
 }
 
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
@@ -167,6 +185,18 @@ if (params.has('test')) {
         inFrame(unicorn, 0.15 * sideOf(unicorn, state.hero.at), 0.7),
         1.1,
       );
+      return [x, y + data.camera.hand.liftPx];
+    },
+    // At the trough: the valve wheel's middle, and where to put a finger to aim the hose into the
+    // trough's middle (its opening; the aim is a little above the finger).
+    wheelAt: () => view.wheelOnScreen(),
+    // Straight to the trough, in the water view (so a test of the valve needn't walk there).
+    atTrough: () => {
+      state = { ...leave(state, data), watering: true, valve: 0 };
+      state = { ...state, hero: { ...state.hero, at: standPoint('trough', data), goal: null } };
+    },
+    troughAt: () => {
+      const [x, y] = view.troughOnScreen();
       return [x, y + data.camera.hand.liftPx];
     },
   });

@@ -54,7 +54,9 @@ test('shows the frame-rate readout with ?hud', async ({ page }) => {
   await expect(page.locator('#hud')).toContainText('fps');
 });
 
-test('opens the map, and a tap on the trough there sends Lara to it', async ({ page }) => {
+test('opens the map, and a tap on the trough there sends Lara to it, to water', async ({
+  page,
+}) => {
   const errors = watchErrors(page);
   await page.goto('/');
   const body = page.locator('body');
@@ -67,6 +69,8 @@ test('opens the map, and a tap on the trough there sends Lara to it', async ({ p
   await expect(body).toHaveAttribute('data-goal', 'trough');
   await expect(body).toHaveAttribute('data-camera', 'follow');
   await expect(body).toHaveAttribute('data-arrived', 'trough', { timeout: 15_000 });
+  await expect(body).toHaveAttribute('data-watering', '');
+  await expect(body).toHaveAttribute('data-camera', 'water');
   expect(errors).toEqual([]);
 });
 
@@ -189,5 +193,67 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
   // The ✓ pulses (so it never holds still for a click check).
   await page.getByRole('button', { name: 'Done' }).click({ force: true });
   await expect(body).not.toHaveAttribute('data-caring');
+  expect(errors).toEqual([]);
+});
+
+/** A ?test hook's screen point (CSS px). */
+async function hook(page: Page, name: 'wheelAt' | 'troughAt'): Promise<[number, number]> {
+  return page.evaluate(
+    (fn) => (window as unknown as Record<string, () => [number, number]>)[fn]?.() ?? [0, 0],
+    name,
+  );
+}
+
+test('at the trough, turning the valve and aiming the hose in fills it; ✓ closes it', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  // Straight to the trough (walking there is the map test's).
+  await page.evaluate(() => {
+    (window as unknown as { atTrough: () => void }).atTrough();
+  });
+  await expect(body).toHaveAttribute('data-water-ready', '');
+  await expect(body).toHaveAttribute('data-valve', '0');
+  // Turn the wheel round, at a finger's pace, till it's open: an eighth of a turn a move (each
+  // move is a round trip to the page, slow on a loaded, software-drawn one).
+  const [wx, wy] = await hook(page, 'wheelAt');
+  await page.mouse.move(wx - 30, wy);
+  await page.mouse.down();
+  for (let i = 1; i < 60; i++) {
+    if (i % 4 === 0 && (await body.getAttribute('data-valve')) === '100') break;
+    const a = Math.PI + (i / 4) * Math.PI;
+    await page.mouse.move(wx + Math.cos(a) * 30, wy + Math.sin(a) * 30);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+  await expect(body).toHaveAttribute('data-valve', '100');
+  // Aim into the trough and hold it there: it fills (faster than a unicorn can drink it).
+  const before = Number(await body.getAttribute('data-trough'));
+  const [ax, ay] = await hook(page, 'troughAt');
+  await page.mouse.move(ax, ay);
+  await page.mouse.down();
+  await page.mouse.move(ax + 4, ay);
+  await expect
+    .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 15_000 })
+    .toBeGreaterThan(before + 10);
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(body).not.toHaveAttribute('data-watering');
+  await expect(body).toHaveAttribute('data-valve', '0');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  expect(errors).toEqual([]);
+});
+
+test('the thirsty unicorn walks to the trough by itself and drinks it down', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-trough', '15');
+  await expect
+    .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 25_000 })
+    .toBeLessThan(15);
   expect(errors).toEqual([]);
 });

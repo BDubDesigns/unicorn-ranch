@@ -158,14 +158,37 @@ function openBox(parts: Parts, f: Fixture, wood: string, feet: string): void {
   }
 }
 
-/** The trough, nearly full, with the valve on its post and the hose curled on the grass. */
-export function trough(f: Fixture): Parts {
+/**
+ * Where the trough's moving parts are, in its own frame (m): the valve wheel's middle and radius
+ * (it faces out the front, +z), the water's floor, its top when full and its size across, and the
+ * end of the hose curled on the grass (where the hose in her hand runs from).
+ */
+export interface TroughShape {
+  wheel: { at: THREE.Vector3; radius: number };
+  water: { floor: number; top: number; length: number; width: number };
+  hoseEnd: THREE.Vector3;
+}
+
+export function troughShape(f: Fixture): TroughShape {
   const [length, height, width] = f.size;
+  const postX = length / 2 + 0.35;
+  return {
+    wheel: { at: new THREE.Vector3(postX, 0.78, 0.12), radius: 0.17 },
+    water: { floor: 0.18, top: 0.1 + height * 0.9, length: length - 0.12, width: width - 0.12 },
+    hoseEnd: new THREE.Vector3(postX + 0.1, 0.05, 0.42),
+  };
+}
+
+/**
+ * The trough, with the valve's post and spout and the hose curled on the grass. The water and the
+ * valve wheel move, so they're drawn on their own (see TroughView), not merged in here.
+ */
+export function trough(f: Fixture): Parts {
+  const [length] = f.size;
   const c = (part: string): string => f.colours[part] ?? 'trim';
   const parts = new Parts();
   openBox(parts, f, c('wood'), c('post'));
-  parts.add(box(length - 0.12, 0.05, width - 0.12, 0.02), c('water'), [0, 0.1 + height * 0.75, 0]);
-  // The valve: a post past the trough's end, a spout over the rim, and a wheel to turn.
+  // The valve: a post past the trough's end, and a spout over the rim.
   const postX = length / 2 + 0.35;
   parts.add(new THREE.CylinderGeometry(0.07, 0.08, 1, 12), c('post'), [postX, 0.5, 0]);
   parts.add(
@@ -174,10 +197,6 @@ export function trough(f: Fixture): Parts {
     [postX - 0.2, 0.92, 0],
     [0, 0, Math.PI / 2],
   );
-  parts.add(new THREE.TorusGeometry(0.17, 0.04, 8, 20), c('valve'), [postX, 0.78, 0.12]);
-  for (const angle of [0, Math.PI / 2]) {
-    parts.add(box(0.3, 0.04, 0.04, 0.015), c('valve'), [postX, 0.78, 0.12], [0, 0, angle]);
-  }
   // The hose: from the post's foot, in a loose curl on the grass in front.
   const curve = new THREE.CatmullRomCurve3(
     [
