@@ -101,39 +101,93 @@ async function unicornOnScreen(page: Page): Promise<[number, number]> {
   return at;
 }
 
-test('a tap on the unicorn walks Lara over to pet it, and the heart is saved', async ({ page }) => {
+/** Where to put a finger to stroke the unicorn's neck in the care view (the ?test hook). */
+async function strokeAt(page: Page): Promise<[number, number]> {
+  return page.evaluate(() =>
+    (window as unknown as { strokeAt: () => [number, number] }).strokeAt(),
+  );
+}
+
+/** Taps the unicorn and waits for Lara to walk over and the care view to settle. */
+async function goCare(page: Page): Promise<void> {
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  const [x, y] = await unicornOnScreen(page);
+  await page.mouse.click(x, y);
+  await expect(body).toHaveAttribute('data-goal', 'unicorn');
+  await expect(body).toHaveAttribute('data-caring', '0', { timeout: 15_000 });
+  await expect(body).toHaveAttribute('data-camera', 'care');
+  await expect(body).toHaveAttribute('data-care-ready', '');
+}
+
+test('a tap on the unicorn takes Lara up close to care for it, and ✓ brings her back', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await goCare(page);
+  // The ✓ in place of the map button; a tap alone gives no hearts.
+  await expect(page.getByRole('button', { name: 'Map' })).toBeHidden();
+  const [x, y] = await strokeAt(page);
+  await page.mouse.click(x, y);
+  await expect(body).toHaveAttribute('data-hearts', '0');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(body).not.toHaveAttribute('data-caring');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Done' })).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+/**
+ * Strokes the unicorn's neck at a finger's pace (a move every 30 ms, in small circles) until `done`
+ * says so (asked every few moves: asking takes a round trip, and a finger that pauses longer than
+ * `care.pet.gapS` isn't stroking), or for `most` moves.
+ */
+async function strokeUntil(page: Page, done: () => Promise<boolean>, most = 600): Promise<void> {
+  const [x, y] = await strokeAt(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 0; i < most; i++) {
+    if (i % 5 === 0 && (await done())) break;
+    const t = i / 6;
+    await page.mouse.move(x + Math.sin(t) * 40, y - 20 + Math.cos(t * 0.5) * 20);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+}
+
+test('stroking the unicorn up close gives a heart, and it is saved', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/?test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-hearts', '0');
-  const [x, y] = await unicornOnScreen(page);
-  await page.mouse.click(x, y);
-  await expect(body).toHaveAttribute('data-goal', 'unicorn');
-  await expect(body).toHaveAttribute('data-hearts', '1', { timeout: 15_000 });
+  await goCare(page);
+  await strokeUntil(page, async () => (await body.getAttribute('data-hearts')) !== '0');
+  await expect(body).toHaveAttribute('data-hearts', '1');
   await expect(page.locator('#hearts')).toHaveText('❤️ 1');
-  // Back after closing: the heart is still there. ?new starts over.
+  // Back after closing: the heart is still there, on the ranch. ?new starts over.
   await page.reload();
   await expect(body).toHaveAttribute('data-hearts', '1');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
   await page.goto('/?test&new');
   await expect(body).toHaveAttribute('data-hearts', '0');
   expect(errors).toEqual([]);
 });
 
-test('rubbing the unicorn keeps the hearts coming', async ({ page }) => {
+test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ page }) => {
+  const errors = watchErrors(page);
   await page.goto('/?test');
   const body = page.locator('body');
-  // First walk over (a tap), then rub across it at a finger's pace.
-  let [x, y] = await unicornOnScreen(page);
-  await page.mouse.click(x, y);
-  await expect(body).toHaveAttribute('data-hearts', '1', { timeout: 15_000 });
-  [x, y] = await unicornOnScreen(page);
-  await page.mouse.move(x - 50, y);
-  await page.mouse.down();
-  for (let i = 0; i < 16; i++) {
-    await page.mouse.move(x + (i % 2 === 0 ? 50 : -50), y);
-    await page.waitForTimeout(60);
-  }
-  await page.mouse.up();
-  const hearts = Number(await body.getAttribute('data-hearts'));
-  expect(hearts).toBeGreaterThan(1);
+  await goCare(page);
+  await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
+  await expect(body).toHaveAttribute('data-full', '');
+  await expect(body).toHaveAttribute('data-hearts', '3');
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/full/);
+  // (That stroking on gives no more hearts is the rules' to test: tests/care.test.ts.)
+  // The ✓ pulses (so it never holds still for a click check).
+  await page.getByRole('button', { name: 'Done' }).click({ force: true });
+  await expect(body).not.toHaveAttribute('data-caring');
+  expect(errors).toEqual([]);
 });

@@ -18,11 +18,26 @@ export class Unicorn {
   readonly #gait: UnicornData['gait'];
   readonly #nuzzle: UnicornData['nuzzle'];
   readonly #toss: UnicornData['toss'];
-  /** The neck and head bones a nuzzle or a toss turns, from the shoulders up. */
+  /** The neck and head bones a lean or a toss turns, from the shoulders up. */
   #neck: THREE.Bone[] = [];
-  /** How far through a nuzzle (s left), and the point it turns its head to (her head). */
-  #nuzzleS = 0;
-  readonly #nuzzleAt = new THREE.Vector3();
+  /**
+   * Leaning its head to her: how far in it is (0 to 1, easing toward 1 while held), how much longer
+   * it's held (s), and the point it turns to.
+   */
+  #lean = 0;
+  #leanHoldS = 0;
+  readonly #leanAt = new THREE.Vector3();
+  readonly #eyesData: UnicornData['eyes'];
+  /**
+   * Its eyes (the model's, each with its own colour) and the happy closed ones (^ ^): while it's
+   * content its eyes take its coat's colour, like lids (hiding them would leave holes in its head),
+   * and the arcs show over them.
+   */
+  #openEyes: { mesh: THREE.Mesh; open: THREE.Material }[] = [];
+  #closedEyes: THREE.Object3D[] = [];
+  #lid: THREE.Material | undefined;
+  /** How much longer (s) its eyes stay closed. */
+  #contentS = 0;
   /** How far through a happy toss of its head (s left). */
   #tossS = 0;
 
@@ -33,6 +48,7 @@ export class Unicorn {
     this.#gait = config.gait;
     this.#nuzzle = config.nuzzle;
     this.#toss = config.toss;
+    this.#eyesData = config.eyes;
   }
 
   /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
@@ -72,12 +88,15 @@ export class Unicorn {
     for (const name of ['IKFrontLeg.L', 'IKFrontLeg.R', 'IKBackLeg.L', 'IKBackLeg.R'])
       bone(name).scale.setScalar(plush.lowerLegs);
 
+    const eyes: THREE.SkinnedMesh[] = [];
     for (const mesh of meshes) {
       const source = mesh.material;
       const name = Array.isArray(source) ? '' : source.name;
       const key = config.materials[name];
       if (!key) throw new Error(`No palette colour for the horse's material ${name}`);
-      mesh.material = materials.get(key, { rim: key !== 'eyeDark' && key !== 'eyeLight' });
+      const eye = key === 'eyeDark' || key === 'eyeLight';
+      if (eye) eyes.push(mesh);
+      mesh.material = materials.get(key, { rim: !eye });
       // Smooth the facets away (welding the pack's split normals): plush, not low-poly.
       const welded = mergeVertices(mesh.geometry.deleteAttribute('normal'), 1e-4);
       welded.computeVertexNormals();
@@ -119,6 +138,9 @@ export class Unicorn {
     addFluff(bone, points, shape, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
     unicorn.#neck = config.nuzzle.bones.map(bone);
+    unicorn.#openEyes = eyes.map((mesh) => ({ mesh, open: mesh.material as THREE.Material }));
+    unicorn.#lid = materials.get(config.eyes.lid);
+    unicorn.#closedEyes = addClosedEyes(bone('Head'), eyes, shape, config.eyes, materials);
     return unicorn;
   }
 
@@ -140,15 +162,28 @@ export class Unicorn {
     if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
   }
 
-  /** Nuzzles her (its head low, toward her) for a moment: it's been petted. */
-  nuzzle(to: THREE.Vector3): void {
-    this.#nuzzleS = this.#nuzzle.seconds;
-    this.#nuzzleAt.copy(to);
+  /**
+   * Leans its head to her (turned toward `to`, a little low) and holds it there a while: called
+   * again, it only holds longer, so it never starts over with a jerk.
+   */
+  lean(to: THREE.Vector3): void {
+    this.#leanHoldS = this.#nuzzle.holdS;
+    this.#leanAt.copy(to);
+  }
+
+  /** Closes its eyes happily (^ ^) for a moment: it loves being stroked. Again, it stays closed. */
+  content(): void {
+    this.#contentS = this.#eyesData.openS;
   }
 
   /** A happy toss of its head (it's stepping out to meet her). */
   toss(): void {
     this.#tossS = this.#toss.seconds;
+  }
+
+  /** Where its forehead is (the horn's base), in the world. */
+  foreheadPosition(target: THREE.Vector3): THREE.Vector3 {
+    return this.#horn ? this.#horn.mesh.getWorldPosition(target) : target.copy(this.root.position);
   }
 
   /** The horn it has on (a name in the wardrobe). */
@@ -162,7 +197,15 @@ export class Unicorn {
   }
 
   update(dtS: number): void {
-    this.#nuzzleS = Math.max(0, this.#nuzzleS - dtS);
+    this.#leanHoldS = Math.max(0, this.#leanHoldS - dtS);
+    const toward = this.#leanHoldS > 0 ? 1 : 0;
+    const by = dtS / this.#nuzzle.easeS;
+    this.#lean = toward > this.#lean ? Math.min(1, this.#lean + by) : Math.max(0, this.#lean - by);
+    this.#contentS = Math.max(0, this.#contentS - dtS);
+    const closed = this.#contentS > 0;
+    for (const { mesh, open } of this.#openEyes)
+      mesh.material = closed ? (this.#lid ?? open) : open;
+    for (const eye of this.#closedEyes) eye.visible = closed;
     this.#tossS = Math.max(0, this.#tossS - dtS);
     this.#mixer.update(dtS);
     this.#settle();
@@ -172,19 +215,19 @@ export class Unicorn {
 
   /**
    * Turns its neck and head on top of whatever clip is playing: toward her and down a little in a
-   * nuzzle (easing in, holding, easing out), and up in a toss. The turn is shared between the neck
+   * lean (easing in, holding, easing out), and up in a toss. The turn is shared between the neck
    * bones, so the neck curves rather than kinking at one joint.
    */
   #bend(): void {
-    const nuzzle = this.#nuzzleS > 0 ? ease(1 - this.#nuzzleS / this.#nuzzle.seconds) : 0;
+    const nuzzle = this.#lean * this.#lean * (3 - 2 * this.#lean);
     const toss = this.#tossS > 0 ? Math.sin((1 - this.#tossS / this.#toss.seconds) * Math.PI) : 0;
     if (nuzzle === 0 && toss === 0) return;
     this.root.updateMatrixWorld(true);
     // Its forward and the way to her, on the ground.
     const heading = this.root.rotation.y;
     const toHer = Math.atan2(
-      this.#nuzzleAt.x - this.root.position.x,
-      this.#nuzzleAt.z - this.root.position.z,
+      this.#leanAt.x - this.root.position.x,
+      this.#leanAt.z - this.root.position.z,
     );
     const limit = THREE.MathUtils.degToRad(this.#nuzzle.turnDeg);
     const turn =
@@ -456,9 +499,61 @@ function addFluff(
   }
 }
 
-/** Eases in over the first quarter, holds, and eases out over the last (0 to 1 to 0). */
-function ease(t: number): number {
-  const edge = 0.25;
-  const x = t < edge ? t / edge : t > 1 - edge ? (1 - t) / edge : 1;
-  return x * x * (3 - 2 * x);
+/**
+ * Happy closed eyes (^ ^): an arc over each of the model's eyes, fixed to the head and hidden until
+ * it's content. Each eye is found from the model's own eye meshes (one each side of the head), so
+ * the arcs sit where its eyes are whatever its proportions.
+ */
+function addClosedEyes(
+  head: THREE.Bone,
+  eyes: THREE.SkinnedMesh[],
+  shape: HeadShape,
+  config: UnicornData['eyes'],
+  materials: Materials,
+): THREE.Object3D[] {
+  const origin = head.getWorldPosition(new THREE.Vector3());
+  const up = new THREE.Vector3(0, 1, 0);
+  const side = up.clone().cross(shape.forward).normalize();
+  const sides = new Map<number, THREE.Vector3[]>([
+    [1, []],
+    [-1, []],
+  ]);
+  for (const mesh of eyes) {
+    const count = mesh.geometry.getAttribute('position').count;
+    for (let i = 0; i < count; i++) {
+      const v = mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+      sides.get(v.clone().sub(origin).dot(side) >= 0 ? 1 : -1)?.push(v);
+    }
+  }
+  const material = materials.get(config.colour, { rim: false });
+  const arcs: THREE.Object3D[] = [];
+  for (const [sign, points] of sides) {
+    if (points.length === 0) throw new Error('Found no eye on one side of the horse');
+    const box = new THREE.Box3().setFromPoints(points);
+    const middle = box.getCenter(new THREE.Vector3());
+    const height = box.max.y - box.min.y;
+    const radius = (height * config.width) / 2;
+    const arc = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, height * config.thickness, 6, 14, Math.PI),
+      material,
+    );
+    // Facing out from its side of the head and partly forward (it's seen from in front, in the
+    // care view), the arc's bump up; just proud of the eye.
+    const out = side
+      .clone()
+      .multiplyScalar(sign)
+      .addScaledVector(shape.forward, config.forward)
+      .normalize();
+    arc.position
+      .copy(middle)
+      .addScaledVector(out, height * 0.25)
+      .addScaledVector(up, height * config.raise);
+    arc.quaternion.setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(up.clone().cross(out), up, out),
+    );
+    arc.visible = false;
+    head.attach(arc);
+    arcs.push(arc);
+  }
+  return arcs;
 }

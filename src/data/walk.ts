@@ -24,15 +24,28 @@ export const walk = {
 export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
   swoopS: 0.9,
+  care: { eye: [1.3, 1.22, 1.8], look: [0, 1.15, 0.85], hideM: 0.8 },
+  hand: {
+    rest: [0.02, -0.2, -0.6],
+    liftPx: 46,
+    size: 0.13,
+    sleeve: 1.1,
+    tilt: 0.8,
+    press: 0.15,
+    faceHer: 0.25,
+    ease: 0.9999,
+    turnEase: 0.999,
+  },
 } satisfies GameDataInput['camera'];
 
 export const care = {
-  pet: { hearts: 1, cooldownS: 0.3, restS: 4 },
+  pet: { hearts: 1, everyS: 1, gapS: 0.15, fill: 3, fullS: 60, restS: 4 },
   // Measured on the plush unicorn: its body is 0.2 m either side of its middle at the shoulder.
-  // At 0.5 m her (big, plush) head clears its side and her hand, reaching, lands on it.
-  spots: { side: 0.5, forward: 0.25, neck: 0.25, near: 0.25, prefer: [0, 1] },
+  // At 0.5 m her (big, plush) head clears its side.
+  spots: { side: 0.5, forward: 0.25, neck: 0.25, near: 0.25 },
+  // Its body, rump to the end of its nose, as she walks round it (her own radius is added to this).
+  body: { half: [0.18, 0.95], forward: 0.2 },
   come: { distance: 2.2, pace: 1.6 },
-  rubPx: 40,
 } satisfies GameDataInput['care'];
 
 export const save = {
