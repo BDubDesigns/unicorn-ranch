@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { horseMaterials, unicorn as config, type HornName } from './config';
+import type { UnicornData, Wardrobe } from '../data';
 import { Horn } from './horn';
 import type { Materials } from './materials';
 
-/** Quaternius's white horse (CC0), given a horn, the palette and (in the plush look) new proportions. */
+/** Quaternius's white horse (CC0), given a horn, the palette and plush proportions. */
 export class Unicorn {
   readonly root = new THREE.Group();
   readonly #mixer: THREE.AnimationMixer;
@@ -14,7 +14,6 @@ export class Unicorn {
   #body: THREE.Bone | undefined;
   readonly #drop = new THREE.Vector3();
   #action: THREE.AnimationAction | undefined;
-  #clipIndex = 0;
   #horn: Horn | undefined;
 
   private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[]) {
@@ -23,8 +22,13 @@ export class Unicorn {
     this.#clips = clips;
   }
 
-  static async load(materials: Materials): Promise<Unicorn> {
-    const gltf = await new GLTFLoader().loadAsync(config.url);
+  /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
+  static async load(
+    config: UnicornData,
+    horns: Wardrobe['horns'],
+    materials: Materials,
+  ): Promise<Unicorn> {
+    const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}${config.model}`);
     const model = gltf.scene;
     // The pack ships every clip twice (bare names and "AnimalArmature|" names): keep the bare ones.
     const clips = config.clips.map((name) => {
@@ -45,23 +49,20 @@ export class Unicorn {
       if (o instanceof THREE.SkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
     });
 
-    if (materials.look === 'plush') {
-      const { plush } = config;
-      bone('Body').scale.setScalar(plush.body);
-      bone('Head').scale.setScalar(plush.head);
-      for (const side of ['L', 'R']) {
-        bone(`FrontUpperLeg.${side}`).scale.set(...plush.upperLegs);
-        bone(`BackUpperLeg.${side}`).scale.set(...plush.upperLegs);
-      }
-      for (const name of ['IKFrontLeg.L', 'IKFrontLeg.R', 'IKBackLeg.L', 'IKBackLeg.R'])
-        bone(name).scale.setScalar(plush.lowerLegs);
+    const { plush } = config;
+    bone('Body').scale.setScalar(plush.body);
+    bone('Head').scale.setScalar(plush.head);
+    for (const side of ['L', 'R']) {
+      bone(`FrontUpperLeg.${side}`).scale.set(...plush.upperLegs);
+      bone(`BackUpperLeg.${side}`).scale.set(...plush.upperLegs);
     }
+    for (const name of ['IKFrontLeg.L', 'IKFrontLeg.R', 'IKBackLeg.L', 'IKBackLeg.R'])
+      bone(name).scale.setScalar(plush.lowerLegs);
 
     for (const mesh of meshes) {
       const source = mesh.material;
       const name = Array.isArray(source) ? '' : source.name;
-      const key = horseMaterials[name];
-      if (materials.look === 'pack') continue; // the pack's own colours and shading
+      const key = config.materials[name];
       if (!key) throw new Error(`No palette colour for the horse's material ${name}`);
       mesh.material = materials.get(key, { rim: key !== 'eyeDark' && key !== 'eyeLight' });
       // Smooth the facets away (welding the pack's split normals): plush, not low-poly.
@@ -82,52 +83,44 @@ export class Unicorn {
     const facing = Math.atan2(-(head.z - tail.z), head.x - tail.x);
     model.rotation.y -= facing;
     model.updateMatrixWorld(true);
-    if (materials.look === 'plush') {
-      // The drop, in the body bone's parent's frame (the armature is scaled and turned).
-      const body = bone('Body');
-      const parent = body.parent;
-      if (!parent) throw new Error('The body bone has no parent');
-      const at = body.getWorldPosition(new THREE.Vector3());
-      const lowered = parent.worldToLocal(
-        at.clone().setY(at.y - config.plush.drop * config.height),
-      );
-      unicorn.#drop.copy(lowered).sub(parent.worldToLocal(at));
-      unicorn.#body = body;
-      unicorn.#settle();
-      model.updateMatrixWorld(true);
-    }
+    // The drop, in the body bone's parent's frame (the armature is scaled and turned).
+    const body = bone('Body');
+    const parent = body.parent;
+    if (!parent) throw new Error('The body bone has no parent');
+    const at = body.getWorldPosition(new THREE.Vector3());
+    const lowered = parent.worldToLocal(at.clone().setY(at.y - plush.drop * config.height));
+    unicorn.#drop.copy(lowered).sub(parent.worldToLocal(at));
+    unicorn.#body = body;
+    unicorn.#settle();
+    model.updateMatrixWorld(true);
     box.setFromObject(model, true);
     model.position.y -= box.min.y;
     model.updateMatrixWorld(true);
 
     const points = skinPoints(meshes);
-    const shape = measureHead(bone('Head'), points);
-    const { horn, tip: hornTip } = addHorn(bone('Head'), shape, materials);
+    const shape = measureHead(bone('Head'), points, config.horn.band);
+    const { horn, tip: hornTip } = addHorn(bone('Head'), shape, config, horns, materials);
     unicorn.#horn = horn;
-    if (materials.look === 'plush') {
-      addFluff(bone, points, shape, materials);
-      unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip]);
-    }
-
-    unicorn.root.position.set(...config.position);
-    unicorn.root.rotation.y = config.yaw;
+    horn.wear(config.startHorn);
+    addFluff(bone, points, shape, config, materials);
+    unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
     return unicorn;
   }
 
-  /** Plays a clip from the list by name (the page's ?clip=). Returns its name. */
+  /** Plays one of its clips by name. Returns its name. */
   play(name: string): string {
     const index = this.#clips.findIndex((clip) => clip.name === name);
     if (index < 0) throw new Error(`No clip ${name} in the list`);
     return this.#play(index);
   }
 
-  /** Plays the next clip in the list (a tap on the screen). Returns its name. */
-  next(): string {
-    return this.#play((this.#clipIndex + 1) % this.#clips.length);
+  /** The horn it has on (a name in the wardrobe). */
+  get horn(): string {
+    return this.#horn?.worn ?? '';
   }
 
-  /** Puts on a horn from the list (a reward, say). */
-  wearHorn(name: HornName): void {
+  /** Puts on a horn from the wardrobe (a reward, say). */
+  wearHorn(name: string): void {
     this.#horn?.wear(name);
   }
 
@@ -146,8 +139,8 @@ export class Unicorn {
     model: THREE.Object3D,
     bone: (name: string) => THREE.Bone,
     probes: THREE.Vector3[],
+    reach: UnicornData['reach'],
   ): void {
-    const { reach } = config;
     const head = bone('Head');
     const local = probes.map((p) => head.worldToLocal(p.clone()));
     const idle = this.#clips[0];
@@ -222,7 +215,6 @@ export class Unicorn {
     next.reset().play();
     if (this.#action && this.#action !== next) this.#action.crossFadeTo(next, 0.3, false);
     this.#action = next;
-    this.#clipIndex = index;
     return clip.name;
   }
 }
@@ -260,7 +252,11 @@ interface HeadShape {
   profile: (share: number) => THREE.Vector3;
 }
 
-function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>): HeadShape {
+function measureHead(
+  head: THREE.Bone,
+  points: Map<THREE.Bone, THREE.Vector3[]>,
+  band: number,
+): HeadShape {
   const origin = head.getWorldPosition(new THREE.Vector3());
   let nose: THREE.Vector3 | undefined;
   let top: THREE.Vector3 | undefined;
@@ -279,7 +275,6 @@ function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>)
   const all = points.get(head) ?? [];
   const back = Math.min(...all.map(along));
   const front = along(nose);
-  const { band } = config.horn;
   // The highest point in a thin slice across the head, near its middle: the ears stand to the side.
   const profile = (share: number): THREE.Vector3 => {
     const at = back + (front - back) * share;
@@ -302,6 +297,8 @@ function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>)
 function addHorn(
   head: THREE.Bone,
   shape: HeadShape,
+  config: UnicornData,
+  horns: Wardrobe['horns'],
   materials: Materials,
 ): { horn: Horn; tip: THREE.Vector3 } {
   const { at, lean } = config.horn;
@@ -318,7 +315,7 @@ function addHorn(
   // Sunk into the forehead a little, so its base never shows a gap.
   const base = forehead.addScaledVector(axis, -radius * 0.6);
 
-  const horn = new Horn(radius, length, materials);
+  const horn = new Horn(radius, length, config.horn, horns, materials);
   horn.mesh.position.copy(base);
   horn.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
   // Keep where it is in the world now, and follow the head from here on.
@@ -335,6 +332,7 @@ function addFluff(
   bone: (name: string) => THREE.Bone,
   points: Map<THREE.Bone, THREE.Vector3[]>,
   shape: HeadShape,
+  config: UnicornData,
   materials: Materials,
 ): void {
   const { mane, tail } = config;

@@ -1,0 +1,53 @@
+import type { GameDataInput } from './schema';
+
+// The unicorn: Quaternius's CC0 white horse (public/models/horse), made plush. See the schema for
+// what each number means.
+export const unicorn = {
+  model: 'models/horse/horse_white.glb',
+  height: 1.75,
+  clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'],
+  materials: {
+    Main: 'coat',
+    Main_Light: 'coatLight',
+    Hair: 'mane',
+    Muzzle: 'muzzle',
+    Hooves: 'hooves',
+    Eye_Black: 'eyeDark',
+    Eye_White: 'eyeLight',
+  },
+  startHorn: 'classic',
+  horn: {
+    length: 0.75,
+    radius: 0.16,
+    turns: 4,
+    groove: 0.32,
+    segments: 24,
+    rows: 64,
+    at: 0.57,
+    face: 0.9,
+    lean: 0.2,
+    band: 0.06,
+  },
+  plush: {
+    body: 1.22,
+    head: 1.3,
+    lowerLegs: 1.2,
+    upperLegs: [1.1, 0.65, 1.1],
+    drop: 0.12,
+  },
+  reach: {
+    bones: ['Torso3', 'Neck1', 'Neck2', 'Neck3', 'Head'],
+    clearance: 0.01,
+    samples: 48,
+  },
+  mane: {
+    bones: ['Torso3', 'Neck1', 'Neck2', 'Neck3', 'Head'],
+    radius: [0.2, 0.25, 0.28, 0.28, 0.24],
+    drop: 0.75,
+    back: 0.15,
+  },
+  tail: {
+    bones: ['Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6', 'Tail7'],
+    radius: [0.14, 0.18, 0.22, 0.25, 0.27, 0.25],
+  },
+} satisfies GameDataInput['unicorn'];

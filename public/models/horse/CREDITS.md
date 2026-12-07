@@ -6,4 +6,4 @@
   Domain (CC0)"), because the pack's own Google Drive download was over its quota. Source and
   details: `../unicorn-ranch-assets/MANIFEST.md`.
 - The horn, mane and tail puffs, colours and proportions are added in code
-  (`src/style-test/unicorn.ts`).
+  (`src/view/unicorn.ts`, `src/view/horn.ts`; numbers in `src/data/unicorn.ts`).
