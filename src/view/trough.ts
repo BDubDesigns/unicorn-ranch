@@ -14,7 +14,7 @@ const sweep = Math.PI * 1.5;
  * The trough's moving parts: its water (as high as the state says); the valve wheel, turned as far
  * as the valve's open (wiggling when she pushes it past a stop), with a turning arrow round it while
  * it's shut, to show which way opens it; the pressure gauge's needle; and at the trough the hose in
- * her hand, its water arcing to where she aims and splashing there, fuller the more it's open. The hose and the stream are each one instanced mesh, so they cost a draw each
+ * her hand (brass where it meets the nozzle), its water arcing to where she aims and splashing there, fuller the more it's open. The hose and the stream are each one instanced mesh, so they cost a draw each
  * however many puffs and drops they have.
  */
 export class TroughView {
@@ -29,6 +29,8 @@ export class TroughView {
   readonly #needle = new THREE.Group();
   readonly #hint = new THREE.Group();
   readonly #hose: THREE.InstancedMesh;
+  /** The brass collar where the hose meets the nozzle in her hand. */
+  readonly #collar: THREE.Mesh;
   readonly #drops: THREE.InstancedMesh;
   readonly #splash: Pops;
   readonly #dummy = new THREE.Object3D();
@@ -117,6 +119,13 @@ export class TroughView {
       materials.get(this.#config.colour, { rim: false }),
       this.#config.drops,
     );
+    // A little bigger than the hose, so it covers the hose's last puff (green there read as water
+    // bunched up in the hose).
+    this.#collar = new THREE.Mesh(
+      new THREE.SphereGeometry(0.058, 12, 8),
+      materials.get(colour('coupling')),
+    );
+    this.#collar.visible = false;
     for (const mesh of [this.#hose, this.#drops]) {
       mesh.frustumCulled = false;
       mesh.visible = false;
@@ -126,7 +135,7 @@ export class TroughView {
 
   /** What's added to the scene: the trough's parts, the hose and stream, and the splashes. */
   get objects(): THREE.Object3D[] {
-    return [this.group, this.#hose, this.#drops, this.#splash.group];
+    return [this.group, this.#hose, this.#collar, this.#drops, this.#splash.group];
   }
 
   /** The valve wheel's middle in the world, and its radius (m). */
@@ -181,6 +190,7 @@ export class TroughView {
     camera: THREE.Camera,
   ): void {
     this.#hose.visible = at !== null;
+    this.#collar.visible = at !== null;
     this.#drops.visible = at !== null && at.flow > 0;
     this.#splash.update(dtS, camera);
     if (!at) return;
@@ -196,6 +206,7 @@ export class TroughView {
       this.#hose.setMatrixAt(i, this.#dummy.matrix);
     }
     this.#hose.instanceMatrix.needsUpdate = true;
+    this.#collar.position.copy(at.nozzle);
     if (at.flow <= 0) return;
     // The water: drops flowing along an arc from the nozzle's tip, up a little and down to where it
     // lands; a thinner stream when the valve's only partly open.
