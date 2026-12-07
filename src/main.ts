@@ -1,11 +1,12 @@
-import { dress, newGame, step } from './core/state';
+import { dress, newGame, sendToGround, sendToSpot, sendToUnicorn, step } from './core/state';
 import { loadGameData } from './data';
-import { RanchView } from './view/ranch';
+import { RanchView, type Tap } from './view/ranch';
 
 // Bad data throws here, at startup, with every problem listed.
 const data = loadGameData();
 const host = document.getElementById('app');
-if (!host) throw new Error('Missing #app');
+const mapButton = document.getElementById('map');
+if (!host || !mapButton) throw new Error('Missing #app or #map');
 const params = new URLSearchParams(location.search);
 
 let state = newGame(data);
@@ -28,6 +29,31 @@ window.addEventListener('resize', () => {
   view.resize();
 });
 
+/**
+ * A tap sends Lara there: to a spot, up to the unicorn, or to that patch of grass. From the map,
+ * the camera swoops back down to follow her. Test hook: <body>'s data-goal says where she's off to.
+ */
+view.listen((tap: Tap) => {
+  if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
+  else if (tap.kind === 'unicorn') state = sendToUnicorn(state, tap.index, data);
+  else state = sendToGround(state, tap.at, data);
+  document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
+  view.setMode('follow');
+  showMode();
+});
+
+/** The map button: the whole ranch to tap on, or back to following Lara. */
+function showMode(): void {
+  const map = view.mode === 'map';
+  mapButton?.setAttribute('aria-label', map ? 'Back to Lara' : 'Map');
+  if (mapButton) mapButton.textContent = map ? '🔍' : '🗺️';
+}
+mapButton.addEventListener('click', () => {
+  view.setMode(view.mode === 'map' ? 'follow' : 'map');
+  showMode();
+});
+showMode();
+
 // ?hud: frame rate and what each frame costs, for checks on a budget phone.
 const hud = params.has('hud') ? document.createElement('div') : undefined;
 if (hud) {
@@ -43,7 +69,12 @@ let ready = false;
 function frame(now: number): void {
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
   last = now;
+  const going = state.hero.goal;
   state = step(state, dtS, data);
+  // Test hook: data-arrived names the spot she got to (or the kind of place), the frame she does.
+  if (going && !state.hero.goal) {
+    document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
+  }
   view.render(state, dtS);
 
   if (hud) {

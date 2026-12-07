@@ -5,9 +5,10 @@ import type { GameDataInput } from './schema';
 // schoolhouse angled in either side of it, the trough and the feed bin either side of the yard, and
 // the fenced field across the front, its gate facing the yard.
 export const ranch = {
-  // Where they start: in the yard, facing each other (and us a little).
+  // Where they start: in the yard, facing each other (and us a little). A yaw of 0 faces the
+  // camera (+z), for both.
   hero: { position: [-1.05, 0, 3.15], yaw: 0.45 },
-  unicorn: { position: [1.05, 0, 2.7], yaw: -2.25 },
+  unicorn: { position: [1.05, 0, 2.7], yaw: -0.68 },
   spots: {
     stable: {
       at: [0, -6.9],

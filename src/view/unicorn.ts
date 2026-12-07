@@ -15,11 +15,17 @@ export class Unicorn {
   readonly #drop = new THREE.Vector3();
   #action: THREE.AnimationAction | undefined;
   #horn: Horn | undefined;
+  readonly #gait: UnicornData['gait'];
 
-  private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[]) {
+  private constructor(
+    model: THREE.Object3D,
+    clips: THREE.AnimationClip[],
+    gait: UnicornData['gait'],
+  ) {
     this.root.add(model);
     this.#mixer = new THREE.AnimationMixer(model);
     this.#clips = clips;
+    this.#gait = gait;
   }
 
   /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
@@ -36,7 +42,7 @@ export class Unicorn {
       if (!clip) throw new Error(`The horse has no clip ${name}`);
       return clip;
     });
-    const unicorn = new Unicorn(model, clips);
+    const unicorn = new Unicorn(model, clips, config.gait);
 
     const bone = (name: string): THREE.Bone => {
       // The loader strips characters three.js reserves (the dot in "FrontUpperLeg.L").
@@ -81,7 +87,8 @@ export class Unicorn {
     const tail = bone('Tail1').getWorldPosition(new THREE.Vector3());
     const head = bone('Head').getWorldPosition(new THREE.Vector3());
     const facing = Math.atan2(-(head.z - tail.z), head.x - tail.x);
-    model.rotation.y -= facing;
+    // Head to +z, as every character on the ranch faces at a yaw of 0.
+    model.rotation.y -= facing + Math.PI / 2;
     model.updateMatrixWorld(true);
     // The drop, in the body bone's parent's frame (the armature is scaled and turned).
     const body = bone('Body');
@@ -112,6 +119,17 @@ export class Unicorn {
     const index = this.#clips.findIndex((clip) => clip.name === name);
     if (index < 0) throw new Error(`No clip ${name} in the list`);
     return this.#play(index);
+  }
+
+  /**
+   * Walks at this speed (m/s), playing its walk clip in time with the ground going by, or, at a
+   * standstill, its resting clip.
+   */
+  move(speed: number): void {
+    const walking = speed > 0.05;
+    const clip = walking ? this.#gait.clip : (this.#clips[0]?.name ?? this.#gait.clip);
+    if (this.#action?.getClip().name !== clip) this.play(clip);
+    if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
   }
 
   /** The horn it has on (a name in the wardrobe). */

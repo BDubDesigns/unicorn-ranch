@@ -96,6 +96,16 @@ export const heroSchema = z.object({
     /** Her overall height scale (1 is about 1.05 m, a five-year-old). */
     scale: positive,
     breathe: z.object({ amount: z.number().min(0), hz: positive }),
+    /**
+     * Her walk: how far (m) she goes in one step with each foot, how far her legs and arms swing
+     * (radians), and how high she bobs on each step (m).
+     */
+    walk: z.object({
+      stride: positive,
+      legSwing: z.number().min(0),
+      armSwing: z.number().min(0),
+      bob: z.number().min(0),
+    }),
     blink: z.object({ everyS: positive, forS: positive }),
     /**
      * The rainbow patch on her shirt: its arcs from the outside in (palette keys), the outer arc's
@@ -204,6 +214,11 @@ export const unicornSchema = z.object({
   height: positive,
   /** The clips it uses (cozy ones only); the first is its resting pose. */
   clips: z.array(z.string().min(1)).min(1),
+  /**
+   * Its walk: the clip, and how fast (m/s) it goes over the ground when that clip plays at normal
+   * speed. Walking faster or slower plays it faster or slower, so the hooves don't slide.
+   */
+  gait: z.object({ clip: z.string().min(1), speed: positive }),
   /** The model's materials (by their names in the pack) and the palette colour each takes. */
   materials: z.record(z.string(), paletteKey),
   /** The horn every unicorn starts with (a name in the wardrobe's horns). */
@@ -301,6 +316,39 @@ export const sceneSchema = z.object({
   blobShadow: z.object({ unicorn: positive, hero: positive, opacity: share }),
 });
 
+/** How a character walks: its speed (m/s) and how wide it is (m), for walking round things. */
+const walkerSchema = z.object({ speed: positive, radius: positive });
+
+/**
+ * Walking on the ranch (the rules; the view only draws it). Lara walks where she's sent: to a spot
+ * (where she stands to use it: this far in front of it) or to a patch of grass, never farther from
+ * the middle of the ranch than `bounds`. Buildings, the trough, the bin and the field are in the
+ * way, so she slides round them. The unicorn wanders between its own points, resting at each for
+ * a while (seconds, a seeded random time between the two). Anyone this close to where they're
+ * going has arrived.
+ */
+export const walkSchema = z.object({
+  hero: walkerSchema,
+  unicorn: walkerSchema.extend({ rest: z.tuple([z.number().min(0), z.number().min(0)]) }),
+  arrive: positive,
+  standGap: positive,
+  bounds: positive,
+  /** Where the unicorn likes to wander (x, z): by the trough, the bin, the field gate, the yard. */
+  wander: z.array(vec2).min(2),
+  /** The seed for the ranch's random choices, so a run replays the same way. */
+  seed: z.string().min(1),
+});
+
+/**
+ * The camera. It follows Lara from a fixed angle (up and toward the camera from her, looking down
+ * at her chest), easing after her (`ease`: how much of the way it closes in a second, 0 to 1). The
+ * map view is the whole ranch, from the scene's camera; switching between them takes `swoopS`.
+ */
+export const cameraSchema = z.object({
+  follow: z.object({ height: positive, back: positive, lookAt: z.number().min(0), ease: share }),
+  swoopS: positive,
+});
+
 export const timingSchema = z.object({
   /** Longest frame step the rules accept (s): a hitch or a backgrounded tab can't jump the game. */
   maxStepS: positive,
@@ -312,6 +360,8 @@ export const gameDataShape = z.object({
   wardrobe: wardrobeSchema,
   unicorn: unicornSchema,
   ranch: ranchSchema,
+  walk: walkSchema,
+  camera: cameraSchema,
   scene: sceneSchema,
   timing: timingSchema,
 });
@@ -328,4 +378,15 @@ export type HairStyle = z.output<typeof hairStyleSchema>;
 export type ShirtLook = z.output<typeof shirtLookSchema>;
 export type UnicornData = GameData['unicorn'];
 export type Ranch = GameData['ranch'];
+export type Walk = GameData['walk'];
+/** The ranch's six spots, by name. */
+export type SpotName = keyof Ranch['spots'];
+export const spotNames = [
+  'stable',
+  'house',
+  'school',
+  'trough',
+  'feed',
+  'field',
+] as const satisfies readonly SpotName[];
 export type Scene = GameData['scene'];

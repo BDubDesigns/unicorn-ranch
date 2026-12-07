@@ -53,3 +53,42 @@ test('shows the frame-rate readout with ?hud', async ({ page }) => {
   await expect(page.locator('#hud')).toContainText('Lara');
   await expect(page.locator('#hud')).toContainText('fps');
 });
+
+test('opens the map, and a tap on the trough there sends Lara to it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-camera', 'map');
+  await expect(body).toHaveAttribute('data-map-ready', '');
+  const [x, y] = ((await body.getAttribute('data-map-trough')) ?? '').split(',').map(Number);
+  await page.mouse.click(x ?? 0, y ?? 0);
+  await expect(body).toHaveAttribute('data-goal', 'trough');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  await expect(body).toHaveAttribute('data-arrived', 'trough', { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test('the map button comes back to following Lara', async ({ page }) => {
+  await page.goto('/');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-camera', 'map');
+  await page.getByRole('button', { name: 'Back to Lara' }).click();
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+});
+
+test('a tap on the grass up close walks Lara there', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  // Just below her, toward the camera: the yard's grass.
+  const box = await page.locator('#app canvas').boundingBox();
+  await page.mouse.click((box?.width ?? 0) / 2, (box?.height ?? 0) * 0.72);
+  await expect(body).toHaveAttribute('data-goal', 'ground');
+  await expect(body).toHaveAttribute('data-arrived', 'ground', { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
