@@ -4,8 +4,6 @@ import type { Materials } from './materials';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
 const shirt = { radius: 0.16, length: 0.12, y: 0.42, depth: 0.85 };
-/** How long a reach up to pet takes (s). */
-const reachS = 0.6;
 
 /**
  * The hero as a plush doll, built from round shapes (no pack has a child; the base characters are
@@ -184,7 +182,7 @@ export class HeroDoll {
 
   /** Reaches up to pet a unicorn. */
   reach(): void {
-    this.#reachS = reachS;
+    this.#reachS = this.#config.reach.seconds;
   }
 
   update(timeS: number, dtS = 0): void {
@@ -195,10 +193,14 @@ export class HeroDoll {
     const swing = Math.sin(this.#stride) * this.#walking;
     for (const [index, leg] of this.#legs.entries())
       leg.rotation.x = swing * legSwing * (index === 0 ? 1 : -1);
-    // Petting: one arm lifts forward to the unicorn and comes back down (a sine's hump).
-    const lift = Math.sin((1 - this.#reachS / reachS) * Math.PI) * (this.#reachS > 0 ? 1 : 0);
+    // Petting: one arm lifts forward to the unicorn, her shoulder leaning in, and comes back down
+    // (a sine's hump).
+    const { reach } = config;
+    const lift = this.#reachS > 0 ? Math.sin((1 - this.#reachS / reach.seconds) * Math.PI) : 0;
     for (const [index, arm] of this.#arms.entries()) {
-      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1) - (index === 1 ? lift * 1.9 : 0);
+      const near = index === 1 ? lift : 0;
+      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1) - near * reach.lift;
+      arm.position.z = near * reach.forward;
     }
     this.#body.position.y = Math.abs(Math.sin(this.#stride)) * bob * this.#walking;
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);

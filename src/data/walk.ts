@@ -28,7 +28,9 @@ export const camera = {
 
 export const care = {
   pet: { hearts: 1, cooldownS: 0.3, restS: 4 },
-  spots: { side: 0.95, forward: 0.2, neck: 0.6, near: 0.3, prefer: [0, 1] },
+  // Measured on the plush unicorn: its body is 0.2 m either side of its middle at the shoulder.
+  // At 0.5 m her (big, plush) head clears its side and her hand, reaching, lands on it.
+  spots: { side: 0.5, forward: 0.25, neck: 0.25, near: 0.25, prefer: [0, 1] },
   come: { distance: 2.2, pace: 1.6 },
   rubPx: 40,
 } satisfies GameDataInput['care'];

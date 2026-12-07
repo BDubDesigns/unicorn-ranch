@@ -97,6 +97,11 @@ export const heroSchema = z.object({
     scale: positive,
     breathe: z.object({ amount: z.number().min(0), hz: positive }),
     /**
+     * Reaching to pet: her near arm lifts forward by `lift` (radians) and her shoulder moves
+     * `forward` (m), easing out and back over `seconds`.
+     */
+    reach: z.object({ lift: positive, forward: z.number().min(0), seconds: positive }),
+    /**
      * Her walk: how far (m) she goes in one step with each foot, how far her legs and arms swing
      * (radians), and how high she bobs on each step (m).
      */
@@ -384,8 +389,8 @@ export const careSchema = z.object({
   }),
   /**
    * Where Lara stands to pet a unicorn, in its own frame (m): `side` out from its middle on its
-   * left or right, `forward` toward its head, so she's at its shoulder; she faces its neck, `neck`
-   * in front of its middle. Within `near` of a spot she's there. A spot she can't stand in (a
+   * left or right, `forward` toward its head, so she's at its shoulder; she faces the point on its
+   * middle `neck` in front of its middle (level with her: straight at its side). Within `near` of a spot she's there. A spot she can't stand in (a
    * building, the trough, the ranch's edge) is no good; of two free ones she takes the `prefer` one.
    */
   spots: z.object({
