@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { checkHits, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
 
@@ -12,17 +12,22 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
-test('opens on the ranch and draws its first frame with no console errors', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('/');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await expect(page.locator('#app canvas')).toBeVisible();
-  // She starts in her starting clothes, and her unicorn in the starting horn.
-  await expect(body).toHaveAttribute('data-hair', 'pigtails');
-  await expect(body).toHaveAttribute('data-shirt', 'rainbow');
-  await expect(body).toHaveAttribute('data-horn', 'classic');
-  expect(errors).toEqual([]);
+test.describe("at the phone's own resolution", () => {
+  // The rest draw at 1x to keep CI's software drawing quick; this one draws what a phone does.
+  test.use({ deviceScaleFactor: devices['Pixel 7'].deviceScaleFactor });
+
+  test('opens on the ranch and draws its first frame with no console errors', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expect(page.locator('#app canvas')).toBeVisible();
+    // She starts in her starting clothes, and her unicorn in the starting horn.
+    await expect(body).toHaveAttribute('data-hair', 'pigtails');
+    await expect(body).toHaveAttribute('data-shirt', 'rainbow');
+    await expect(body).toHaveAttribute('data-horn', 'classic');
+    expect(errors).toEqual([]);
+  });
 });
 
 // Everything in the wardrobe draws (try-on links start in it).
@@ -200,8 +205,9 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
 
 /**
  * Turns the valve wheel round with a finger: clockwise on the screen (`way` 1) or anticlockwise
- * (-1), an eighth of a turn a move (each move is a round trip to the page, slow on a loaded,
- * software-drawn one), for `moves` moves or till `done` says so.
+ * (-1), a quarter of a turn a move (each move waits a frame, slow on CI's software drawing: at an
+ * eighth a move, two turns to open it ran the valve test out of time; the game counts turning the
+ * short way round, so a quarter is safe), for `moves` moves or till `done` says so.
  */
 async function turnWheel(
   page: Page,
@@ -213,8 +219,8 @@ async function turnWheel(
   await page.mouse.move(wx - 30, wy);
   await page.mouse.down();
   for (let i = 1; i <= moves; i++) {
-    if (i % 4 === 0 && (await done())) break;
-    const a = Math.PI + way * (i / 4) * Math.PI;
+    if (i % 2 === 0 && (await done())) break;
+    const a = Math.PI + way * (i / 2) * Math.PI;
     await page.mouse.move(wx + Math.cos(a) * 30, wy + Math.sin(a) * 30);
     await page.waitForTimeout(30);
   }

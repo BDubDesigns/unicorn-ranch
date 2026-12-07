@@ -36,7 +36,11 @@ export default defineConfig({
         },
       }),
   },
-  projects: [{ name: 'mobile-chromium', use: { ...devices['Pixel 7'] } }],
+  // A Pixel 7's screen, drawn at 1x: CI draws 3D in software, and at the phone's own 2.6x (capped
+  // to 2 by the game) every frame is four times the pixels, so each step that waits for a frame
+  // crawled (a wheel move took 0.75 s) and the valve test ran out of time. One test keeps the
+  // phone's real resolution (the first, in app.spec.ts).
+  projects: [{ name: 'mobile-chromium', use: { ...devices['Pixel 7'], deviceScaleFactor: 1 } }],
   webServer: {
     command: `npm run build && npm run preview -- --port ${String(port)} --strictPort`,
     port,
