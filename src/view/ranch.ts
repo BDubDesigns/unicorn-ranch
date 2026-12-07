@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
-import { isFull, isThirsty, type GameState } from '../core/state';
+import { atStop, isFull, isThirsty, type GameState } from '../core/state';
 import { inTrough, troughPoint } from '../core/water';
 import type { Point } from '../core/walk';
 import { spotNames, type GameData, type SpotName } from '../data';
@@ -96,6 +96,8 @@ export class RanchView {
   #turning: { angle: number } | null = null;
   /** Where the hose's water lands (it stays there when she lifts her finger). */
   readonly #aim = new THREE.Vector3();
+  /** The state as last drawn (for input between frames: is the valve at a stop?). */
+  #state: GameState | undefined;
   readonly #sparkles: Pops;
   #input: Input | undefined;
   /** When (ms) the finger last moved, in the care view: still moving lately is stroking. */
@@ -248,10 +250,7 @@ export class RanchView {
     this.#turning = null;
     this.#hand.jump();
     // At the trough the hose starts out aimed at the grass in front of it: she aims it in.
-    if (mode === 'water') {
-      const [x, z] = troughPoint(0, this.#data.ranch.spots.trough.size[2], this.#data);
-      this.#aim.set(x, 0, z);
-    }
+    if (mode === 'water') this.#aimAtGrass();
   }
 
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
@@ -290,6 +289,9 @@ export class RanchView {
         wheel && off <= this.#data.camera.hand.wheelPx
           ? { angle: Math.atan2(event.clientY - wheel.y, event.clientX - wheel.x) }
           : null;
+      // She puts the hose down to turn the wheel, pointing at the grass: it never fills the trough
+      // by itself, from where it was last aimed.
+      if (this.#turning) this.#aimAtGrass();
     });
     canvas.addEventListener('pointermove', (event) => {
       const finger = this.#finger;
@@ -300,9 +302,10 @@ export class RanchView {
         const angle = Math.atan2(event.clientY - wheel.y, event.clientX - wheel.x);
         const turned = Math.atan2(Math.sin(angle - turning.angle), Math.cos(angle - turning.angle));
         turning.angle = angle;
-        // On the screen, clockwise is a positive angle; the wheel turns the same way to her.
-        this.#trough.spin(-turned);
-        input.turn(turned);
+        // On the screen (y down) clockwise is a positive angle; anticlockwise opens the valve.
+        const open = -turned;
+        if (this.#state && atStop(this.#state, open)) this.#trough.bump();
+        input.turn(open);
       }
       if (this.#mode !== 'care' && this.#mode !== 'water') return;
       if (!finger) return;
@@ -327,6 +330,12 @@ export class RanchView {
       const tap = this.#hit(event.clientX, event.clientY);
       if (tap) input.tap(tap);
     });
+  }
+
+  /** Points the hose at the grass in front of the trough. */
+  #aimAtGrass(): void {
+    const [x, z] = troughPoint(0, this.#data.ranch.spots.trough.size[2], this.#data);
+    this.#aim.set(x, 0, z);
   }
 
   /** The valve wheel's middle on the screen (CSS px). */
@@ -491,6 +500,7 @@ export class RanchView {
     const close = state.caring !== null ? 'care' : state.watering ? 'water' : null;
     if (close && this.#mode !== close) this.setMode(close);
     if (!close && (this.#mode === 'care' || this.#mode === 'water')) this.setMode('follow');
+    this.#state = state;
     this.#dress(state);
     this.#timeS += dtS;
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
@@ -498,14 +508,15 @@ export class RanchView {
     const unicorn = state.unicorns[0];
     if (unicorn) {
       const moved = this.#unicornBody.place(unicorn.at, unicorn.heading, dtS);
-      const drinking = unicorn.drinking ? this.#data.unicorn.drinkClip : undefined;
-      this.#unicorn.move(dtS > 0 ? moved / dtS : 0, drinking);
-      // Thirsty, it droops (not while she's caring for it, nor while it drinks).
-      this.#unicorn.droop(
-        isThirsty(unicorn, this.#data) && !unicorn.drinking && state.caring !== 0,
-      );
+      this.#unicorn.move(dtS > 0 ? moved / dtS : 0);
+      // At the trough with water, it drinks (its head down in it, lapping); thirsty otherwise, it
+      // droops (waiting by a dry trough too), except while she's caring for it.
+      const drinking = unicorn.drinking && state.trough > 0;
+      this.#unicorn.drink(drinking);
+      this.#unicorn.droop(isThirsty(unicorn, this.#data) && !drinking && state.caring !== 0);
     }
     this.#trough.fill(state.trough);
+    this.#trough.valve(state.valve, this.#mode === 'water' && state.valve <= 0, dtS);
     this.#petted(state);
     this.#hero.update(this.#timeS);
     // Up close, it leans its head to her, and holds it there as long as she stays.

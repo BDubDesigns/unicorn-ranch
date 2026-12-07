@@ -10,6 +10,7 @@ import {
   sendToSpot,
   step,
   pour,
+  salt,
   stroke,
   touchUnicorn,
   turnValve,
@@ -190,6 +191,10 @@ if (params.has('test')) {
     // At the trough: the valve wheel's middle, and where to put a finger to aim the hose into the
     // trough's middle (its opening; the aim is a little above the finger).
     wheelAt: () => view.wheelOnScreen(),
+    // A full trough, straight away (so a test of drinking needn't fill it first).
+    fillTrough: () => {
+      state = { ...state, trough: 1 };
+    },
     // Straight to the trough, in the water view (so a test of the valve needn't walk there).
     atTrough: () => {
       state = { ...leave(state, data), watering: true, valve: 0 };
@@ -199,6 +204,15 @@ if (params.has('test')) {
       const [x, y] = view.troughOnScreen();
       return [x, y + data.camera.hand.liftPx];
     },
+  });
+}
+
+// ?debug: testing tools, never in her game. A salt lick makes the unicorn as thirsty as can be.
+const saltButton = document.getElementById('salt');
+if (params.has('debug') && saltButton) {
+  saltButton.hidden = false;
+  saltButton.addEventListener('click', () => {
+    state = salt(state, 0);
   });
 }
 

@@ -36,7 +36,10 @@ export interface UnicornState extends Walker {
   pace: number;
   /** How thirsty it is (0 to 1). */
   thirst: number;
-  /** Whether it's drinking at the trough, and how much thirst it's drunk away this time. */
+  /**
+   * Whether it's at the trough to drink (drinking while there's water, waiting for some while
+   * there isn't), and how much thirst it's drunk away this time.
+   */
   drinking: boolean;
   drunk: number;
 }
@@ -116,7 +119,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   const moved = state.unicorns.map((unicorn, index) =>
     going?.pet === index || state.caring === index
       ? meet(unicorn, dt, data)
-      : wander(unicorn, dt, rng, state.trough, data),
+      : wander(unicorn, dt, rng, data),
   );
   // Thirst builds; a unicorn at the trough drinks from it.
   let trough = state.trough;
@@ -140,8 +143,9 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
 }
 
 /**
- * A moment of thirst and drinking for one unicorn: thirst builds while it isn't drinking; while it
- * is, it drinks the trough down, until it's had enough or the trough's dry.
+ * A moment of thirst and drinking for one unicorn: thirst builds while it isn't at the trough;
+ * there, it drinks the trough down till it's had enough. If the trough runs dry first, a good drink
+ * so far ends it; short of that, it waits by the trough for more.
  */
 function drink(
   unicorn: UnicornState,
@@ -163,7 +167,7 @@ function drink(
     drunk: unicorn.drunk + sip,
   };
   const left = trough - sip * rate.troughPerThirst;
-  const done = after.thirst <= 1e-6 || left <= 1e-6;
+  const done = after.thirst <= 1e-6 || (left <= 1e-6 && after.drunk >= rate.worth);
   return { unicorn: done ? finishDrink(after, data) : after, trough: Math.max(0, left) };
 }
 
@@ -178,6 +182,14 @@ function finishDrink(unicorn: UnicornState, data: GameData): UnicornState {
     drunk: 0,
     hearts: unicorn.hearts + (good ? rate.hearts : 0),
     restS: Math.max(unicorn.restS, data.walk.unicorn.rest[0]),
+  };
+}
+
+/** Gives a unicorn a salt lick (a ?debug tool for testing): it's as thirsty as can be. */
+export function salt(state: GameState, index: number): GameState {
+  return {
+    ...state,
+    unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, thirst: 1 } : u)),
   };
 }
 
@@ -328,22 +340,17 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
 
 /**
  * A unicorn's own wandering: rest a while, then walk to another of its favourite points (never the
- * one it's at), rest there, and so on. A thirsty one goes to the trough instead, if there's water
- * in it, and drinks there. Every choice is seeded.
+ * one it's at), rest there, and so on. A thirsty one goes to the trough instead, to drink, or to
+ * wait there (drooping) till there's water: that's how she can tell it needs some. Every choice is
+ * seeded.
  */
-function wander(
-  unicorn: UnicornState,
-  dt: number,
-  rng: Rng,
-  trough: number,
-  data: GameData,
-): UnicornState {
-  const { walk, water } = data;
+function wander(unicorn: UnicornState, dt: number, rng: Rng, data: GameData): UnicornState {
+  const { walk } = data;
   if (unicorn.drinking) return unicorn;
   if (unicorn.goal) {
     const moved = walkStep(unicorn, walk.unicorn.speed, walk.unicorn.radius, dt, data);
     const arrived = moved.goal === null;
-    if (arrived && unicorn.goal.spot === 'trough' && trough >= water.drink.least) {
+    if (arrived && unicorn.goal.spot === 'trough') {
       return { ...unicorn, ...moved, restS: 0, drinking: true, drunk: 0 };
     }
     const restS = arrived ? rng.range(walk.unicorn.rest[0], walk.unicorn.rest[1]) : unicorn.restS;
@@ -351,7 +358,7 @@ function wander(
   }
   const restS = unicorn.restS - dt;
   if (restS > 0) return { ...unicorn, restS };
-  if (isThirsty(unicorn, data) && trough >= water.drink.least) {
+  if (isThirsty(unicorn, data)) {
     const spot = drinkSpot(data);
     return {
       ...unicorn,
@@ -366,13 +373,19 @@ function wander(
 }
 
 /**
- * At the trough, she turns the valve by `radians` (either way round): `valve.turns` whole turns
- * open it all the way.
+ * At the trough, she turns the valve by `radians`: positive is anticlockwise as she looks at it,
+ * which opens it, and clockwise closes it, as real taps do; `valve.turns` whole turns go from shut
+ * to all the way open. It stops at both ends.
  */
 export function turnValve(state: GameState, radians: number, data: GameData): GameState {
   if (!state.watering) return state;
-  const open = Math.abs(radians) / (Math.PI * 2 * data.water.valve.turns);
-  return { ...state, valve: Math.min(1, state.valve + open) };
+  const open = radians / (Math.PI * 2 * data.water.valve.turns);
+  return { ...state, valve: Math.min(1, Math.max(0, state.valve + open)) };
+}
+
+/** Whether turning the valve this way (as in `turnValve`) is up against a stop. */
+export function atStop(state: GameState, radians: number): boolean {
+  return (radians < 0 && state.valve <= 0) || (radians > 0 && state.valve >= 1);
 }
 
 /**

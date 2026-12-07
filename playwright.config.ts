@@ -10,7 +10,10 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   // One browser per CI machine: two software-3D browsers on one runner slow each other's frames.
-  ...(process.env.CI && { workers: 1 }),
+  // Locally in software (PW_SOFTWARE=1) likewise only two at once: the software renderer is
+  // itself multi-threaded, so a browser per core starves them all, and every finger move a test
+  // sends takes most of a second to land (nothing like CI, or a phone).
+  ...(process.env.CI ? { workers: 1 } : process.env.PW_SOFTWARE ? { workers: 2 } : {}),
   // The shard reporter (qc-kit) records each test's time in CI; it does nothing locally.
   reporter: process.env.CI
     ? [['github'], ['list'], ['@qcfailed/kit/e2e-shards/reporter']]

@@ -7,10 +7,14 @@ import { Pops } from './pops';
 /** How many puffs make up the hose from the grass to her hand. */
 const hosePuffs = 22;
 
+/** How far round (radians) the gauge's scale goes, shut to full. */
+const sweep = Math.PI * 1.5;
+
 /**
- * The trough's moving parts: its water (as high as the state says), the valve wheel (it turns as
- * she turns it), and at the trough the hose in her hand, its water arcing to where she aims and
- * splashing there. The hose and the stream are each one instanced mesh, so they cost a draw each
+ * The trough's moving parts: its water (as high as the state says); the valve wheel, turned as far
+ * as the valve's open (wiggling when she pushes it past a stop), with a turning arrow round it while
+ * it's shut, to show which way opens it; the pressure gauge's needle; and at the trough the hose in
+ * her hand, its water arcing to where she aims and splashing there, fuller the more it's open. The hose and the stream are each one instanced mesh, so they cost a draw each
  * however many puffs and drops they have.
  */
 export class TroughView {
@@ -19,6 +23,11 @@ export class TroughView {
   readonly #config: GameData['scene']['stream'];
   readonly #water: THREE.Mesh;
   readonly #wheel = new THREE.Group();
+  readonly #turns: number;
+  /** How much longer (s) the wheel wiggles, pushed against a stop. */
+  #wiggleS = 0;
+  readonly #needle = new THREE.Group();
+  readonly #hint = new THREE.Group();
   readonly #hose: THREE.InstancedMesh;
   readonly #drops: THREE.InstancedMesh;
   readonly #splash: Pops;
@@ -32,6 +41,7 @@ export class TroughView {
     const colour = (part: string): string => spot.colours[part] ?? 'trim';
     this.#shape = troughShape(spot);
     this.#config = data.scene.stream;
+    this.#turns = data.water.valve.turns;
     this.group.position.set(spot.at[0], 0, spot.at[1]);
     this.group.rotation.y = spot.yaw;
 
@@ -54,6 +64,46 @@ export class TroughView {
       this.#wheel.add(spoke);
     }
     this.group.add(this.#wheel);
+
+    // The gauge on top of the post: a white face, a blue arc from shut to full, and a needle.
+    const { gauge } = this.#shape;
+    const face = new THREE.Group();
+    face.position.copy(gauge.at);
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(gauge.radius, gauge.radius, 0.04, 24).rotateX(Math.PI / 2),
+      materials.get(colour('gauge')),
+    );
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(gauge.radius, 0.018, 8, 28), valve);
+    const scale = new THREE.Mesh(
+      new THREE.TorusGeometry(gauge.radius * 0.72, 0.014, 6, 24, sweep).rotateZ(
+        -sweep / 2 - Math.PI / 2 + Math.PI,
+      ),
+      materials.get(colour('water'), { rim: false }),
+    );
+    scale.position.z = 0.021;
+    this.#needle.position.z = 0.026;
+    const needle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.014, gauge.radius * 0.75, 0.01).translate(0, gauge.radius * 0.33, 0),
+      valve,
+    );
+    this.#needle.add(needle, new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), valve));
+    face.add(disc, rim, scale, this.#needle);
+    this.group.add(face);
+
+    // The hint: an arrow curling round the wheel the way that opens it (anticlockwise, as she
+    // looks at it), turning that way itself.
+    const hintColour = materials.get(colour('hint'), { rim: false });
+    const around = wheel.radius * 1.4;
+    const bend = Math.PI * 1.4;
+    this.#hint.add(new THREE.Mesh(new THREE.TorusGeometry(around, 0.016, 6, 24, bend), hintColour));
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.08, 10), hintColour);
+    // At the arc's end (anticlockwise from +x by `bend`), pointing on round.
+    head.position.set(Math.cos(bend) * around, Math.sin(bend) * around, 0);
+    head.rotation.z = bend;
+    this.#hint.add(head);
+    this.#hint.position.copy(wheel.at).setZ(wheel.at.z + 0.05);
+    this.#hint.visible = false;
+    this.group.add(this.#hint);
 
     // The hose up to her hand, and its water: shown only at the trough (they're in the world, not
     // in the trough's frame).
@@ -101,9 +151,23 @@ export class TroughView {
     this.#water.scale.y = Math.max(0.001, height);
   }
 
-  /** Turns the wheel round by this much (radians), as she turns it. */
-  spin(radians: number): void {
-    this.#wheel.rotation.z += radians;
+  /**
+   * Shows the valve this far open (0 to 1): the wheel turned anticlockwise that far, the gauge's
+   * needle swung that far round, and the arrow showing the way to open it while it's shut.
+   */
+  valve(open: number, hint: boolean, dtS: number): void {
+    this.#wiggleS = Math.max(0, this.#wiggleS - dtS);
+    const wiggle = Math.sin(this.#wiggleS * 40) * this.#wiggleS * 0.4;
+    this.#wheel.rotation.z = open * this.#turns * Math.PI * 2 + wiggle;
+    // From shut (pointing down-left) round clockwise to full (down-right), like a car's gauge.
+    this.#needle.rotation.z = sweep / 2 - open * sweep;
+    this.#hint.visible = hint;
+    if (hint) this.#hint.rotation.z += dtS * 1.6;
+  }
+
+  /** A wiggle of the wheel: she's turning it past a stop. */
+  bump(): void {
+    this.#wiggleS = Math.max(this.#wiggleS, 0.25);
   }
 
   /**
@@ -135,15 +199,16 @@ export class TroughView {
     if (at.flow <= 0) return;
     // The water: drops flowing along an arc from the nozzle's tip, up a little and down to where it
     // lands; a thinner stream when the valve's only partly open.
+    // A trickle that barely arcs when it's only a little open; a big, fast arc all the way open.
     const { arc, speed, drops, splashS } = this.#config;
     const top = at.tip.clone().lerp(at.lands, 0.5);
-    top.y = Math.max(at.tip.y, at.lands.y) + arc;
+    top.y = Math.max(at.tip.y, at.lands.y) + arc * (0.2 + 0.8 * at.flow);
     const stream = new THREE.QuadraticBezierCurve3(at.tip, top, at.lands);
-    this.#flow = (this.#flow + dtS * speed) % 1;
+    this.#flow = (this.#flow + dtS * speed * (0.4 + 0.6 * at.flow)) % 1;
     for (let i = 0; i < drops; i++) {
       const t = (i / drops + this.#flow) % 1;
       this.#dummy.position.copy(stream.getPoint(t));
-      this.#dummy.scale.setScalar(0.5 + at.flow * 0.5);
+      this.#dummy.scale.setScalar(0.35 + at.flow * 0.65);
       this.#dummy.updateMatrix();
       this.#drops.setMatrixAt(i, this.#dummy.matrix);
     }

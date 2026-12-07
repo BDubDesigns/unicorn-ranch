@@ -165,6 +165,8 @@ function openBox(parts: Parts, f: Fixture, wood: string, feet: string): void {
  */
 export interface TroughShape {
   wheel: { at: THREE.Vector3; radius: number };
+  /** The pressure gauge on top of the post: its face's middle and radius (it faces +z). */
+  gauge: { at: THREE.Vector3; radius: number };
   water: { floor: number; top: number; length: number; width: number };
   hoseEnd: THREE.Vector3;
 }
@@ -173,7 +175,8 @@ export function troughShape(f: Fixture): TroughShape {
   const [length, height, width] = f.size;
   const postX = length / 2 + 0.35;
   return {
-    wheel: { at: new THREE.Vector3(postX, 0.78, 0.12), radius: 0.17 },
+    wheel: { at: new THREE.Vector3(postX, 0.72, 0.13), radius: 0.17 },
+    gauge: { at: new THREE.Vector3(postX, 1.2, 0.05), radius: 0.12 },
     water: { floor: 0.18, top: 0.1 + height * 0.9, length: length - 0.12, width: width - 0.12 },
     hoseEnd: new THREE.Vector3(postX + 0.1, 0.05, 0.42),
   };
@@ -188,15 +191,25 @@ export function trough(f: Fixture): Parts {
   const c = (part: string): string => f.colours[part] ?? 'trim';
   const parts = new Parts();
   openBox(parts, f, c('wood'), c('post'));
-  // The valve: a post past the trough's end, and a spout over the rim.
+  // The valve: a round post past the trough's end, with a cap and a collar, a spout curving over
+  // the rim (rounded at its mouth), and the gauge's stem on top.
   const postX = length / 2 + 0.35;
-  parts.add(new THREE.CylinderGeometry(0.07, 0.08, 1, 12), c('post'), [postX, 0.5, 0]);
+  parts.add(new THREE.CylinderGeometry(0.075, 0.09, 1, 16), c('post'), [postX, 0.5, 0]);
+  parts.add(new THREE.SphereGeometry(0.085, 16, 10), c('post'), [postX, 1.0, 0]);
   parts.add(
-    new THREE.CylinderGeometry(0.045, 0.045, 0.4, 10),
-    c('post'),
-    [postX - 0.2, 0.92, 0],
-    [0, 0, Math.PI / 2],
+    new THREE.TorusGeometry(0.085, 0.022, 8, 20),
+    c('valve'),
+    [postX, 0.86, 0],
+    [Math.PI / 2, 0, 0],
   );
+  parts.add(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 10), c('post'), [postX, 1.08, 0]);
+  const spout = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(postX, 0.92, 0),
+    new THREE.Vector3(postX - 0.22, 0.95, 0),
+    new THREE.Vector3(postX - 0.38, 0.86, 0),
+  ]);
+  parts.add(new THREE.TubeGeometry(spout, 16, 0.045, 10, false), c('post'));
+  parts.add(new THREE.SphereGeometry(0.05, 12, 8), c('valve'), [postX - 0.38, 0.85, 0]);
   // The hose: from the post's foot, in a loose curl on the grass in front.
   const curve = new THREE.CatmullRomCurve3(
     [

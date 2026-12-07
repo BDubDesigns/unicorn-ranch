@@ -56,7 +56,15 @@ export const ranch = {
       at: [-3.9, 1.95],
       yaw: 0.5,
       size: [1.6, 0.5, 0.65],
-      colours: { wood: 'wood', water: 'water', valve: 'valve', hose: 'hose', post: 'woodDark' },
+      colours: {
+        wood: 'wood',
+        water: 'water',
+        valve: 'valve',
+        hose: 'hose',
+        post: 'woodDark',
+        gauge: 'trim',
+        hint: 'sparkle',
+      },
     },
     feed: {
       at: [3.9, 1.65],

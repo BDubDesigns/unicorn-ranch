@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { fits } from '../src/core/care';
 import { fromSave, toSave } from '../src/core/save';
 import {
+  atStop,
   isThirsty,
   leave,
   newGame,
   pour,
+  salt,
   sendToSpot,
   step,
   touchUnicorn,
@@ -50,7 +52,7 @@ const unicorn = (s: GameState): UnicornState => {
 const middle: Point = troughPoint(0, 0, data);
 
 describe('the trough', () => {
-  it('starts low, with a thirsty unicorn, so she finds out what it is for', () => {
+  it('starts empty, with a thirsty unicorn, so she finds out what it is for', () => {
     const s = newGame(data);
     expect(s.trough).toBe(water.start.level);
     expect(isThirsty(unicorn(s), data)).toBe(true);
@@ -65,12 +67,25 @@ describe('the trough', () => {
     expect(there.valve).toBe(0);
   });
 
-  it('opens the valve as she turns the wheel, either way round, all the way in one turn', () => {
-    let s = turnValve(atTrough(), Math.PI, data);
-    expect(s.valve).toBeCloseTo(0.5 / water.valve.turns);
-    s = turnValve(s, -Math.PI * 4, data);
-    expect(s.valve).toBe(1);
-    expect(turnValve(newGame(data), Math.PI, data).valve).toBe(0);
+  it('opens anticlockwise and closes clockwise, as real taps do, one turn end to end', () => {
+    const turn = Math.PI * 2 * water.valve.turns;
+    let s = turnValve(atTrough(), turn / 2, data);
+    expect(s.valve).toBeCloseTo(0.5);
+    s = turnValve(s, -turn / 4, data);
+    expect(s.valve).toBeCloseTo(0.25);
+    expect(turnValve(newGame(data), turn, data).valve).toBe(0);
+  });
+
+  it('stops at shut and at all the way open', () => {
+    const turn = Math.PI * 2 * water.valve.turns;
+    const shut = atTrough();
+    expect(atStop(shut, -1)).toBe(true);
+    expect(turnValve(shut, -turn, data).valve).toBe(0);
+    expect(atStop(shut, 1)).toBe(false);
+    const open = turnValve(shut, turn * 3, data);
+    expect(open.valve).toBe(1);
+    expect(atStop(open, 1)).toBe(true);
+    expect(atStop(open, -1)).toBe(false);
   });
 
   it('fills where the water lands in it, as fast as the valve is open, up to full', () => {
@@ -129,28 +144,45 @@ describe('thirst', () => {
     expect(unicorn(s).hearts).toBe(water.drink.hearts);
   });
 
-  it('stops when the trough runs dry, with no heart for a sip', () => {
+  it('waits by a dry trough after a sip, and drinks on when she fills it', () => {
     let s = withUnicorn({ ...atTrough(), trough: 0.06 }, { thirst: 1, drinking: true, drunk: 0 });
     s = run(s, 3);
     expect(s.trough).toBe(0);
-    expect(unicorn(s).drinking).toBe(false);
+    expect(unicorn(s).drinking).toBe(true);
     expect(unicorn(s).hearts).toBe(0);
-    expect(isThirsty(unicorn(s), data)).toBe(true);
+    s = run({ ...s, trough: 1 }, 1 / water.drink.perS + 1);
+    expect(unicorn(s).drinking).toBe(false);
+    expect(unicorn(s).hearts).toBe(water.drink.hearts);
   });
 
-  it('does not go to an empty trough, nor when it is not thirsty', () => {
+  it('finishes with a heart when the trough runs dry after a good drink', () => {
+    const worth = water.drink.worth + 0.1;
+    let s = withUnicorn(
+      { ...atTrough(), trough: worth * water.drink.troughPerThirst },
+      { thirst: 1, drinking: true, drunk: 0 },
+    );
+    s = run(s, worth / water.drink.perS + 1);
+    expect(unicorn(s).drinking).toBe(false);
+    expect(unicorn(s).hearts).toBe(water.drink.hearts);
+  });
+
+  it('goes to wait by an empty trough when thirsty (so she can tell), but not when it is not', () => {
     const empty = step(
       withUnicorn({ ...newGame(data), trough: 0 }, { thirst: 1, restS: 0 }),
       frame,
       data,
     );
-    expect(unicorn(empty).goal?.spot).not.toBe('trough');
+    expect(unicorn(empty).goal?.spot).toBe('trough');
     const fine = step(
       withUnicorn({ ...newGame(data), trough: 1 }, { thirst: 0, restS: 0 }),
       frame,
       data,
     );
     expect(unicorn(fine).goal?.spot).not.toBe('trough');
+  });
+
+  it('is as thirsty as can be after a salt lick (a ?debug tool)', () => {
+    expect(unicorn(salt(withUnicorn(newGame(data), { thirst: 0 }), 0)).thirst).toBe(1);
   });
 
   it('stops drinking when she taps it (and the drink so far still counts)', () => {

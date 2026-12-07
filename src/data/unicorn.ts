@@ -25,7 +25,7 @@ export const unicorn = {
   },
   toss: { liftDeg: 22, seconds: 0.7 },
   droop: { dipDeg: 18, easeS: 1.2 },
-  drinkClip: 'Eating',
+  drink: { dipDeg: 45, bobDeg: 4, hz: 1.6, easeS: 0.8 },
   materials: {
     Main: 'coat',
     Main_Light: 'coatLight',

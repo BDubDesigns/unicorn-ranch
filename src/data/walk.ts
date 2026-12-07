@@ -53,14 +53,15 @@ export const care = {
 } satisfies GameDataInput['care'];
 
 export const water = {
-  start: { level: 0.15, thirst: 0.7 },
+  // An empty trough and a thirsty unicorn waiting by it: she finds out what the trough is for.
+  start: { level: 0, thirst: 0.7 },
   valve: { turns: 1 },
   // Filling (a full trough in 5 s) is quicker than a unicorn drinks it down, so it always rises.
   fillPerS: 0.2,
   inside: 0.05,
   // Thirsty again about 4 minutes after a good drink.
   thirst: { perS: 1 / 240, thirsty: 0.6 },
-  drink: { least: 0.05, gap: 0.3, perS: 0.2, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
+  drink: { gap: 0.3, perS: 0.2, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
 } satisfies GameDataInput['water'];
 
 export const save = {

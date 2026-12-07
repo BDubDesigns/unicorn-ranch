@@ -247,11 +247,17 @@ export const unicornSchema = z.object({
     lid: paletteKey,
   }),
   /**
-   * Thirsty, it droops its head by `dipDeg`, easing down and up over `easeS`. It drinks at the
-   * trough playing `drinkClip` (one of its clips).
+   * Thirsty, it droops its head by `dipDeg`, easing down and up over `easeS`. Drinking, its head
+   * goes down `drink.dipDeg` into the trough (easing over `drink.easeS`), bobbing `bobDeg` either
+   * way `hz` times a second as it laps.
    */
   droop: z.object({ dipDeg: z.number().min(0).max(60), easeS: positive }),
-  drinkClip: name,
+  drink: z.object({
+    dipDeg: z.number().min(0).max(90),
+    bobDeg: z.number().min(0),
+    hz: positive,
+    easeS: positive,
+  }),
   /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
   toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
   /** The model's materials (by their names in the pack) and the palette colour each takes. */
@@ -470,16 +476,17 @@ export const careSchema = z.object({
  * Water. A new game starts with the trough `start.level` full (0 to 1) and the unicorn
  * `start.thirst` thirsty, so she finds out what the trough is for straight away.
  *
- * At the trough, Lara turns the valve: `valve.turns` full turns of the wheel open it all the way
- * (either way round counts). Water runs from the hose while it's open, and lands where she aims;
+ * At the trough, Lara turns the valve: anticlockwise opens it, clockwise closes it (as real taps
+ * do), `valve.turns` full turns from shut to all the way open, with a stop at each end. Water runs
+ * from the hose while it's open, and lands where she aims;
  * landing in the trough (inside its walls, less `inside` m) it rises by `fillPerS` a second at full
  * flow. Leaving, she closes the valve.
  *
  * Unicorns get thirsty by `thirst.perS` a second; past `thirst.thirsty` they droop a little and, if
- * there's at least `drink.least` in the trough, walk round to its back (`drink.gap` m out from it)
- * and drink: `drink.perS` of thirst a second, using `drink.troughPerThirst` of the trough for each
- * whole thirst. A good drink (at least `drink.worth` of thirst) gives `drink.hearts`. Nothing worse
- * ever happens to a thirsty unicorn.
+ * walk round to the trough's back (`drink.gap` m out from it): they drink `drink.perS` of thirst a
+ * second, using `drink.troughPerThirst` of the trough for each whole thirst, or, with the trough
+ * dry, wait there for water. A good drink (at least `drink.worth` of thirst) gives `drink.hearts`.
+ * Nothing worse ever happens to a thirsty unicorn.
  */
 export const waterSchema = z.object({
   start: z.object({ level: share, thirst: share }),
@@ -488,7 +495,6 @@ export const waterSchema = z.object({
   inside: z.number().min(0),
   thirst: z.object({ perS: positive, thirsty: share }),
   drink: z.object({
-    least: share,
     gap: z.number().min(0),
     perS: positive,
     troughPerThirst: positive,
