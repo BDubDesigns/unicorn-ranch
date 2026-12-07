@@ -144,8 +144,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
 
 /**
  * A moment of thirst and drinking for one unicorn: thirst builds while it isn't at the trough;
- * there, it drinks the trough down till it's had enough. If the trough runs dry first, a good drink
- * so far ends it; short of that, it waits by the trough for more.
+ * there, it drinks the trough down till it's had its fill (no thirst left). If the trough runs dry
+ * first, it waits by it for more: it won't go till it's full.
  */
 function drink(
   unicorn: UnicornState,
@@ -167,7 +167,7 @@ function drink(
     drunk: unicorn.drunk + sip,
   };
   const left = trough - sip * rate.troughPerThirst;
-  const done = after.thirst <= 1e-6 || (left <= 1e-6 && after.drunk >= rate.worth);
+  const done = after.thirst <= 1e-6;
   return { unicorn: done ? finishDrink(after, data) : after, trough: Math.max(0, left) };
 }
 

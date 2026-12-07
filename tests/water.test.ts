@@ -155,15 +155,26 @@ describe('thirst', () => {
     expect(unicorn(s).hearts).toBe(water.drink.hearts);
   });
 
-  it('finishes with a heart when the trough runs dry after a good drink', () => {
+  it('drinks to full: dry part way through even a good drink, it waits for more', () => {
     const worth = water.drink.worth + 0.1;
     let s = withUnicorn(
       { ...atTrough(), trough: worth * water.drink.troughPerThirst },
       { thirst: 1, drinking: true, drunk: 0 },
     );
     s = run(s, worth / water.drink.perS + 1);
-    expect(unicorn(s).drinking).toBe(false);
+    expect(s.trough).toBe(0);
+    expect(unicorn(s).drinking).toBe(true);
+    expect(unicorn(s).hearts).toBe(0);
+    s = run({ ...s, trough: 1 }, 1 / water.drink.perS + 1);
+    expect(unicorn(s).thirst).toBeLessThan(0.05);
     expect(unicorn(s).hearts).toBe(water.drink.hearts);
+  });
+
+  it('is not thirsty again after a drink till it is back up past half way', () => {
+    const drunk = withUnicorn({ ...newGame(data), trough: 0 }, { thirst: 0, restS: 1e6 });
+    const before = (water.thirst.thirsty - 0.01) / water.thirst.perS;
+    expect(isThirsty(unicorn(run(drunk, before)), data)).toBe(false);
+    expect(isThirsty(unicorn(run(drunk, before + 5)), data)).toBe(true);
   });
 
   it('goes to wait by an empty trough when thirsty (so she can tell), but not when it is not', () => {

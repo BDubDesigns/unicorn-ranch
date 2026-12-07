@@ -86,6 +86,14 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   colour(data.scene.sparkles.colour, ['scene', 'sparkles', 'colour']);
   colour(data.scene.stream.colour, ['scene', 'stream', 'colour']);
   colour(data.scene.splash.colour, ['scene', 'splash', 'colour']);
+  // Drinking shares its bend between the neck's bones: one share for each, adding up to all of it.
+  const { share } = data.unicorn.drink;
+  if (share.length !== data.unicorn.nuzzle.bones.length) {
+    issue(['unicorn', 'drink', 'share'], 'Drinking needs one share for each neck bone');
+  }
+  if (Math.abs(share.reduce((a, b) => a + b, 0) - 1) > 1e-6) {
+    issue(['unicorn', 'drink', 'share'], "Drinking's shares of the bend must add up to 1");
+  }
   colour(data.unicorn.eyes.colour, ['unicorn', 'eyes', 'colour']);
   colour(data.unicorn.eyes.lid, ['unicorn', 'eyes', 'lid']);
 

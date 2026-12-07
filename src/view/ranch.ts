@@ -357,6 +357,19 @@ export class RanchView {
     return this.#screenOfPoint(new THREE.Vector3(x, this.#trough.surface(1), z));
   }
 
+  /**
+   * The tip of the unicorn's muzzle in the trough's own frame (m: x along it, y up, z out its front)
+   * and how far under the water's surface it is (m; below zero, it's above it), for the end-to-end
+   * tests.
+   */
+  noseInTrough(level: number): { at: [number, number, number]; under: number } {
+    const nose = this.#unicorn.nosePosition(new THREE.Vector3());
+    const under = this.#trough.surface(level) - nose.y;
+    this.#trough.group.updateMatrixWorld();
+    const at = this.#trough.group.worldToLocal(nose);
+    return { at: [at.x, at.y, at.z], under };
+  }
+
   /** The valve wheel's middle on the screen (CSS px), for the end-to-end tests. */
   wheelOnScreen(): [number, number] {
     const { x, y } = this.#wheelOnScreen();
@@ -512,8 +525,10 @@ export class RanchView {
       // At the trough with water, it drinks (its head down in it, lapping); thirsty otherwise, it
       // droops (waiting by a dry trough too), except while she's caring for it.
       const drinking = unicorn.drinking && state.trough > 0;
-      this.#unicorn.drink(drinking);
-      this.#unicorn.droop(isThirsty(unicorn, this.#data) && !drinking && state.caring !== 0);
+      this.#unicorn.drink(drinking ? this.#trough.surface(state.trough) : null);
+      this.#unicorn.droop(
+        (isThirsty(unicorn, this.#data) || unicorn.drinking) && !drinking && state.caring !== 0,
+      );
     }
     this.#trough.fill(state.trough);
     this.#trough.valve(state.valve, this.#mode === 'water' && state.valve <= 0, dtS);

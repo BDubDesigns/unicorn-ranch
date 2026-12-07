@@ -191,6 +191,8 @@ if (params.has('test')) {
     // At the trough: the valve wheel's middle, and where to put a finger to aim the hose into the
     // trough's middle (its opening; the aim is a little above the finger).
     wheelAt: () => view.wheelOnScreen(),
+    // Where the unicorn's muzzle is, against the trough and its water.
+    noseInTrough: () => view.noseInTrough(state.trough),
     // A full trough, straight away (so a test of drinking needn't fill it first).
     fillTrough: () => {
       state = { ...state, trough: 1 };

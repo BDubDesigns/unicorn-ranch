@@ -257,12 +257,20 @@ export const unicornSchema = z.object({
   }),
   /**
    * Thirsty, it droops its head by `dipDeg`, easing down and up over `easeS`. Drinking, its head
-   * goes down `drink.dipDeg` into the trough (easing over `drink.easeS`), bobbing `bobDeg` either
-   * way `hz` times a second as it laps.
+   * goes down into the trough (easing over `drink.easeS`), starting at `drink.dipDeg` and then
+   * aimed so its muzzle's `sink` m under the water: each second it bends `aim` degrees more for
+   * every metre it's out, up to `reachDeg` at most. That bend is shared between the neck's bones
+   * (`nuzzle.bones`) by `share`, mostly low down, so its neck reaches out and down rather than
+   * curling (and its muzzle stays over the water). It bobs `bobDeg` either way `hz` times a second
+   * as it laps.
    */
   droop: z.object({ dipDeg: z.number().min(0).max(60), easeS: positive }),
   drink: z.object({
     dipDeg: z.number().min(0).max(90),
+    reachDeg: z.number().min(0).max(150),
+    sink: z.number().min(0),
+    aim: positive,
+    share: z.array(share),
     bobDeg: z.number().min(0),
     hz: positive,
     easeS: positive,
@@ -491,10 +499,12 @@ export const careSchema = z.object({
  * landing in the trough (inside its walls, less `inside` m) it rises by `fillPerS` a second at full
  * flow. Leaving, she closes the valve.
  *
- * Unicorns get thirsty by `thirst.perS` a second; past `thirst.thirsty` they droop a little and, if
+ * Unicorns get thirsty by `thirst.perS` a second; past `thirst.thirsty` they droop a little and
  * walk round to the trough's back (`drink.gap` m out from it): they drink `drink.perS` of thirst a
- * second, using `drink.troughPerThirst` of the trough for each whole thirst, or, with the trough
- * dry, wait there for water. A good drink (at least `drink.worth` of thirst) gives `drink.hearts`.
+ * second, using `drink.troughPerThirst` of the trough for each whole thirst, till they've no thirst
+ * left (with the trough dry, they wait there for more), then give `drink.hearts`. They're not
+ * thirsty again till they're back past `thirst.thirsty`, so they don't hang round the trough. Tapped
+ * away part way, a good drink so far (at least `drink.worth` of thirst) still gives the hearts.
  * Nothing worse ever happens to a thirsty unicorn.
  */
 export const waterSchema = z.object({
