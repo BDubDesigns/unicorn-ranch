@@ -92,3 +92,48 @@ test('a tap on the grass up close walks Lara there', async ({ page }) => {
   await expect(body).toHaveAttribute('data-arrived', 'ground', { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+/** Where the unicorn is on the screen now (the ?test hook). */
+async function unicornOnScreen(page: Page): Promise<[number, number]> {
+  const at = await page.evaluate(() =>
+    (window as unknown as { unicornOnScreen: () => [number, number] }).unicornOnScreen(),
+  );
+  return at;
+}
+
+test('a tap on the unicorn walks Lara over to pet it, and the heart is saved', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-hearts', '0');
+  const [x, y] = await unicornOnScreen(page);
+  await page.mouse.click(x, y);
+  await expect(body).toHaveAttribute('data-goal', 'unicorn');
+  await expect(body).toHaveAttribute('data-hearts', '1', { timeout: 15_000 });
+  await expect(page.locator('#hearts')).toHaveText('❤️ 1');
+  // Back after closing: the heart is still there. ?new starts over.
+  await page.reload();
+  await expect(body).toHaveAttribute('data-hearts', '1');
+  await page.goto('/?test&new');
+  await expect(body).toHaveAttribute('data-hearts', '0');
+  expect(errors).toEqual([]);
+});
+
+test('rubbing the unicorn keeps the hearts coming', async ({ page }) => {
+  await page.goto('/?test');
+  const body = page.locator('body');
+  // First walk over (a tap), then rub across it at a finger's pace.
+  let [x, y] = await unicornOnScreen(page);
+  await page.mouse.click(x, y);
+  await expect(body).toHaveAttribute('data-hearts', '1', { timeout: 15_000 });
+  [x, y] = await unicornOnScreen(page);
+  await page.mouse.move(x - 50, y);
+  await page.mouse.down();
+  for (let i = 0; i < 16; i++) {
+    await page.mouse.move(x + (i % 2 === 0 ? 50 : -50), y);
+    await page.waitForTimeout(60);
+  }
+  await page.mouse.up();
+  const hearts = Number(await body.getAttribute('data-hearts'));
+  expect(hearts).toBeGreaterThan(1);
+});

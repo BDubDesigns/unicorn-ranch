@@ -97,6 +97,11 @@ export const heroSchema = z.object({
     scale: positive,
     breathe: z.object({ amount: z.number().min(0), hz: positive }),
     /**
+     * Reaching to pet: her near arm lifts forward by `lift` (radians) and her shoulder moves
+     * `forward` (m), easing out and back over `seconds`.
+     */
+    reach: z.object({ lift: positive, forward: z.number().min(0), seconds: positive }),
+    /**
      * Her walk: how far (m) she goes in one step with each foot, how far her legs and arms swing
      * (radians), and how high she bobs on each step (m).
      */
@@ -219,6 +224,20 @@ export const unicornSchema = z.object({
    * speed. Walking faster or slower plays it faster or slower, so the hooves don't slide.
    */
   gait: z.object({ clip: z.string().min(1), speed: positive }),
+  /**
+   * When petted it nuzzles her: its neck and head (these bones, the turn shared between them) turn
+   * toward her by up to `turnDeg` and dip by `dipDeg`, easing in and out over `seconds`. Its body
+   * doesn't turn: its head is a long way in front of its middle, and turning all of it swung its
+   * head into hers.
+   */
+  nuzzle: z.object({
+    bones: z.array(z.string().min(1)).min(1),
+    turnDeg: z.number().min(0).max(90),
+    dipDeg: z.number().min(0).max(60),
+    seconds: positive,
+  }),
+  /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
+  toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
   /** The model's materials (by their names in the pack) and the palette colour each takes. */
   materials: z.record(z.string(), paletteKey),
   /** The horn every unicorn starts with (a name in the wardrobe's horns). */
@@ -314,6 +333,18 @@ export const sceneSchema = z.object({
   rim: z.object({ colour, strength: z.number().min(0), power: positive }),
   /** Soft round shadows under each character: radius (m) and darkness. */
   blobShadow: z.object({ unicorn: positive, hero: positive, opacity: share }),
+  /**
+   * The hearts that pop up when a unicorn is petted: how many, how big (m across), how high they
+   * float (m) and for how long (s), from this high (m) between her and the unicorn's head.
+   */
+  hearts: z.object({
+    count: z.int().min(1),
+    size: positive,
+    rise: positive,
+    seconds: positive,
+    from: positive,
+    colour: paletteKey,
+  }),
 });
 
 /** How a character walks: its speed (m/s) and how wide it is (m), for walking round things. */
@@ -344,6 +375,49 @@ export const walkSchema = z.object({
  * at her chest), easing after her (`ease`: how much of the way it closes in a second, 0 to 1). The
  * map view is the whole ranch, from the scene's camera; switching between them takes `swoopS`.
  */
+/**
+ * Caring for the unicorns. Petting: Lara has to be this close (m, centre to centre) to reach it;
+ * each pet gives this many hearts, but no more often than `cooldownS` (so frantic tapping isn't a
+ * flood); and the unicorn, enjoying it, stays put at least `restS` more. Rubbing (dragging a finger
+ * across it) pets it once every `rubPx` of the drag, in CSS pixels.
+ */
+export const careSchema = z.object({
+  pet: z.object({
+    hearts: z.int().min(1),
+    cooldownS: z.number().min(0),
+    restS: positive,
+  }),
+  /**
+   * Where Lara stands to pet a unicorn, in its own frame (m): `side` out from its middle on its
+   * left or right, `forward` toward its head, so she's at its shoulder; she faces the point on its
+   * middle `neck` in front of its middle (level with her: straight at its side). Within `near` of a spot she's there. A spot she can't stand in (a
+   * building, the trough, the ranch's edge) is no good; of two free ones she takes the `prefer` one.
+   */
+  spots: z.object({
+    side: positive,
+    forward: z.number(),
+    neck: z.number(),
+    near: positive,
+    /**
+     * Which shoulder she picks when both are free: the one more this way (x, z). Toward the
+     * camera (+z), so the unicorn never hides her.
+     */
+    prefer: vec2,
+  }),
+  /**
+   * When neither side is free, the unicorn comes to her: it steps out this far (m) into the open,
+   * this many times its usual pace, with a happy toss of its head.
+   */
+  come: z.object({ distance: positive, pace: positive }),
+  rubPx: positive,
+});
+
+/**
+ * The save on this device: its key in the browser's storage, and how often (s) it's written while
+ * playing (it's also written whenever hearts change and when the game goes to the background).
+ */
+export const saveSchema = z.object({ key: z.string().min(1), everyS: positive });
+
 export const cameraSchema = z.object({
   follow: z.object({ height: positive, back: positive, lookAt: z.number().min(0), ease: share }),
   swoopS: positive,
@@ -361,6 +435,8 @@ export const gameDataShape = z.object({
   unicorn: unicornSchema,
   ranch: ranchSchema,
   walk: walkSchema,
+  care: careSchema,
+  save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,
   timing: timingSchema,

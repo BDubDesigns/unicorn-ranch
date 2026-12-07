@@ -3,11 +3,15 @@ import type { GameData, SpotName } from '../data';
 /** A point on the ground: x, z (m). */
 export type Point = readonly [number, number];
 
-/** Where someone is going: the point, the spot it belongs to (if any), and what to face there. */
+/**
+ * Where someone is going: the point, the spot it belongs to (if any), what to face there, and which
+ * unicorn to pet on arriving (its index), if any.
+ */
 export interface Goal {
   at: Point;
   spot: SpotName | null;
   face: Point | null;
+  pet: number | null;
 }
 
 /** Someone walking on the ranch. `heading` is their yaw (radians; 0 faces +z, the camera). */
@@ -114,7 +118,7 @@ export function standPoint(spot: SpotName, data: GameData): Point {
 
 /** A goal at a spot: stand in front of it, facing it. */
 export function goToSpot(spot: SpotName, data: GameData): Goal {
-  return { at: standPoint(spot, data), spot, face: data.ranch.spots[spot].at };
+  return { at: standPoint(spot, data), spot, face: data.ranch.spots[spot].at, pet: null };
 }
 
 /**
@@ -126,11 +130,14 @@ export function goToGround(p: Point, radius: number, data: GameData): Goal {
   if (spot) return goToSpot(spot, data);
   let at = withinBounds(p, data);
   for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
-  return { at, spot: null, face: null };
+  return { at, spot: null, face: null, pet: null };
 }
 
-/** A goal beside someone (a unicorn): just out of their way, on the near side, facing them. */
-export function goToWalker(target: Walker, from: Point, gap: number): Goal {
+/**
+ * A goal beside someone (a unicorn): just out of their way, on the near side, facing them, and
+ * petting them on arrival if `pet` is their index.
+ */
+export function goToWalker(target: Walker, from: Point, gap: number, pet: number | null): Goal {
   const dx = from[0] - target.at[0];
   const dz = from[1] - target.at[1];
   const length = Math.hypot(dx, dz) || 1;
@@ -138,6 +145,7 @@ export function goToWalker(target: Walker, from: Point, gap: number): Goal {
     at: [target.at[0] + (dx / length) * gap, target.at[1] + (dz / length) * gap],
     spot: null,
     face: target.at,
+    pet,
   };
 }
 

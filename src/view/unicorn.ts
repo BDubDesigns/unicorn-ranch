@@ -16,16 +16,23 @@ export class Unicorn {
   #action: THREE.AnimationAction | undefined;
   #horn: Horn | undefined;
   readonly #gait: UnicornData['gait'];
+  readonly #nuzzle: UnicornData['nuzzle'];
+  readonly #toss: UnicornData['toss'];
+  /** The neck and head bones a nuzzle or a toss turns, from the shoulders up. */
+  #neck: THREE.Bone[] = [];
+  /** How far through a nuzzle (s left), and the point it turns its head to (her head). */
+  #nuzzleS = 0;
+  readonly #nuzzleAt = new THREE.Vector3();
+  /** How far through a happy toss of its head (s left). */
+  #tossS = 0;
 
-  private constructor(
-    model: THREE.Object3D,
-    clips: THREE.AnimationClip[],
-    gait: UnicornData['gait'],
-  ) {
+  private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[], config: UnicornData) {
     this.root.add(model);
     this.#mixer = new THREE.AnimationMixer(model);
     this.#clips = clips;
-    this.#gait = gait;
+    this.#gait = config.gait;
+    this.#nuzzle = config.nuzzle;
+    this.#toss = config.toss;
   }
 
   /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
@@ -42,7 +49,7 @@ export class Unicorn {
       if (!clip) throw new Error(`The horse has no clip ${name}`);
       return clip;
     });
-    const unicorn = new Unicorn(model, clips, config.gait);
+    const unicorn = new Unicorn(model, clips, config);
 
     const bone = (name: string): THREE.Bone => {
       // The loader strips characters three.js reserves (the dot in "FrontUpperLeg.L").
@@ -111,6 +118,7 @@ export class Unicorn {
     horn.wear(config.startHorn);
     addFluff(bone, points, shape, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
+    unicorn.#neck = config.nuzzle.bones.map(bone);
     return unicorn;
   }
 
@@ -132,6 +140,17 @@ export class Unicorn {
     if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
   }
 
+  /** Nuzzles her (its head low, toward her) for a moment: it's been petted. */
+  nuzzle(to: THREE.Vector3): void {
+    this.#nuzzleS = this.#nuzzle.seconds;
+    this.#nuzzleAt.copy(to);
+  }
+
+  /** A happy toss of its head (it's stepping out to meet her). */
+  toss(): void {
+    this.#tossS = this.#toss.seconds;
+  }
+
   /** The horn it has on (a name in the wardrobe). */
   get horn(): string {
     return this.#horn?.worn ?? '';
@@ -143,9 +162,56 @@ export class Unicorn {
   }
 
   update(dtS: number): void {
+    this.#nuzzleS = Math.max(0, this.#nuzzleS - dtS);
+    this.#tossS = Math.max(0, this.#tossS - dtS);
     this.#mixer.update(dtS);
     this.#settle();
+    this.#bend();
     this.#horn?.update(dtS);
+  }
+
+  /**
+   * Turns its neck and head on top of whatever clip is playing: toward her and down a little in a
+   * nuzzle (easing in, holding, easing out), and up in a toss. The turn is shared between the neck
+   * bones, so the neck curves rather than kinking at one joint.
+   */
+  #bend(): void {
+    const nuzzle = this.#nuzzleS > 0 ? ease(1 - this.#nuzzleS / this.#nuzzle.seconds) : 0;
+    const toss = this.#tossS > 0 ? Math.sin((1 - this.#tossS / this.#toss.seconds) * Math.PI) : 0;
+    if (nuzzle === 0 && toss === 0) return;
+    this.root.updateMatrixWorld(true);
+    // Its forward and the way to her, on the ground.
+    const heading = this.root.rotation.y;
+    const toHer = Math.atan2(
+      this.#nuzzleAt.x - this.root.position.x,
+      this.#nuzzleAt.z - this.root.position.z,
+    );
+    const limit = THREE.MathUtils.degToRad(this.#nuzzle.turnDeg);
+    const turn =
+      THREE.MathUtils.clamp(
+        Math.atan2(Math.sin(toHer - heading), Math.cos(toHer - heading)),
+        -limit,
+        limit,
+      ) * nuzzle;
+    const dip =
+      THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle -
+      THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss;
+    // Down is a turn about the axis across its body (up × forward).
+    const across = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
+    const up = new THREE.Vector3(0, 1, 0);
+    const share = 1 / this.#neck.length;
+    const world = new THREE.Quaternion();
+    const parent = new THREE.Quaternion();
+    for (const bone of this.#neck) {
+      world
+        .setFromAxisAngle(up, turn * share)
+        .multiply(new THREE.Quaternion().setFromAxisAngle(across, dip * share));
+      // The world turn, in the bone's parent's frame, before the bone's own pose.
+      bone.parent?.getWorldQuaternion(parent);
+      const local = parent.clone().invert().multiply(world).multiply(parent);
+      bone.quaternion.premultiply(local);
+      bone.updateMatrixWorld(true);
+    }
   }
 
   /**
@@ -388,4 +454,11 @@ function addFluff(
       .divideScalar(list.length);
     puff(b, middle, shape.length * (tail.radius[index] ?? 0.25));
   }
+}
+
+/** Eases in over the first quarter, holds, and eases out over the last (0 to 1 to 0). */
+function ease(t: number): number {
+  const edge = 0.25;
+  const x = t < edge ? t / edge : t > 1 - edge ? (1 - t) / edge : 1;
+  return x * x * (3 - 2 * x);
 }

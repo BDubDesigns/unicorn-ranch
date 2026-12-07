@@ -8,7 +8,7 @@ import { scene, timing } from './scene';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { parseGameData } from './validate';
-import { camera, walk } from './walk';
+import { camera, care, save, walk } from './walk';
 import { wardrobe } from './wardrobe';
 
 export * from './schema';
@@ -21,6 +21,8 @@ export const rawGameData: GameDataInput = {
   unicorn,
   ranch,
   walk,
+  care,
+  save,
   camera,
   scene,
   timing,

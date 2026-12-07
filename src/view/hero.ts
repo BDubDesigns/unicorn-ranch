@@ -35,6 +35,8 @@ export class HeroDoll {
   #stride = 0;
   /** How much she's walking (0 standing, 1 walking), eased so she starts and stops softly. */
   #walking = 0;
+  /** How far through reaching up to pet (s left); her near arm lifts and comes back down. */
+  #reachS = 0;
 
   constructor(hero: Hero, wardrobe: Wardrobe, materials: Materials) {
     this.#config = hero.doll;
@@ -178,15 +180,28 @@ export class HeroDoll {
       (this.#stride + (distance / this.#config.walk.stride) * Math.PI * 2) % (Math.PI * 2);
   }
 
-  update(timeS: number): void {
+  /** Reaches up to pet a unicorn. */
+  reach(): void {
+    this.#reachS = this.#config.reach.seconds;
+  }
+
+  update(timeS: number, dtS = 0): void {
     const config = this.#config;
+    this.#reachS = Math.max(0, this.#reachS - dtS);
     // Walking: legs and arms swing opposite ways, and she bobs up on each step.
     const { legSwing, armSwing, bob } = config.walk;
     const swing = Math.sin(this.#stride) * this.#walking;
     for (const [index, leg] of this.#legs.entries())
       leg.rotation.x = swing * legSwing * (index === 0 ? 1 : -1);
-    for (const [index, arm] of this.#arms.entries())
-      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1);
+    // Petting: one arm lifts forward to the unicorn, her shoulder leaning in, and comes back down
+    // (a sine's hump).
+    const { reach } = config;
+    const lift = this.#reachS > 0 ? Math.sin((1 - this.#reachS / reach.seconds) * Math.PI) : 0;
+    for (const [index, arm] of this.#arms.entries()) {
+      const near = index === 1 ? lift : 0;
+      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1) - near * reach.lift;
+      arm.position.z = near * reach.forward;
+    }
     this.#body.position.y = Math.abs(Math.sin(this.#stride)) * bob * this.#walking;
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);
     this.#body.scale.set(

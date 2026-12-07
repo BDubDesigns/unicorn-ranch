@@ -55,4 +55,5 @@ export const palette = {
   hose: 0x9fdf8f,
   apple: 0xff7f8e,
   carrot: 0xffa15c,
+  heart: 0xff7fb0,
 } satisfies GameDataInput['palette'];
