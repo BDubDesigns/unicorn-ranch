@@ -140,29 +140,54 @@ test('a tap on the unicorn takes Lara up close to care for it, and ✓ brings he
   expect(errors).toEqual([]);
 });
 
-test('stroking the unicorn up close gives hearts, and they are saved', async ({ page }) => {
+/**
+ * Strokes the unicorn's neck at a finger's pace (a move every 30 ms, in small circles) until `done`
+ * says so (asked every few moves: asking takes a round trip, and a finger that pauses longer than
+ * `care.pet.gapS` isn't stroking), or for `most` moves.
+ */
+async function strokeUntil(page: Page, done: () => Promise<boolean>, most = 600): Promise<void> {
+  const [x, y] = await strokeAt(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 0; i < most; i++) {
+    if (i % 5 === 0 && (await done())) break;
+    const t = i / 6;
+    await page.mouse.move(x + Math.sin(t) * 40, y - 20 + Math.cos(t * 0.5) * 20);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+}
+
+test('stroking the unicorn up close gives a heart, and it is saved', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/?test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-hearts', '0');
   await goCare(page);
-  // Strokes along its neck, back and forth at a finger's pace.
-  const [x, y] = await strokeAt(page);
-  await page.mouse.move(x - 40, y);
-  await page.mouse.down();
-  for (let i = 0; i < 12; i++) {
-    await page.mouse.move(x + (i % 2 === 0 ? 40 : -40), y, { steps: 4 });
-    await page.waitForTimeout(60);
-  }
-  await page.mouse.up();
-  const hearts = Number(await body.getAttribute('data-hearts'));
-  expect(hearts).toBeGreaterThan(1);
-  await expect(page.locator('#hearts')).toHaveText(`❤️ ${String(hearts)}`);
-  // Back after closing: the hearts are still there, on the ranch. ?new starts over.
+  await strokeUntil(page, async () => (await body.getAttribute('data-hearts')) !== '0');
+  await expect(body).toHaveAttribute('data-hearts', '1');
+  await expect(page.locator('#hearts')).toHaveText('❤️ 1');
+  // Back after closing: the heart is still there, on the ranch. ?new starts over.
   await page.reload();
-  await expect(body).toHaveAttribute('data-hearts', String(hearts));
+  await expect(body).toHaveAttribute('data-hearts', '1');
   await expect(body).toHaveAttribute('data-camera', 'follow');
   await page.goto('/?test&new');
   await expect(body).toHaveAttribute('data-hearts', '0');
+  expect(errors).toEqual([]);
+});
+
+test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await goCare(page);
+  await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
+  await expect(body).toHaveAttribute('data-full', '');
+  await expect(body).toHaveAttribute('data-hearts', '3');
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/full/);
+  // (That stroking on gives no more hearts is the rules' to test: tests/care.test.ts.)
+  // The ✓ pulses (so it never holds still for a click check).
+  await page.getByRole('button', { name: 'Done' }).click({ force: true });
+  await expect(body).not.toHaveAttribute('data-caring');
   expect(errors).toEqual([]);
 });

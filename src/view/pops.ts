@@ -8,25 +8,29 @@ interface Flying {
   from: THREE.Vector3;
   drift: THREE.Vector3;
   t: number;
-  /** Its size, as a share of the data's. */
+  /** Its size, and how high it floats, as shares of the data's. */
   scale: number;
+  rise: number;
 }
 
+/** How a kind of pop looks and moves: how many in a burst, how big, how high and long they float. */
+type PopLook = Pick<Scene['hearts'], 'count' | 'size' | 'rise' | 'seconds' | 'colour'>;
+
 /**
- * Plush hearts that pop up from a unicorn when it's petted: each pops in, floats up with a little
- * sway, and shrinks away (no fading, so no transparency to cost a budget phone). A small pool of
- * meshes is reused; they always face the camera.
+ * Plush hearts (or sparkles) that pop up where she strokes a unicorn: each pops in, floats up with
+ * a little sway, and shrinks away (no fading, so no transparency to cost a budget phone). A small
+ * pool of meshes is reused; they always face the camera.
  */
-export class Hearts {
+export class Pops {
   readonly group = new THREE.Group();
-  readonly #config: Scene['hearts'];
+  readonly #config: PopLook;
   readonly #pool: THREE.Mesh[] = [];
   readonly #flying: Flying[] = [];
   #seed = 0;
 
-  constructor(config: Scene['hearts'], materials: Materials) {
+  constructor(config: PopLook, shape: 'heart' | 'sparkle', materials: Materials) {
     this.#config = config;
-    const geometry = heart(config.size);
+    const geometry = shape === 'heart' ? heart(config.size) : sparkle(config.size);
     const material = materials.get(config.colour);
     for (let i = 0; i < config.count * 4; i++) {
       const mesh = new THREE.Mesh(geometry, material);
@@ -36,17 +40,20 @@ export class Hearts {
     }
   }
 
-  /** Sends a burst of hearts up from a point (where she's stroking), at a share of their size. */
-  burst(at: THREE.Vector3, scale = 1): void {
-    for (let i = 0; i < this.#config.count; i++) {
+  /**
+   * Sends a burst up from a point (where she's stroking), at a share of their size; they float up a
+   * share `rise` of the usual height (as much as their size, unless it's given).
+   */
+  burst(at: THREE.Vector3, scale = 1, count = this.#config.count, rise = scale): void {
+    for (let i = 0; i < count; i++) {
       const mesh = this.#pool.find((m) => !m.visible);
       if (!mesh) return;
       // Spread round the point, a little different every burst (looks only, so no seeded RNG).
-      const angle = (this.#seed++ * 2.4 + i * ((Math.PI * 2) / this.#config.count)) % (Math.PI * 2);
+      const angle = (this.#seed++ * 2.4 + i * ((Math.PI * 2) / count)) % (Math.PI * 2);
       const drift = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(
         0.25 * scale,
       );
-      this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale });
+      this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale, rise });
       mesh.visible = true;
       mesh.scale.setScalar(0);
     }
@@ -75,7 +82,7 @@ export class Hearts {
         .add(
           new THREE.Vector3(
             Math.sin(t * Math.PI * 3) * 0.05 * heart.scale,
-            rise * heart.scale * (1 - (1 - t) * (1 - t)),
+            rise * heart.rise * (1 - (1 - t) * (1 - t)),
             0,
           ),
         );
@@ -100,6 +107,31 @@ function heart(size: number): THREE.BufferGeometry {
     bevelSize: size * 0.1,
     bevelSegments: 3,
     curveSegments: 10,
+  });
+  geometry.center();
+  return geometry;
+}
+
+/** A plump four-pointed sparkle, this wide (m), facing +z, centred on the origin. */
+function sparkle(size: number): THREE.BufferGeometry {
+  const s = size / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(0, s);
+  for (const [x, y] of [
+    [s, 0],
+    [0, -s],
+    [-s, 0],
+    [0, s],
+  ] as const) {
+    shape.quadraticCurveTo(0, 0, x, y);
+  }
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: size * 0.1,
+    bevelEnabled: true,
+    bevelThickness: size * 0.08,
+    bevelSize: size * 0.06,
+    bevelSegments: 2,
+    curveSegments: 8,
   });
   geometry.center();
   return geometry;

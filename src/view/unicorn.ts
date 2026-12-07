@@ -181,6 +181,11 @@ export class Unicorn {
     this.#tossS = this.#toss.seconds;
   }
 
+  /** Where its forehead is (the horn's base), in the world. */
+  foreheadPosition(target: THREE.Vector3): THREE.Vector3 {
+    return this.#horn ? this.#horn.mesh.getWorldPosition(target) : target.copy(this.root.position);
+  }
+
   /** The horn it has on (a name in the wardrobe). */
   get horn(): string {
     return this.#horn?.worn ?? '';

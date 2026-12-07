@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bodyOf, freeSpot, inFrame, neckOf, petSpots } from '../src/core/care';
 import { fromSave, toSave } from '../src/core/save';
 import {
+  isFull,
   leaveCare,
   newGame,
   sendToGround,
@@ -140,17 +141,36 @@ describe('going to care for a unicorn', () => {
 });
 
 describe('caring for a unicorn', () => {
-  it('gives hearts for a stroke, no more than one lot per cooldown, however fast she rubs', () => {
+  it('gives a heart for each second of stroking, however fast she rubs', () => {
+    const { everyS, hearts: each } = data.care.pet;
     let s = caring();
-    for (let i = 0; i < 10; i++) s = stroke(s, data);
-    expect(hearts(s)).toBe(data.care.pet.hearts);
-    s = run(s, data.care.pet.cooldownS + frame);
-    s = stroke(s, data);
-    expect(hearts(s)).toBe(data.care.pet.hearts * 2);
+    // Half a second of stroking, in many quick rubs: nothing yet.
+    for (let i = 0; i < 30; i++) s = stroke(s, (everyS * 0.5) / 30, data);
+    expect(hearts(s)).toBe(0);
+    s = stroke(s, everyS * 0.5, data);
+    expect(hearts(s)).toBe(each);
+    // A long stroke in one go counts every second of it (short of full).
+    s = stroke(s, everyS, data);
+    expect(hearts(s)).toBe(each * 2);
   });
 
-  it('gives nothing for a stroke on the ranch, away from the care view', () => {
-    expect(hearts(stroke(atItsSide(), data))).toBe(0);
+  it('is full of love after `fill` hearts, and gives none till it has had a rest', () => {
+    const { everyS, fill, fullS, hearts: each } = data.care.pet;
+    let s = caring();
+    for (let i = 0; i < fill * 4; i++) s = stroke(s, everyS, data);
+    expect(hearts(s)).toBe(each * fill);
+    expect(isFull(s, 0)).toBe(true);
+    s = run(s, fullS - 1);
+    s = stroke(s, everyS * 5, data);
+    expect(hearts(s)).toBe(each * fill);
+    s = run(s, 1.5);
+    expect(isFull(s, 0)).toBe(false);
+    s = stroke(s, everyS, data);
+    expect(hearts(s)).toBe(each * (fill + 1));
+  });
+
+  it('gives nothing for stroking on the ranch, away from the care view', () => {
+    expect(hearts(stroke(atItsSide(), 10, data))).toBe(0);
   });
 
   it('keeps the unicorn still for as long as she is with it', () => {
@@ -178,7 +198,8 @@ describe('caring for a unicorn', () => {
 
 describe('the save', () => {
   it('saves and loads the game as it was, everyone standing, back on the ranch', () => {
-    const played = run(stroke(caring(), data), 2);
+    const { everyS, fill } = data.care.pet;
+    const played = run(stroke(caring(), everyS * fill, data), 2);
     const loaded = fromSave(toSave(played), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
     expect(hearts(loaded.state)).toBe(hearts(played));
@@ -186,6 +207,9 @@ describe('the save', () => {
     expect(loaded.state.rng).toBe(played.rng);
     expect(loaded.state.hero.goal).toBeNull();
     expect(loaded.state.caring).toBeNull();
+    // Still full of love, for as long as it was.
+    expect(isFull(loaded.state, 0)).toBe(true);
+    expect(loaded.state.unicorns[0]?.fullUntilS).toBe(played.unicorns[0]?.fullUntilS);
   });
 
   it('throws away a save that is not JSON, or the wrong shape', () => {

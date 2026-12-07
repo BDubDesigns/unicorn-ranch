@@ -8,7 +8,7 @@ import { spotAt } from './walk';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 1;
+const version = 2;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -28,7 +28,8 @@ const savedSchema = z.object({
           horn: z.string(),
           restS: z.number(),
           hearts: z.int().min(0),
-          heartAtS: z.number(),
+          given: z.int().min(0),
+          fullUntilS: z.number(),
         }),
       )
       .min(1),
@@ -47,7 +48,7 @@ export function toSave(state: GameState): string {
       elapsedS: state.elapsedS,
       rng: state.rng,
       hero: { ...state.hero, ...still },
-      unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still })),
+      unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
     },
   });
 }
@@ -78,6 +79,9 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     if (Math.hypot(x, z) > walk.bounds) return { problem: `(${x}, ${z}) is off the ranch` };
     if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
   }
+  for (const unicorn of saved.unicorns) {
+    if (unicorn.given >= data.care.pet.fill) return { problem: `${unicorn.given} hearts given` };
+  }
   const still = { goal: null, stuckS: 0, slide: 0 };
   return {
     state: {
@@ -85,7 +89,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       rng: saved.rng,
       caring: null,
       hero: { ...saved.hero, ...still },
-      unicorns: saved.unicorns.map((unicorn) => ({ ...unicorn, ...still, pace: 1 })),
+      unicorns: saved.unicorns.map((unicorn) => ({ ...unicorn, ...still, pace: 1, strokeS: 0 })),
     },
   };
 }

@@ -345,16 +345,34 @@ export const sceneSchema = z.object({
   blobShadow: z.object({ unicorn: positive, hero: positive, opacity: share }),
   /**
    * The hearts that pop up from where she strokes a unicorn: how many, how big (m across; `care`
-   * is the share of that in the care view, where they're close), how high they float (m) and for
-   * how long (s).
+   * is the share of that in the care view, where they're close, and `full` the size of the one big
+   * heart when it's full of love, in front of its face: `fullAbove` (m) up from its forehead and a
+   * `fullToward` share of the way to her, floating up a `fullRise` share as high), how high they
+   * float (m) and for how long (s).
    */
   hearts: z.object({
     count: z.int().min(1),
     size: positive,
     care: positive,
+    full: positive,
+    fullAbove: z.number(),
+    fullToward: share,
+    fullRise: z.number().min(0),
     rise: positive,
     seconds: positive,
     colour: paletteKey,
+  }),
+  /**
+   * Sparkles from where she strokes a unicorn that's full of love (it still enjoys it, but gives no
+   * hearts): a burst every `everyS` of stroking, like the hearts otherwise.
+   */
+  sparkles: z.object({
+    count: z.int().min(1),
+    size: positive,
+    rise: positive,
+    seconds: positive,
+    colour: paletteKey,
+    everyS: positive,
   }),
 });
 
@@ -382,17 +400,21 @@ export const walkSchema = z.object({
 });
 
 /**
- * Caring for the unicorns. A tap on one walks Lara to its side and into the care view, where each
- * stroke (a finger drawn `strokePx` CSS pixels across it) gives `hearts`, no more often than
- * `cooldownS`. It stays put while she's with it, and `restS` more once she leaves.
+ * Caring for the unicorns. A tap on one walks Lara to its side and into the care view. There, every
+ * `everyS` seconds of stroking it (her hand moving on it; a finger that stopped more than `gapS`
+ * ago isn't stroking) gives `hearts`. After `fill` lots it's full of love for `fullS` seconds:
+ * stroking still pleases it, but gives no hearts (so rubbing the screen all day isn't the way to
+ * play). It stays put while she's with it, and `restS` more once she leaves.
  */
 export const careSchema = z.object({
   pet: z.object({
     hearts: z.int().min(1),
-    cooldownS: z.number().min(0),
+    everyS: positive,
+    gapS: positive,
+    fill: z.int().min(1),
+    fullS: positive,
     restS: positive,
   }),
-  strokePx: positive,
   /**
    * Where Lara stands to care for a unicorn, in its own frame (m): `side` out from its middle on its
    * left or right, `forward` toward its head, so she's at its shoulder; she faces the point on its
@@ -439,20 +461,23 @@ export const cameraSchema = z.object({
    */
   care: z.object({ eye: vec3, look: vec3, hideM: positive }),
   /**
-   * Her hand in the care view: a mitten on her sleeve, reaching up from `shoulder` (in the camera's
-   * frame, m; it moves `follow` of the hand's way across, so her arm comes up from under her hand), drawn `liftPx` above the finger so the finger doesn't hide it, `depth` (m) in front
-   * of the camera (over the unicorn on the screen, at her arm's length); with no finger down it
-   * rests at `rest` (camera frame).
-   * The mitten is `size` (m) across; `ease` is how much of the way it closes in a second.
+   * Her hand in the care view: a mitten `size` (m) across with a rainbow cuff and a stub of sleeve
+   * `sleeve` sizes long, tipped `tilt` up off the coat, and no arm. It's drawn `liftPx` above the
+   * finger so the finger doesn't hide it, lying on the unicorn's coat there (squashed by `press`
+   * while it strokes; turned `faceHer` of the way from flat on the coat to facing her, so the back
+   * of her hand shows wherever it is); with no finger down it waits at `rest` (in the camera's frame, m). `ease` and
+   * `turnEase` are how much of the way it moves and turns in a second.
    */
   hand: z.object({
-    shoulder: vec3,
     rest: vec3,
-    depth: positive,
     liftPx: z.number().min(0),
-    follow: share,
     size: positive,
+    sleeve: positive,
+    tilt: z.number(),
+    press: share,
+    faceHer: share,
     ease: share,
+    turnEase: share,
   }),
 });
 

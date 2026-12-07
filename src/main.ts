@@ -2,6 +2,7 @@ import { inFrame, sideOf } from './core/care';
 import { fromSave, toSave } from './core/save';
 import {
   dress,
+  isFull,
   leaveCare,
   newGame,
   sendToGround,
@@ -78,22 +79,19 @@ window.addEventListener('resize', () => {
  * view, each stroke of her hand along it is a stroke. Test hook: <body>'s data-goal says what she
  * was sent to.
  */
-view.listen(
-  {
-    tap: (tap: Tap) => {
-      if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
-      else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
-      else state = sendToGround(state, tap.at, data);
-      document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
-      view.setMode('follow');
-      showMode();
-    },
-    stroke: () => {
-      state = stroke(state, data);
-    },
+view.listen({
+  tap: (tap: Tap) => {
+    if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
+    else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
+    else state = sendToGround(state, tap.at, data);
+    document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
+    view.setMode('follow');
+    showMode();
   },
-  data.care.strokePx,
-);
+  stroke: (seconds: number) => {
+    state = stroke(state, seconds, data);
+  },
+});
 
 /** The ✓ button: done caring, back to the ranch. */
 doneButton.addEventListener('click', () => {
@@ -113,18 +111,27 @@ mapButton.addEventListener('click', () => {
 showMode();
 
 /**
- * In the care view the ✓ shows in place of the map button. Test hook: <body>'s data-caring is the
- * unicorn she's with (gone on the ranch), from the frame the state says so.
+ * In the care view the ✓ shows in place of the map button, and pulses once the unicorn is full of
+ * love (time to go and do something else). Test hooks: <body>'s data-caring is the unicorn she's
+ * with (gone on the ranch), and data-full is there while it's full, from the frame the state says.
  */
-let caringShown: number | null | undefined;
+let caringShown: string | undefined;
 function showCaring(): void {
-  if (state.caring === caringShown) return;
-  caringShown = state.caring;
+  const full = state.caring !== null && isFull(state, state.caring);
+  const now = `${String(state.caring)} ${String(full)}`;
+  if (now === caringShown) return;
+  caringShown = now;
   const caring = state.caring !== null;
-  if (doneButton) doneButton.hidden = !caring;
+  if (doneButton) {
+    doneButton.hidden = !caring;
+    doneButton.classList.toggle('full', full);
+  }
   if (mapButton) mapButton.hidden = caring;
-  if (caring) document.body.dataset['caring'] = String(state.caring);
-  else delete document.body.dataset['caring'];
+  const tags = document.body.dataset;
+  if (caring) tags['caring'] = String(state.caring);
+  else delete tags['caring'];
+  if (full) tags['full'] = '';
+  else delete tags['full'];
 }
 
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
@@ -157,8 +164,8 @@ if (params.has('test')) {
       if (!unicorn) return null;
       // Its neck, on her side.
       const [x, y] = view.screenOf(
-        inFrame(unicorn, 0.15 * sideOf(unicorn, state.hero.at), 0.45),
-        1.05,
+        inFrame(unicorn, 0.15 * sideOf(unicorn, state.hero.at), 0.7),
+        1.1,
       );
       return [x, y + data.camera.hand.liftPx];
     },

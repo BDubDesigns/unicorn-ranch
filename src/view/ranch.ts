@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
-import type { GameState } from '../core/state';
+import { isFull, type GameState } from '../core/state';
 import type { Point } from '../core/walk';
 import { spotNames, type GameData, type SpotName } from '../data';
 import { feed, house, school, stable, trough } from './buildings';
 import { CareHand } from './hand';
-import { Hearts } from './hearts';
 import { HeroDoll } from './hero';
 import { Materials } from './materials';
 import { Parts } from './parts';
+import { Pops } from './pops';
 import { fence, loadNature, paths, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
@@ -31,10 +31,13 @@ export type Tap =
  */
 export type CameraMode = 'follow' | 'map' | 'care';
 
-/** What the view hands back to the rules: taps on the ranch, and strokes in the care view. */
+/**
+ * What the view hands back to the rules: taps on the ranch, and in the care view how long (s) she
+ * stroked the unicorn this frame.
+ */
 export interface Input {
   tap: (tap: Tap) => void;
-  stroke: () => void;
+  stroke: (seconds: number) => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -80,7 +83,18 @@ export class RanchView {
   readonly #spots: THREE.Group[] = [];
   readonly #ground: THREE.Mesh;
   readonly #raycaster = new THREE.Raycaster();
-  readonly #hearts: Hearts;
+  readonly #hearts: Pops;
+  readonly #sparkles: Pops;
+  #input: Input | undefined;
+  /** When (ms) the finger last moved, in the care view: still moving lately is stroking. */
+  #movedAtMs = -Infinity;
+  /** Whether her hand is on the unicorn this frame, and how far it is from the camera. */
+  #onUnicorn = false;
+  #reach = 1.5;
+  /** Stroking a unicorn that's full of love: how long since the last sparkles (s). */
+  #sparkleS = 0;
+  /** Whether the unicorn she's with was full of love, as last drawn. */
+  #fullSeen = true;
   readonly #hand: CareHand;
   /** Where the finger is on the screen (CSS px) while it's down, in the care view. */
   #finger: { x: number; y: number } | null = null;
@@ -158,13 +172,13 @@ export class RanchView {
     this.#unicornBody = new Character(unicorn.root);
     this.#scene.add(unicorn.root);
 
-    this.#hearts = new Hearts(scene.hearts, materials);
-    this.#scene.add(this.#hearts.group);
+    this.#hearts = new Pops(scene.hearts, 'heart', materials);
+    this.#sparkles = new Pops(scene.sparkles, 'sparkle', materials);
+    this.#scene.add(this.#hearts.group, this.#sparkles.group);
 
-    // Her hand in the care view rides on the camera (so the camera joins the scene).
+    // Her hand in the care view.
     this.#hand = new CareHand(data.camera.hand, data.hero.doll.rainbow.arcs, materials);
-    this.#camera.add(this.#hand.group);
-    this.#scene.add(this.#camera);
+    this.#scene.add(this.#hand.group);
 
     this.resize();
   }
@@ -216,7 +230,7 @@ export class RanchView {
     delete document.body.dataset['mapReady'];
     delete document.body.dataset['careReady'];
     this.#finger = null;
-    this.#hand.aim(null);
+    this.#hand.jump();
   }
 
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
@@ -237,26 +251,23 @@ export class RanchView {
   /**
    * Hands input back to the rules. On the ranch, a tap says what it landed on (a press that drags
    * or lingers isn't a tap, so a finger resting on the screen does nothing). In the care view her
-   * hand follows the finger, and each `strokePx` the finger travels with her hand on the unicorn
-   * is a stroke.
+   * hand follows the finger, and each frame it moves on the unicorn is stroking (see `render`).
    */
-  listen(input: Input, strokePx: number): void {
+  listen(input: Input): void {
+    this.#input = input;
     let down: { x: number; y: number; t: number } | undefined;
-    let travelled = 0;
     const canvas = this.canvas;
     canvas.addEventListener('pointerdown', (event) => {
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
-      travelled = 0;
       if (this.#mode === 'care') this.#finger = { x: event.clientX, y: event.clientY };
     });
     canvas.addEventListener('pointermove', (event) => {
       const finger = this.#finger;
       if (this.#mode !== 'care' || !finger) return;
-      const moved = Math.hypot(event.clientX - finger.x, event.clientY - finger.y);
+      if (event.clientX !== finger.x || event.clientY !== finger.y) {
+        this.#movedAtMs = performance.now();
+      }
       this.#finger = { x: event.clientX, y: event.clientY };
-      if (!this.#touching(event.clientX, event.clientY)) return;
-      travelled += moved;
-      for (; travelled >= strokePx; travelled -= strokePx) input.stroke();
     });
     const lift = (): void => {
       down = undefined;
@@ -288,31 +299,36 @@ export class RanchView {
   }
 
   /**
-   * Where her hand touches the unicorn, for a finger here; null if it's off the unicorn. The last
-   * place it touched is kept, for hearts to pop from.
-   */
-  #touching(clientX: number, clientY: number): THREE.Vector3 | null {
-    this.#handRay(clientX, clientY);
-    const hit = this.#raycaster.intersectObject(this.#unicorn.root, true)[0]?.point ?? null;
-    if (hit) this.#touched.copy(hit);
-    return hit;
-  }
-
-  /**
-   * Aims her hand at the finger: `depth` in front of the camera along the finger's ray, so on the
-   * screen it's right over where it touches, while her arm stays her arm's length.
+   * Puts her hand where the finger is: lying on the unicorn's coat (its back to her, fingers up the
+   * screen), or, off the unicorn, floating as far away, facing her; with no finger down, waiting
+   * low in her view. Notes whether it's on the unicorn and where it touched (hearts pop there).
    */
   #aimHand(): void {
+    const camera = this.#camera;
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const finger = this.#finger;
+    this.#onUnicorn = false;
     if (!finger) {
-      this.#hand.aim(null);
+      const at = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.rest));
+      this.#hand.place(at, camera.position.clone().sub(at), up, false);
       return;
     }
-    const at = this.#handRay(finger.x, finger.y).at(
-      this.#data.camera.hand.depth,
-      new THREE.Vector3(),
-    );
-    this.#hand.aim(this.#camera.worldToLocal(at));
+    const ray = this.#handRay(finger.x, finger.y).clone();
+    const hit = this.#raycaster.intersectObject(this.#unicorn.root, true)[0];
+    if (!hit?.face) {
+      const at = ray.at(this.#reach, new THREE.Vector3());
+      this.#hand.place(at, ray.direction.clone().negate(), up, false);
+      return;
+    }
+    // The face's normal, in the world, turned toward her (and partway more, so the back of her
+    // hand shows).
+    const out = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    if (out.dot(ray.direction) > 0) out.negate();
+    out.lerp(ray.direction.clone().negate(), this.#data.camera.hand.faceHer).normalize();
+    this.#onUnicorn = true;
+    this.#reach = hit.distance;
+    this.#touched.copy(hit.point);
+    this.#hand.place(hit.point, out, up, true);
   }
 
   /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
@@ -361,14 +377,38 @@ export class RanchView {
     this.#hand.group.visible = this.#mode === 'care';
     this.#aimHand();
     this.#hand.update(dtS);
+    this.#stroking(state, dtS);
     this.#hearts.update(dtS, this.#camera);
+    this.#sparkles.update(dtS, this.#camera);
     this.#renderer.render(this.#scene, this.#camera);
   }
 
   /**
-   * When a unicorn's hearts go up, hearts pop up from where her hand is on it, and it closes its eyes
-   * happily. (Not
-   * for the hearts it already had when the game loaded.)
+   * Her hand moving on the unicorn is stroking: the time is handed to the rules (which give the
+   * hearts), and a unicorn that's full of love sparkles instead, and leans into it all the same.
+   */
+  #stroking(state: GameState, dtS: number): void {
+    const gapMs = this.#data.care.pet.gapS * 1000;
+    const stroking =
+      this.#mode === 'care' &&
+      this.#onUnicorn &&
+      performance.now() - this.#movedAtMs < gapMs &&
+      state.caring !== null;
+    if (!stroking || state.caring === null) return;
+    this.#input?.stroke(dtS);
+    this.#unicorn.content();
+    if (!isFull(state, state.caring)) return;
+    this.#sparkleS += dtS;
+    if (this.#sparkleS >= this.#data.scene.sparkles.everyS) {
+      this.#sparkleS = 0;
+      this.#sparkles.burst(this.#touched);
+    }
+  }
+
+  /**
+   * When a unicorn's hearts go up, hearts pop up from where her hand is on it (not for the hearts
+   * it already had when the game loaded). When the one she's with becomes full of love, one big
+   * heart pops over its head and it tosses its head, happy.
    */
   #petted(state: GameState): void {
     // Stepping out to meet her: a happy toss of its head, as it sets off.
@@ -378,11 +418,20 @@ export class RanchView {
     const given = state.unicorns.map((u) => u.hearts);
     const seen = this.#heartsSeen;
     this.#heartsSeen = given;
+    const full = state.caring !== null && isFull(state, state.caring);
+    const filled = full && !this.#fullSeen;
+    this.#fullSeen = full;
     if (!seen) return;
     for (const [index, hearts] of given.entries()) {
       if (hearts <= (seen[index] ?? hearts)) continue;
       this.#hearts.burst(this.#touched, this.#data.scene.hearts.care);
-      this.#unicorn.content();
+    }
+    if (filled) {
+      const { full, fullAbove, fullToward, fullRise } = this.#data.scene.hearts;
+      const at = this.#unicorn.foreheadPosition(new THREE.Vector3());
+      at.lerp(this.#camera.position, fullToward).setY(at.y + fullAbove);
+      this.#hearts.burst(at, full, 1, fullRise);
+      this.#unicorn.toss();
     }
   }
 

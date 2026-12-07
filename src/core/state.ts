@@ -25,8 +25,12 @@ export interface UnicornState extends Walker {
   restS: number;
   /** The hearts it's been given by being cared for. */
   hearts: number;
-  /** When (s of play) it last gave a heart, for the stroking cooldown. */
-  heartAtS: number;
+  /** How long (s) she's stroked it toward its next heart. */
+  strokeS: number;
+  /** The hearts it's given since it was last full of love. */
+  given: number;
+  /** Until when (s of play) it's full of love: no more hearts till then. */
+  fullUntilS: number;
   /** How many times its usual pace it's walking at (more when it steps out to meet her). */
   pace: number;
 }
@@ -67,7 +71,9 @@ export function newGame(data: GameData): GameState {
         slide: 0,
         restS: data.walk.unicorn.rest[0],
         hearts: 0,
-        heartAtS: -1e6,
+        strokeS: 0,
+        given: 0,
+        fullUntilS: 0,
         pace: 1,
       },
     ],
@@ -151,17 +157,37 @@ export function startCare(state: GameState, index: number, data: GameData): Game
   return { ...state, hero, unicorns, caring: index };
 }
 
+/** Whether a unicorn is full of love just now (it gives no hearts till it's had a rest). */
+export function isFull(state: GameState, index: number): boolean {
+  const unicorn = state.unicorns[index];
+  return unicorn !== undefined && state.elapsedS < unicorn.fullUntilS;
+}
+
 /**
- * A stroke of her hand along the unicorn she's caring for: it gives hearts, no more often than the
- * cooldown allows (so frantic rubbing isn't a flood).
+ * She strokes the unicorn she's caring for, for `seconds`: every `everyS` of stroking gives hearts,
+ * and after `fill` lots it's full of love for `fullS`, giving no more till then. Time, not distance:
+ * frantic rubbing earns no faster than gentle strokes.
  */
-export function stroke(state: GameState, data: GameData): GameState {
+export function stroke(state: GameState, seconds: number, data: GameData): GameState {
   const index = state.caring;
   const unicorn = index === null ? undefined : state.unicorns[index];
-  if (!unicorn) return state;
+  if (index === null || !unicorn || isFull(state, index)) return state;
   const { pet } = data.care;
-  if (state.elapsedS - unicorn.heartAtS < pet.cooldownS) return state;
-  const stroked = { ...unicorn, hearts: unicorn.hearts + pet.hearts, heartAtS: state.elapsedS };
+  let { hearts, given } = unicorn;
+  let strokeS = unicorn.strokeS + Math.max(0, seconds);
+  let fullUntilS = unicorn.fullUntilS;
+  while (strokeS >= pet.everyS) {
+    strokeS -= pet.everyS;
+    hearts += pet.hearts;
+    given += 1;
+    if (given >= pet.fill) {
+      fullUntilS = state.elapsedS + pet.fullS;
+      given = 0;
+      strokeS = 0;
+      break;
+    }
+  }
+  const stroked = { ...unicorn, hearts, given, strokeS, fullUntilS };
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === index ? stroked : u)) };
 }
 

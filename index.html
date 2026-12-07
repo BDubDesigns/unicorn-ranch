@@ -66,6 +66,16 @@
         cursor: pointer;
         touch-action: manipulation;
       }
+      /* Full of love: the ✓ pulses, time to go and do something else. */
+      #done.full {
+        animation: pulse 1.1s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        50% {
+          transform: scale(1.14);
+          box-shadow: 0 0 0 10px rgb(127 212 138 / 35%);
+        }
+      }
       #map[hidden],
       #done[hidden] {
         display: none;
