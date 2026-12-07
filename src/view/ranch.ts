@@ -565,7 +565,7 @@ export class RanchView {
     this.#renderer.render(this.#scene, this.#camera);
     if (this.#portraitWindow) {
       const rect = this.#portraitWindow.getBoundingClientRect();
-      this.#portrait.draw(this.#renderer, this.#scene, rect);
+      this.#portrait.draw(this.#renderer, this.#scene, rect, dtS);
     }
   }
 

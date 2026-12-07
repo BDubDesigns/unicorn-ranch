@@ -28,7 +28,15 @@ export const scene = {
     seconds: 1.1,
     colour: 'heart',
   },
-  portrait: { from: [1.05, 0.1, 0.45], fov: 32, below: 0.4, background: 'portrait' },
+  // Three-quarters round from the front (35° off its nose, 1.35 m away), a little lazy after its face.
+  portrait: {
+    from: [0.77, 0.15, 1.1],
+    fov: 36,
+    below: 0.4,
+    followS: 0.35,
+    ride: 0.5,
+    background: 'portrait',
+  },
   stream: {
     droop: 0.25,
     drops: 26,

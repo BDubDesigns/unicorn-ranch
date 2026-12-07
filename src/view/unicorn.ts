@@ -15,8 +15,6 @@ export class Unicorn {
   readonly #drop = new THREE.Vector3();
   #action: THREE.AnimationAction | undefined;
   #horn: Horn | undefined;
-  /** A marker on the tip of its muzzle, riding along with its head (for the portrait). */
-  readonly #nose = new THREE.Object3D();
   readonly #gait: UnicornData['gait'];
   readonly #nuzzle: UnicornData['nuzzle'];
   readonly #toss: UnicornData['toss'];
@@ -161,8 +159,6 @@ export class Unicorn {
     const shape = measureHead(bone('Head'), points, config.horn.band);
     const { horn, tip: hornTip } = addHorn(bone('Head'), shape, config, horns, materials);
     unicorn.#horn = horn;
-    unicorn.#nose.position.copy(shape.nose);
-    bone('Head').attach(unicorn.#nose);
     horn.wear(config.startHorn);
     addFluff(bone, points, shape, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
@@ -231,16 +227,6 @@ export class Unicorn {
   /** A happy toss of its head (it's stepping out to meet her). */
   toss(): void {
     this.#tossS = this.#toss.seconds;
-  }
-
-  /** Fixes something to its head where it is now in the world (it moves with its head after). */
-  mountOnHead(thing: THREE.Object3D): void {
-    this.#nose.parent?.attach(thing);
-  }
-
-  /** Where the tip of its muzzle is, in the world. */
-  nosePosition(target: THREE.Vector3): THREE.Vector3 {
-    return this.#nose.getWorldPosition(target);
   }
 
   /** Where its forehead is (the horn's base), in the world. */

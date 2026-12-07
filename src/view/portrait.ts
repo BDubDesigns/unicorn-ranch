@@ -6,20 +6,27 @@ import type { Unicorn } from './unicorn';
 const layer = 1;
 
 /**
- * The unicorn's live portrait, for the tab in the corner: a second camera mounted on its head like
- * a selfie stick, set once (in its resting pose) beside its face and a little forward (a horse's
- * face shows best near side on: its eye, ear, horn and mane; and a nod turns its head about an axis
- * across it, so a camera beside it barely moves, where one out in front would swing down into its
- * chest), looking at the middle of its face. From then on it moves exactly with its head, so however it turns, walks, nods, drinks
- * or droops, its face stays put in the portrait (over a plain background, the tilt doesn't show).
- * It draws only the unicorn's layer (less its tail and shadow, which a headshot never shows), into
- * a small patch of the same canvas: about fifteen draws on a few thousand pixels.
+ * The unicorn's live portrait, for the tab in the corner: a second camera mounted on its body, in
+ * front of it and three-quarters round to its side (a horse's face head-on is a long narrow wedge
+ * with its eyes out of sight; from here you see both eyes, its horn and an ear), so it turns with
+ * it and always sees its face, never the back of its head. It's a slightly lazy camera operator:
+ * it eases round after its face, and rides part of the way when its head goes up or down, so you
+ * see its head nod, dip to drink, toss and look about in the frame, and the frame catches up
+ * without ever losing it. It draws only the unicorn's layer (less its tail and shadow, which a
+ * headshot never shows), into a small patch of the same canvas: about fifteen draws on a few
+ * thousand pixels.
  */
 export class Portrait {
   readonly #camera: THREE.PerspectiveCamera;
+  readonly #config: GameData['scene']['portrait'];
   readonly #background: THREE.Color;
-  /** Where the camera rides on its head. */
-  readonly #mount = new THREE.Object3D();
+  readonly #unicorn: Unicorn;
+  /** Its face in its resting pose, and the camera's spot, both in its body's own frame. */
+  readonly #restFace: THREE.Vector3;
+  readonly #rest: THREE.Vector3;
+  /** Where the camera is looking and where it is now (eased), in its body's frame. */
+  #looking: THREE.Vector3 | null = null;
+  #at: THREE.Vector3 | null = null;
   readonly #was = new THREE.Color();
 
   constructor(
@@ -28,6 +35,8 @@ export class Portrait {
     unicorn: Unicorn,
     lights: THREE.Object3D[],
   ) {
+    this.#config = config;
+    this.#unicorn = unicorn;
     this.#background = new THREE.Color(background);
     this.#camera = new THREE.PerspectiveCamera(config.fov, 1, 0.05, 20);
     this.#camera.layers.set(layer);
@@ -36,38 +45,37 @@ export class Portrait {
       if (o.userData['portrait'] !== false) o.layers.enable(layer);
     });
     for (const light of lights) light.layers.enable(layer);
-
-    // Set up in its resting pose: `from` (turned with its body) from the middle of its face
-    // (`below` of the way from its forehead to its muzzle), looking at it, then fixed to its head.
     unicorn.root.updateMatrixWorld(true);
-    const forehead = unicorn.foreheadPosition(new THREE.Vector3());
-    const face = forehead.lerp(unicorn.nosePosition(new THREE.Vector3()), config.below);
-    const turn = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 1, 0),
-      unicorn.root.rotation.y,
-    );
-    const eye = new THREE.Vector3(...config.from).applyQuaternion(turn).add(face);
-    this.#mount.position.copy(eye);
-    this.#mount.quaternion.setFromRotationMatrix(
-      new THREE.Matrix4().lookAt(eye, face, new THREE.Vector3(0, 1, 0)),
-    );
-    unicorn.root.add(this.#mount);
-    this.#mount.updateMatrixWorld(true);
-    unicorn.mountOnHead(this.#mount);
+    this.#restFace = this.#face(new THREE.Vector3());
+    this.#rest = new THREE.Vector3(...config.from).add(this.#restFace);
+  }
+
+  /**
+   * The middle of its face now (`below` of the way from its forehead to its muzzle), in its body's
+   * own frame.
+   */
+  #face(target: THREE.Vector3): THREE.Vector3 {
+    const forehead = this.#unicorn.foreheadPosition(target);
+    const face = forehead.lerp(this.#unicorn.nosePosition(new THREE.Vector3()), this.#config.below);
+    return this.#unicorn.root.worldToLocal(face);
   }
 
   /**
    * Draws the portrait into `rect` (CSS px on the canvas, which fills the window), after the frame
    * itself is drawn.
    */
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, rect: DOMRect): void {
+  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, rect: DOMRect, dtS: number): void {
     if (rect.width < 1 || rect.height < 1) return;
-    this.#mount.updateWorldMatrix(true, false);
-    this.#mount.matrixWorld.decompose(
-      this.#camera.position,
-      this.#camera.quaternion,
-      new THREE.Vector3(),
-    );
+    // Eased after its face (all the way at once the first time), in its body's frame.
+    const { followS, ride } = this.#config;
+    const face = this.#face(new THREE.Vector3());
+    const spot = face.clone().sub(this.#restFace).multiplyScalar(ride).add(this.#rest);
+    const by = 1 - Math.exp(-dtS / followS);
+    this.#looking = this.#looking ? this.#looking.lerp(face, by) : face.clone();
+    this.#at = this.#at ? this.#at.lerp(spot, by) : spot;
+    const root = this.#unicorn.root;
+    this.#camera.position.copy(root.localToWorld(this.#at.clone()));
+    this.#camera.lookAt(root.localToWorld(this.#looking.clone()));
     this.#camera.aspect = rect.width / rect.height;
     this.#camera.updateProjectionMatrix();
     const size = renderer.getSize(new THREE.Vector2());
