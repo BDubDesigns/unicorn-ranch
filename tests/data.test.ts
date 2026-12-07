@@ -17,6 +17,11 @@ describe('game data', () => {
     expect(() => parseGameData(bad)).toThrow(GameDataError);
   });
 
+  it('needs a hero with a name', () => {
+    const bad = { ...rawGameData, hero: { name: '  ' } };
+    expect(() => parseGameData(bad)).toThrow(/hero\.name/);
+  });
+
   it('fails loudly when numbers disagree across files', () => {
     const bad = { ...rawGameData, scene: { ...rawGameData.scene, cameraDistance: 0.5 } };
     expect(() => parseGameData(bad)).toThrow(/inside the cube/);

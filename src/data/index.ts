@@ -2,13 +2,14 @@
 // Code reads these; it never repeats them.
 
 import { cube, scene, timing } from './demo';
+import { hero } from './hero';
 import type { GameData, GameDataInput } from './schema';
 import { parseGameData } from './validate';
 
 export * from './schema';
 export { GameDataError, parseGameData } from './validate';
 
-export const rawGameData: GameDataInput = { cube, scene, timing };
+export const rawGameData: GameDataInput = { hero, cube, scene, timing };
 
 /** The validated game data. Throws a GameDataError if anything in src/data is wrong. */
 export function loadGameData(): GameData {

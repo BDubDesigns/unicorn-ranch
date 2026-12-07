@@ -28,7 +28,14 @@ export const timingSchema = z.object({
   maxStepS: positive,
 });
 
+/** The hero: the child the game is made for. */
+export const heroSchema = z.object({
+  /** Her name, as the game says and shows it. */
+  name: z.string().trim().min(1).max(24),
+});
+
 export const gameDataShape = z.object({
+  hero: heroSchema,
   cube: cubeSchema,
   scene: sceneSchema,
   timing: timingSchema,
@@ -38,5 +45,6 @@ export const gameDataShape = z.object({
 export type GameDataInput = z.input<typeof gameDataShape>;
 /** The validated data the game reads. */
 export type GameData = z.output<typeof gameDataShape>;
+export type Hero = GameData['hero'];
 export type Cube = GameData['cube'];
 export type Scene = GameData['scene'];

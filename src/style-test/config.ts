@@ -23,14 +23,23 @@ export const palette = {
   muzzle: 0xf6cfd2,
   hooves: 0xe8c268,
   horn: 0xffe08a,
+  hornPearl: 0xfffbf4,
   eyeDark: 0x2b2238,
   eyeLight: 0xffffff,
-  skin: 0xf3c9a8,
-  hair: 0x8a5a3c,
+  skin: 0xf7d7c4,
+  hair: 0x8f5f3e,
+  eyeBrown: 0x3f2a20,
   shirt: 0xfff0f5,
+  shirtSunny: 0xffe58f,
   pants: 0xc9b6f2,
   shoes: 0xf28fb8,
   cheeks: 0xf7a1a1,
+  rainbowRed: 0xff8f9c,
+  rainbowOrange: 0xffbd7a,
+  rainbowYellow: 0xffe577,
+  rainbowGreen: 0x9fdf8f,
+  rainbowBlue: 0x8cc8f5,
+  rainbowPurple: 0xc19af0,
 } as const;
 export type PaletteKey = keyof typeof palette;
 
@@ -54,8 +63,26 @@ export const unicorn = {
   yaw: -2.25,
   /** The clips a tap on the screen cycles through (cozy ones only: no attacks, no death). */
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'] as const,
-  /** The horn: length and base radius as shares of the head's length, its spiral and facets. */
-  horn: { length: 0.75, radius: 0.16, turns: 1.5, sides: 6, tilt: 0.4, back: 0.2 },
+  /**
+   * The horn: its length and base radius as shares of the head's length; its spiral groove (how many
+   * times it winds round from base to tip, and how deep it cuts, as a share of the radius), drawn
+   * with this many points round and rows up; and where it sits. It roots on the forehead (`at`: a share of the way from the back of the skull to
+   * the nose) and stands square to the face's line (from there to `face`), leaning back toward
+   * upright by `lean` (radians). `band` is how thin a slice of the head (a share of its length)
+   * finds the forehead between the ears.
+   */
+  horn: {
+    length: 0.75,
+    radius: 0.16,
+    turns: 4,
+    groove: 0.32,
+    segments: 24,
+    rows: 64,
+    at: 0.57,
+    face: 0.9,
+    lean: 0.2,
+    band: 0.06,
+  },
   /**
    * The plush look's proportions, as bone scales. The pack's lower legs and hooves hang off its IK
    * bones, outside the leg chain, so they stay planted: a bigger body grows down toward the ground
@@ -97,6 +124,122 @@ export const unicorn = {
   },
 };
 
+/**
+ * A horn's look, apart from its shape: a solid palette colour, or a rainbow. The rainbow's colours
+ * run round the horn's facets (`stripes` rainbows per turn round it) and up its length (`bands`
+ * rainbows from base to tip), and drift by `speed` rainbows a second; the horn also spins on its own
+ * axis (`spin` turns a second), so its twist seems to climb. `pastel` mixes in white (0 to 1) and
+ * `glow` lets it shine a little past the light it gets.
+ */
+export type HornLook =
+  | { kind: 'solid'; colour: PaletteKey }
+  | {
+      kind: 'rainbow';
+      stripes: number;
+      bands: number;
+      speed: number;
+      spin: number;
+      pastel: number;
+      glow: number;
+    };
+
+/** Every horn there is (the game will hand them out as rewards). The first is the one they start with. */
+export const horns = {
+  classic: { kind: 'solid', colour: 'hornPearl' },
+  gold: { kind: 'solid', colour: 'horn' },
+  rainbow: {
+    kind: 'rainbow',
+    stripes: 1,
+    bands: 0.6,
+    speed: 0.25,
+    spin: 0.35,
+    pastel: 0.3,
+    glow: 0.25,
+  },
+} as const satisfies Record<string, HornLook>;
+export type HornName = keyof typeof horns;
+export const hornNames = Object.keys(horns) as HornName[];
+
+/** One way of swinging: how far (radians) and how often (a second). */
+interface Swing {
+  amount: number;
+  hz: number;
+}
+
+/**
+ * A hairstyle, on top of the cap and bangs every style has.
+ * - pigtails: one each side, from where it ties on (her left; the other mirrors it), its puffs from
+ *   the tie outward (radii, m) and the gap between them, how far from straight down the first puff
+ *   points (radians) and how much each next one curls back down, and the tie's size.
+ * - loose: long hair down her back, as columns of puffs hanging from round the back of her head:
+ *   each column's angle round from straight behind her (radians), how far out from the head's centre
+ *   they hang and from what height, their puffs (radii, m, from the top down) and the gap between.
+ * Each pigtail or column swings from its top, a beat behind her head.
+ */
+export type HairStyle =
+  | {
+      kind: 'pigtails';
+      at: readonly [number, number, number];
+      puffs: readonly number[];
+      step: number;
+      out: number;
+      curl: number;
+      tie: number;
+      swing: Swing;
+    }
+  | {
+      kind: 'loose';
+      columns: readonly number[];
+      ring: number;
+      top: number;
+      puffs: readonly number[];
+      step: number;
+      swing: Swing;
+    };
+
+/** Every hairstyle there is (she'll unlock more as she plays). */
+export const hairStyles = {
+  pigtails: {
+    kind: 'pigtails',
+    at: [0.225, 0.11, -0.08],
+    puffs: [0.07, 0.088, 0.086, 0.072, 0.052],
+    step: 0.06,
+    out: 1.12,
+    curl: 0.27,
+    tie: 0.036,
+    swing: { amount: 0.12, hz: 0.75 },
+  },
+  loose: {
+    kind: 'loose',
+    columns: [-1.75, -1.15, -0.45, 0.45, 1.15, 1.75],
+    ring: 0.2,
+    top: -0.02,
+    puffs: [0.11, 0.105, 0.095, 0.075],
+    step: 0.085,
+    swing: { amount: 0.05, hz: 0.6 },
+  },
+} as const satisfies Record<string, HairStyle>;
+export type HairName = keyof typeof hairStyles;
+export const hairNames = Object.keys(hairStyles) as HairName[];
+
+/**
+ * A shirt: its colour (the sleeves too) and what's sewn on the front. The rainbow patch's arcs run
+ * from the outside in (palette keys), with the outer arc's radius, each arc's thickness, and the
+ * height of its centre (m up from her feet).
+ */
+export interface ShirtLook {
+  colour: PaletteKey;
+  patch: 'rainbow' | 'none';
+}
+
+/** Every shirt there is (she'll unlock more as she plays). */
+export const shirts = {
+  rainbow: { colour: 'shirt', patch: 'rainbow' },
+  sunny: { colour: 'shirtSunny', patch: 'rainbow' },
+} as const satisfies Record<string, ShirtLook>;
+export type ShirtName = keyof typeof shirts;
+export const shirtNames = Object.keys(shirts) as ShirtName[];
+
 export const girl = {
   position: [-0.88, 0, -0.35] as const,
   /** Turn about y from facing the camera (radians; positive turns her toward the unicorn). */
@@ -104,6 +247,22 @@ export const girl = {
   /** Her overall height scale (1 is about 1.05 m, a five-year-old). */
   scale: 1,
   breathe: { amount: 0.02, hz: 0.4 },
+  /** What she wears when the game starts. */
+  hair: 'pigtails' as HairName,
+  shirt: 'rainbow' as ShirtName,
+  rainbow: {
+    arcs: [
+      'rainbowRed',
+      'rainbowOrange',
+      'rainbowYellow',
+      'rainbowGreen',
+      'rainbowBlue',
+      'rainbowPurple',
+    ] as const,
+    radius: 0.092,
+    thickness: 0.0135,
+    centreY: 0.37,
+  },
   blink: { everyS: 3.2, forS: 0.12 },
 };
 

@@ -34,6 +34,24 @@ export class Materials {
     return material;
   }
 
+  /**
+   * A one-off material in the plush shader with the rim, changed further by `extend` (a horn's
+   * rainbow, say). Not cached: each call makes its own, with its own uniforms.
+   */
+  custom(
+    colour: number,
+    extend: (shader: THREE.WebGLProgramParametersWithUniforms) => void,
+  ): THREE.Material {
+    const material = new THREE.MeshToonMaterial({ color: colour, gradientMap: this.#gradient });
+    material.onBeforeCompile = (shader) => {
+      addRim(shader);
+      extend(shader);
+    };
+    // three.js reuses a compiled program by this key: one program per kind of extension.
+    material.customProgramCacheKey = () => extend.toString();
+    return material;
+  }
+
   #make(colour: number, rim: boolean): THREE.Material {
     if (this.#look === 'pack') {
       return new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 });

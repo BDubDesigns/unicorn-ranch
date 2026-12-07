@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { horseMaterials, unicorn as config } from './config';
+import { horseMaterials, unicorn as config, type HornName } from './config';
+import { Horn } from './horn';
 import type { Materials } from './materials';
 
 /** Quaternius's white horse (CC0), given a horn, the palette and (in the plush look) new proportions. */
@@ -14,6 +15,7 @@ export class Unicorn {
   readonly #drop = new THREE.Vector3();
   #action: THREE.AnimationAction | undefined;
   #clipIndex = 0;
+  #horn: Horn | undefined;
 
   private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[]) {
     this.root.add(model);
@@ -100,7 +102,8 @@ export class Unicorn {
 
     const points = skinPoints(meshes);
     const shape = measureHead(bone('Head'), points);
-    const hornTip = addHorn(bone('Head'), shape, materials);
+    const { horn, tip: hornTip } = addHorn(bone('Head'), shape, materials);
+    unicorn.#horn = horn;
     if (materials.look === 'plush') {
       addFluff(bone, points, shape, materials);
       unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip]);
@@ -123,9 +126,15 @@ export class Unicorn {
     return this.#play((this.#clipIndex + 1) % this.#clips.length);
   }
 
+  /** Puts on a horn from the list (a reward, say). */
+  wearHorn(name: HornName): void {
+    this.#horn?.wear(name);
+  }
+
   update(dtS: number): void {
     this.#mixer.update(dtS);
     this.#settle();
+    this.#horn?.update(dtS);
   }
 
   /**
@@ -238,12 +247,17 @@ function skinPoints(meshes: THREE.SkinnedMesh[]): Map<THREE.Bone, THREE.Vector3[
   return points;
 }
 
-/** The head's measurements: the muzzle's tip (farthest from the bone), the top, and forward. */
+/**
+ * The head's measurements: the muzzle's tip (farthest from the bone), the top (an ear's tip), its
+ * length (the two apart), forward, and the face's profile: the top of the head along its middle
+ * (between the ears), from the back of the skull (0) to the nose (1).
+ */
 interface HeadShape {
   nose: THREE.Vector3;
   top: THREE.Vector3;
   length: number;
   forward: THREE.Vector3;
+  profile: (share: number) => THREE.Vector3;
 }
 
 function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>): HeadShape {
@@ -255,52 +269,61 @@ function measureHead(head: THREE.Bone, points: Map<THREE.Bone, THREE.Vector3[]>)
     if (!top || v.y > top.y) top = v;
   }
   if (!nose || !top) throw new Error('Found no head on the horse');
-  const forward = nose.clone().sub(top).setY(0).normalize();
-  return { nose, top, length: nose.distanceTo(top), forward };
+  // Forward from the bone (which runs down the head's middle) to the nose; an ear's tip is off to one side.
+  const forward = nose.clone().sub(origin).setY(0).normalize();
+  const length = nose.distanceTo(top);
+  // Along the head (forward) and across it (side), from the bone.
+  const side = new THREE.Vector3(0, 1, 0).cross(forward);
+  const along = (v: THREE.Vector3): number => v.clone().sub(origin).dot(forward);
+  const across = (v: THREE.Vector3): number => Math.abs(v.clone().sub(origin).dot(side));
+  const all = points.get(head) ?? [];
+  const back = Math.min(...all.map(along));
+  const front = along(nose);
+  const { band } = config.horn;
+  // The highest point in a thin slice across the head, near its middle: the ears stand to the side.
+  const profile = (share: number): THREE.Vector3 => {
+    const at = back + (front - back) * share;
+    let best: THREE.Vector3 | undefined;
+    for (const v of all) {
+      if (Math.abs(along(v) - at) > band * length || across(v) > band * length) continue;
+      if (!best || v.y > best.y) best = v;
+    }
+    if (!best) throw new Error(`Found no face ${String(share)} of the way to the nose`);
+    return best.clone();
+  };
+  return { nose, top, length, forward, profile };
 }
 
 /**
- * Puts a twisted horn on the forehead: just in front of the top of the head, leaning toward the
- * muzzle. Where that is comes from the mesh itself, so it fits any proportions. Returns its tip.
+ * Puts a twisted horn on the forehead, in front of the ears, standing square to the face and so
+ * leaning toward the muzzle, as a drawn unicorn's does. Where that is comes from the mesh itself, so
+ * it fits any proportions. Returns the horn and where its tip is now.
  */
-function addHorn(head: THREE.Bone, shape: HeadShape, materials: Materials): THREE.Vector3 {
-  const { nose, top, forward } = shape;
-  const headLength = shape.length;
-  const { horn } = config;
-  const length = headLength * horn.length;
-  const radius = headLength * horn.radius;
-  const axis = new THREE.Vector3(0, 1, 0).addScaledVector(forward, horn.tilt).normalize();
-  const base = top
+function addHorn(
+  head: THREE.Bone,
+  shape: HeadShape,
+  materials: Materials,
+): { horn: Horn; tip: THREE.Vector3 } {
+  const { at, lean } = config.horn;
+  const length = shape.length * config.horn.length;
+  const radius = shape.length * config.horn.radius;
+  // The face's line, from the forehead down to the top of the muzzle; the horn stands square to it.
+  const forehead = shape.profile(at);
+  const face = shape.profile(config.horn.face).sub(forehead).normalize();
+  const square = new THREE.Vector3().crossVectors(face, new THREE.Vector3(0, 1, 0)).normalize();
+  const axis = face
     .clone()
-    .lerp(nose, horn.back)
-    .setY(top.y - radius * 0.5);
+    .applyAxisAngle(square, Math.PI / 2 + lean)
+    .normalize();
+  // Sunk into the forehead a little, so its base never shows a gap.
+  const base = forehead.addScaledVector(axis, -radius * 0.6);
 
-  const cone = new THREE.ConeGeometry(radius, length, horn.sides, 10);
-  // Unshared vertices, so each face keeps its own normal: the spiral's facets show in any shader.
-  const geometry = cone.toNonIndexed();
-  cone.dispose();
-  geometry.translate(0, length / 2, 0);
-  const position = geometry.getAttribute('position');
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    const turn = (y / length) * horn.turns * Math.PI * 2;
-    const x = position.getX(i);
-    const z = position.getZ(i);
-    position.setXYZ(
-      i,
-      x * Math.cos(turn) - z * Math.sin(turn),
-      y,
-      x * Math.sin(turn) + z * Math.cos(turn),
-    );
-  }
-  geometry.computeVertexNormals();
-
-  const mesh = new THREE.Mesh(geometry, materials.get('horn'));
-  mesh.position.copy(base);
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+  const horn = new Horn(radius, length, materials);
+  horn.mesh.position.copy(base);
+  horn.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
   // Keep where it is in the world now, and follow the head from here on.
-  head.attach(mesh);
-  return base.clone().addScaledVector(axis, length);
+  head.attach(horn.mesh);
+  return { horn, tip: base.clone().addScaledVector(axis, length) };
 }
 
 /**
