@@ -1,6 +1,7 @@
 import type { GameData, SpotName } from '../data';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { Rng } from './rng';
+import { drinkSpot, inTrough } from './water';
 import {
   goToGround,
   goToSpot,
@@ -33,6 +34,14 @@ export interface UnicornState extends Walker {
   fullUntilS: number;
   /** How many times its usual pace it's walking at (more when it steps out to meet her). */
   pace: number;
+  /** How thirsty it is (0 to 1). */
+  thirst: number;
+  /**
+   * Whether it's at the trough to drink (drinking while there's water, waiting for some while
+   * there isn't), and how much thirst it's drunk away this time.
+   */
+  drinking: boolean;
+  drunk: number;
 }
 
 /** The whole game state: plain data, no rendering, so it's easy to test, save and replay. */
@@ -43,6 +52,12 @@ export interface GameState {
   unicorns: UnicornState[];
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
   caring: number | null;
+  /** Whether she's at the trough in the water view. */
+  watering: boolean;
+  /** How far the valve is open (0 to 1); it's closed whenever she isn't at it. */
+  valve: number;
+  /** How full the trough is (0 to 1). */
+  trough: number;
   /** The seeded random numbers' state: every random choice comes from here, so runs replay. */
   rng: number;
 }
@@ -75,9 +90,15 @@ export function newGame(data: GameData): GameState {
         given: 0,
         fullUntilS: 0,
         pace: 1,
+        thirst: data.water.start.thirst,
+        drinking: false,
+        drunk: 0,
       },
     ],
     caring: null,
+    watering: false,
+    valve: 0,
+    trough: data.water.start.level,
     rng: new Rng(data.walk.seed).state,
   };
 }
@@ -95,12 +116,23 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data, bodies),
   };
   // A unicorn she's with, or coming to, stays put (or finishes stepping out to meet her).
-  const unicorns = state.unicorns.map((unicorn, index) =>
+  const moved = state.unicorns.map((unicorn, index) =>
     going?.pet === index || state.caring === index
       ? meet(unicorn, dt, data)
       : wander(unicorn, dt, rng, data),
   );
-  const next = { ...state, elapsedS: state.elapsedS + dt, hero, unicorns, rng: rng.state };
+  // Thirst builds; a unicorn at the trough drinks from it.
+  let trough = state.trough;
+  const unicorns = moved.map((unicorn) => {
+    const drank = drink(unicorn, trough, dt, data);
+    trough = drank.trough;
+    return drank.unicorn;
+  });
+  const next = { ...state, elapsedS: state.elapsedS + dt, hero, unicorns, trough, rng: rng.state };
+  if (going?.spot === 'trough' && !hero.goal) {
+    // At the trough: the water view.
+    return { ...next, watering: true, valve: 0 };
+  }
   if (going && going.pet !== null && !hero.goal) {
     // There before the unicorn (still stepping out to meet her): she waits for it.
     if (unicorns[going.pet]?.goal) return { ...next, hero: { ...hero, goal: going } };
@@ -108,6 +140,62 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     return startCare(next, going.pet, data);
   }
   return next;
+}
+
+/**
+ * A moment of thirst and drinking for one unicorn: thirst builds while it isn't at the trough;
+ * there, it drinks the trough down till it's had its fill (no thirst left). If the trough runs dry
+ * first, it waits by it for more: it won't go till it's full.
+ */
+function drink(
+  unicorn: UnicornState,
+  trough: number,
+  dt: number,
+  data: GameData,
+): { unicorn: UnicornState; trough: number } {
+  const { thirst, drink: rate } = data.water;
+  if (!unicorn.drinking) {
+    return {
+      unicorn: { ...unicorn, thirst: Math.min(1, unicorn.thirst + thirst.perS * dt) },
+      trough,
+    };
+  }
+  const sip = Math.min(unicorn.thirst, rate.perS * dt, trough / rate.troughPerThirst);
+  const after = {
+    ...unicorn,
+    thirst: unicorn.thirst - sip,
+    drunk: unicorn.drunk + sip,
+  };
+  const left = trough - sip * rate.troughPerThirst;
+  const done = after.thirst <= 1e-6;
+  return { unicorn: done ? finishDrink(after, data) : after, trough: Math.max(0, left) };
+}
+
+/** A unicorn stops drinking: a good drink gives hearts, and it rests a moment before wandering. */
+function finishDrink(unicorn: UnicornState, data: GameData): UnicornState {
+  if (!unicorn.drinking) return unicorn;
+  const { drink: rate } = data.water;
+  const good = unicorn.drunk >= rate.worth;
+  return {
+    ...unicorn,
+    drinking: false,
+    drunk: 0,
+    hearts: unicorn.hearts + (good ? rate.hearts : 0),
+    restS: Math.max(unicorn.restS, data.walk.unicorn.rest[0]),
+  };
+}
+
+/** Gives a unicorn a salt lick (a ?debug tool for testing): it's as thirsty as can be. */
+export function salt(state: GameState, index: number): GameState {
+  return {
+    ...state,
+    unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, thirst: 1 } : u)),
+  };
+}
+
+/** Whether a unicorn is thirsty enough to droop and go and drink. */
+export function isThirsty(unicorn: UnicornState, data: GameData): boolean {
+  return unicorn.thirst >= data.water.thirst.thirsty;
 }
 
 /** A unicorn she's with or on her way to: it stays put, or finishes walking out to meet her. */
@@ -118,10 +206,10 @@ function meet(unicorn: UnicornState, dt: number, data: GameData): UnicornState {
   return { ...unicorn, ...moved, pace: moved.goal ? unicorn.pace : 1 };
 }
 
-/** A unicorn stopping where it is. */
-function stop(unicorn: UnicornState): UnicornState {
+/** A unicorn stopping where it is (and stopping drinking, if it was). */
+function stop(unicorn: UnicornState, data: GameData): UnicornState {
   return {
-    ...unicorn,
+    ...finishDrink(unicorn, data),
     goal: null,
     restS: Math.max(unicorn.restS, 1),
     slide: 0,
@@ -153,7 +241,7 @@ export function startCare(state: GameState, index: number, data: GameData): Game
     goal: null,
     heading: headingTo(state.hero.at, neckOf(unicorn, data)),
   };
-  const unicorns = state.unicorns.map((u, i) => (i === index ? stop(u) : u));
+  const unicorns = state.unicorns.map((u, i) => (i === index ? stop(u, data) : u));
   return { ...state, hero, unicorns, caring: index };
 }
 
@@ -215,10 +303,10 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
   const was = state.unicorns[index];
   if (!was || state.caring === index) return state;
   // Still stepping out to meet her: let it finish.
-  const unicorn = was.pace > 1 && was.goal ? was : stop(was);
+  const unicorn = was.pace > 1 && was.goal ? was : stop(was, data);
   const pose = poseAfter(unicorn);
   const withUnicorn = (u: UnicornState): GameState => ({
-    ...state,
+    ...stopWatering(state),
     caring: null,
     unicorns: state.unicorns.map((other, i) => (i === index ? u : other)),
   });
@@ -252,34 +340,89 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
 
 /**
  * A unicorn's own wandering: rest a while, then walk to another of its favourite points (never the
- * one it's at), rest there, and so on. Every choice is seeded.
+ * one it's at), rest there, and so on. A thirsty one goes to the trough instead, to drink, or to
+ * wait there (drooping) till there's water: that's how she can tell it needs some. Every choice is
+ * seeded.
  */
 function wander(unicorn: UnicornState, dt: number, rng: Rng, data: GameData): UnicornState {
   const { walk } = data;
+  if (unicorn.drinking) return unicorn;
   if (unicorn.goal) {
     const moved = walkStep(unicorn, walk.unicorn.speed, walk.unicorn.radius, dt, data);
     const arrived = moved.goal === null;
+    if (arrived && unicorn.goal.spot === 'trough') {
+      return { ...unicorn, ...moved, restS: 0, drinking: true, drunk: 0 };
+    }
     const restS = arrived ? rng.range(walk.unicorn.rest[0], walk.unicorn.rest[1]) : unicorn.restS;
     return { ...unicorn, ...moved, restS };
   }
   const restS = unicorn.restS - dt;
   if (restS > 0) return { ...unicorn, restS };
+  if (isThirsty(unicorn, data)) {
+    const spot = drinkSpot(data);
+    return {
+      ...unicorn,
+      restS: 0,
+      goal: { at: spot.at, spot: 'trough', face: spot.face, pet: null },
+    };
+  }
   const here = unicorn.at;
   const choices = walk.wander.filter((p) => Math.hypot(p[0] - here[0], p[1] - here[1]) > 1);
   const at = rng.pick(choices.length > 0 ? choices : walk.wander);
   return { ...unicorn, restS: 0, goal: { at, spot: null, face: null, pet: null } };
 }
 
+/**
+ * At the trough, she turns the valve by `radians`: positive is anticlockwise as she looks at it,
+ * which opens it, and clockwise closes it, as real taps do; `valve.turns` whole turns go from shut
+ * to all the way open. It stops at both ends.
+ */
+export function turnValve(state: GameState, radians: number, data: GameData): GameState {
+  if (!state.watering) return state;
+  const open = radians / (Math.PI * 2 * data.water.valve.turns);
+  return { ...state, valve: Math.min(1, Math.max(0, state.valve + open)) };
+}
+
+/** Whether turning the valve this way (as in `turnValve`) is up against a stop. */
+export function atStop(state: GameState, radians: number): boolean {
+  return (radians < 0 && state.valve <= 0) || (radians > 0 && state.valve >= 1);
+}
+
+/**
+ * The hose runs for `seconds`, its water landing at `at` (on the ground, or nowhere): landing in
+ * the trough, it fills, as fast as the valve is open.
+ */
+export function pour(
+  state: GameState,
+  at: Point | null,
+  seconds: number,
+  data: GameData,
+): GameState {
+  if (!state.watering || state.valve <= 0 || !at || !inTrough(at, data)) return state;
+  const trough = Math.min(1, state.trough + data.water.fillPerS * state.valve * seconds);
+  return { ...state, trough };
+}
+
+/** Done at the trough: she closes the valve and goes back to the ranch. */
+export function stopWatering(state: GameState): GameState {
+  return state.watering || state.valve > 0 ? { ...state, watering: false, valve: 0 } : state;
+}
+
+/** Back to the ranch from whatever she's doing up close (caring or watering). */
+export function leave(state: GameState, data: GameData): GameState {
+  return stopWatering(leaveCare(state, data));
+}
+
 /** Lara heads for a spot (a tap on it). */
 export function sendToSpot(state: GameState, spot: SpotName, data: GameData): GameState {
   const hero = { ...state.hero, goal: goToSpot(spot, data), stuckS: 0, slide: 0 };
-  return { ...leaveCare(state, data), hero };
+  return { ...leave(state, data), hero };
 }
 
 /** Lara heads for a patch of grass (a tap on the ground). */
 export function sendToGround(state: GameState, at: Point, data: GameData): GameState {
   const goal = goToGround(at, data.walk.hero.radius, data);
-  return { ...leaveCare(state, data), hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
+  return { ...leave(state, data), hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
 }
 
 /**

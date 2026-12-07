@@ -21,6 +21,12 @@ export class Unicorn {
   /** The neck and head bones a lean or a toss turns, from the shoulders up. */
   #neck: THREE.Bone[] = [];
   /**
+   * Each of those bones' pose before it was bent last frame. The bend is laid on top of whatever
+   * the clip sets, but a clip with no keys for a bone (Eating has none for Neck3) never sets it:
+   * so each frame they go back to this first, or the bend piles up and spins its head round.
+   */
+  #unbent: THREE.Quaternion[] = [];
+  /**
    * Leaning its head to her: how far in it is (0 to 1, easing toward 1 while held), how much longer
    * it's held (s), and the point it turns to.
    */
@@ -38,6 +44,23 @@ export class Unicorn {
   #lid: THREE.Material | undefined;
   /** How much longer (s) its eyes stay closed. */
   #contentS = 0;
+  /** How much it droops its head, thirsty (0 to 1, eased), and how much it should. */
+  #droop = 0;
+  #droopTo = 0;
+  /** Whether it's walking (it only droops standing), and how far its head's up for it (0 to 1). */
+  #walking = false;
+  #stride = 0;
+  readonly #droopData: UnicornData['droop'];
+  /** How far down into the trough its head is, drinking (0 to 1, eased), and its lapping. */
+  #drink = 0;
+  /** The height (m, in the world) of the water it's drinking, or null when it isn't. */
+  #drinkTo: number | null = null;
+  /** How far (radians) it bends its neck to get its muzzle in the water, worked out as it drinks. */
+  #reach = 0;
+  #lapS = 0;
+  /** The tip of its muzzle, riding on its head. */
+  readonly #nose = new THREE.Object3D();
+  readonly #drinkData: UnicornData['drink'];
   /** How far through a happy toss of its head (s left). */
   #tossS = 0;
 
@@ -49,6 +72,8 @@ export class Unicorn {
     this.#nuzzle = config.nuzzle;
     this.#toss = config.toss;
     this.#eyesData = config.eyes;
+    this.#droopData = config.droop;
+    this.#drinkData = config.drink;
   }
 
   /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
@@ -138,6 +163,9 @@ export class Unicorn {
     addFluff(bone, points, shape, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
     unicorn.#neck = config.nuzzle.bones.map(bone);
+    unicorn.#nose.position.copy(shape.nose);
+    bone('Head').attach(unicorn.#nose);
+    unicorn.#reach = THREE.MathUtils.degToRad(config.drink.dipDeg);
     unicorn.#openEyes = eyes.map((mesh) => ({ mesh, open: mesh.material as THREE.Material }));
     unicorn.#lid = materials.get(config.eyes.lid);
     unicorn.#closedEyes = addClosedEyes(bone('Head'), eyes, shape, config.eyes, materials);
@@ -157,6 +185,7 @@ export class Unicorn {
    */
   move(speed: number): void {
     const walking = speed > 0.05;
+    this.#walking = walking;
     const clip = walking ? this.#gait.clip : (this.#clips[0]?.name ?? this.#gait.clip);
     if (this.#action?.getClip().name !== clip) this.play(clip);
     if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
@@ -169,6 +198,25 @@ export class Unicorn {
   lean(to: THREE.Vector3): void {
     this.#leanHoldS = this.#nuzzle.holdS;
     this.#leanAt.copy(to);
+  }
+
+  /**
+   * Drinks from water whose surface is this high (m, in the world): its head down till its muzzle's
+   * in it (a procedural bend, not a clip, aimed at the water as it goes, so it reaches however full
+   * the trough is, whatever its proportions), bobbing as it laps. Null lifts it out again.
+   */
+  drink(surface: number | null): void {
+    this.#drinkTo = surface;
+  }
+
+  /** Where the tip of its muzzle is, in the world. */
+  nosePosition(target: THREE.Vector3): THREE.Vector3 {
+    return this.#nose.getWorldPosition(target);
+  }
+
+  /** Droops its head a little (it's thirsty), or holds it up again. */
+  droop(drooping: boolean): void {
+    this.#droopTo = drooping ? 1 : 0;
   }
 
   /** Closes its eyes happily (^ ^) for a moment: it loves being stroked. Again, it stays closed. */
@@ -202,14 +250,36 @@ export class Unicorn {
     const by = dtS / this.#nuzzle.easeS;
     this.#lean = toward > this.#lean ? Math.min(1, this.#lean + by) : Math.max(0, this.#lean - by);
     this.#contentS = Math.max(0, this.#contentS - dtS);
+    const stride = dtS / this.#gait.easeS;
+    this.#stride = this.#walking
+      ? Math.min(1, this.#stride + stride)
+      : Math.max(0, this.#stride - stride);
+    const dip = dtS / this.#drinkData.easeS;
+    const drinking = this.#drinkTo !== null;
+    this.#drink = drinking ? Math.min(1, this.#drink + dip) : Math.max(0, this.#drink - dip);
+    this.#lapS += dtS;
+    const sag = dtS / this.#droopData.easeS;
+    // Only standing: walking, its walk carries its head (a droop on top of the walk's own nod
+    // would put its nose in the grass).
+    const droopTo = this.#walking ? 0 : this.#droopTo;
+    this.#droop =
+      droopTo > this.#droop ? Math.min(1, this.#droop + sag) : Math.max(0, this.#droop - sag);
     const closed = this.#contentS > 0;
     for (const { mesh, open } of this.#openEyes)
       mesh.material = closed ? (this.#lid ?? open) : open;
     for (const eye of this.#closedEyes) eye.visible = closed;
     this.#tossS = Math.max(0, this.#tossS - dtS);
+    for (const [index, bone] of this.#neck.entries()) {
+      const unbent = this.#unbent[index];
+      if (unbent) bone.quaternion.copy(unbent);
+    }
     this.#mixer.update(dtS);
     this.#settle();
+    for (const [index, bone] of this.#neck.entries()) {
+      (this.#unbent[index] ??= new THREE.Quaternion()).copy(bone.quaternion);
+    }
     this.#bend();
+    this.#aimDrink(dtS);
     this.#horn?.update(dtS);
   }
 
@@ -221,7 +291,12 @@ export class Unicorn {
   #bend(): void {
     const nuzzle = this.#lean * this.#lean * (3 - 2 * this.#lean);
     const toss = this.#tossS > 0 ? Math.sin((1 - this.#tossS / this.#toss.seconds) * Math.PI) : 0;
-    if (nuzzle === 0 && toss === 0) return;
+    const droop = this.#droop * this.#droop * (3 - 2 * this.#droop);
+    const drink = this.#drink * this.#drink * (3 - 2 * this.#drink);
+    const walk = this.#stride * this.#stride * (3 - 2 * this.#stride);
+    const { bobDeg, hz } = this.#drinkData;
+    const lap = Math.sin(this.#lapS * Math.PI * 2 * hz) * bobDeg;
+    if (nuzzle === 0 && toss === 0 && droop === 0 && drink === 0 && walk === 0) return;
     this.root.updateMatrixWorld(true);
     // Its forward and the way to her, on the ground.
     const heading = this.root.rotation.y;
@@ -237,24 +312,47 @@ export class Unicorn {
         limit,
       ) * nuzzle;
     const dip =
-      THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle -
+      THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle +
+      THREE.MathUtils.degToRad(this.#droopData.dipDeg) * droop -
+      THREE.MathUtils.degToRad(this.#gait.liftDeg) * walk -
       THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss;
+    // Drinking's own bend, shared its own way (mostly low down, so its neck reaches).
+    const drinkDip = (this.#reach + THREE.MathUtils.degToRad(lap)) * drink;
     // Down is a turn about the axis across its body (up × forward).
     const across = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
     const up = new THREE.Vector3(0, 1, 0);
     const share = 1 / this.#neck.length;
     const world = new THREE.Quaternion();
     const parent = new THREE.Quaternion();
-    for (const bone of this.#neck) {
+    for (const [index, bone] of this.#neck.entries()) {
+      const down = dip * share + drinkDip * (this.#drinkData.share[index] ?? 0);
       world
         .setFromAxisAngle(up, turn * share)
-        .multiply(new THREE.Quaternion().setFromAxisAngle(across, dip * share));
+        .multiply(new THREE.Quaternion().setFromAxisAngle(across, down));
       // The world turn, in the bone's parent's frame, before the bone's own pose.
       bone.parent?.getWorldQuaternion(parent);
       const local = parent.clone().invert().multiply(world).multiply(parent);
       bone.quaternion.premultiply(local);
       bone.updateMatrixWorld(true);
     }
+  }
+
+  /**
+   * Drinking, with its head all the way down: bends its neck more or less for next frame, by how far
+   * its muzzle is now above or below where it should be (`sink` under the water), so it finds the
+   * water and follows it down as the trough empties. Only once it's all the way down, so the
+   * easing in doesn't count as missing.
+   */
+  #aimDrink(dtS: number): void {
+    if (this.#drinkTo === null || this.#drink < 1) return;
+    const { sink, aim, reachDeg } = this.#drinkData;
+    const off = this.#nose.getWorldPosition(new THREE.Vector3()).y - (this.#drinkTo - sink);
+    const most = THREE.MathUtils.degToRad(reachDeg);
+    this.#reach = THREE.MathUtils.clamp(
+      this.#reach + THREE.MathUtils.degToRad(aim) * off * dtS,
+      0,
+      most,
+    );
   }
 
   /**

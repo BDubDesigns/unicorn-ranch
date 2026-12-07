@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ranch } from '../src/data/ranch';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -54,7 +55,9 @@ test('shows the frame-rate readout with ?hud', async ({ page }) => {
   await expect(page.locator('#hud')).toContainText('fps');
 });
 
-test('opens the map, and a tap on the trough there sends Lara to it', async ({ page }) => {
+test('opens the map, and a tap on the trough there sends Lara to it, to water', async ({
+  page,
+}) => {
   const errors = watchErrors(page);
   await page.goto('/');
   const body = page.locator('body');
@@ -67,6 +70,8 @@ test('opens the map, and a tap on the trough there sends Lara to it', async ({ p
   await expect(body).toHaveAttribute('data-goal', 'trough');
   await expect(body).toHaveAttribute('data-camera', 'follow');
   await expect(body).toHaveAttribute('data-arrived', 'trough', { timeout: 15_000 });
+  await expect(body).toHaveAttribute('data-watering', '');
+  await expect(body).toHaveAttribute('data-camera', 'water');
   expect(errors).toEqual([]);
 });
 
@@ -189,5 +194,121 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
   // The ✓ pulses (so it never holds still for a click check).
   await page.getByRole('button', { name: 'Done' }).click({ force: true });
   await expect(body).not.toHaveAttribute('data-caring');
+  expect(errors).toEqual([]);
+});
+
+/**
+ * Turns the valve wheel round with a finger: clockwise on the screen (`way` 1) or anticlockwise
+ * (-1), an eighth of a turn a move (each move is a round trip to the page, slow on a loaded,
+ * software-drawn one), for `moves` moves or till `done` says so.
+ */
+async function turnWheel(
+  page: Page,
+  way: 1 | -1,
+  moves: number,
+  done: () => Promise<boolean> = () => Promise.resolve(false),
+): Promise<void> {
+  const [wx, wy] = await hook(page, 'wheelAt');
+  await page.mouse.move(wx - 30, wy);
+  await page.mouse.down();
+  for (let i = 1; i <= moves; i++) {
+    if (i % 4 === 0 && (await done())) break;
+    const a = Math.PI + way * (i / 4) * Math.PI;
+    await page.mouse.move(wx + Math.cos(a) * 30, wy + Math.sin(a) * 30);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+}
+
+/** A ?test hook's screen point (CSS px). */
+async function hook(page: Page, name: 'wheelAt' | 'troughAt'): Promise<[number, number]> {
+  return page.evaluate(
+    (fn) => (window as unknown as Record<string, () => [number, number]>)[fn]?.() ?? [0, 0],
+    name,
+  );
+}
+
+/** Straight to the trough, in the water view (walking there is the map test's). */
+async function goWater(page: Page): Promise<void> {
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.evaluate(() => {
+    (window as unknown as { atTrough: () => void }).atTrough();
+  });
+  await expect(body).toHaveAttribute('data-water-ready', '');
+  await expect(body).toHaveAttribute('data-valve', '0');
+}
+
+test('the valve opens anticlockwise, not clockwise from shut, and ✓ closes it', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await goWater(page);
+  const body = page.locator('body');
+  // Clockwise when it's shut does nothing (it's at its stop).
+  await turnWheel(page, 1, 4);
+  await expect(body).toHaveAttribute('data-valve', '0');
+  // Anticlockwise, at a finger's pace, opens it.
+  await turnWheel(page, -1, 60, async () => (await body.getAttribute('data-valve')) === '100');
+  await expect(body).toHaveAttribute('data-valve', '100');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(body).not.toHaveAttribute('data-watering');
+  await expect(body).toHaveAttribute('data-valve', '0');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  expect(errors).toEqual([]);
+});
+
+test('with the valve open, aiming the hose into the trough fills it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await goWater(page);
+  const body = page.locator('body');
+  await turnWheel(page, -1, 60, async () => (await body.getAttribute('data-valve')) === '100');
+  // Aim into the trough and hold it there: it fills (faster than a unicorn can drink it).
+  const before = Number(await body.getAttribute('data-trough'));
+  const [ax, ay] = await hook(page, 'troughAt');
+  await page.mouse.move(ax, ay);
+  await page.mouse.down();
+  await page.mouse.move(ax + 4, ay);
+  await expect
+    .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 15_000 })
+    .toBeGreaterThan(before + 10);
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
+test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle in the water', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-trough', '0');
+  // Filled straight away (filling it is the valve test's): the unicorn comes and drinks.
+  await page.evaluate(() => {
+    (window as unknown as { fillTrough: () => void }).fillTrough();
+  });
+  await expect(body).toHaveAttribute('data-trough', '100');
+  await expect
+    .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 25_000 })
+    .toBeLessThan(100);
+  // What you see is what counts: while it drinks, its muzzle is under the water, inside the walls.
+  const [length, , width] = ranch.spots.trough.size;
+  await expect
+    .poll(
+      async () => {
+        const nose = await page.evaluate(() =>
+          (
+            window as unknown as {
+              noseInTrough: () => { at: [number, number, number]; under: number };
+            }
+          ).noseInTrough(),
+        );
+        const [x, , z] = nose.at;
+        return nose.under > 0 && Math.abs(x) < length / 2 && Math.abs(z) < width / 2;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
   expect(errors).toEqual([]);
 });

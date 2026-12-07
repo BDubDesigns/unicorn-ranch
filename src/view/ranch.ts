@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
-import { isFull, type GameState } from '../core/state';
+import { atStop, isFull, isThirsty, type GameState } from '../core/state';
+import { inTrough, troughPoint } from '../core/water';
 import type { Point } from '../core/walk';
 import { spotNames, type GameData, type SpotName } from '../data';
 import { feed, house, school, stable, trough } from './buildings';
@@ -9,6 +10,7 @@ import { HeroDoll } from './hero';
 import { Materials } from './materials';
 import { Parts } from './parts';
 import { Pops } from './pops';
+import { TroughView } from './trough';
 import { fence, loadNature, paths, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
@@ -26,10 +28,11 @@ export type Tap =
   | { kind: 'ground'; at: Point };
 
 /**
- * Which view the camera is in: following Lara, the whole ranch (the map), or up close at her eyes
- * caring for a unicorn (the care view, whenever the state says she's caring).
+ * Which view the camera is in: following Lara, the whole ranch (the map), or up close at her eyes:
+ * caring for a unicorn (the care view) or at the trough (the water view), whenever the state says
+ * she's doing that.
  */
-export type CameraMode = 'follow' | 'map' | 'care';
+export type CameraMode = 'follow' | 'map' | 'care' | 'water';
 
 /**
  * What the view hands back to the rules: taps on the ranch, and in the care view how long (s) she
@@ -38,6 +41,10 @@ export type CameraMode = 'follow' | 'map' | 'care';
 export interface Input {
   tap: (tap: Tap) => void;
   stroke: (seconds: number) => void;
+  /** At the trough: she turned the valve wheel this far (radians). */
+  turn: (radians: number) => void;
+  /** At the trough: the hose ran for `seconds`, its water landing at `at` (on the ground). */
+  pour: (at: Point | null, seconds: number) => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -84,6 +91,13 @@ export class RanchView {
   readonly #ground: THREE.Mesh;
   readonly #raycaster = new THREE.Raycaster();
   readonly #hearts: Pops;
+  readonly #trough: TroughView;
+  /** Turning the valve wheel: the finger's last angle round its middle on the screen. */
+  #turning: { angle: number } | null = null;
+  /** Where the hose's water lands (it stays there when she lifts her finger). */
+  readonly #aim = new THREE.Vector3();
+  /** The state as last drawn (for input between frames: is the valve at a stop?). */
+  #state: GameState | undefined;
   readonly #sparkles: Pops;
   #input: Input | undefined;
   /** When (ms) the finger last moved, in the care view: still moving lately is stroking. */
@@ -113,8 +127,8 @@ export class RanchView {
   readonly #look = new THREE.Vector3();
   readonly #fromEye = new THREE.Vector3();
   readonly #fromLook = new THREE.Vector3();
-  /** Where the camera settles in the care view. */
-  readonly #careEye = new THREE.Vector3();
+  /** Where the camera settles up close (the care or water view). */
+  readonly #closeEye = new THREE.Vector3();
   /** How far through a swoop between views (s); past `camera.swoopS` it's done. */
   #swoopS = Infinity;
   #placed = false;
@@ -175,6 +189,8 @@ export class RanchView {
     this.#hearts = new Pops(scene.hearts, 'heart', materials);
     this.#sparkles = new Pops(scene.sparkles, 'sparkle', materials);
     this.#scene.add(this.#hearts.group, this.#sparkles.group);
+    this.#trough = new TroughView(data, materials);
+    this.#scene.add(...this.#trough.objects);
 
     // Her hand in the care view.
     this.#hand = new CareHand(data.camera.hand, data.hero.doll.rainbow.arcs, materials);
@@ -229,8 +245,12 @@ export class RanchView {
     document.body.dataset['camera'] = mode;
     delete document.body.dataset['mapReady'];
     delete document.body.dataset['careReady'];
+    delete document.body.dataset['waterReady'];
     this.#finger = null;
+    this.#turning = null;
     this.#hand.jump();
+    // At the trough the hose starts out aimed at the grass in front of it: she aims it in.
+    if (mode === 'water') this.#aimAtGrass();
   }
 
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
@@ -259,11 +279,36 @@ export class RanchView {
     const canvas = this.canvas;
     canvas.addEventListener('pointerdown', (event) => {
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
-      if (this.#mode === 'care') this.#finger = { x: event.clientX, y: event.clientY };
+      if (this.#mode === 'care' || this.#mode === 'water') {
+        this.#finger = { x: event.clientX, y: event.clientY };
+      }
+      // At the trough, a finger landing on the valve wheel (a big target) turns it.
+      const wheel = this.#mode === 'water' ? this.#wheelOnScreen() : null;
+      const off = wheel ? Math.hypot(event.clientX - wheel.x, event.clientY - wheel.y) : Infinity;
+      this.#turning =
+        wheel && off <= this.#data.camera.hand.wheelPx
+          ? { angle: Math.atan2(event.clientY - wheel.y, event.clientX - wheel.x) }
+          : null;
+      // She puts the hose down to turn the wheel, pointing at the grass: it never fills the trough
+      // by itself, from where it was last aimed.
+      if (this.#turning) this.#aimAtGrass();
     });
     canvas.addEventListener('pointermove', (event) => {
       const finger = this.#finger;
-      if (this.#mode !== 'care' || !finger) return;
+      const turning = this.#turning;
+      const wheel = turning ? this.#wheelOnScreen() : null;
+      if (turning && wheel) {
+        // Round the wheel's middle: the change in angle, the short way round.
+        const angle = Math.atan2(event.clientY - wheel.y, event.clientX - wheel.x);
+        const turned = Math.atan2(Math.sin(angle - turning.angle), Math.cos(angle - turning.angle));
+        turning.angle = angle;
+        // On the screen (y down) clockwise is a positive angle; anticlockwise opens the valve.
+        const open = -turned;
+        if (this.#state && atStop(this.#state, open)) this.#trough.bump();
+        input.turn(open);
+      }
+      if (this.#mode !== 'care' && this.#mode !== 'water') return;
+      if (!finger) return;
       if (event.clientX !== finger.x || event.clientY !== finger.y) {
         this.#movedAtMs = performance.now();
       }
@@ -272,18 +317,63 @@ export class RanchView {
     const lift = (): void => {
       down = undefined;
       this.#finger = null;
+      this.#turning = null;
     };
     canvas.addEventListener('pointercancel', lift);
     canvas.addEventListener('pointerup', (event) => {
       const was = down;
       lift();
-      if (!was || this.#mode === 'care') return;
+      if (!was || this.#mode === 'care' || this.#mode === 'water') return;
       const moved = Math.hypot(event.clientX - was.x, event.clientY - was.y);
       const quick = performance.now() - was.t < tapMs;
       if (moved > tapPx || !quick) return;
       const tap = this.#hit(event.clientX, event.clientY);
       if (tap) input.tap(tap);
     });
+  }
+
+  /** Points the hose at the grass in front of the trough. */
+  #aimAtGrass(): void {
+    const [x, z] = troughPoint(0, this.#data.ranch.spots.trough.size[2], this.#data);
+    this.#aim.set(x, 0, z);
+  }
+
+  /** The valve wheel's middle on the screen (CSS px). */
+  #wheelOnScreen(): { x: number; y: number } {
+    const [x, y] = this.#screenOfPoint(this.#trough.wheel(new THREE.Vector3()).at);
+    return { x, y };
+  }
+
+  /** Where a point in the world is on the screen, in CSS pixels. */
+  #screenOfPoint(at: THREE.Vector3): [number, number] {
+    const rect = this.canvas.getBoundingClientRect();
+    const p = at.clone().project(this.#camera);
+    return [rect.left + ((p.x + 1) / 2) * rect.width, rect.top + ((1 - p.y) / 2) * rect.height];
+  }
+
+  /** The trough's opening's middle on the screen (CSS px), for the end-to-end tests. */
+  troughOnScreen(): [number, number] {
+    const [x, z] = this.#data.ranch.spots.trough.at;
+    return this.#screenOfPoint(new THREE.Vector3(x, this.#trough.surface(1), z));
+  }
+
+  /**
+   * The tip of the unicorn's muzzle in the trough's own frame (m: x along it, y up, z out its front)
+   * and how far under the water's surface it is (m; below zero, it's above it), for the end-to-end
+   * tests.
+   */
+  noseInTrough(level: number): { at: [number, number, number]; under: number } {
+    const nose = this.#unicorn.nosePosition(new THREE.Vector3());
+    const under = this.#trough.surface(level) - nose.y;
+    this.#trough.group.updateMatrixWorld();
+    const at = this.#trough.group.worldToLocal(nose);
+    return { at: [at.x, at.y, at.z], under };
+  }
+
+  /** The valve wheel's middle on the screen (CSS px), for the end-to-end tests. */
+  wheelOnScreen(): [number, number] {
+    const { x, y } = this.#wheelOnScreen();
+    return [x, y];
   }
 
   /** The ray from the camera through the point her hand is at for a finger here (a little above). */
@@ -303,11 +393,16 @@ export class RanchView {
    * screen), or, off the unicorn, floating as far away, facing her; with no finger down, waiting
    * low in her view. Notes whether it's on the unicorn and where it touched (hearts pop there).
    */
-  #aimHand(): void {
+  #aimHand(state: GameState): void {
     const camera = this.#camera;
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const finger = this.#finger;
     this.#onUnicorn = false;
+    this.#hand.holdNozzle(this.#mode === 'water' && !this.#turning);
+    if (this.#mode === 'water') {
+      this.#aimWater(state, finger, up);
+      return;
+    }
     if (!finger) {
       const at = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.rest));
       this.#hand.place(at, camera.position.clone().sub(at), up, false);
@@ -329,6 +424,66 @@ export class RanchView {
     this.#reach = hit.distance;
     this.#touched.copy(hit.point);
     this.#hand.place(hit.point, out, up, true);
+  }
+
+  /**
+   * At the trough. Turning the wheel, her hand grips its rim where the finger is. Otherwise she
+   * holds the hose low in her view, pointing it where the water lands: where the finger points (a
+   * little above it): into the trough where it points into its opening (the water's under that), or
+   * on the grass; it stays there when she lets go.
+   */
+  #aimWater(state: GameState, finger: { x: number; y: number } | null, up: THREE.Vector3): void {
+    const camera = this.#camera;
+    const toHer = (at: THREE.Vector3): THREE.Vector3 => camera.position.clone().sub(at);
+    if (this.#turning && finger) {
+      const wheel = this.#trough.wheel(new THREE.Vector3());
+      const centre = this.#wheelOnScreen();
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      const along = right
+        .multiplyScalar(finger.x - centre.x)
+        .addScaledVector(up, centre.y - finger.y)
+        .normalize();
+      const at = wheel.at.addScaledVector(along, wheel.radius);
+      this.#hand.place(at, toHer(at), up, true);
+      return;
+    }
+    if (finger) {
+      const ray = this.#handRay(finger.x, finger.y);
+      const onWater = ray.intersectPlane(
+        new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.#trough.surface(1)),
+        new THREE.Vector3(),
+      );
+      const onGround = ray.intersectPlane(
+        new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+        new THREE.Vector3(),
+      );
+      if (onWater && inTrough([onWater.x, onWater.z], this.#data)) this.#aim.copy(onWater);
+      else if (onGround) this.#aim.copy(onGround);
+    }
+    // Landing in the trough, it lands on the water, as high as it is now.
+    if (inTrough([this.#aim.x, this.#aim.z], this.#data)) {
+      this.#aim.y = this.#trough.surface(state.trough);
+    }
+    const at = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.hold));
+    // The back of her hand to her, the nozzle pointing (on the screen) toward where it lands.
+    this.#hand.place(at, toHer(at), this.#aim.clone().sub(at), false);
+  }
+
+  /**
+   * At the trough, the hose's water: from the nozzle in her hand to where it lands, while the valve
+   * is open, handed to the rules (which fill the trough when it lands in it). Elsewhere, put away.
+   */
+  #watering(state: GameState, dtS: number): void {
+    if (this.#mode !== 'water' || this.#turning) {
+      this.#trough.hold(null, dtS, this.#camera);
+      return;
+    }
+    const tip = new THREE.Vector3();
+    const nozzle = new THREE.Vector3();
+    this.#hand.nozzle(tip, nozzle);
+    const lands = this.#aim.clone();
+    this.#trough.hold({ nozzle, tip, lands, flow: state.valve }, dtS, this.#camera);
+    if (state.valve > 0) this.#input?.pour([lands.x, lands.z], dtS);
   }
 
   /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
@@ -353,9 +508,12 @@ export class RanchView {
 
   /** Puts on whatever the state says is worn, moves everything on by `dtS` and draws a frame. */
   render(state: GameState, dtS: number): void {
-    // The care view whenever the state says she's caring, and back to her when she's done.
-    if (state.caring !== null && this.#mode !== 'care') this.setMode('care');
-    if (state.caring === null && this.#mode === 'care') this.setMode('follow');
+    // The care or water view whenever the state says she's caring or watering, and back to her
+    // when she's done.
+    const close = state.caring !== null ? 'care' : state.watering ? 'water' : null;
+    if (close && this.#mode !== close) this.setMode(close);
+    if (!close && (this.#mode === 'care' || this.#mode === 'water')) this.setMode('follow');
+    this.#state = state;
     this.#dress(state);
     this.#timeS += dtS;
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
@@ -364,7 +522,16 @@ export class RanchView {
     if (unicorn) {
       const moved = this.#unicornBody.place(unicorn.at, unicorn.heading, dtS);
       this.#unicorn.move(dtS > 0 ? moved / dtS : 0);
+      // At the trough with water, it drinks (its head down in it, lapping); thirsty otherwise, it
+      // droops (waiting by a dry trough too), except while she's caring for it.
+      const drinking = unicorn.drinking && state.trough > 0;
+      this.#unicorn.drink(drinking ? this.#trough.surface(state.trough) : null);
+      this.#unicorn.droop(
+        (isThirsty(unicorn, this.#data) || unicorn.drinking) && !drinking && state.caring !== 0,
+      );
     }
+    this.#trough.fill(state.trough);
+    this.#trough.valve(state.valve, this.#mode === 'water' && state.valve <= 0, dtS);
     this.#petted(state);
     this.#hero.update(this.#timeS);
     // Up close, it leans its head to her, and holds it there as long as she stays.
@@ -372,12 +539,14 @@ export class RanchView {
     this.#unicorn.update(dtS);
     this.#frame(state, dtS);
     // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
+    const up = this.#mode === 'care' || this.#mode === 'water';
     this.#hero.root.visible =
-      this.#mode !== 'care' || this.#eye.distanceTo(this.#careEye) > this.#data.camera.care.hideM;
-    this.#hand.group.visible = this.#mode === 'care';
-    this.#aimHand();
+      !up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM;
+    this.#hand.group.visible = up;
+    this.#aimHand(state);
     this.#hand.update(dtS);
     this.#stroking(state, dtS);
+    this.#watering(state, dtS);
     this.#hearts.update(dtS, this.#camera);
     this.#sparkles.update(dtS, this.#camera);
     this.#renderer.render(this.#scene, this.#camera);
@@ -424,7 +593,9 @@ export class RanchView {
     if (!seen) return;
     for (const [index, hearts] of given.entries()) {
       if (hearts <= (seen[index] ?? hearts)) continue;
-      this.#hearts.burst(this.#touched, this.#data.scene.hearts.care);
+      // Stroked, from her hand; otherwise (a good drink) from over its head.
+      if (state.caring === index) this.#hearts.burst(this.#touched, this.#data.scene.hearts.care);
+      else this.#hearts.burst(this.#unicorn.foreheadPosition(new THREE.Vector3()));
     }
     if (filled) {
       const { full, fullAbove, fullToward, fullRise } = this.#data.scene.hearts;
@@ -454,6 +625,14 @@ export class RanchView {
     if (this.#mode === 'map') {
       eye.set(...scene.camera);
       look.set(...scene.target);
+    } else if (this.#mode === 'water') {
+      // About her eyes, a step back from the trough, the valve and the water both in view.
+      const { eye: e, look: l } = camera.water;
+      const [ex, ez] = troughPoint(e[0], e[2], this.#data);
+      const [lx, lz] = troughPoint(l[0], l[2], this.#data);
+      eye.set(ex, e[1], ez);
+      look.set(lx, l[1], lz);
+      this.#closeEye.copy(eye);
     } else if (this.#mode === 'care' && unicorn) {
       // About her eyes, a step back from her, on her side of it: looking at its face.
       const side = sideOf(unicorn, state.hero.at);
@@ -462,7 +641,7 @@ export class RanchView {
       const [lx, lz] = inFrame(unicorn, l[0] * side, l[2]);
       eye.set(ex, e[1], ez);
       look.set(lx, l[1], lz);
-      this.#careEye.copy(eye);
+      this.#closeEye.copy(eye);
     } else {
       const [x, z] = state.hero.at;
       look.set(x, camera.follow.lookAt, z);
@@ -481,6 +660,7 @@ export class RanchView {
       this.#look.lerpVectors(this.#fromLook, look, eased);
       if (t >= 1 && this.#mode === 'map') this.#markMap();
       if (t >= 1 && this.#mode === 'care') document.body.dataset['careReady'] = '';
+      if (t >= 1 && this.#mode === 'water') document.body.dataset['waterReady'] = '';
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);

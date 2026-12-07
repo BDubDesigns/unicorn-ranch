@@ -218,7 +218,16 @@ export const unicornSchema = z.object({
    * Its walk: the clip, and how fast (m/s) it goes over the ground when that clip plays at normal
    * speed. Walking faster or slower plays it faster or slower, so the hooves don't slide.
    */
-  gait: z.object({ clip: z.string().min(1), speed: positive }),
+  gait: z.object({
+    clip: z.string().min(1),
+    speed: positive,
+    /**
+     * It holds its head up by `liftDeg` while it walks, easing in and out over `easeS` (the clip's
+     * own head carriage, on the plush legs, has its nose near the grass).
+     */
+    liftDeg: z.number().min(0).max(60),
+    easeS: positive,
+  }),
   /**
    * While she cares for it, it leans its head to her: its neck and head (these bones, the turn
    * shared between them) turn toward her, at most `turnDeg`, and dip `dipDeg`. It eases in and out
@@ -245,6 +254,26 @@ export const unicornSchema = z.object({
     openS: positive,
     colour: paletteKey,
     lid: paletteKey,
+  }),
+  /**
+   * Thirsty, it droops its head by `dipDeg`, easing down and up over `easeS`. Drinking, its head
+   * goes down into the trough (easing over `drink.easeS`), starting at `drink.dipDeg` and then
+   * aimed so its muzzle's `sink` m under the water: each second it bends `aim` degrees more for
+   * every metre it's out, up to `reachDeg` at most. That bend is shared between the neck's bones
+   * (`nuzzle.bones`) by `share`, mostly low down, so its neck reaches out and down rather than
+   * curling (and its muzzle stays over the water). It bobs `bobDeg` either way `hz` times a second
+   * as it laps.
+   */
+  droop: z.object({ dipDeg: z.number().min(0).max(60), easeS: positive }),
+  drink: z.object({
+    dipDeg: z.number().min(0).max(90),
+    reachDeg: z.number().min(0).max(150),
+    sink: z.number().min(0),
+    aim: positive,
+    share: z.array(share),
+    bobDeg: z.number().min(0),
+    hz: positive,
+    easeS: positive,
   }),
   /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
   toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
@@ -363,6 +392,27 @@ export const sceneSchema = z.object({
     colour: paletteKey,
   }),
   /**
+   * The hose's water: `drops` droplets `size` across, flowing `speed` (shares of the stream a
+   * second) in an arc `arc` m high to where it lands, which splashes a burst every `splashS`. The
+   * hose up to her hand droops `droop` m below a straight line.
+   */
+  stream: z.object({
+    droop: z.number().min(0),
+    drops: z.int().min(2),
+    size: positive,
+    speed: positive,
+    arc: z.number().min(0),
+    colour: paletteKey,
+    splashS: positive,
+  }),
+  splash: z.object({
+    count: z.int().min(1),
+    size: positive,
+    rise: positive,
+    seconds: positive,
+    colour: paletteKey,
+  }),
+  /**
    * Sparkles from where she strokes a unicorn that's full of love (it still enjoys it, but gives no
    * hearts): a burst every `everyS` of stroking, like the hearts otherwise.
    */
@@ -440,6 +490,39 @@ export const careSchema = z.object({
 });
 
 /**
+ * Water. A new game starts with the trough `start.level` full (0 to 1) and the unicorn
+ * `start.thirst` thirsty, so she finds out what the trough is for straight away.
+ *
+ * At the trough, Lara turns the valve: anticlockwise opens it, clockwise closes it (as real taps
+ * do), `valve.turns` full turns from shut to all the way open, with a stop at each end. Water runs
+ * from the hose while it's open, and lands where she aims;
+ * landing in the trough (inside its walls, less `inside` m) it rises by `fillPerS` a second at full
+ * flow. Leaving, she closes the valve.
+ *
+ * Unicorns get thirsty by `thirst.perS` a second; past `thirst.thirsty` they droop a little and
+ * walk round to the trough's back (`drink.gap` m out from it): they drink `drink.perS` of thirst a
+ * second, using `drink.troughPerThirst` of the trough for each whole thirst, till they've no thirst
+ * left (with the trough dry, they wait there for more), then give `drink.hearts`. They're not
+ * thirsty again till they're back past `thirst.thirsty`, so they don't hang round the trough. Tapped
+ * away part way, a good drink so far (at least `drink.worth` of thirst) still gives the hearts.
+ * Nothing worse ever happens to a thirsty unicorn.
+ */
+export const waterSchema = z.object({
+  start: z.object({ level: share, thirst: share }),
+  valve: z.object({ turns: positive }),
+  fillPerS: positive,
+  inside: z.number().min(0),
+  thirst: z.object({ perS: positive, thirsty: share }),
+  drink: z.object({
+    gap: z.number().min(0),
+    perS: positive,
+    troughPerThirst: positive,
+    worth: share,
+    hearts: z.int().min(0),
+  }),
+});
+
+/**
  * The save on this device: its key in the browser's storage, and how often (s) it's written while
  * playing (it's also written whenever hearts change and when the game goes to the background).
  */
@@ -461,6 +544,11 @@ export const cameraSchema = z.object({
    */
   care: z.object({ eye: vec3, look: vec3, hideM: positive }),
   /**
+   * The water view at the trough, likewise: `eye` and `look` in the trough's own frame (m: x along
+   * it toward the valve, y up, z out its front, where she stands).
+   */
+  water: z.object({ eye: vec3, look: vec3 }),
+  /**
    * Her hand in the care view: a mitten `size` (m) across with a rainbow cuff and a stub of sleeve
    * `sleeve` sizes long, tipped `tilt` up off the coat, and no arm. It's drawn `liftPx` above the
    * finger so the finger doesn't hide it, lying on the unicorn's coat there (squashed by `press`
@@ -470,6 +558,14 @@ export const cameraSchema = z.object({
    */
   hand: z.object({
     rest: vec3,
+    /**
+     * At the trough: where her hand holds the hose (camera frame, m), the nozzle `nozzle` m long
+     * and `nozzleColour` (brass, like a real hose's), and how near (CSS px) the valve wheel's middle a finger has to land to turn it (a big target).
+     */
+    hold: vec3,
+    nozzle: positive,
+    nozzleColour: paletteKey,
+    wheelPx: positive,
     liftPx: z.number().min(0),
     size: positive,
     sleeve: positive,
@@ -494,6 +590,7 @@ export const gameDataShape = z.object({
   ranch: ranchSchema,
   walk: walkSchema,
   care: careSchema,
+  water: waterSchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,

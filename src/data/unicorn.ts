@@ -6,7 +6,7 @@ export const unicorn = {
   model: 'models/horse/horse_white.glb',
   height: 1.75,
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'],
-  gait: { clip: 'Walk', speed: 0.9 },
+  gait: { clip: 'Walk', speed: 0.9, liftDeg: 8, easeS: 0.5 },
   nuzzle: {
     bones: ['Neck1', 'Neck2', 'Neck3', 'Head'],
     turnDeg: 40,
@@ -24,6 +24,18 @@ export const unicorn = {
     lid: 'coat',
   },
   toss: { liftDeg: 22, seconds: 0.7 },
+  droop: { dipDeg: 18, easeS: 1.2 },
+  // Its neck reaches out and down to drink, bending mostly at its base (a share for each nuzzle bone).
+  drink: {
+    dipDeg: 45,
+    reachDeg: 120,
+    sink: 0.03,
+    aim: 600,
+    share: [0.5, 0.3, 0.15, 0.05],
+    bobDeg: 4,
+    hz: 1.6,
+    easeS: 0.8,
+  },
   materials: {
     Main: 'coat',
     Main_Light: 'coatLight',

@@ -77,8 +77,10 @@ describe('walking', () => {
 });
 
 describe('the unicorn wandering', () => {
-  it('rests, then wanders to one of its points', () => {
-    const after = run(newGame(data), data.walk.unicorn.rest[0] + 0.1);
+  it('rests, then wanders to one of its points (when it is not thirsty)', () => {
+    const start = newGame(data);
+    const quenched = start.unicorns.map((u) => ({ ...u, thirst: 0 }));
+    const after = run({ ...start, unicorns: quenched }, data.walk.unicorn.rest[0] + 0.1);
     const goal = after.unicorns[0]?.goal;
     expect(goal).not.toBeNull();
     expect(data.walk.wander).toContainEqual(goal?.at);

@@ -25,8 +25,13 @@ export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
   swoopS: 0.9,
   care: { eye: [1.3, 1.22, 1.8], look: [0, 1.15, 0.85], hideM: 0.8 },
+  water: { eye: [2.1, 1.6, 2.4], look: [0.5, 0.45, 0] },
   hand: {
     rest: [0.02, -0.2, -0.6],
+    hold: [0.16, -0.36, -1.05],
+    nozzle: 0.12,
+    nozzleColour: 'brass',
+    wheelPx: 70,
     liftPx: 46,
     size: 0.13,
     sleeve: 1.1,
@@ -47,6 +52,18 @@ export const care = {
   body: { half: [0.18, 0.95], forward: 0.2 },
   come: { distance: 2.2, pace: 1.6 },
 } satisfies GameDataInput['care'];
+
+export const water = {
+  // An empty trough and a thirsty unicorn waiting by it: she finds out what the trough is for.
+  start: { level: 0, thirst: 0.7 },
+  valve: { turns: 2 },
+  // Filling (a full trough in 5 s) is quicker than a unicorn drinks it down, so it always rises.
+  fillPerS: 0.2,
+  inside: 0.05,
+  // Thirsty again about 4 minutes after a good drink.
+  thirst: { perS: 1 / 240, thirsty: 0.5 },
+  drink: { gap: 0.02, perS: 0.1, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
+} satisfies GameDataInput['water'];
 
 export const save = {
   key: 'unicorn-ranch.save',
