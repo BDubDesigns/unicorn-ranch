@@ -30,6 +30,7 @@ export const camera = {
     rest: [0.02, -0.2, -0.6],
     hold: [0.16, -0.36, -1.05],
     nozzle: 0.12,
+    nozzleColour: 'brass',
     wheelPx: 70,
     liftPx: 46,
     size: 0.13,

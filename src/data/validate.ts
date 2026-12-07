@@ -95,6 +95,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['unicorn', 'drink', 'share'], "Drinking's shares of the bend must add up to 1");
   }
   colour(data.unicorn.eyes.colour, ['unicorn', 'eyes', 'colour']);
+  colour(data.camera.hand.nozzleColour, ['camera', 'hand', 'nozzleColour']);
   colour(data.unicorn.eyes.lid, ['unicorn', 'eyes', 'lid']);
 
   // One puff size per mane and tail bone.
