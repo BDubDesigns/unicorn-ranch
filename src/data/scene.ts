@@ -16,6 +16,7 @@ export const scene = {
   plushSteps: [150, 215, 255],
   rim: { colour: 0xfff4fb, strength: 0.35, power: 2.5 },
   blobShadow: { unicorn: 0.75, hero: 0.32, opacity: 0.22 },
+  hearts: { count: 3, size: 0.22, rise: 0.9, seconds: 1.1, from: 1.2, colour: 'heart' },
 } satisfies GameDataInput['scene'];
 
 export const timing = {

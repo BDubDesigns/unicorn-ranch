@@ -1,6 +1,14 @@
 import type { GameData, SpotName } from '../data';
 import { Rng } from './rng';
-import { goToGround, goToSpot, goToWalker, walkStep, type Point, type Walker } from './walk';
+import {
+  goToGround,
+  goToSpot,
+  goToWalker,
+  headingTo,
+  walkStep,
+  type Point,
+  type Walker,
+} from './walk';
 
 /** The hero: what she's wearing (names in the wardrobe), and where she's walking. */
 export interface HeroState extends Walker {
@@ -14,6 +22,10 @@ export interface UnicornState extends Walker {
   horn: string;
   /** How much longer (s) it rests before wandering on. */
   restS: number;
+  /** The hearts it's been given by being cared for. */
+  hearts: number;
+  /** When (s of play) it last gave a heart, for the petting cooldown. */
+  heartAtS: number;
 }
 
 /** The whole game state: plain data, no rendering, so it's easy to test, save and replay. */
@@ -49,6 +61,8 @@ export function newGame(data: GameData): GameState {
         stuckS: 0,
         slide: 0,
         restS: data.walk.unicorn.rest[0],
+        hearts: 0,
+        heartAtS: -1e6,
       },
     ],
     rng: new Rng(data.walk.seed).state,
@@ -60,12 +74,62 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   const dt = Math.min(Math.max(dtS, 0), data.timing.maxStepS);
   const { walk } = data;
   const rng = new Rng(state.rng);
+  const going = state.hero.goal;
   const hero = {
     ...state.hero,
     ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data),
   };
-  const unicorns = state.unicorns.map((unicorn) => wander(unicorn, dt, rng, data));
-  return { elapsedS: state.elapsedS + dt, hero, unicorns, rng: rng.state };
+  // A unicorn she's coming to pet waits for her.
+  const unicorns = state.unicorns.map((unicorn, index) =>
+    going?.pet === index ? waitFor(unicorn) : wander(unicorn, dt, rng, data),
+  );
+  const next = { elapsedS: state.elapsedS + dt, hero, unicorns, rng: rng.state };
+  // Arriving beside the unicorn she came to pet, she pets it.
+  if (going && going.pet !== null && !hero.goal) return pet(next, going.pet, data);
+  return next;
+}
+
+/** A unicorn stopping where it is, to wait for her. */
+function waitFor(unicorn: UnicornState): UnicornState {
+  return { ...unicorn, goal: null, restS: Math.max(unicorn.restS, 1), slide: 0, stuckS: 0 };
+}
+
+/** Whether Lara is close enough to reach a unicorn to pet it. */
+export function inReach(state: GameState, index: number, data: GameData): boolean {
+  const unicorn = state.unicorns[index];
+  if (!unicorn) return false;
+  const [x, z] = state.hero.at;
+  return Math.hypot(unicorn.at[0] - x, unicorn.at[1] - z) <= data.care.pet.reach;
+}
+
+/**
+ * Lara pets a unicorn she can reach: they turn to each other, it stays put a while (it's enjoying
+ * it), and it gives hearts, no more often than the cooldown allows.
+ */
+export function pet(state: GameState, index: number, data: GameData): GameState {
+  const unicorn = state.unicorns[index];
+  if (!unicorn || !inReach(state, index, data)) return state;
+  const { pet: care } = data.care;
+  const due = state.elapsedS - unicorn.heartAtS >= care.cooldownS;
+  const petted: UnicornState = {
+    ...waitFor(unicorn),
+    heading: headingTo(unicorn.at, state.hero.at),
+    restS: Math.max(unicorn.restS, care.restS),
+    hearts: unicorn.hearts + (due ? care.hearts : 0),
+    heartAtS: due ? state.elapsedS : unicorn.heartAtS,
+  };
+  const hero = { ...state.hero, goal: null, heading: headingTo(state.hero.at, unicorn.at) };
+  const unicorns = state.unicorns.map((u, i) => (i === index ? petted : u));
+  return { ...state, hero, unicorns };
+}
+
+/**
+ * A touch on a unicorn (a tap, or a rub across it): she pets it if she can reach it, and otherwise
+ * walks over to pet it.
+ */
+export function touchUnicorn(state: GameState, index: number, data: GameData): GameState {
+  if (inReach(state, index, data)) return pet(state, index, data);
+  return sendToUnicorn(state, index, data);
 }
 
 /**
@@ -85,7 +149,7 @@ function wander(unicorn: UnicornState, dt: number, rng: Rng, data: GameData): Un
   const here = unicorn.at;
   const choices = walk.wander.filter((p) => Math.hypot(p[0] - here[0], p[1] - here[1]) > 1);
   const at = rng.pick(choices.length > 0 ? choices : walk.wander);
-  return { ...unicorn, restS: 0, goal: { at, spot: null, face: null } };
+  return { ...unicorn, restS: 0, goal: { at, spot: null, face: null, pet: null } };
 }
 
 /** Lara heads for a spot (a tap on it). */
@@ -99,12 +163,12 @@ export function sendToGround(state: GameState, at: Point, data: GameData): GameS
   return { ...state, hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
 }
 
-/** Lara heads for a unicorn (a tap on it), to stand beside it facing it. */
+/** Lara heads for a unicorn, to stand beside it facing it and pet it. */
 export function sendToUnicorn(state: GameState, index: number, data: GameData): GameState {
   const unicorn = state.unicorns[index];
   if (!unicorn) return state;
   const gap = data.walk.unicorn.radius + data.walk.hero.radius + 0.2;
-  const goal = goToWalker(unicorn, state.hero.at, gap);
+  const goal = goToWalker(unicorn, state.hero.at, gap, index);
   return { ...state, hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
 }
 

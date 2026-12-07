@@ -1,0 +1,87 @@
+import { z } from 'zod';
+import type { GameData } from '../data';
+import type { GameState } from './state';
+import { spotAt } from './walk';
+
+/**
+ * The save: the game state as plain JSON, written to this device. Before launch there are no save
+ * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
+ * logged), and the game starts fresh.
+ */
+const version = 1;
+
+const point = z.tuple([z.number(), z.number()]);
+const walker = {
+  at: point,
+  heading: z.number(),
+};
+const savedSchema = z.object({
+  version: z.literal(version),
+  state: z.object({
+    elapsedS: z.number().min(0),
+    rng: z.int().min(0),
+    hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
+    unicorns: z
+      .array(
+        z.object({
+          ...walker,
+          horn: z.string(),
+          restS: z.number(),
+          hearts: z.int().min(0),
+          heartAtS: z.number(),
+        }),
+      )
+      .min(1),
+  }),
+});
+
+/** The state as a save. Where anyone was walking to isn't kept: they start standing. */
+export function toSave(state: GameState): string {
+  const still = { goal: null, stuckS: 0, slide: 0 };
+  return JSON.stringify({
+    version,
+    state: {
+      elapsedS: state.elapsedS,
+      rng: state.rng,
+      hero: { ...state.hero, ...still },
+      unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still })),
+    },
+  });
+}
+
+/**
+ * A saved game, if it fits: the right shape, clothes and horns that are in the wardrobe, and
+ * everyone on the ranch and out of every footprint (the layout may have changed since). Otherwise
+ * why not.
+ */
+export function fromSave(text: string, data: GameData): { state: GameState } | { problem: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { problem: "it isn't JSON" };
+  }
+  const parsed = savedSchema.safeParse(raw);
+  if (!parsed.success) return { problem: z.prettifyError(parsed.error) };
+  const saved = parsed.data.state;
+  const { wardrobe, walk } = data;
+  if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
+  if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
+  for (const unicorn of saved.unicorns) {
+    if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
+  }
+  for (const who of [saved.hero, ...saved.unicorns]) {
+    const [x, z] = who.at;
+    if (Math.hypot(x, z) > walk.bounds) return { problem: `(${x}, ${z}) is off the ranch` };
+    if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
+  }
+  const still = { goal: null, stuckS: 0, slide: 0 };
+  return {
+    state: {
+      elapsedS: saved.elapsedS,
+      rng: saved.rng,
+      hero: { ...saved.hero, ...still },
+      unicorns: saved.unicorns.map((unicorn) => ({ ...unicorn, ...still })),
+    },
+  };
+}

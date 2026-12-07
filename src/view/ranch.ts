@@ -3,6 +3,7 @@ import type { GameState } from '../core/state';
 import type { Point } from '../core/walk';
 import { spotNames, type GameData, type SpotName } from '../data';
 import { feed, house, school, stable, trough } from './buildings';
+import { Hearts } from './hearts';
 import { HeroDoll } from './hero';
 import { Materials } from './materials';
 import { Parts } from './parts';
@@ -68,6 +69,9 @@ export class RanchView {
   readonly #spots: THREE.Group[] = [];
   readonly #ground: THREE.Mesh;
   readonly #raycaster = new THREE.Raycaster();
+  readonly #hearts: Hearts;
+  /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
+  #heartsSeen: number[] | undefined;
   /** The view's own clock (s): breathing, blinking and swinging hair. Looks only. */
   #timeS = 0;
 
@@ -133,6 +137,9 @@ export class RanchView {
     unicorn.root.add(blobShadow(scene.blobShadow.unicorn, data, materials));
     this.#unicornBody = new Character(unicorn.root);
     this.#scene.add(unicorn.root);
+
+    this.#hearts = new Hearts(scene.hearts, materials);
+    this.#scene.add(this.#hearts.group);
 
     this.resize();
   }
@@ -201,19 +208,38 @@ export class RanchView {
 
   /**
    * Calls `onTap` with what each tap on the canvas lands on. A press that drags or lingers isn't a
-   * tap, so a finger resting on the screen does nothing.
+   * tap, so a finger resting on the screen does nothing, except on a unicorn: rubbing a finger
+   * across it touches it again every `rubPx` of the rub (petting it, when she can reach).
    */
-  listen(onTap: (tap: Tap) => void): void {
+  listen(onTap: (tap: Tap) => void, rubPx: number): void {
     let down: { x: number; y: number; t: number } | undefined;
+    let rub: { tap: Tap; x: number; y: number; px: number } | undefined;
     const canvas = this.canvas;
     canvas.addEventListener('pointerdown', (event) => {
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
+      const hit = this.#hit(event.clientX, event.clientY);
+      rub =
+        hit?.kind === 'unicorn'
+          ? { tap: hit, x: event.clientX, y: event.clientY, px: 0 }
+          : undefined;
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!rub) return;
+      rub.px += Math.hypot(event.clientX - rub.x, event.clientY - rub.y);
+      rub.x = event.clientX;
+      rub.y = event.clientY;
+      for (; rub.px >= rubPx; rub.px -= rubPx) onTap(rub.tap);
+    });
+    canvas.addEventListener('pointercancel', () => {
+      down = undefined;
+      rub = undefined;
     });
     canvas.addEventListener('pointerup', (event) => {
       if (!down) return;
       const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
       const quick = performance.now() - down.t < tapMs;
       down = undefined;
+      rub = undefined;
       if (moved > tapPx || !quick) return;
       const tap = this.#hit(event.clientX, event.clientY);
       if (tap) onTap(tap);
@@ -246,15 +272,44 @@ export class RanchView {
     this.#timeS += dtS;
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
     this.#hero.walk(walked, dtS);
-    this.#hero.update(this.#timeS);
     const unicorn = state.unicorns[0];
     if (unicorn) {
       const moved = this.#unicornBody.place(unicorn.at, unicorn.heading, dtS);
       this.#unicorn.move(dtS > 0 ? moved / dtS : 0);
     }
+    this.#petted(state);
+    this.#hero.update(this.#timeS, dtS);
     this.#unicorn.update(dtS);
     this.#frame(state, dtS);
+    this.#hearts.update(dtS, this.#camera);
     this.#renderer.render(this.#scene, this.#camera);
+  }
+
+  /**
+   * When a unicorn's hearts go up, hearts pop up where she's petting it, it nuzzles her and she
+   * reaches up to pet it. (Not for the hearts it already had when the game loaded.)
+   */
+  #petted(state: GameState): void {
+    const given = state.unicorns.map((u) => u.hearts);
+    const seen = this.#heartsSeen;
+    this.#heartsSeen = given;
+    if (!seen) return;
+    for (const [index, hearts] of given.entries()) {
+      if (hearts <= (seen[index] ?? hearts)) continue;
+      // From where she's petting: between her hand and its head.
+      const at = this.#unicorn.root.position.clone().lerp(this.#hero.root.position, 0.5);
+      at.y = this.#data.scene.hearts.from;
+      this.#hearts.burst(at);
+      this.#unicorn.nuzzle();
+      this.#hero.reach();
+    }
+  }
+
+  /** Where a point on the ranch (x, z, this high) is on the screen, in CSS pixels. */
+  screenOf(at: Point, height = 0.8): [number, number] {
+    const rect = this.canvas.getBoundingClientRect();
+    const p = new THREE.Vector3(at[0], height, at[1]).project(this.#camera);
+    return [rect.left + ((p.x + 1) / 2) * rect.width, rect.top + ((1 - p.y) / 2) * rect.height];
   }
 
   /**

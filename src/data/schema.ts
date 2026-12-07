@@ -219,6 +219,8 @@ export const unicornSchema = z.object({
    * speed. Walking faster or slower plays it faster or slower, so the hooves don't slide.
    */
   gait: z.object({ clip: z.string().min(1), speed: positive }),
+  /** When petted it nuzzles her: this clip (its head low, toward her), for this long (s). */
+  nuzzle: z.object({ clip: z.string().min(1), seconds: positive }),
   /** The model's materials (by their names in the pack) and the palette colour each takes. */
   materials: z.record(z.string(), paletteKey),
   /** The horn every unicorn starts with (a name in the wardrobe's horns). */
@@ -314,6 +316,18 @@ export const sceneSchema = z.object({
   rim: z.object({ colour, strength: z.number().min(0), power: positive }),
   /** Soft round shadows under each character: radius (m) and darkness. */
   blobShadow: z.object({ unicorn: positive, hero: positive, opacity: share }),
+  /**
+   * The hearts that pop up when a unicorn is petted: how many, how big (m across), how high they
+   * float (m) and for how long (s), from this high (m) between her and the unicorn's head.
+   */
+  hearts: z.object({
+    count: z.int().min(1),
+    size: positive,
+    rise: positive,
+    seconds: positive,
+    from: positive,
+    colour: paletteKey,
+  }),
 });
 
 /** How a character walks: its speed (m/s) and how wide it is (m), for walking round things. */
@@ -344,6 +358,28 @@ export const walkSchema = z.object({
  * at her chest), easing after her (`ease`: how much of the way it closes in a second, 0 to 1). The
  * map view is the whole ranch, from the scene's camera; switching between them takes `swoopS`.
  */
+/**
+ * Caring for the unicorns. Petting: Lara has to be this close (m, centre to centre) to reach it;
+ * each pet gives this many hearts, but no more often than `cooldownS` (so frantic tapping isn't a
+ * flood); and the unicorn, enjoying it, stays put at least `restS` more. Rubbing (dragging a finger
+ * across it) pets it once every `rubPx` of the drag, in CSS pixels.
+ */
+export const careSchema = z.object({
+  pet: z.object({
+    reach: positive,
+    hearts: z.int().min(1),
+    cooldownS: z.number().min(0),
+    restS: positive,
+  }),
+  rubPx: positive,
+});
+
+/**
+ * The save on this device: its key in the browser's storage, and how often (s) it's written while
+ * playing (it's also written whenever hearts change and when the game goes to the background).
+ */
+export const saveSchema = z.object({ key: z.string().min(1), everyS: positive });
+
 export const cameraSchema = z.object({
   follow: z.object({ height: positive, back: positive, lookAt: z.number().min(0), ease: share }),
   swoopS: positive,
@@ -361,6 +397,8 @@ export const gameDataShape = z.object({
   unicorn: unicornSchema,
   ranch: ranchSchema,
   walk: walkSchema,
+  care: careSchema,
+  save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,
   timing: timingSchema,

@@ -1,7 +1,8 @@
 import type { GameDataInput } from './schema';
 
-// Walking round the ranch: speeds and sizes, where the unicorn likes to wander, and the camera that
-// follows Lara. Tuning numbers: Brandon's playtests decide them.
+// Walking round the ranch (speeds and sizes, where the unicorn likes to wander, the camera that
+// follows Lara), caring for the unicorns, and the save. Tuning numbers: Brandon's playtests decide
+// them.
 export const walk = {
   hero: { speed: 1.8, radius: 0.3 },
   unicorn: { speed: 0.9, radius: 0.6, rest: [3, 8] },
@@ -24,3 +25,13 @@ export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
   swoopS: 0.9,
 } satisfies GameDataInput['camera'];
+
+export const care = {
+  pet: { reach: 1.6, hearts: 1, cooldownS: 0.3, restS: 4 },
+  rubPx: 40,
+} satisfies GameDataInput['care'];
+
+export const save = {
+  key: 'unicorn-ranch.save',
+  everyS: 5,
+} satisfies GameDataInput['save'];

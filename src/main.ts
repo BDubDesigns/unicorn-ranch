@@ -1,4 +1,13 @@
-import { dress, newGame, sendToGround, sendToSpot, sendToUnicorn, step } from './core/state';
+import { fromSave, toSave } from './core/save';
+import {
+  dress,
+  newGame,
+  sendToGround,
+  sendToSpot,
+  step,
+  touchUnicorn,
+  type GameState,
+} from './core/state';
 import { loadGameData } from './data';
 import { RanchView, type Tap } from './view/ranch';
 
@@ -6,10 +15,38 @@ import { RanchView, type Tap } from './view/ranch';
 const data = loadGameData();
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
-if (!host || !mapButton) throw new Error('Missing #app or #map');
+const heartBadge = document.getElementById('hearts');
+if (!host || !mapButton || !heartBadge) throw new Error('Missing #app, #map or #hearts');
 const params = new URLSearchParams(location.search);
 
-let state = newGame(data);
+/**
+ * The game this device was playing, or a fresh one: ?new starts over (and clears the save). A save
+ * that doesn't fit the current game is thrown away, and why is logged.
+ */
+function load(): GameState {
+  try {
+    if (params.has('new')) localStorage.removeItem(data.save.key);
+    const text = localStorage.getItem(data.save.key);
+    if (text === null) return newGame(data);
+    const loaded = fromSave(text, data);
+    if ('state' in loaded) return loaded.state;
+    console.info(`Save thrown away (it doesn't fit this version): ${loaded.problem}`);
+  } catch (error) {
+    console.info('No save on this device:', error);
+  }
+  return newGame(data);
+}
+
+/** Writes the save; a full or blocked storage just means no save this time. */
+function save(): void {
+  try {
+    localStorage.setItem(data.save.key, toSave(state));
+  } catch (error) {
+    console.info('Could not save:', error);
+  }
+}
+
+let state = load();
 // Try-on links: ?hair=, ?shirt= and ?horn= start in those (for screenshots, tests and showing off
 // an unlock). Names that aren't in the wardrobe are left out with a warning.
 const tryOn = dress(
@@ -30,17 +67,18 @@ window.addEventListener('resize', () => {
 });
 
 /**
- * A tap sends Lara there: to a spot, up to the unicorn, or to that patch of grass. From the map,
- * the camera swoops back down to follow her. Test hook: <body>'s data-goal says where she's off to.
+ * A tap sends Lara there: to a spot, or to that patch of grass; a tap (or a rub) on the unicorn
+ * pets it, walking her over first if she can't reach. From the map, the camera swoops back down to
+ * follow her. Test hook: <body>'s data-goal says what she was sent to.
  */
 view.listen((tap: Tap) => {
   if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
-  else if (tap.kind === 'unicorn') state = sendToUnicorn(state, tap.index, data);
+  else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
   else state = sendToGround(state, tap.at, data);
   document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
   view.setMode('follow');
   showMode();
-});
+}, data.care.rubPx);
 
 /** The map button: the whole ranch to tap on, or back to following Lara. */
 function showMode(): void {
@@ -53,6 +91,33 @@ mapButton.addEventListener('click', () => {
   showMode();
 });
 showMode();
+
+/** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
+let heartsShown = -1;
+function showHearts(): void {
+  const hearts = state.unicorns.reduce((sum, unicorn) => sum + unicorn.hearts, 0);
+  if (hearts === heartsShown) return;
+  const first = heartsShown < 0;
+  heartsShown = hearts;
+  if (heartBadge) heartBadge.textContent = `❤️ ${String(hearts)}`;
+  document.body.dataset['hearts'] = String(hearts);
+  // Saved the moment she earns one, so a heart is never lost.
+  if (!first) save();
+}
+
+// The save: every few seconds while playing, and whenever the game goes to the background.
+let savedAtS = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') save();
+});
+window.addEventListener('pagehide', save);
+
+// ?test: hooks for the end-to-end tests (where the unicorn is on the screen).
+if (params.has('test')) {
+  Object.assign(window, {
+    unicornOnScreen: () => (state.unicorns[0] ? view.screenOf(state.unicorns[0].at) : null),
+  });
+}
 
 // ?hud: frame rate and what each frame costs, for checks on a budget phone.
 const hud = params.has('hud') ? document.createElement('div') : undefined;
@@ -74,6 +139,11 @@ function frame(now: number): void {
   // Test hook: data-arrived names the spot she got to (or the kind of place), the frame she does.
   if (going && !state.hero.goal) {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
+  }
+  showHearts();
+  if (state.elapsedS - savedAtS >= data.save.everyS) {
+    savedAtS = state.elapsedS;
+    save();
   }
   view.render(state, dtS);
 

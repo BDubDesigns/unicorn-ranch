@@ -16,16 +16,21 @@ export class Unicorn {
   #action: THREE.AnimationAction | undefined;
   #horn: Horn | undefined;
   readonly #gait: UnicornData['gait'];
+  readonly #nuzzleClip: UnicornData['nuzzle'];
+  /** How much longer (s) it nuzzles her (its head low toward her) before resting again. */
+  #nuzzleS = 0;
 
   private constructor(
     model: THREE.Object3D,
     clips: THREE.AnimationClip[],
     gait: UnicornData['gait'],
+    nuzzle: UnicornData['nuzzle'],
   ) {
     this.root.add(model);
     this.#mixer = new THREE.AnimationMixer(model);
     this.#clips = clips;
     this.#gait = gait;
+    this.#nuzzleClip = nuzzle;
   }
 
   /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
@@ -42,7 +47,7 @@ export class Unicorn {
       if (!clip) throw new Error(`The horse has no clip ${name}`);
       return clip;
     });
-    const unicorn = new Unicorn(model, clips, config.gait);
+    const unicorn = new Unicorn(model, clips, config.gait, config.nuzzle);
 
     const bone = (name: string): THREE.Bone => {
       // The loader strips characters three.js reserves (the dot in "FrontUpperLeg.L").
@@ -127,9 +132,16 @@ export class Unicorn {
    */
   move(speed: number): void {
     const walking = speed > 0.05;
-    const clip = walking ? this.#gait.clip : (this.#clips[0]?.name ?? this.#gait.clip);
+    const rest =
+      this.#nuzzleS > 0 ? this.#nuzzleClip.clip : (this.#clips[0]?.name ?? this.#gait.clip);
+    const clip = walking ? this.#gait.clip : rest;
     if (this.#action?.getClip().name !== clip) this.play(clip);
     if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
+  }
+
+  /** Nuzzles her (its head low, toward her) for a moment: it's been petted. */
+  nuzzle(): void {
+    this.#nuzzleS = this.#nuzzleClip.seconds;
   }
 
   /** The horn it has on (a name in the wardrobe). */
@@ -143,6 +155,7 @@ export class Unicorn {
   }
 
   update(dtS: number): void {
+    this.#nuzzleS = Math.max(0, this.#nuzzleS - dtS);
     this.#mixer.update(dtS);
     this.#settle();
     this.#horn?.update(dtS);

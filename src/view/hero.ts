@@ -4,6 +4,8 @@ import type { Materials } from './materials';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
 const shirt = { radius: 0.16, length: 0.12, y: 0.42, depth: 0.85 };
+/** How long a reach up to pet takes (s). */
+const reachS = 0.6;
 
 /**
  * The hero as a plush doll, built from round shapes (no pack has a child; the base characters are
@@ -35,6 +37,8 @@ export class HeroDoll {
   #stride = 0;
   /** How much she's walking (0 standing, 1 walking), eased so she starts and stops softly. */
   #walking = 0;
+  /** How far through reaching up to pet (s left); her near arm lifts and comes back down. */
+  #reachS = 0;
 
   constructor(hero: Hero, wardrobe: Wardrobe, materials: Materials) {
     this.#config = hero.doll;
@@ -178,15 +182,24 @@ export class HeroDoll {
       (this.#stride + (distance / this.#config.walk.stride) * Math.PI * 2) % (Math.PI * 2);
   }
 
-  update(timeS: number): void {
+  /** Reaches up to pet a unicorn. */
+  reach(): void {
+    this.#reachS = reachS;
+  }
+
+  update(timeS: number, dtS = 0): void {
     const config = this.#config;
+    this.#reachS = Math.max(0, this.#reachS - dtS);
     // Walking: legs and arms swing opposite ways, and she bobs up on each step.
     const { legSwing, armSwing, bob } = config.walk;
     const swing = Math.sin(this.#stride) * this.#walking;
     for (const [index, leg] of this.#legs.entries())
       leg.rotation.x = swing * legSwing * (index === 0 ? 1 : -1);
-    for (const [index, arm] of this.#arms.entries())
-      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1);
+    // Petting: one arm lifts forward to the unicorn and comes back down (a sine's hump).
+    const lift = Math.sin((1 - this.#reachS / reachS) * Math.PI) * (this.#reachS > 0 ? 1 : 0);
+    for (const [index, arm] of this.#arms.entries()) {
+      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1) - (index === 1 ? lift * 1.9 : 0);
+    }
     this.#body.position.y = Math.abs(Math.sin(this.#stride)) * bob * this.#walking;
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);
     this.#body.scale.set(
