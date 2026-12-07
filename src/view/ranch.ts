@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
+import { thought, thoughtShowing, type Thought } from '../core/mood';
 import { atStop, isFull, isThirsty, type GameState } from '../core/state';
 import { inTrough, intoTrough, troughPoint } from '../core/water';
 import type { Point } from '../core/walk';
@@ -11,6 +12,7 @@ import { Materials } from './materials';
 import { Parts } from './parts';
 import { Pops } from './pops';
 import { Portrait } from './portrait';
+import { ThoughtBubble } from './thought';
 import { TroughView } from './trough';
 import { fence, loadNature, paths, scenery } from './scenery';
 import { Unicorn } from './unicorn';
@@ -108,6 +110,11 @@ export class RanchView {
   /** The state as last drawn (for input between frames: is the valve at a stop?). */
   #state: GameState | undefined;
   readonly #sparkles: Pops;
+  /** Its thought bubble: what it needs (and for how long, for showing it on and off). */
+  readonly #bubble: ThoughtBubble;
+  #need: Thought | null = null;
+  #needS = 0;
+  #thinking: Thought | null = null;
   #input: Input | undefined;
   /** When (ms) the finger last moved, in the care view: still moving lately is stroking. */
   #movedAtMs = -Infinity;
@@ -197,6 +204,8 @@ export class RanchView {
 
     this.#hearts = new Pops(scene.hearts, 'heart', materials);
     this.#sparkles = new Pops(scene.sparkles, 'sparkle', materials);
+    this.#bubble = new ThoughtBubble(scene.thought, materials);
+    this.#scene.add(this.#bubble.group);
     this.#scene.add(this.#hearts.group, this.#sparkles.group);
     this.#trough = new TroughView(data, materials);
     this.#scene.add(...this.#trough.objects);
@@ -609,6 +618,7 @@ export class RanchView {
     this.#watering(state, dtS);
     this.#hearts.update(dtS, this.#camera);
     this.#sparkles.update(dtS, this.#camera);
+    this.#think(state, dtS);
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
     this.#renderer.render(this.#scene, this.#camera);
@@ -616,6 +626,27 @@ export class RanchView {
       const rect = this.#portraitWindow.getBoundingClientRect();
       this.#portrait.draw(this.#renderer, this.#scene, rect, dtS);
     }
+  }
+
+  /**
+   * Its thought bubble: what it needs, over its head, on for a few seconds and off for a few while
+   * the need lasts (from when the need began).
+   */
+  #think(state: GameState, dtS: number): void {
+    const need = thought(state, 0, this.#data);
+    if (need !== this.#need) {
+      this.#need = need;
+      this.#needS = 0;
+    } else this.#needS += dtS;
+    this.#thinking = need && thoughtShowing(this.#needS, this.#data) ? need : null;
+    const head = this.#unicorn.foreheadPosition(new THREE.Vector3());
+    const close = this.#mode === 'care' || this.#mode === 'water';
+    this.#bubble.update(this.#thinking, head, this.#camera, close, dtS);
+  }
+
+  /** What its thought bubble shows now, if anything (for the page's test hook). */
+  get thinking(): Thought | null {
+    return this.#thinking;
   }
 
   /** Draws the unicorn's live portrait under this element (a window in the corner tab). */

@@ -62,4 +62,6 @@ export const palette = {
   portrait: 0xc6e6ff,
   // Sparkles from a unicorn that's full of love: warm gold.
   sparkle: 0xffd86b,
+  // Thought bubbles: a soft white cloud.
+  cloud: 0xffffff,
 } satisfies GameDataInput['palette'];

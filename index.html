@@ -183,11 +183,24 @@
       #love-bar {
         background: #ff7fb0;
       }
-      #card .note {
-        margin-top: 8px;
-        font-size: 15px;
-        font-weight: 600;
-        text-align: center;
+      /* A need that's low: its bar turns red and a red ring pulses round its picture. */
+      #card .need span {
+        border-radius: 50%;
+      }
+      #card .need.low span {
+        animation: need-pulse 1s ease-in-out infinite;
+      }
+      #card .need.low .bar div {
+        background: #ff5a6e;
+      }
+      @keyframes need-pulse {
+        0%,
+        100% {
+          box-shadow: 0 0 0 2px #ff5a6e;
+        }
+        50% {
+          box-shadow: 0 0 0 6px rgb(255 90 110 / 35%);
+        }
       }
       /* ?debug: tools for testing (not in her game). */
       #salt {
@@ -233,7 +246,7 @@
     </button>
     <div id="card" role="dialog" aria-label="How your unicorn feels" hidden>
       <div class="who"><span class="face" id="face">😊</span><span id="name"></span></div>
-      <div class="need" title="Water">
+      <div class="need" id="water-need" title="Water">
         <span>💧</span>
         <div class="bar"><div id="water-bar"></div></div>
       </div>
@@ -241,7 +254,6 @@
         <span>❤️</span>
         <div class="bar"><div id="love-bar"></div></div>
       </div>
-      <div class="note" id="note"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

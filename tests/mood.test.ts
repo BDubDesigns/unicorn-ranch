@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mood, needs } from '../src/core/mood';
+import { mood, needs, thought, thoughtShowing } from '../src/core/mood';
 import { newGame, startCare, stroke, type GameState, type UnicornState } from '../src/core/state';
 import { petSpots } from '../src/core/care';
 import { loadGameData } from '../src/data';
@@ -31,5 +31,26 @@ describe("the unicorn's card", () => {
     const s = withUnicorn({ thirst: 0.25, given: 1 });
     expect(needs(s, 0, data).water).toBeCloseTo(0.75);
     expect(needs(s, 0, data).love).toBeCloseTo(1 / data.care.pet.fill);
+  });
+});
+
+describe('the thought bubble', () => {
+  it('shows water while it is thirsty, even waiting by a dry trough, but not while it drinks', () => {
+    const thirsty = withUnicorn({ thirst: 1, drinking: false });
+    expect(thought(thirsty, 0, data)).toBe('water');
+    const waiting = { ...withUnicorn({ thirst: 1, drinking: true }), trough: 0 };
+    expect(thought(waiting, 0, data)).toBe('water');
+    const drinking = { ...withUnicorn({ thirst: 1, drinking: true }), trough: 0.5 };
+    expect(thought(drinking, 0, data)).toBeNull();
+    expect(thought(withUnicorn({ thirst: 0 }), 0, data)).toBeNull();
+  });
+
+  it('shows for a few seconds, then is gone a while, and round again', () => {
+    const { showS, hideS } = data.scene.thought;
+    expect(thoughtShowing(0, data)).toBe(true);
+    expect(thoughtShowing(showS - 0.01, data)).toBe(true);
+    expect(thoughtShowing(showS + 0.01, data)).toBe(false);
+    expect(thoughtShowing(showS + hideS - 0.01, data)).toBe(false);
+    expect(thoughtShowing(showS + hideS + 0.01, data)).toBe(true);
   });
 });

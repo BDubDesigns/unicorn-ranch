@@ -48,6 +48,27 @@ export const scene = {
   },
   splash: { count: 3, size: 0.06, rise: 0.18, seconds: 0.5, colour: 'water' },
   sparkles: { count: 4, size: 0.07, rise: 0.35, seconds: 0.8, colour: 'sparkle', everyS: 0.35 },
+  // Brandon's timing: 3 s showing, 8 s gone. Sizes are a first guess, tuned from screenshots.
+  thought: {
+    showS: 3,
+    hideS: 8,
+    puffs: [0.055, 0.085],
+    start: 0.28,
+    cloud: 0.2,
+    above: 0.95,
+    side: 0.45,
+    bob: 0.025,
+    hz: 0.6,
+    popS: 0.3,
+    staggerS: 0.1,
+    followS: 0.3,
+    icon: 0.3,
+    // Up close (petting, at the trough) the camera's a metre from its head: a set spot on the
+    // screen, upper middle (clear of the tab, the hearts and its horn, and nearer than it), smaller.
+    close: { at: [0.42, 0.21], depth: 1, start: 0.16, size: 0.33 },
+    colour: 'cloud',
+    drop: 'water',
+  },
 } satisfies GameDataInput['scene'];
 
 export const timing = {
