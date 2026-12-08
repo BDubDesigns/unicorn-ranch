@@ -205,7 +205,9 @@ function openCard(open: boolean): void {
   tab.setAttribute('aria-expanded', String(open));
   if (open) document.body.setAttribute('data-card', '');
   else document.body.removeAttribute('data-card');
+  // Filled in now, not on the next frame: its hooks never show the last time's.
   shownCard = '';
+  showCard();
 }
 tab.addEventListener('click', () => {
   openCard(card.hidden !== false);
