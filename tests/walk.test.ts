@@ -63,8 +63,8 @@ describe('walking', () => {
   });
 
   it("keeps a tap past the ranch's edge on the ranch", () => {
-    const goal = goToGround([100, 0], data.walk.hero.radius, data);
-    expect(Math.hypot(...goal.at)).toBeCloseTo(data.walk.bounds, 5);
+    const goal = goToGround([-100, 0], data.walk.hero.radius, data);
+    expect(Math.hypot(...goal.at)).toBeCloseTo(data.walk.areas.ranch.radius, 5);
   });
 
   it('walks her up to the unicorn, beside it', () => {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { GameData } from '../data';
 import type { GameState } from './state';
-import { spotAt } from './walk';
+import { onGround, spotAt } from './walk';
 
 /**
  * The save: the game state as plain JSON, written to this device. Before launch there are no save
@@ -73,7 +73,7 @@ export function toSave(state: GameState): string {
 
 /**
  * A saved game, if it fits: the right shape, clothes, horns, frame and unicorns that are in the data, and
- * everyone on the ranch and out of every footprint (the layout may have changed since). Otherwise
+ * everyone on the ground (the ranch, the orchard or the lane) and out of every footprint (the layout may have changed since). Otherwise
  * why not.
  */
 export function fromSave(text: string, data: GameData): { state: GameState } | { problem: string } {
@@ -86,7 +86,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   const parsed = savedSchema.safeParse(raw);
   if (!parsed.success) return { problem: z.prettifyError(parsed.error) };
   const saved = parsed.data.state;
-  const { wardrobe, walk } = data;
+  const { wardrobe } = data;
   if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
   if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
@@ -99,7 +99,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   }
   for (const who of [saved.hero, ...saved.unicorns]) {
     const [x, z] = who.at;
-    if (Math.hypot(x, z) > walk.bounds) return { problem: `(${x}, ${z}) is off the ranch` };
+    if (!onGround(who.at, data)) return { problem: `(${x}, ${z}) is off the ground` };
     if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
   }
   for (const unicorn of saved.unicorns) {
@@ -112,6 +112,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       rng: saved.rng,
       caring: null,
       watering: false,
+      hosing: false,
       haying: false,
       picking: false,
       valve: 0,

@@ -6,21 +6,22 @@ type Canopy = Ranch['spots']['tree']['canopy'];
 
 /**
  * The apple tree's leafy crown, as the round puffs it's made of: a big middle puff and a ring of
- * smaller ones round it, alternately up and down. In the tree's frame (y up, z out its front). One
- * shape for drawing it (see appleTree) and for hanging its apples on it.
+ * smaller ones round it, taking turns up and down (all as the data lays it out). In the tree's
+ * frame (y up, z out its front). One shape for drawing it (see appleTree) and for hanging its
+ * apples on it.
  */
 export function canopyPuffs(canopy: Canopy): THREE.Sphere[] {
-  const r = canopy.radius;
-  const puffs = [new THREE.Sphere(new THREE.Vector3(0, canopy.at, 0), r * 0.8)];
-  for (let i = 0; i < 7; i++) {
-    const angle = (i / 7) * Math.PI * 2;
-    const up = i % 2 === 0 ? 0.25 : -0.1;
-    const middle = new THREE.Vector3(
-      Math.cos(angle) * r * 0.55,
+  const { radius: r, middle, ring } = canopy;
+  const puffs = [new THREE.Sphere(new THREE.Vector3(0, canopy.at, 0), r * middle)];
+  for (let i = 0; i < ring.count; i++) {
+    const angle = (i / ring.count) * Math.PI * 2;
+    const up = ring.up[i % ring.up.length] ?? 0;
+    const centre = new THREE.Vector3(
+      Math.cos(angle) * r * ring.out,
       canopy.at + up * r,
-      Math.sin(angle) * r * 0.55,
+      Math.sin(angle) * r * ring.out,
     );
-    puffs.push(new THREE.Sphere(middle, r * 0.5));
+    puffs.push(new THREE.Sphere(centre, r * ring.size));
   }
   return puffs;
 }

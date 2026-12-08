@@ -1,7 +1,7 @@
 import type { GameData, SpotName } from '../data';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpot, inManger } from './hay';
-import { growTree, onRoots, treeThirsty, type TreeState } from './orchard';
+import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { drinkSpot, inTrough } from './water';
 import {
@@ -68,6 +68,8 @@ export interface GameState {
   caring: number | null;
   /** Whether she's at the trough in the water view. */
   watering: boolean;
+  /** Whether she's at the orchard's tap in the hose view, watering the trees. */
+  hosing: boolean;
   /** Whether she's at the manger in the hay view, forking hay into it. */
   haying: boolean;
   /** How full the manger is with hay (0 to 1). */
@@ -78,7 +80,10 @@ export interface GameState {
   tree: TreeState;
   /** The apples she's picked and not yet given, by colour (names in the apples). */
   basket: Record<string, number>;
-  /** How far the valve is open (0 to 1); it's closed whenever she isn't at it. */
+  /**
+   * How far the valve she's at (the trough's, or the orchard's tap) is open (0 to 1); it's closed
+   * whenever she isn't at one.
+   */
   valve: number;
   /** How full the trough is (0 to 1). */
   trough: number;
@@ -127,6 +132,7 @@ export function newGame(data: GameData): GameState {
     ],
     caring: null,
     watering: false,
+    hosing: false,
     haying: false,
     manger: data.hay.start.level,
     picking: false,
@@ -185,6 +191,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.spot === 'trough' && !hero.goal) {
     // At the trough: the water view.
     return { ...next, watering: true, valve: 0 };
+  }
+  if (going?.spot === 'tap' && !hero.goal) {
+    // At the orchard's tap: the hose view, to water the trees.
+    return { ...next, hosing: true, valve: 0 };
   }
   if (going?.spot === 'feed' && !hero.goal) {
     // At the manger: the hay view.
@@ -387,13 +397,14 @@ export function isFull(state: GameState, index: number): boolean {
 
 /**
  * Whether the job she's doing up close is done, so the ✓ pulses (time to go and do something
- * else): the unicorn she's caring for is full of love, the trough she's filling is full, the
- * manger she's forking hay into is, or she's picked the apple tree bare. One rule for every close-up chore, so a new one only adds its
- * own line here.
+ * else): the unicorn she's caring for is full of love, the trough she's filling is full, no tree
+ * in the orchard needs water, the manger she's forking hay into is full, or she's picked the apple
+ * tree bare. One rule for every close-up chore, so a new one only adds its own line here.
  */
 export function jobDone(state: GameState): boolean {
   if (state.caring !== null) return isFull(state, state.caring);
   if (state.watering) return state.trough >= 1;
+  if (state.hosing) return !needsWater([state.tree]);
   if (state.haying) return state.manger >= 1;
   if (state.picking) return state.tree.apples === 0;
   return false;
@@ -454,7 +465,7 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
   const unicorn = was.pace > 1 && was.goal ? was : stop(was, data);
   const pose = poseAfter(unicorn);
   const withUnicorn = (u: UnicornState): GameState => ({
-    ...stopPicking(stopHaying(stopWatering(state))),
+    ...stopPicking(stopHaying(stopHosing(stopWatering(state)))),
     caring: null,
     unicorns: state.unicorns.map((other, i) => (i === index ? u : other)),
   });
@@ -545,12 +556,12 @@ function goFor(unicorn: UnicornState, need: Need, data: GameData): UnicornState 
 }
 
 /**
- * At the trough, she turns the valve by `radians`: positive is anticlockwise as she looks at it,
- * which opens it, and clockwise closes it, as real taps do; `valve.turns` whole turns go from shut
- * to all the way open. It stops at both ends.
+ * At the trough or the orchard's tap, she turns the valve by `radians`: positive is anticlockwise
+ * as she looks at it, which opens it, and clockwise closes it, as real taps do; `valve.turns` whole
+ * turns go from shut to all the way open. It stops at both ends.
  */
 export function turnValve(state: GameState, radians: number, data: GameData): GameState {
-  if (!state.watering) return state;
+  if (!state.watering && !state.hosing) return state;
   const open = radians / (Math.PI * 2 * data.water.valve.turns);
   return { ...state, valve: Math.min(1, Math.max(0, state.valve + open)) };
 }
@@ -580,6 +591,11 @@ export function stopWatering(state: GameState): GameState {
   return state.watering || state.valve > 0 ? { ...state, watering: false, valve: 0 } : state;
 }
 
+/** Done at the orchard's tap: she closes it and goes back to walking round the orchard. */
+export function stopHosing(state: GameState): GameState {
+  return state.hosing || state.valve > 0 ? { ...state, hosing: false, valve: 0 } : state;
+}
+
 /**
  * At the manger, a forkful of hay lands at `at` (on the ground, or nowhere): landing in the
  * manger, it fills it a forkful's worth.
@@ -595,8 +611,9 @@ export function stopHaying(state: GameState): GameState {
 }
 
 /**
- * At the trough, the hose runs for `seconds`, its water landing at `at`: on the apple tree's roots,
- * while it needs watering, it waters them, as fast as the valve is open.
+ * At the orchard's tap, its hose runs for `seconds`, its water landing at `at`: on the apple
+ * tree's roots, while it needs watering, it waters them, as fast as the valve is open. (The
+ * trough's hose is for the unicorns: it waters no tree.)
  */
 export function waterTree(
   state: GameState,
@@ -604,13 +621,16 @@ export function waterTree(
   seconds: number,
   data: GameData,
 ): GameState {
-  if (!state.watering || state.valve <= 0 || !at || !onRoots(at, data)) return state;
+  if (!state.hosing || state.valve <= 0 || !at || !onRoots(at, data)) return state;
   if (!treeThirsty(state.tree)) return state;
   const water = Math.min(1, state.tree.water + data.orchard.fillPerS * state.valve * seconds);
   return { ...state, tree: { ...state.tree, water } };
 }
 
-/** At the tree, she picks an apple: one off the tree, into her basket. */
+/**
+ * At the tree, she picks an apple (a tap on it), or shakes one loose (a good shake): one off the
+ * tree, into her basket.
+ */
 export function pickApple(state: GameState, data: GameData): GameState {
   if (!state.picking || state.tree.apples <= 0) return state;
   const colour = data.ranch.spots.tree.apple;
@@ -626,20 +646,23 @@ export function stopPicking(state: GameState): GameState {
   return state.picking ? { ...state, picking: false } : state;
 }
 
-/** Back to the ranch from whatever she's doing up close (caring, watering, haying or picking). */
+/**
+ * Back to walking round from whatever she's doing up close (caring, watering, hosing, haying or
+ * picking).
+ */
 export function leave(state: GameState, data: GameData): GameState {
-  return stopPicking(stopHaying(stopWatering(leaveCare(state, data))));
+  return stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))));
 }
 
-/** Lara heads for a spot (a tap on it). */
+/** Lara heads for a spot (a tap on it), by way of the lane if it's in the other area. */
 export function sendToSpot(state: GameState, spot: SpotName, data: GameData): GameState {
-  const hero = { ...state.hero, goal: goToSpot(spot, data), stuckS: 0, slide: 0 };
+  const hero = { ...state.hero, goal: goToSpot(spot, state.hero.at, data), stuckS: 0, slide: 0 };
   return { ...leave(state, data), hero };
 }
 
 /** Lara heads for a patch of grass (a tap on the ground). */
 export function sendToGround(state: GameState, at: Point, data: GameData): GameState {
-  const goal = goToGround(at, data.walk.hero.radius, data);
+  const goal = goToGround(at, data.walk.hero.radius, data, state.hero.at);
   return { ...leave(state, data), hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
 }
 

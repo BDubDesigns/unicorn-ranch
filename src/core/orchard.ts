@@ -35,6 +35,14 @@ export function treeThirsty(tree: TreeState): boolean {
   return tree.apples === 0 && tree.water < 1;
 }
 
+/**
+ * Whether any of the orchard's trees needs water: at its tap, her job's done (the ✓ pulses) once
+ * none does.
+ */
+export function needsWater(trees: readonly TreeState[]): boolean {
+  return trees.some(treeThirsty);
+}
+
 /** Whether water landing here lands on the tree's roots (the soil round its foot). */
 export function onRoots(p: Point, data: GameData): boolean {
   const { at, roots } = data.ranch.spots.tree;

@@ -79,6 +79,10 @@ export const palette = {
   // The apple tree: the soil round its roots (darker once watered).
   soil: 0xc9a07e,
   soilWet: 0x8f6a50,
+  // The orchard's tilled plots: their ridges catch the light.
+  furrow: 0xdbb795,
+  // The sign home: a soft cream board.
+  sign: 0xfff3d6,
   // The portrait tab's classic frame: a white face with a soft pink ring round its window.
   frameFace: 0xffffff,
   frameRing: 0xffd6e7,

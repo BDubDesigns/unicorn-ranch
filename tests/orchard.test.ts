@@ -33,10 +33,10 @@ function atTree(): GameState {
   return { ...s, hero: { ...s.hero, at: standPoint('tree', data) }, picking: true };
 }
 
-/** At the trough with the valve all the way open, and the tree picked bare. */
+/** At the tap with the valve all the way open, and the tree picked bare. */
 function wateringBare(): GameState {
   const s = newGame(data);
-  return { ...s, watering: true, valve: 1, tree: { ...s.tree, water: 0, apples: 0 } };
+  return { ...s, hosing: true, valve: 1, tree: { ...s.tree, water: 0, apples: 0 } };
 }
 
 describe('the apple tree', () => {
@@ -86,7 +86,7 @@ describe('the apple tree', () => {
     const thirsty = wateringBare();
     expect(treeThirsty(thirsty.tree)).toBe(true);
     expect(treeStage(run(thirsty, 30).tree, data).kind).toBe('bare');
-    const watered = { ...thirsty, watering: false, tree: { ...thirsty.tree, water: 1 } };
+    const watered = { ...thirsty, hosing: false, tree: { ...thirsty.tree, water: 1 } };
     expect(treeThirsty(watered.tree)).toBe(false);
     const half = treeStage(run(watered, orchard.growS / 2).tree, data);
     expect(half).toMatchObject({ kind: 'growing', harvest: 1 });

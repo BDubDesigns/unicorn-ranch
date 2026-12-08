@@ -7,8 +7,6 @@ export const scene = {
   shadow: 'shadow',
   groundRadius: 55,
   fog: { near: 30, far: 62 },
-  camera: [0, 17, 18.5],
-  target: [0, 0, 0.4],
   fit: { verticalDeg: 54, horizontalDeg: 34 },
   maxPixelRatio: 2,
   hemi: { sky: 0xffffff, ground: 0xb7d99a, strength: 1.4 },
@@ -60,6 +58,11 @@ export const scene = {
     thirsty: { size: 0.42, above: 0.1, bob: 0.06, hz: 0.7, colour: 'water' },
     basket: { at: [-0.6, 0, 0.5], radius: 0.22, height: 0.18 },
     dropS: 0.45,
+    // Shaken, it leans with her finger (a swipe across the screen tips it about 10°) and springs
+    // back, swaying a few times; never more than about 14°.
+    sway: { push: 5, kick: 1, stiffness: 60, damping: 5, most: 0.24 },
+    // A shaken-loose apple drops to the grass, bounces twice, and hops into the basket.
+    knock: { fall: 9.8, bounce: 0.35, bounces: 2, hop: 0.35, hopS: 0.45 },
   },
   // An aiming target's glow (the manger's and the trough's rims) while her aim is good and there's
   // room: see-through green (Brandon: gold was the hay's own colour; no red, as missing isn't

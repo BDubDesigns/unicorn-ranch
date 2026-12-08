@@ -2,7 +2,7 @@ import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
-import { standPoint } from './core/walk';
+import { areaAt, standPoint } from './core/walk';
 import {
   dress,
   isFull,
@@ -120,6 +120,10 @@ view.listen({
   pick: () => {
     state = pickApple(state, data);
   },
+  // A good shake knocks one ripe apple loose, into her basket as a tap would pick it.
+  shake: () => {
+    state = pickApple(state, data);
+  },
 });
 
 /**
@@ -207,12 +211,12 @@ function showCard(): void {
   card.dataset['mood'] = feels;
 }
 
-/** The ✓ button: done caring, watering or haying, back to the ranch. */
+/** The ✓ button: done caring, watering, hosing, haying or picking, back to walking round. */
 doneButton.addEventListener('click', () => {
   state = leave(state, data);
 });
 
-/** The map button: the whole ranch to tap on, or back to following Lara. */
+/** The map button: the whole of the area she's in to tap on, or back to following Lara. */
 function showMode(): void {
   const map = view.mode === 'map';
   mapButton?.setAttribute('aria-label', map ? 'Back to Lara' : 'Map');
@@ -225,15 +229,17 @@ mapButton.addEventListener('click', () => {
 showMode();
 
 /**
- * Up close (caring, watering or haying) the ✓ shows in place of the map button, and pulses once
- * the job's done (`jobDone`: full of love, a full trough or manger; time to go and do something
- * else). Test hooks, from the frame the state says so: <body>'s data-caring is the unicorn she's
- * with, data-full is there while it's full of love, data-done while the ✓ pulses,
- * data-watering while she's at the trough, data-haying at the manger; data-trough and data-manger
- * are how full they are (in hundredths) and data-valve how far the valve's open (likewise);
+ * Up close (caring, watering, hosing, haying or picking) the ✓ shows in place of the map button,
+ * and pulses once the job's done (`jobDone`: full of love, a full trough or manger, no tree that
+ * needs water, a tree picked bare; time to go and do something else). Test hooks, from the frame
+ * the state says so: <body>'s data-caring is the unicorn she's with, data-full is there while it's
+ * full of love, data-done while the ✓ pulses, data-watering while she's at the trough,
+ * data-hosing at the orchard's tap, data-haying at the manger; data-trough and data-manger are how
+ * full they are (in hundredths) and data-valve how far the valve she's at is open (likewise);
  * data-eating is there while the first unicorn eats hay; data-picking while she's at the apple
  * tree, data-apples is how many are ripe on it, data-tree-water how watered its roots are (in
- * hundredths) and data-basket how many apples she's picked.
+ * hundredths) and data-basket how many apples she's picked; data-area is the area she's in
+ * ("ranch" or "orchard").
  */
 let shown: string | undefined;
 function showCaring(): void {
@@ -245,11 +251,14 @@ function showCaring(): void {
   const eating = state.unicorns[0]?.eating === true && state.manger > 0;
   const treeWater = Math.round(state.tree.water * 100);
   const basket = state.basket[data.ranch.spots.tree.apple] ?? 0;
+  const area = areaAt(state.hero.at, data);
   const now = [
     state.caring,
     full,
     done,
     state.watering,
+    state.hosing,
+    area,
     state.haying,
     trough,
     valve,
@@ -262,7 +271,8 @@ function showCaring(): void {
   ].join(' ');
   if (now === shown) return;
   shown = now;
-  const close = state.caring !== null || state.watering || state.haying || state.picking;
+  const close =
+    state.caring !== null || state.watering || state.hosing || state.haying || state.picking;
   if (doneButton) {
     doneButton.hidden = !close;
     doneButton.classList.toggle('done', done);
@@ -276,6 +286,8 @@ function showCaring(): void {
   tag('full', full ? '' : null);
   tag('done', done ? '' : null);
   tag('watering', state.watering ? '' : null);
+  tag('hosing', state.hosing ? '' : null);
+  tag('area', area);
   tag('trough', String(trough));
   tag('valve', String(valve));
   tag('haying', state.haying ? '' : null);
@@ -369,6 +381,13 @@ if (params.has('test')) {
       state = { ...leave(state, data), picking: true };
       state = { ...state, hero: { ...state.hero, at: standPoint('tree', data), goal: null } };
     },
+    // Straight to the orchard's tap, in the hose view (so a test of watering needn't walk there).
+    atTap: () => {
+      state = { ...leave(state, data), hosing: true, valve: 0 };
+      state = { ...state, hero: { ...state.hero, at: standPoint('tap', data), goal: null } };
+    },
+    // Where the apple tree's canopy is on the screen (to shake it across).
+    treeAt: () => view.treeOnScreen(),
     // The apple tree as the test needs it: its roots watered this much, these apples on it, and
     // grown this long (s) since watered.
     setTree: (water: number, apples: number, grownS = 0) => {
@@ -376,7 +395,7 @@ if (params.has('test')) {
     },
     // Where an apple on the tree is on the screen (to tap it).
     appleAt: (index: number) => view.appleOnScreen(index),
-    // Where to put a finger to aim the hose at the apple tree's roots.
+    // Where to put a finger to aim the orchard's hose at the apple tree's roots.
     rootsAt: () => view.rootsFinger(),
     // The first unicorn as hungry as can be, and not thirsty (so a test of eating needn't wait).
     hungry: () => {

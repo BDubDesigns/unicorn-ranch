@@ -90,12 +90,39 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['scene', 'fog', 'far'], 'The fog must end farther away than it starts');
   }
 
-  // The unicorn's wander points are on the ranch.
+  for (const [part, key] of Object.entries(ranch.plots.colours)) {
+    colour(key, ['ranch', 'plots', 'colours', part]);
+  }
+  for (const [index, item] of ranch.spots.grove.trees.entries()) {
+    known(models, item.model, ['ranch', 'spots', 'grove', 'trees', index, 'model'], 'model');
+  }
+  // Her tree stands in one of the orchard's plots, and the plots are in the orchard.
+  const { areas, lane } = data.walk;
+  const inArea = (p: readonly [number, number], area: keyof typeof areas): boolean =>
+    Math.hypot(p[0] - areas[area].at[0], p[1] - areas[area].at[1]) <= areas[area].radius;
+  const [tx, tz] = ranch.spots.tree.at;
+  if (!ranch.plots.at.some(([x, z]) => Math.hypot(x - tx, z - tz) < 1e-6)) {
+    issue(['ranch', 'spots', 'tree', 'at'], `The tree (${tx}, ${tz}) isn't in a plot`);
+  }
+  for (const [index, plot] of ranch.plots.at.entries()) {
+    if (!inArea(plot, 'orchard')) issue(['ranch', 'plots', 'at', index], 'Not in the orchard');
+  }
+  // The lane runs from the ranch to the orchard.
+  const first = lane.points[0];
+  const last = lane.points[lane.points.length - 1];
+  if (first && !inArea(first, 'ranch')) {
+    issue(['walk', 'lane', 'points', 0], "The lane's first point isn't on the ranch");
+  }
+  if (last && !inArea(last, 'orchard')) {
+    issue(['walk', 'lane', 'points', lane.points.length - 1], "Its last isn't in the orchard");
+  }
+
+  // The unicorn's wander points are on the ranch (it stays there: never the orchard).
   for (const [index, [x, z]] of data.walk.wander.entries()) {
-    if (Math.hypot(x, z) > data.walk.bounds) {
+    if (!inArea([x, z], 'ranch')) {
       issue(
         ['walk', 'wander', index],
-        `(${x}, ${z}) is past the ranch's edge (${data.walk.bounds} m)`,
+        `(${x}, ${z}) is past the ranch's edge (${areas.ranch.radius} m)`,
       );
     }
   }

@@ -122,7 +122,8 @@ describe('going to care for a unicorn', () => {
 
   it('steps out to meet her when both its sides are blocked, and she cares for it there', () => {
     // A small ranch, with the unicorn near its edge, facing out: neither shoulder fits.
-    const tight: GameData = { ...data, walk: { ...data.walk, bounds: 3.5 } };
+    const areas = { ...data.walk.areas, ranch: { at: [0, 0] as [number, number], radius: 3.5 } };
+    const tight: GameData = { ...data, walk: { ...data.walk, areas } };
     const start = newGame(tight);
     const unicorn = {
       ...start.unicorns[0],

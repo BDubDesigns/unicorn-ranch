@@ -45,15 +45,25 @@ function copy(model: Model, at: readonly [number, number], yaw: number, scale: n
   return parts.place(at, yaw);
 }
 
-/** Every tree, bush, flower and stone in the layout. */
-export function scenery(ranch: Ranch, models: Map<string, Model>): Parts {
+/** Models from the nature kit, each set down where the data says. */
+function setDown(items: Ranch['scenery'], models: Map<string, Model>): Parts {
   const parts = new Parts();
-  for (const item of ranch.scenery) {
+  for (const item of items) {
     const model = models.get(item.model);
     if (!model) throw new Error(`No nature model ${item.model}`);
     parts.take(copy(model, item.at, item.yaw, item.scale));
   }
   return parts;
+}
+
+/** Every tree, bush, flower and stone in the layout. */
+export function scenery(ranch: Ranch, models: Map<string, Model>): Parts {
+  return setDown(ranch.scenery, models);
+}
+
+/** The grove at the ranch's right edge, the way to the orchard: its clump of trees. */
+export function grove(spot: Ranch['spots']['grove'], models: Map<string, Model>): Parts {
+  return setDown(spot.trees, models);
 }
 
 /**

@@ -1,0 +1,49 @@
+import type { GameData } from '../data';
+import type { Point } from './walk';
+
+/**
+ * Her finger shaking the apple tree, swiping back and forth across the screen: the stroke it's
+ * making now (where it began and when, and the farthest it's gone from there and when), and when
+ * it last moved. Points are on the screen, in shares of its shorter side (so a shake feels the same
+ * on every phone); times in seconds.
+ */
+export interface Shake {
+  from: Point;
+  fromS: number;
+  far: Point;
+  farS: number;
+  lastS: number;
+}
+
+/** A finger comes down at `at` at `tS`: its first stroke begins. */
+export function shakeStart(at: Point, tS: number): Shake {
+  return { from: at, fromS: tS, far: at, farS: tS, lastS: tS };
+}
+
+const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/**
+ * The finger moves to `at` at `tS`. Going on (farther from where the stroke began), the stroke
+ * goes on; turning back, more than a wobble, ends it at its farthest point, and the next stroke
+ * begins there, going back. A stroke that went at least `travel`, at `speed` or faster, ending in
+ * a turn, is a good shake (`good`): that's what knocks an apple loose. A finger still for longer
+ * than `gapS` starts over.
+ */
+export function shakeMove(
+  shake: Shake,
+  at: Point,
+  tS: number,
+  data: GameData,
+): { shake: Shake; good: boolean } {
+  const { travel, speed, wobble, gapS } = data.orchard.shake;
+  if (tS - shake.lastS > gapS) return { shake: shakeStart(at, tS), good: false };
+  const reach = apart(shake.far, shake.from);
+  if (apart(at, shake.from) >= reach) {
+    return { shake: { ...shake, far: at, farS: tS, lastS: tS }, good: false };
+  }
+  if (apart(at, shake.far) < wobble) return { shake: { ...shake, lastS: tS }, good: false };
+  // Turned back: the stroke from where it began to its farthest is done.
+  const tookS = Math.max(shake.farS - shake.fromS, 1e-3);
+  const good = reach >= travel && reach / tookS >= speed;
+  return { shake: { from: shake.far, fromS: shake.farS, far: at, farS: tS, lastS: tS }, good };
+}
