@@ -18,7 +18,7 @@ import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { ThoughtBubble } from './thought';
 import { TroughView, type HoseRest } from './trough';
-import { fence, loadNature, paths, scenery } from './scenery';
+import { fence, loadNature, pathStones, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
 /** What one frame cost to draw: for the ?hud readout and budget-phone checks. */
@@ -203,7 +203,7 @@ export class RanchView {
     this.#scene.fog = new THREE.Fog(materials.colour(scene.sky), scene.fog.near, scene.fog.far);
 
     // Each spot merged on its own (one mesh per colour), so the phone skips drawing the ones off
-    // screen; the trees, flowers and paths all together.
+    // screen; the trees and flowers all together, and the paths as one mesh.
     for (const [spot, parts] of spots) {
       const group = new THREE.Group();
       group.userData['spot'] = spot;
@@ -212,6 +212,7 @@ export class RanchView {
       this.#scene.add(group);
     }
     for (const mesh of rest.merge(materials)) this.#scene.add(mesh);
+    this.#scene.add(pathStones(data.ranch, materials));
     this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
 
     this.#hero = new HeroDoll(data.hero, data.wardrobe, materials);
@@ -274,7 +275,7 @@ export class RanchView {
       ['feed', feed(spots.feed)],
       ['field', fence(spots.field, nature)],
     ]);
-    const rest = new Parts().take(paths(data.ranch)).take(scenery(data.ranch, nature));
+    const rest = new Parts().take(scenery(data.ranch, nature));
     return new RanchView(host, data, renderer, materials, unicorn, built, rest);
   }
 
