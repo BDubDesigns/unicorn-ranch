@@ -40,8 +40,9 @@ jobs:
       - id: find
         uses: BDubDesigns/qc-kit/actions/find-timings@v0.1.0
 
-  # The browser tests render 3D in software, so they're the slow part. One machine is enough to
-  # start; add machines to the matrix (shard: [1, 2, 3, 4]) once e2e takes about 5 minutes.
+  # The browser tests render 3D in software, so they're the slow part. Two machines since Dec 8
+  # (one took just over 5 minutes); add more (shard: [1, 2, 3]) when a run nears 5 minutes again,
+  # and add each new e2e (N) job to main's required checks.
   e2e:
     needs: timings
     runs-on: ubuntu-latest
@@ -50,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
