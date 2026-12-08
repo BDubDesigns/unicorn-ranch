@@ -228,37 +228,57 @@ export function trough(f: Fixture): Parts {
   return parts.place(f.at, f.yaw);
 }
 
-/** The feed bin: apples heaped at one end, carrots at the other. */
-export function feed(f: Fixture): Parts {
-  const [length, height] = f.size;
+/** The manger by the stable, where hay goes, and the hay pile beside it. */
+type Manger = Ranch['spots']['feed'];
+
+/** Where the manger's hay goes, in its own frame (m): its floor, the top of its walls, and inside. */
+export interface MangerShape {
+  floor: number;
+  rim: number;
+  length: number;
+  width: number;
+}
+
+export function mangerShape(f: Manger): MangerShape {
+  const [length, height, width] = f.size;
+  return { floor: 0.18, rim: 0.1 + height, length: length - 0.16, width: width - 0.16 };
+}
+
+/**
+ * The manger (an open wooden box, like the trough) and the hay pile beside it: a heap of straw
+ * from squashed round puffs, with a few stray strands. The hay in the manger grows and bounces, so
+ * it's drawn on its own (see HayView), not merged in here.
+ */
+export function feed(f: Manger): Parts {
   const c = (part: string): string => f.colours[part] ?? 'trim';
   const parts = new Parts();
   openBox(parts, f, c('wood'), c('wood'));
-  const top = 0.1 + height * 0.85;
-  // Apples in a heap on the left half (a grid, the middle ones a little higher).
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 3; j++) {
-      const x = -length / 4 + (i - 1) * 0.15;
-      const z = (j - 1) * 0.17;
-      const heap = i === 1 && j === 1 ? 0.06 : 0;
-      parts.add(new THREE.SphereGeometry(0.1, 12, 9), c('apple'), [x, top + heap, z]);
-    }
-  }
-  // Carrots lying across the right half, their leaves to the front.
-  for (let i = 0; i < 4; i++) {
-    const x = length / 4 + (i - 1.5) * 0.11;
-    const lean = (i % 2 === 0 ? 1 : -1) * 0.15;
+  const { at, radius, height } = f.pile;
+  // The pile: a ring of low puffs round a tall middle one, squashed into a soft mound.
+  parts.add(
+    new THREE.SphereGeometry(1, 18, 12).scale(radius * 0.8, height, radius * 0.8),
+    c('hay'),
+    [at, 0, 0],
+  );
+  for (let i = 0; i < 7; i++) {
+    const angle = (i / 7) * Math.PI * 2 + 0.3;
+    const r = radius * 0.62;
+    const size = radius * (0.42 + 0.08 * Math.sin(i * 2.1));
     parts.add(
-      new THREE.ConeGeometry(0.05, 0.36, 10),
-      c('carrot'),
-      [x, top, -0.02],
-      [-Math.PI / 2, 0, lean],
+      new THREE.SphereGeometry(1, 12, 8).scale(size, size * 0.8, size),
+      i % 3 === 0 ? c('hayDark') : c('hay'),
+      [at + Math.cos(angle) * r, size * 0.45, Math.sin(angle) * r],
     );
+  }
+  // Stray strands lying round its foot.
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2;
+    const r = radius * (1.0 + 0.15 * Math.sin(i * 3.7));
     parts.add(
-      new THREE.ConeGeometry(0.05, 0.14, 6),
-      c('leaf'),
-      [x, top + 0.01, 0.22],
-      [Math.PI / 2, 0, lean],
+      new THREE.CylinderGeometry(0.008, 0.008, 0.22, 4),
+      c('hayDark'),
+      [at + Math.cos(angle) * r, 0.02, Math.sin(angle) * r],
+      [Math.PI / 2, 0, angle + 0.6],
     );
   }
   return parts.place(f.at, f.yaw);

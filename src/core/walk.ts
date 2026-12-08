@@ -50,17 +50,30 @@ export function obstacles(data: GameData): Obstacle[] {
   let list = cache.get(data);
   if (list) return list;
   const { spots } = data.ranch;
-  const box = (spot: 'stable' | 'house' | 'school' | 'trough' | 'feed', extra = 0): Obstacle => {
+  const box = (spot: 'stable' | 'house' | 'school' | 'trough', extra = 0): Obstacle => {
     const s = spots[spot];
     return { spot, at: s.at, yaw: s.yaw, half: [s.size[0] / 2 + extra, s.size[2] / 2] };
   };
   const field = spots.field;
+  // The manger and its hay pile, one box round both (the pile's on its right, + along it).
+  const manger = spots.feed;
+  const from = -manger.size[0] / 2;
+  const to = Math.max(manger.size[0] / 2, manger.pile.at + manger.pile.radius);
+  const along = (from + to) / 2;
+  const c = Math.cos(manger.yaw);
+  const s = Math.sin(manger.yaw);
+  const feed: Obstacle = {
+    spot: 'feed',
+    at: [manger.at[0] + along * c, manger.at[1] - along * s],
+    yaw: manger.yaw,
+    half: [(to - from) / 2, manger.size[2] / 2],
+  };
   list = [
     box('stable'),
     box('house'),
     box('school'),
     box('trough', 0.5),
-    box('feed'),
+    feed,
     { spot: 'field', at: field.at, yaw: 0, half: [field.size[0] / 2, field.size[1] / 2] },
   ];
   cache.set(data, list);

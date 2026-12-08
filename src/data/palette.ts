@@ -54,8 +54,6 @@ export const palette = {
   hose: 0x9fdf8f,
   // The hose's nozzle and its coupling at the tap: brass, as real ones are.
   brass: 0xe2b85c,
-  apple: 0xff7f8e,
-  carrot: 0xffa15c,
   heart: 0xff7fb0,
   // Behind the unicorn's portrait in the corner tab.
   portrait: 0xc6e6ff,
@@ -73,6 +71,9 @@ export const palette = {
   appleRed: 0xf0525a,
   appleGreen: 0xa6d86a,
   appleGolden: 0xf6c84c,
+  // Hay: warm straw, and a deeper gold for its shadows and stray strands.
+  hay: 0xf3d77e,
+  hayDark: 0xd9b252,
   // The portrait tab's classic frame: a white face with a soft pink ring round its window.
   frameFace: 0xffffff,
   frameRing: 0xffd6e7,

@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
-import { thought, thoughtShowing, type Thought } from '../core/mood';
-import { atStop, isFull, isThirsty, type GameState } from '../core/state';
+import { thoughtAt, thoughts, type Thought } from '../core/mood';
+import { inManger, mangerPoint, pilePoint } from '../core/hay';
+import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
 import { inTrough, intoTrough, troughPoint } from '../core/water';
 import type { Point } from '../core/walk';
 import { spotNames, type GameData, type SpotName } from '../data';
 import { feed, house, school, stable, trough } from './buildings';
 import { CareHand } from './hand';
+import { HayView } from './hay';
 import { HeroDoll } from './hero';
 import { Materials } from './materials';
 import { Parts } from './parts';
@@ -35,7 +37,7 @@ export type Tap =
  * caring for a unicorn (the care view) or at the trough (the water view), whenever the state says
  * she's doing that.
  */
-export type CameraMode = 'follow' | 'map' | 'care' | 'water';
+export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hay';
 
 /**
  * What the view hands back to the rules: taps on the ranch, and in the care view how long (s) she
@@ -48,6 +50,8 @@ export interface Input {
   turn: (radians: number) => void;
   /** At the trough: the hose ran for `seconds`, its water landing at `at` (on the ground). */
   pour: (at: Point | null, seconds: number) => void;
+  /** At the manger: a forkful of hay landed at `at` (on the ground). */
+  toss: (at: Point | null) => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -97,6 +101,13 @@ export class RanchView {
   readonly #raycaster = new THREE.Raycaster();
   readonly #hearts: Pops;
   readonly #trough: TroughView;
+  /** The manger's heap and her pitchfork. */
+  readonly #hay: HayView;
+  /** Whether her fork has a forkful on it, and where its tines are (in the world). */
+  #loaded = false;
+  readonly #tines = new THREE.Vector3();
+  /** Her fork's frame in her hand (its handle along +y from her hand to its tines). */
+  readonly #forkAt = new THREE.Matrix4();
   readonly #lights: THREE.Object3D[];
   /** The unicorn's live portrait, and the element on the page it's drawn behind (its window). */
   readonly #portrait: Portrait;
@@ -114,8 +125,8 @@ export class RanchView {
   readonly #sparkles: Pops;
   /** Its thought bubble: what it needs (and for how long, for showing it on and off). */
   readonly #bubble: ThoughtBubble;
-  #need: Thought | null = null;
-  #needS = 0;
+  /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
+  #needS = -1;
   #thinking: Thought | null = null;
   #input: Input | undefined;
   /** When (ms) the finger last moved, in the care view: still moving lately is stroking. */
@@ -216,6 +227,8 @@ export class RanchView {
     this.#scene.add(this.#bubble.group);
     this.#scene.add(this.#hearts.group, this.#sparkles.group);
     this.#trough = new TroughView(data, materials);
+    this.#hay = new HayView(data, materials);
+    this.#scene.add(...this.#hay.objects);
     this.#scene.add(...this.#trough.objects);
     const frame = data.frames[data.hero.frame];
     if (!frame) throw new Error(`No frame ${data.hero.frame}`);
@@ -283,10 +296,12 @@ export class RanchView {
     delete document.body.dataset['mapReady'];
     delete document.body.dataset['careReady'];
     delete document.body.dataset['waterReady'];
+    delete document.body.dataset['hayReady'];
     this.#finger = null;
     this.#turning = null;
     this.#hand.jump();
     this.#aimIn = false;
+    this.#loaded = false;
   }
 
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
@@ -315,12 +330,10 @@ export class RanchView {
     const canvas = this.canvas;
     canvas.addEventListener('pointerdown', (event) => {
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
-      if (this.#mode === 'care' || this.#mode === 'water') {
-        this.#finger = { x: event.clientX, y: event.clientY };
-      }
+      if (this.#close) this.#finger = { x: event.clientX, y: event.clientY };
       // At the trough her hand only shows while it's on the hose or the wheel: it comes straight
       // there, not from where it last was.
-      if (this.#mode === 'water') this.#hand.jump();
+      if (this.#mode === 'water' || this.#mode === 'hay') this.#hand.jump();
       // At the trough, a finger landing on the valve wheel (a big target) turns it.
       const wheel = this.#mode === 'water' ? this.#wheelOnScreen() : null;
       const off = wheel ? Math.hypot(event.clientX - wheel.x, event.clientY - wheel.y) : Infinity;
@@ -343,7 +356,7 @@ export class RanchView {
         if (this.#state && atStop(this.#state, open)) this.#trough.bump();
         input.turn(open);
       }
-      if (this.#mode !== 'care' && this.#mode !== 'water') return;
+      if (!this.#close) return;
       if (!finger) return;
       if (event.clientX !== finger.x || event.clientY !== finger.y) {
         this.#movedAtMs = performance.now();
@@ -353,6 +366,8 @@ export class RanchView {
     // Letting go, she puts the hose down on the grass (see #watering): it never fills the trough
     // by itself, from where it was last aimed.
     const lift = (): void => {
+      // At the manger, letting go drops the forkful she's carrying.
+      if (this.#mode === 'hay') this.#dropForkful();
       down = undefined;
       this.#finger = null;
       this.#turning = null;
@@ -362,7 +377,7 @@ export class RanchView {
     canvas.addEventListener('pointerup', (event) => {
       const was = down;
       lift();
-      if (!was || this.#mode === 'care' || this.#mode === 'water') return;
+      if (!was || this.#close) return;
       const moved = Math.hypot(event.clientX - was.x, event.clientY - was.y);
       const quick = performance.now() - was.t < tapMs;
       if (moved > tapPx || !quick) return;
@@ -455,6 +470,97 @@ export class RanchView {
     return { at: [at.x, at.y, at.z], into: this.#holding && this.#aimIn };
   }
 
+  /** Whether the camera's up close, at her eyes (caring, watering or haying). */
+  get #close(): boolean {
+    return this.#mode === 'care' || this.#mode === 'water' || this.#mode === 'hay';
+  }
+
+  /**
+   * At the manger, with her finger down: her fork's tines go where she points, `fork.liftPx` above
+   * her finger, `fork.carry` m up (so a forkful drops straight down from where she can see it is);
+   * its handle runs back toward her, her hand on it. Over the pile, it scoops up a forkful.
+   */
+  #aimFork(finger: { x: number; y: number } | null): void {
+    if (!finger) return;
+    const camera = this.#camera;
+    const { fork } = this.#data.camera.hay;
+    const ray = this.#handRay(finger.x, finger.y, fork.liftPx);
+    const at = ray.intersectPlane(
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), -fork.carry),
+      new THREE.Vector3(),
+    );
+    if (at) this.#tines.copy(at);
+    // Its handle back toward where her hand holds things low in her view.
+    const hold = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.hold));
+    const back = hold.sub(this.#tines).normalize();
+    const handAt = this.#tines.clone().addScaledVector(back, fork.length * 0.9);
+    const along = back.clone().negate();
+    const toHer = camera.position.clone().sub(handAt);
+    const out = toHer.addScaledVector(along, -toHer.dot(along)).normalize();
+    this.#hand.place(handAt, out, along, false);
+    this.#forkAt.compose(
+      handAt,
+      new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along),
+      new THREE.Vector3(1, 1, 1),
+    );
+    // Over the pile, with an empty fork in her hand: she scoops a forkful.
+    const [px, pz] = pilePoint(this.#data);
+    const overPile =
+      Math.hypot(this.#tines.x - px, this.#tines.z - pz) <= this.#data.ranch.spots.feed.pile.radius;
+    if (!this.#loaded && this.#hay.inHand && overPile) {
+      this.#loaded = true;
+      this.#hay.scoop(this.#tines);
+    }
+  }
+
+  /**
+   * She lets go at the manger: a forkful she's carrying drops straight down from her tines, into
+   * the manger (onto the hay) if it's over its opening, else onto the grass. The rules hear where
+   * it lands when it gets there (see #haying): what you see is what counts.
+   */
+  #dropForkful(): void {
+    if (!this.#loaded || !this.#state) return;
+    this.#loaded = false;
+    const { length } = this.#data.camera.hay.fork;
+    this.#hay.forkGroup.updateMatrixWorld();
+    const from = this.#hay.forkGroup.localToWorld(new THREE.Vector3(0, length * 0.9, 0.04));
+    const into = inManger([from.x, from.z], this.#data);
+    this.#hay.drop(from, into ? this.#hay.top(this.#state.manger) : 0, into);
+  }
+
+  /**
+   * At the manger, her fork: in her hand while her finger's down, standing in the pile otherwise;
+   * forkfuls fall and land, and those that land are handed to the rules (which fill the manger
+   * when one lands in it). Test hook: <body>'s data-fork ("hand" or "pile") and data-load (there
+   * while a forkful's on the fork) change the frame they do.
+   */
+  #haying(dtS: number): void {
+    const landed = this.#hay.update(dtS, this.#camera);
+    for (const { at } of landed) this.#input?.toss([at.x, at.z]);
+    if (this.#mode !== 'hay') {
+      this.#hay.putAway();
+      return;
+    }
+    const holding = this.#finger !== null;
+    this.#hay.hold(holding ? this.#forkAt : null, this.#loaded, dtS);
+    const tags = document.body.dataset;
+    const where = this.#hay.inHand ? 'hand' : 'pile';
+    if (tags['fork'] !== where) tags['fork'] = where;
+    if (this.#loaded && tags['load'] === undefined) tags['load'] = '';
+    if (!this.#loaded && tags['load'] !== undefined) delete tags['load'];
+  }
+
+  /**
+   * Where to put a finger to hold the fork's tines over a point on the ranch (in the manger's own
+   * frame, m), for the end-to-end tests.
+   */
+  forkFinger(x: number, z: number): [number, number] {
+    const [wx, wz] = mangerPoint(x, z, this.#data);
+    const { carry, liftPx } = this.#data.camera.hay.fork;
+    const [sx, sy] = this.#screenOfPoint(new THREE.Vector3(wx, carry, wz));
+    return [sx, sy + liftPx];
+  }
+
   /** Whether she's holding the hose now (her finger's down at the trough, not on the wheel). */
   get #holding(): boolean {
     return this.#mode === 'water' && this.#finger !== null && !this.#turning;
@@ -490,6 +596,10 @@ export class RanchView {
     this.#onUnicorn = false;
     if (this.#mode === 'water') {
       this.#aimWater(state, finger, up);
+      return;
+    }
+    if (this.#mode === 'hay') {
+      this.#aimFork(finger);
       return;
     }
     if (!finger) {
@@ -631,9 +741,10 @@ export class RanchView {
   render(state: GameState, dtS: number): void {
     // The care or water view whenever the state says she's caring or watering, and back to her
     // when she's done.
-    const close = state.caring !== null ? 'care' : state.watering ? 'water' : null;
+    const close =
+      state.caring !== null ? 'care' : state.watering ? 'water' : state.haying ? 'hay' : null;
     if (close && this.#mode !== close) this.setMode(close);
-    if (!close && (this.#mode === 'care' || this.#mode === 'water')) this.setMode('follow');
+    if (!close && this.#close) this.setMode('follow');
     this.#state = state;
     this.#dress(state);
     this.#timeS += dtS;
@@ -643,15 +754,23 @@ export class RanchView {
     if (unicorn) {
       const moved = this.#unicornBody.place(unicorn.at, unicorn.heading, dtS);
       this.#unicorn.move(dtS > 0 ? moved / dtS : 0);
-      // At the trough with water, it drinks (its head down in it, lapping); thirsty otherwise, it
-      // droops (waiting by a dry trough too), except while she's caring for it.
+      // At the trough with water, it drinks (its head down in it, lapping); at the manger with hay,
+      // it eats (its muzzle in the hay, chewing). Thirsty or hungry otherwise, it droops (waiting
+      // by an empty trough or manger too), except while she's caring for it.
       const drinking = unicorn.drinking && state.trough > 0;
-      this.#unicorn.drink(drinking ? this.#trough.surface(state.trough) : null);
-      this.#unicorn.droop(
-        (isThirsty(unicorn, this.#data) || unicorn.drinking) && !drinking && state.caring !== 0,
+      const eating = unicorn.eating && state.manger > 0;
+      this.#unicorn.drink(
+        drinking ? this.#trough.surface(state.trough) : eating ? this.#hay.top(state.manger) : null,
       );
+      const needy =
+        isThirsty(unicorn, this.#data) ||
+        isHungry(unicorn, this.#data) ||
+        unicorn.drinking ||
+        unicorn.eating;
+      this.#unicorn.droop(needy && !drinking && !eating && state.caring !== 0);
     }
     this.#trough.fill(state.trough);
+    this.#hay.fill(state.manger, dtS);
     this.#trough.valve(state.valve, this.#mode === 'water' && state.valve <= 0, dtS);
     this.#petted(state);
     this.#hero.update(this.#timeS);
@@ -660,15 +779,18 @@ export class RanchView {
     this.#unicorn.update(dtS);
     this.#frame(state, dtS);
     // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
-    const up = this.#mode === 'care' || this.#mode === 'water';
+    const up = this.#close;
     this.#hero.root.visible =
       !up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM;
-    // At the trough, only while her finger's down (on the hose or the wheel).
-    this.#hand.group.visible = up && (this.#mode !== 'water' || this.#finger !== null);
+    // At the trough and the manger, only while her finger's down (on the hose, the wheel or her
+    // fork).
+    const tool = this.#mode === 'water' || this.#mode === 'hay';
+    this.#hand.group.visible = up && (!tool || this.#finger !== null);
     this.#aimHand(state);
     this.#hand.update(dtS);
     this.#stroking(state, dtS);
     this.#watering(state, dtS);
+    this.#haying(dtS);
     this.#hearts.update(dtS, this.#camera);
     this.#sparkles.update(dtS, this.#camera);
     this.#think(state, dtS);
@@ -683,18 +805,17 @@ export class RanchView {
 
   /**
    * Its thought bubble: what it needs, over its head, on for a few seconds and off for a few while
-   * the need lasts (from when the need began).
+   * its needs last (from when they began), a picture at a time, taking turns.
    */
   #think(state: GameState, dtS: number): void {
-    const need = thought(state, 0, this.#data);
-    if (need !== this.#need) {
-      this.#need = need;
-      this.#needS = 0;
-    } else this.#needS += dtS;
-    this.#thinking = need && thoughtShowing(this.#needS, this.#data) ? need : null;
+    const list = thoughts(state, 0, this.#data);
+    // Timed from when it began needing anything; the pictures take turns while needs last.
+    if (list.length === 0) this.#needS = -1;
+    else if (this.#needS < 0) this.#needS = 0;
+    else this.#needS += dtS;
+    this.#thinking = thoughtAt(list, this.#needS, this.#data);
     const head = this.#unicorn.foreheadPosition(new THREE.Vector3());
-    const close = this.#mode === 'care' || this.#mode === 'water';
-    this.#bubble.update(this.#thinking, head, this.#camera, close, dtS);
+    this.#bubble.update(this.#thinking, head, this.#camera, this.#close, dtS);
   }
 
   /** What its thought bubble shows now, if anything (for the page's test hook). */
@@ -784,6 +905,14 @@ export class RanchView {
       // About her eyes, a step back from the trough, the valve and the water both in view.
       this.#waterView(eye, look);
       this.#closeEye.copy(eye);
+    } else if (this.#mode === 'hay') {
+      // About her eyes, a step back from the manger and to its left, the pile on the right.
+      const { eye: e, look: l } = camera.hay;
+      const [ex, ez] = mangerPoint(e[0], e[2], this.#data);
+      const [lx, lz] = mangerPoint(l[0], l[2], this.#data);
+      eye.set(ex, e[1], ez);
+      look.set(lx, l[1], lz);
+      this.#closeEye.copy(eye);
     } else if (this.#mode === 'care' && unicorn) {
       // About her eyes, a step back from her, on her side of it: looking at its face.
       const side = sideOf(unicorn, state.hero.at);
@@ -812,6 +941,7 @@ export class RanchView {
       if (t >= 1 && this.#mode === 'map') this.#markMap();
       if (t >= 1 && this.#mode === 'care') document.body.dataset['careReady'] = '';
       if (t >= 1 && this.#mode === 'water') document.body.dataset['waterReady'] = '';
+      if (t >= 1 && this.#mode === 'hay') document.body.dataset['hayReady'] = '';
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);

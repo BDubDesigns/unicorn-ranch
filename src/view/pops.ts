@@ -11,6 +11,8 @@ interface Flying {
   /** Its size, and how high it floats, as shares of the data's. */
   scale: number;
   rise: number;
+  /** How far it's turned in the screen's plane (straws tumble; hearts stay upright). */
+  spin: number;
 }
 
 /** How a kind of pop looks and moves: how many in a burst, how big, how high and long they float. */
@@ -28,9 +30,17 @@ export class Pops {
   readonly #flying: Flying[] = [];
   #seed = 0;
 
-  constructor(config: PopLook, shape: 'heart' | 'sparkle', materials: Materials) {
+  readonly #tumble: boolean;
+
+  constructor(config: PopLook, shape: 'heart' | 'sparkle' | 'straw', materials: Materials) {
     this.#config = config;
-    const geometry = shape === 'heart' ? heart(config.size) : sparkle(config.size);
+    this.#tumble = shape === 'straw';
+    const geometry =
+      shape === 'heart'
+        ? heart(config.size)
+        : shape === 'sparkle'
+          ? sparkle(config.size)
+          : straw(config.size);
     const material = materials.get(config.colour);
     for (let i = 0; i < config.count * 4; i++) {
       const mesh = new THREE.Mesh(geometry, material);
@@ -53,7 +63,8 @@ export class Pops {
       const drift = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(
         0.25 * scale,
       );
-      this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale, rise });
+      const spin = this.#tumble ? angle * 1.7 : 0;
+      this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale, rise, spin });
       mesh.visible = true;
       mesh.scale.setScalar(0);
     }
@@ -87,6 +98,7 @@ export class Pops {
           ),
         );
       heart.mesh.quaternion.copy(camera.quaternion);
+      if (heart.spin !== 0) heart.mesh.rotateZ(heart.spin + t * 2);
     }
   }
 }
@@ -113,6 +125,11 @@ function heart(size: number): THREE.BufferGeometry {
 }
 
 /** A plump four-pointed sparkle, this wide (m), facing +z, centred on the origin. */
+/** A strand of straw: a thin rounded stick, `size` long. */
+function straw(size: number): THREE.BufferGeometry {
+  return new THREE.CapsuleGeometry(size * 0.07, size, 3, 6);
+}
+
 function sparkle(size: number): THREE.BufferGeometry {
   const s = size / 2;
   const shape = new THREE.Shape();

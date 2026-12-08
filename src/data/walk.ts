@@ -27,6 +27,13 @@ export const camera = {
   care: { eye: [1.3, 1.22, 1.8], look: [0, 1.15, 0.85], hideM: 0.8 },
   // High enough to see down into the trough (lower, its near wall hid the water till it was nearly
   // half full), with the valve and gauge still in view.
+  // Above her eyes, a step back from the manger, looking down into it (so its front wall never
+  // hides the hay), the manger on the left and the pile on the right.
+  hay: {
+    eye: [0.3, 3.1, 2.7],
+    look: [0.3, 0.1, -0.1],
+    fork: { length: 1.1, carry: 0.95, liftPx: 60, lean: 0.35, pickS: 0.18 },
+  },
   water: {
     eye: [1.9, 2.1, 2.1],
     look: [0.4, 0.35, 0],
@@ -75,6 +82,19 @@ export const water = {
   thirst: { perS: 1 / 240, thirsty: 0.5 },
   drink: { gap: 0.02, perS: 0.1, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
 } satisfies GameDataInput['water'];
+
+export const hay = {
+  // Not hungry at first: water is the first chore she meets, and hunger comes along about a
+  // minute in. The manger starts empty.
+  start: { level: 0, hunger: 0.3 },
+  // Eight forkfuls fill it.
+  forkful: 0.125,
+  inside: 0.05,
+  // Hungry again about 5 minutes after a good meal (a little slower than thirst, so the two
+  // needs drift apart rather than always coming together).
+  hunger: { perS: 1 / 300, hungry: 0.5 },
+  eat: { gap: 0.02, perS: 0.1, mangerPerHunger: 0.6, worth: 0.3, hearts: 1 },
+} satisfies GameDataInput['hay'];
 
 export const save = {
   key: 'unicorn-ranch.save',

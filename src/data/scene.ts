@@ -36,6 +36,13 @@ export const scene = {
     followS: 0.35,
     ride: 0.5,
   },
+  // Hay in the manger: the bouncy heap, and the straw that puffs out as each forkful lands.
+  hay: {
+    heap: { over: 0.16, lumps: 0.03 },
+    bounce: { kick: 4.5, stiffness: 150, damping: 7, spread: 0.6 },
+    puffs: { count: 9, size: 0.16, rise: 0.35, seconds: 0.7, colour: 'hayDark' },
+    forkful: { size: 0.2, fall: 9 },
+  },
   stream: {
     droop: 0.25,
     drops: 26,
@@ -67,6 +74,8 @@ export const scene = {
     close: { at: [0.42, 0.21], depth: 1, start: 0.16, trail: 0.16, size: 0.33 },
     colour: 'cloud',
     drop: 'water',
+    hay: 'hay',
+    twine: 'woodDark',
   },
 } satisfies GameDataInput['scene'];
 
