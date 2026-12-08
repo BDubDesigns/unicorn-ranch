@@ -418,12 +418,14 @@ export const sceneSchema = z.object({
     /**
      * Up close (the care and water views): the cloud at a set spot on the screen, `at` across and
      * down it (shares), `depth` m in front of the camera; the puffs from `start` m over its
-     * forehead; `size` as big.
+     * forehead, or, with its head off the screen (say behind her, before it walks over), trailing
+     * `trail` m from the cloud toward it, flat to the screen; `size` as big.
      */
     close: z.object({
       at: z.tuple([share, share]),
       depth: positive,
       start: z.number().min(0),
+      trail: positive,
       size: positive,
     }),
     colour: paletteKey,
