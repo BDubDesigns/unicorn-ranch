@@ -394,6 +394,42 @@ export const sceneSchema = z.object({
     colour: paletteKey,
   }),
   /**
+   * A thought bubble over a unicorn's head when it needs something (a picture inside, never words:
+   * water when it's thirsty): shown `showS`, gone `hideS`, again while the need lasts. Two small
+   * `puffs` (radii, m, the head end first) lead up from `start` m over its forehead (clear of its horn) to a big billowy `cloud` (its
+   * middle puff's radius) `above` m up and `side` m to the side nearer the screen's middle, bobbing `bob` m `hz`
+   * times a second. Each piece pops in after the one before by `staggerS`, over `popS`, and the
+   * bubble follows its head, most of the way in `followS`. The picture is `icon` m across.
+   */
+  thought: z.object({
+    showS: positive,
+    hideS: positive,
+    puffs: z.array(positive).min(1),
+    start: z.number().min(0),
+    cloud: positive,
+    above: positive,
+    side: z.number(),
+    bob: z.number().min(0),
+    hz: positive,
+    popS: positive,
+    staggerS: z.number().min(0),
+    followS: positive,
+    icon: positive,
+    /**
+     * Up close (the care and water views): the cloud at a set spot on the screen, `at` across and
+     * down it (shares), `depth` m in front of the camera; the puffs from `start` m over its
+     * forehead; `size` as big.
+     */
+    close: z.object({
+      at: z.tuple([share, share]),
+      depth: positive,
+      start: z.number().min(0),
+      size: positive,
+    }),
+    colour: paletteKey,
+    drop: paletteKey,
+  }),
+  /**
    * The unicorn's live portrait in the corner tab: a camera with a `fov` (degrees) mounted on its
    * body, `from` away (m, in its body's frame: x to its side, y up, z ahead) from the middle of its
    * face in its resting pose (`below` of the way from its forehead to its muzzle), looking at its

@@ -392,6 +392,9 @@ test("the unicorn's tab opens its card (thirsty at first), and a tap outside clo
   await expect(body).toHaveAttribute('data-card', '');
   await expect(card).toHaveAttribute('data-mood', 'thirsty');
   await expect(card).toHaveAttribute('data-water', /\d+/);
+  // No words (she's only starting to read): thirsty shows as the water bar going red, its drop
+  // pulsing.
+  await expect(page.locator('#water-need')).toHaveClass(/\blow\b/);
   // The tab again closes it; open again, and a tap on the grass closes it without walking Lara.
   await tab.click();
   await expect(card).toBeHidden();
@@ -402,5 +405,27 @@ test("the unicorn's tab opens its card (thirsty at first), and a tap outside clo
   await expect(card).toBeHidden();
   await expect(body).not.toHaveAttribute('data-card');
   await expect(body).not.toHaveAttribute('data-goal');
+  expect(errors).toEqual([]);
+});
+
+test('a thirsty unicorn thinks of water now and then, and stops once it is drinking', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  // A new game starts thirsty: the bubble shows straight away, then goes, then comes back.
+  await expect(body).toHaveAttribute('data-thought', 'water');
+  await expect(body).not.toHaveAttribute('data-thought', { timeout: 10_000 });
+  await expect(body).toHaveAttribute('data-thought', 'water', { timeout: 20_000 });
+  // With water in the trough it walks over and drinks: no more bubble while it does.
+  await page.evaluate(() => {
+    (window as unknown as { fillTrough: () => void }).fillTrough();
+  });
+  await expect
+    .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 25_000 })
+    .toBeLessThan(100);
+  await expect(body).not.toHaveAttribute('data-thought');
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,195 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Thought } from '../core/mood';
+import type { GameData } from '../data';
+import type { Materials } from './materials';
+
+/** The big cloud's puffs round its middle one: [x, y, radius], in shares of its middle's radius. */
+const billows: [number, number, number][] = [
+  [0, 0, 1],
+  [-0.95, -0.15, 0.72],
+  [0.95, -0.12, 0.75],
+  [-0.5, 0.62, 0.7],
+  [0.48, 0.6, 0.72],
+  [-0.45, -0.6, 0.66],
+  [0.45, -0.62, 0.66],
+];
+
+/** How far over a pop overshoots before it settles (a soft, bouncy "pop"). */
+const overshoot = 1.7;
+
+/**
+ * A unicorn's thought bubble: the classic one, a couple of small puffs leading up from its head to a
+ * big billowy cloud with a picture in it (never words: Lara is only starting to read). It's laid
+ * out toward the screen each frame, up and to the side of its head nearer the middle, so it reads the same however
+ * the camera looks; the puffs pop in one after another, then the cloud. Four draws while it shows
+ * (each puff, the cloud's billows merged into one, and the picture), none while it's gone.
+ */
+export class ThoughtBubble {
+  readonly group = new THREE.Group();
+  readonly #config: GameData['scene']['thought'];
+  readonly #puffs: THREE.Mesh[] = [];
+  readonly #cloud: THREE.Mesh;
+  readonly #icon: THREE.Sprite;
+  readonly #textures: Record<Thought, THREE.Texture>;
+  /** How far in it's popped (s since it began showing, or going: s left of its pop out). */
+  #popS = 0;
+  #showing = false;
+  #timeS = 0;
+  /** Where it's anchored (its head, followed with easing), in the world. */
+  #anchor: THREE.Vector3 | null = null;
+  /** Which side of its head it floats (1 the screen's right, -1 its left), eased between. */
+  #side = 1;
+
+  constructor(config: GameData['scene']['thought'], materials: Materials) {
+    this.#config = config;
+    const white = materials.get(config.colour);
+    for (const radius of config.puffs) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), white);
+      this.#puffs.push(puff);
+      this.group.add(puff);
+    }
+    const cloud = mergeGeometries(
+      billows.map(([x, y, r]) =>
+        new THREE.SphereGeometry(config.cloud * r, 16, 12).translate(
+          x * config.cloud,
+          y * config.cloud,
+          0,
+        ),
+      ),
+    );
+    // Flattened front to back, so it reads as a cloud and the picture sits close in front of it.
+    this.#cloud = new THREE.Mesh(cloud.scale(1, 1, 0.55), white);
+    this.group.add(this.#cloud);
+    this.#textures = { water: dropTexture(materials.colour(config.drop)) };
+    this.#icon = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: this.#textures.water, transparent: true, depthWrite: false }),
+    );
+    this.#icon.renderOrder = 1;
+    this.#cloud.add(this.#icon);
+    this.group.visible = false;
+  }
+
+  /**
+   * Shows `what` over a head at `head` (its forehead, in the world), or puts the bubble away
+   * (null), seen from `camera`; `close` up (the care and water views), smaller and nearer its head,
+   * so it stays on the screen.
+   */
+  update(
+    what: Thought | null,
+    head: THREE.Vector3,
+    camera: THREE.Camera,
+    close: boolean,
+    dtS: number,
+  ): void {
+    const { popS, staggerS, puffs, bob, hz, followS, cloud, icon, start, above, side } =
+      this.#config;
+    const size = close ? this.#config.close.size : 1;
+    this.#timeS += dtS;
+    const showing = what !== null;
+    if (showing !== this.#showing) {
+      this.#showing = showing;
+      this.#popS = 0;
+    } else this.#popS += dtS;
+    if (what) this.#icon.material.map = this.#textures[what];
+    // Popping in: each puff after the one before, then the cloud. Going: all together.
+    if (!showing && this.#popS >= popS) {
+      this.group.visible = false;
+      return;
+    }
+    this.group.visible = true;
+    const scaleOf = (index: number): number =>
+      showing ? popIn((this.#popS - staggerS * index) / popS) : 1 - this.#popS / popS;
+    // Follows its head with a little lag, so a nod doesn't shake it.
+    if (!this.#anchor) this.#anchor = head.clone();
+    else this.#anchor.lerp(head, 1 - Math.exp(-dtS / followS));
+    // Laid out toward the screen: up, and to the side of its head nearer the screen's middle (so it
+    // never runs off the edge), eased over, so it doesn't jump when the head crosses the middle.
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+    right.y = 0;
+    right.normalize();
+    const onRight = this.#anchor.clone().project(camera).x > 0;
+    this.#side += ((onRight ? -1 : 1) - this.#side) * (1 - Math.exp(-dtS / followS));
+    const lift = bob * Math.sin(this.#timeS * Math.PI * 2 * hz);
+    // Up close the camera's a metre from its head, and anywhere above it is off the screen or under
+    // the corner buttons: the cloud sits at a set spot on the screen instead, a set way in front.
+    const top = close
+      ? this.#onScreen(camera).add(new THREE.Vector3(0, lift * size, 0))
+      : this.#anchor
+          .clone()
+          .addScaledVector(right, side * this.#side)
+          .add(new THREE.Vector3(0, above + lift, 0));
+    // The puffs, spaced along the gap from clear of its horn to the cloud's edge, smallest first.
+    const from = this.#anchor
+      .clone()
+      .add(new THREE.Vector3(0, close ? this.#config.close.start : start, 0));
+    const edge = top
+      .clone()
+      .addScaledVector(from.clone().sub(top).normalize(), cloud * size * 1.15);
+    for (const [index, puff] of this.#puffs.entries()) {
+      puff.position.lerpVectors(from, edge, (index + 1) / (puffs.length + 0.6));
+      puff.scale.setScalar(Math.max(0.0001, scaleOf(index) * size));
+    }
+    this.#cloud.position.copy(top);
+    this.#cloud.quaternion.copy(camera.quaternion);
+    this.#cloud.scale.setScalar(Math.max(0.0001, scaleOf(puffs.length) * size));
+    // The picture just in front of the cloud, toward the camera.
+    this.#icon.position.set(0, 0, cloud * 0.6);
+    this.#icon.scale.setScalar(icon);
+  }
+
+  /** Up close: the cloud's spot, `close.at` across and down the screen, `close.depth` m away. */
+  #onScreen(camera: THREE.Camera): THREE.Vector3 {
+    const { at, depth } = this.#config.close;
+    const ndc = new THREE.Vector3(at[0] * 2 - 1, 1 - at[1] * 2, 0.5).unproject(camera);
+    const eye = camera.getWorldPosition(new THREE.Vector3());
+    return eye.clone().addScaledVector(ndc.sub(eye).normalize(), depth);
+  }
+}
+
+/** A soft pop: up from nothing, a little past full size, and back (0 before it starts). */
+function popIn(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const u = t - 1;
+  return 1 + (overshoot + 1) * u * u * u + overshoot * u * u;
+}
+
+/** A plump water drop, drawn once on a canvas: the picture for "thirsty". */
+function dropTexture(colour: number): THREE.Texture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const draw = canvas.getContext('2d');
+  if (draw) {
+    const base = new THREE.Color(colour);
+    const deep = base.clone().multiplyScalar(0.72);
+    // A teardrop: a round bottom, its sides sweeping up to a point.
+    const cx = size / 2;
+    const cy = size * 0.62;
+    const r = size * 0.3;
+    draw.beginPath();
+    draw.moveTo(cx, size * 0.08);
+    draw.bezierCurveTo(cx + r * 0.35, size * 0.26, cx + r, cy - r * 0.55, cx + r, cy);
+    draw.arc(cx, cy, r, 0, Math.PI);
+    draw.bezierCurveTo(cx - r, cy - r * 0.55, cx - r * 0.35, size * 0.26, cx, size * 0.08);
+    draw.closePath();
+    const fill = draw.createLinearGradient(0, size * 0.1, 0, size * 0.95);
+    fill.addColorStop(0, `#${base.getHexString()}`);
+    fill.addColorStop(1, `#${deep.getHexString()}`);
+    draw.fillStyle = fill;
+    draw.fill();
+    draw.lineWidth = size * 0.04;
+    draw.strokeStyle = `#${deep.clone().multiplyScalar(0.8).getHexString()}`;
+    draw.stroke();
+    // A shine, top left.
+    draw.beginPath();
+    draw.ellipse(cx - r * 0.42, cy - r * 0.2, r * 0.16, r * 0.3, -0.4, 0, Math.PI * 2);
+    draw.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    draw.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}

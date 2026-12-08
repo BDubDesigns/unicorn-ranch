@@ -142,12 +142,11 @@ document.addEventListener(
   { capture: true },
 );
 
-/** What each mood looks like on the card: a face and a few words. */
-const moodLook: Record<Mood, { face: string; note: string }> = {
-  happy: { face: '😊', note: 'Happy' },
-  thirsty: { face: '🥺', note: 'Thirsty! Fill the trough' },
-  full: { face: '🥰', note: 'Full of love!' },
-};
+/**
+ * What each mood looks like on the card: a face, no words (Lara is only starting to read). A need
+ * that's low shows as its bar turning red, and a pulsing red ring round its picture.
+ */
+const moodFace: Record<Mood, string> = { happy: '😊', thirsty: '🥺', full: '🥰' };
 /**
  * Keeps the open card up to date (only when something on it changes). Test hook: the card's
  * data-water and data-love are its bars in hundredths, data-mood its mood.
@@ -159,16 +158,15 @@ function showCard(): void {
   const bars = needs(state, 0, data);
   const water = Math.round(bars.water * 100);
   const love = Math.round(bars.love * 100);
-  const now = `${feels} ${String(water)} ${String(love)}`;
+  const now = `${feels} ${String(water)} ${String(love)} ${String(bars.thirsty)}`;
   if (now === shownCard) return;
   shownCard = now;
-  const look = moodLook[feels];
   const set = (id: string, change: (el: HTMLElement) => void): void => {
     const el = document.getElementById(id);
     if (el) change(el);
   };
-  set('face', (el) => (el.textContent = look.face));
-  set('note', (el) => (el.textContent = look.note));
+  set('face', (el) => (el.textContent = moodFace[feels]));
+  set('water-need', (el) => el.classList.toggle('low', bars.thirsty));
   set('water-bar', (el) => (el.style.width = `${String(water)}%`));
   set('love-bar', (el) => (el.style.width = `${String(love)}%`));
   card.dataset['water'] = String(water);
@@ -223,6 +221,16 @@ function showCaring(): void {
   tag('watering', state.watering ? '' : null);
   tag('trough', String(trough));
   tag('valve', String(valve));
+}
+
+/** Test hook: <body>'s data-thought is what the unicorn's thought bubble shows, while it does. */
+let thinkingShown: string | null = null;
+function showThinking(): void {
+  const now = view.thinking;
+  if (now === thinkingShown) return;
+  thinkingShown = now;
+  if (now === null) document.body.removeAttribute('data-thought');
+  else document.body.setAttribute('data-thought', now);
 }
 
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
@@ -333,6 +341,7 @@ function frame(now: number): void {
     save();
   }
   view.render(state, dtS);
+  showThinking();
 
   if (hud) {
     frames++;
