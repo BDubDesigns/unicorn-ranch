@@ -1,9 +1,13 @@
 import { moments, newVoice, pickLine, recordingUrl, type VoiceState } from '../core/voice';
 import type { GameState } from '../core/state';
 import type { GameData, VoiceLine } from '../data';
+import { Speech } from './speech';
 
-/** How a line sounded: its recording, its speaker's placeholder, or nothing (no tap yet). */
-export type Sound = 'recording' | 'placeholder' | 'silent';
+/**
+ * How a line sounded: its recording, its words in text-to-speech, its speaker's placeholder chime,
+ * or nothing (no tap yet).
+ */
+export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 
 /** One line the game said: which, when (s of play) and how it sounded. */
 export interface Said {
@@ -13,18 +17,24 @@ export interface Said {
 }
 
 /**
- * Plays voice lines through the Web Audio API: a line's recording once it's loaded, otherwise its
- * speaker's placeholder chime, made on the spot (no files needed). Phones only let a page make
- * sound after a tap, so nothing plays (and nothing loads) till the first one.
+ * Plays voice lines: a line's recording once it's loaded (through the Web Audio API), otherwise
+ * its words in the browser's text-to-speech, otherwise (no speech on the device, or switched off
+ * in the data) its speaker's placeholder chime, made on the spot. The stand-ins need no files.
+ * Phones only let a page make sound after a tap, so nothing plays (and nothing loads) till the
+ * first one.
  */
-class VoicePlayer {
+export class VoicePlayer {
   private context: AudioContext | null = null;
   private readonly recordings = new Map<string, AudioBuffer>();
 
-  constructor(private readonly data: GameData) {}
+  constructor(
+    private readonly data: GameData,
+    private readonly speech: Speech,
+    private readonly makeContext: () => AudioContext = () => new AudioContext(),
+  ) {}
 
   /** Starts the sound on the first tap or key (and again if the phone suspends it). */
-  listen(target: Window): void {
+  listen(target: EventTarget): void {
     const types = ['pointerdown', 'touchend', 'keydown'] as const;
     const unlock = (): void => {
       void this.unlock().then((running) => {
@@ -38,7 +48,9 @@ class VoicePlayer {
   /** Makes (or wakes) the audio context; true once it's running. */
   private async unlock(): Promise<boolean> {
     const first = this.context === null;
-    this.context ??= new AudioContext();
+    // In the tap itself: the speech must start in one.
+    if (first) this.speech.prime();
+    this.context ??= this.makeContext();
     try {
       await this.context.resume();
     } catch (error) {
@@ -60,16 +72,17 @@ class VoicePlayer {
           const buffer = await context.decodeAudioData(await response.arrayBuffer());
           this.recordings.set(line.id, buffer);
         } catch (error) {
-          console.info(`No recording for "${line.id}" at ${url}; its placeholder plays:`, error);
+          console.info(`No recording for "${line.id}" at ${url}; its stand-in plays:`, error);
         }
       }),
     );
   }
 
-  /** Plays a line now; how it sounded. */
+  /** Plays a line now (cutting off any line still speaking); how it sounded. */
   play(line: VoiceLine): Sound {
     const context = this.context;
     if (!context || context.state !== 'running') return 'silent';
+    this.speech.hush();
     const recording = this.recordings.get(line.id);
     if (recording) {
       const source = context.createBufferSource();
@@ -78,6 +91,10 @@ class VoicePlayer {
       source.start();
       return 'recording';
     }
+    const spoken = this.speech.say(line, () => {
+      this.chime(context, line);
+    });
+    if (spoken) return 'speech';
     this.chime(context, line);
     return 'placeholder';
   }
@@ -122,7 +139,7 @@ export class Voice {
     private readonly data: GameData,
     private last: GameState,
   ) {
-    this.player = new VoicePlayer(data);
+    this.player = new VoicePlayer(data, Speech.browser(data));
     this.player.listen(window);
   }
 
