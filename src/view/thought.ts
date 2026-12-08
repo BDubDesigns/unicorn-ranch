@@ -78,19 +78,24 @@ export class ThoughtBubble {
 
   /**
    * Shows `what` over a head at `head` (its forehead, in the world), or puts the bubble away
-   * (null), seen from `camera`; `close` up (the care and water views), smaller and nearer its head,
-   * so it stays on the screen.
+   * (null), seen from `camera`. `placement` is how: `pinned` petting it (smaller, at a set spot on
+   * the screen, as its head is a metre from the camera); `near` in the other close-up views
+   * (still over its head in the world, but smaller and lower, so a unicorn standing right there
+   * keeps its bubble on the screen); `far` on the ranch.
    */
   update(
     what: Thought | null,
     head: THREE.Vector3,
     camera: THREE.Camera,
-    close: boolean,
+    placement: 'pinned' | 'near' | 'far',
     dtS: number,
   ): void {
-    const { popS, staggerS, puffs, bob, hz, followS, cloud, icon, start, above, side } =
-      this.#config;
-    const size = close ? this.#config.close.size : 1;
+    const { popS, staggerS, puffs, bob, hz, followS, cloud, icon, side } = this.#config;
+    const close = placement === 'pinned';
+    const near = placement === 'near';
+    const size = close ? this.#config.close.size : near ? this.#config.near.size : 1;
+    const above = near ? this.#config.near.above : this.#config.above;
+    const start = near ? this.#config.start * size : this.#config.start;
     this.#timeS += dtS;
     const showing = what !== null;
     if (showing !== this.#showing) {
@@ -117,19 +122,20 @@ export class ThoughtBubble {
     const onRight = this.#anchor.clone().project(camera).x > 0;
     this.#side += ((onRight ? -1 : 1) - this.#side) * (1 - Math.exp(-dtS / followS));
     const lift = bob * Math.sin(this.#timeS * Math.PI * 2 * hz);
-    // Up close the camera's a metre from its head, and anywhere above it is off the screen or under
-    // the corner buttons: the cloud sits at a set spot on the screen instead, a set way in front.
+    // Petting it, the camera's a metre from its head, and anywhere above it is off the screen or
+    // under the corner buttons: the cloud sits at a set spot on the screen instead, a set way in
+    // front. Everywhere else it's over its head in the world, so it's seen only when the unicorn is.
     const top = close
       ? this.#onScreen(camera).add(new THREE.Vector3(0, lift * size, 0))
       : this.#anchor
           .clone()
-          .addScaledVector(right, side * this.#side)
-          .add(new THREE.Vector3(0, above + lift, 0));
+          .addScaledVector(right, side * size * this.#side)
+          .add(new THREE.Vector3(0, above + lift * size, 0));
     // The puffs, spaced along the gap from clear of its horn to the cloud's edge, smallest first.
     const from = this.#anchor
       .clone()
       .add(new THREE.Vector3(0, close ? this.#config.close.start : start, 0));
-    // Up close with its head off the screen, the line to it could pass right by the camera (a puff
+    // Petting it with its head off the screen, the line to it could pass right by the camera (a puff
     // filling the screen): they trail a little way toward it instead, flat to the screen.
     if (close && !onScreen(from, camera))
       from.copy(trailToward(from, top, camera, this.#config.close.trail));
@@ -148,7 +154,7 @@ export class ThoughtBubble {
     this.#icon.scale.setScalar(icon);
   }
 
-  /** Up close: the cloud's spot, `close.at` across and down the screen, `close.depth` m away. */
+  /** Petting it: the cloud's spot, `close.at` across and down the screen, `close.depth` m away. */
   #onScreen(camera: THREE.Camera): THREE.Vector3 {
     const { at, depth } = this.#config.close;
     const ndc = new THREE.Vector3(at[0] * 2 - 1, 1 - at[1] * 2, 0.5).unproject(camera);
@@ -261,7 +267,7 @@ function hayTexture(colour: number, twine: number): THREE.Texture {
 }
 
 /** A plump water drop, drawn once on a canvas: the picture for "thirsty". */
-function dropTexture(colour: number): THREE.Texture {
+export function dropTexture(colour: number): THREE.Texture {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;

@@ -26,6 +26,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   known(wardrobe.shirts, data.hero.shirt, ['hero', 'shirt'], 'shirt');
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
+  known(data.apples, data.ranch.spots.tree.apple, ['ranch', 'spots', 'tree', 'apple'], 'apple');
   // Every unicorn's traits name a horn, mark and apple there are, and colours in the palette.
   for (const [who, traits] of Object.entries(data.herd)) {
     const at = (...path: Path): Path => ['herd', who, ...path];
@@ -97,12 +98,43 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   if (far <= near) issue(['attention', 'far'], 'It must follow from farther off than it stands');
 
-  // The unicorn's wander points are on the ranch.
+  for (const [part, key] of Object.entries(ranch.plots.colours)) {
+    colour(key, ['ranch', 'plots', 'colours', part]);
+  }
+  for (const [index, item] of ranch.spots.grove.trees.entries()) {
+    known(models, item.model, ['ranch', 'spots', 'grove', 'trees', index, 'model'], 'model');
+  }
+  for (const model of Object.keys(ranch.nature.solid)) {
+    known(models, model, ['ranch', 'nature', 'solid', model], 'model');
+  }
+  known(models, ranch.orchardFence.model, ['ranch', 'orchardFence', 'model'], 'model');
+  // Her tree stands in one of the orchard's plots, and the plots are in the orchard.
+  const { areas, lane } = data.walk;
+  const inArea = (p: readonly [number, number], area: keyof typeof areas): boolean =>
+    Math.hypot(p[0] - areas[area].at[0], p[1] - areas[area].at[1]) <= areas[area].radius;
+  const [tx, tz] = ranch.spots.tree.at;
+  if (!ranch.plots.at.some(([x, z]) => Math.hypot(x - tx, z - tz) < 1e-6)) {
+    issue(['ranch', 'spots', 'tree', 'at'], `The tree (${tx}, ${tz}) isn't in a plot`);
+  }
+  for (const [index, plot] of ranch.plots.at.entries()) {
+    if (!inArea(plot, 'orchard')) issue(['ranch', 'plots', 'at', index], 'Not in the orchard');
+  }
+  // The lane runs from the ranch to the orchard.
+  const first = lane.points[0];
+  const last = lane.points[lane.points.length - 1];
+  if (first && !inArea(first, 'ranch')) {
+    issue(['walk', 'lane', 'points', 0], "The lane's first point isn't on the ranch");
+  }
+  if (last && !inArea(last, 'orchard')) {
+    issue(['walk', 'lane', 'points', lane.points.length - 1], "Its last isn't in the orchard");
+  }
+
+  // The unicorn's wander points are on the ranch (it stays there: never the orchard).
   for (const [index, [x, z]] of data.walk.wander.entries()) {
-    if (Math.hypot(x, z) > data.walk.bounds) {
+    if (!inArea([x, z], 'ranch')) {
       issue(
         ['walk', 'wander', index],
-        `(${x}, ${z}) is past the ranch's edge (${data.walk.bounds} m)`,
+        `(${x}, ${z}) is past the ranch's edge (${areas.ranch.radius} m)`,
       );
     }
   }
@@ -126,6 +158,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   colour(data.scene.splash.colour, ['scene', 'splash', 'colour']);
   colour(data.scene.hay.puffs.colour, ['scene', 'hay', 'puffs', 'colour']);
   colour(data.scene.glow.colour, ['scene', 'glow', 'colour']);
+  colour(data.scene.tree.thirsty.colour, ['scene', 'tree', 'thirsty', 'colour']);
+  // The tree's apples: a band above and below its middle to grow in, and room between them.
+  const { grow, apple } = data.scene.tree;
+  if (grow.up[1] <= grow.up[0]) {
+    issue(['scene', 'tree', 'grow', 'up'], 'Apples grow from a lower angle up to a higher one');
+  }
+  if (grow.apart < apple) {
+    issue(['scene', 'tree', 'grow', 'apart'], 'Apples this close together would overlap');
+  }
   // Drinking shares its bend between the neck's bones: one share for each, adding up to all of it.
   const { share } = data.unicorn.drink;
   if (share.length !== data.unicorn.nuzzle.bones.length) {

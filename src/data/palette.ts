@@ -78,6 +78,13 @@ export const palette = {
   hayDark: 0xd9b252,
   // The manger's rim glowing while a forkful is over it: a fresh green, apart from the hay and wood.
   glow: 0x52e07c,
+  // The apple tree: the soil round its roots (darker once watered).
+  soil: 0xc9a07e,
+  soilWet: 0x8f6a50,
+  // The orchard's tilled plots: their ridges catch the light.
+  furrow: 0xdbb795,
+  // The sign home: a soft cream board.
+  sign: 0xfff3d6,
   // The portrait tab's classic frame: a white face with a soft pink ring round its window.
   frameFace: 0xffffff,
   frameRing: 0xffd6e7,

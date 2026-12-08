@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import type { GameData } from '../data';
 import type { GameState } from './state';
-import { spotAt } from './walk';
+import { onGround, spotAt } from './walk';
 
 /**
  * The save: the game state as plain JSON, written to this device. Before launch there are no save
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 6;
+const version = 8;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -22,6 +22,13 @@ const savedSchema = z.object({
     rng: z.int().min(0),
     trough: z.number().min(0).max(1),
     manger: z.number().min(0).max(1),
+    tree: z.object({
+      water: z.number().min(0).max(1),
+      grownS: z.number().min(0),
+      apples: z.int().min(0),
+      harvests: z.int().min(0),
+    }),
+    basket: z.record(z.string(), z.int().min(0)),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
     frame: z.string(),
     unicorns: z
@@ -56,6 +63,8 @@ export function toSave(state: GameState): string {
       rng: state.rng,
       trough: state.trough,
       manger: state.manger,
+      tree: state.tree,
+      basket: state.basket,
       hero: { ...state.hero, ...still },
       frame: state.frame,
       unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
@@ -65,7 +74,7 @@ export function toSave(state: GameState): string {
 
 /**
  * A saved game, if it fits: the right shape, clothes, horns, frame and unicorns that are in the data, and
- * everyone on the ranch and out of every footprint (the layout may have changed since). Otherwise
+ * everyone on the ground (the ranch, the orchard or the lane) and out of every footprint (the layout may have changed since). Otherwise
  * why not.
  */
 export function fromSave(text: string, data: GameData): { state: GameState } | { problem: string } {
@@ -78,17 +87,20 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   const parsed = savedSchema.safeParse(raw);
   if (!parsed.success) return { problem: z.prettifyError(parsed.error) };
   const saved = parsed.data.state;
-  const { wardrobe, walk } = data;
+  const { wardrobe } = data;
   if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
   if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
+  for (const apple of Object.keys(saved.basket)) {
+    if (!(apple in data.apples)) return { problem: `no apple ${apple}` };
+  }
   for (const unicorn of saved.unicorns) {
     if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
   }
   for (const who of [saved.hero, ...saved.unicorns]) {
     const [x, z] = who.at;
-    if (Math.hypot(x, z) > walk.bounds) return { problem: `(${x}, ${z}) is off the ranch` };
+    if (!onGround(who.at, data)) return { problem: `(${x}, ${z}) is off the ground` };
     if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
   }
   for (const unicorn of saved.unicorns) {
@@ -101,10 +113,14 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       rng: saved.rng,
       caring: null,
       watering: false,
+      hosing: false,
       haying: false,
+      picking: false,
       valve: 0,
       trough: saved.trough,
       manger: saved.manger,
+      tree: saved.tree,
+      basket: saved.basket,
       hero: { ...saved.hero, ...still },
       frame: saved.frame,
       unicorns: saved.unicorns.map((unicorn) => ({

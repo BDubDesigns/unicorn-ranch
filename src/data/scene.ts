@@ -7,8 +7,6 @@ export const scene = {
   shadow: 'shadow',
   groundRadius: 55,
   fog: { near: 30, far: 62 },
-  camera: [0, 17, 18.5],
-  target: [0, 0, 0.4],
   fit: { verticalDeg: 54, horizontalDeg: 34 },
   maxPixelRatio: 2,
   hemi: { sky: 0xffffff, ground: 0xb7d99a, strength: 1.4 },
@@ -45,6 +43,27 @@ export const scene = {
     // Where it'll land: its shadow (and the shared glow round the rim while it's over it).
     shadow: 0.5,
   },
+  // The apple tree: its apples on the front of its canopy, a basket at its foot.
+  tree: {
+    tapPx: 40,
+    apple: 0.2,
+    // Each harvest somewhere new on the side facing her: up to 0.7 rad either side of its front
+    // (wider and the outer ones slip round its sides), from a little below its middle to a little
+    // above (higher and they perch on its top), half of each apple's radius in the leaves, and
+    // never closer than 0.3 m (an apple and a half) to the next.
+    grow: { across: 0.7, up: [-0.3, 0.45], sink: 0.5, apart: 0.3, tries: 12 },
+    // Growing, its apples swell from 40% of their size and a third of their colour to ripe.
+    ripen: { size: 0.4, saturation: 0.33 },
+    // Bare and thirsty: a water drop bobbing over its canopy.
+    thirsty: { size: 0.42, above: 0.1, bob: 0.06, hz: 0.7, colour: 'water' },
+    basket: { at: [-0.6, 0, 0.5], radius: 0.22, height: 0.18 },
+    dropS: 0.45,
+    // Shaken, it leans with her finger (a swipe across the screen tips it about 10°) and springs
+    // back, swaying a few times; never more than about 14°.
+    sway: { push: 5, kick: 1, stiffness: 60, damping: 5, most: 0.24 },
+    // A shaken-loose apple drops to the grass, bounces twice, and hops into the basket.
+    knock: { fall: 9.8, bounce: 0.35, bounces: 2, hop: 0.35, hopS: 0.45 },
+  },
   // An aiming target's glow (the manger's and the trough's rims) while her aim is good and there's
   // room: see-through green (Brandon: gold was the hay's own colour; no red, as missing isn't
   // doing it wrong).
@@ -77,9 +96,12 @@ export const scene = {
     icon: 0.3,
     // Her head, pigtails and the top of her shirt (its rainbow too), as she looks now.
     her: { px: 128, at: [0, 0.74], half: 0.4 },
-    // Up close (petting, at the trough) the camera's a metre from its head: a set spot on the
+    // Petting it (the care view only) the camera's a metre from its head: a set spot on the
     // screen, upper middle (clear of the tab, the hearts and its horn, and nearer than it), smaller.
     close: { at: [0.42, 0.21], depth: 1, start: 0.16, trail: 0.16, size: 0.33 },
+    // In the other close-up views: over its head, but smaller and lower, so a unicorn right there
+    // keeps its bubble on the screen (full size, it rose above the top of the water view).
+    near: { above: 0.45, size: 0.55 },
     colour: 'cloud',
     drop: 'water',
     hay: 'hay',

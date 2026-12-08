@@ -1,5 +1,5 @@
 import type { GameData } from '../data';
-import { obstacles, type Obstacle, type Point } from './walk';
+import { obstacles, onGround, type Obstacle, type Point } from './walk';
 
 /** Where a unicorn is and which way it faces (yaw; 0 faces +z). */
 export interface Pose {
@@ -32,9 +32,9 @@ export function neckOf(pose: Pose, data: GameData): Point {
   return inFrame(pose, 0, data.care.spots.neck);
 }
 
-/** Whether someone this wide fits here: on the ranch and clear of every footprint. */
+/** Whether someone this wide fits here: on the ground and clear of every footprint. */
 export function fits(p: Point, radius: number, data: GameData): boolean {
-  if (Math.hypot(p[0], p[1]) > data.walk.bounds - radius) return false;
+  if (!onGround(p, data, radius)) return false;
   return obstacles(data).every((o) => {
     const dx = p[0] - o.at[0];
     const dz = p[1] - o.at[1];

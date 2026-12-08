@@ -183,8 +183,10 @@ const sceneryItemSchema = z.object({
 });
 
 /**
- * The ranch's layout: one screen, six spots. Where the hero and the unicorn start, each spot's
- * building or fixture, the field's fence, stepping-stone paths, and the trees, bushes and flowers.
+ * The world's layout: the ranch (one screen, its spots round the yard) and, through the grove at
+ * its right edge, the orchard. Where the hero and the unicorn start, each spot's building or
+ * fixture, the field's fence, the orchard's plots, stepping-stone paths, and the trees, bushes and
+ * flowers.
  */
 export const ranchSchema = z.object({
   hero: placeSchema,
@@ -203,6 +205,48 @@ export const ranchSchema = z.object({
       pile: z.object({ at: z.number(), radius: positive, height: positive }),
     }),
     /**
+     * Her red apple tree, planted in one of the orchard's plots: `size` is its footprint (m,
+     * across, up, front to back) for walking round it and where she stands; a `trunk` this thick
+     * and tall under a round `canopy` (its radius, and how high its middle is: a big middle puff
+     * `middle` of its radius, and a ring of `ring.count` smaller puffs, each `ring.size` of its
+     * radius, `ring.out` of it out from the middle, taking turns going up or down by the `ring.up`
+     * shares of it); the soil round its foot, `roots` m across from its middle, is where the hose
+     * waters it. It grows `apple` apples (a name in the apples).
+     */
+    tree: fixtureSchema.extend({
+      trunk: z.object({ radius: positive, height: positive }),
+      canopy: z.object({
+        radius: positive,
+        at: positive,
+        middle: positive,
+        ring: z.object({
+          count: z.int().min(0),
+          out: z.number().min(0),
+          size: positive,
+          up: z.array(z.number()).min(1),
+        }),
+      }),
+      roots: positive,
+      apple: name,
+    }),
+    /**
+     * The grove: a big cluster of trees at the ranch's right edge, the way to the orchard. The lane
+     * runs through a gap in it (`at`, its middle). A tap on any of its `trees` (nature models, set
+     * on the ground like the scenery) walks her out to the orchard.
+     */
+    grove: z.object({ at: vec2, trees: z.array(sceneryItemSchema).min(1) }),
+    /**
+     * The orchard's tap: a valve on a post, with its own hose, working like the trough's (its front,
+     * +z, faces where she stands; `size` is its footprint).
+     */
+    tap: fixtureSchema,
+    /**
+     * The way home, at the orchard's edge toward the ranch: a big signpost, `size` its board's width
+     * and height and its posts' depth (m), the board `height` m up, pointing home (toward -x) with a
+     * little picture of the stable on it. A tap on it walks her back to the ranch.
+     */
+    sign: fixtureSchema.extend({ height: positive }),
+    /**
      * The field: a fenced paddock round `at`, its width and depth (m), with a gap for a gate in
      * its back side (-z, facing the yard), this wide. The fence is the nature kit's model, at this
      * scale.
@@ -213,6 +257,17 @@ export const ranchSchema = z.object({
       gate: positive,
       fence: z.object({ model: name, scale: positive }),
     }),
+  }),
+  /**
+   * The orchard's plots, side by side: tilled beds of soil (`size` m across, x and z), each with
+   * `furrows` ridges along it and a wooden edge, waiting for a tree. One has her red apple tree in
+   * it (the tree's spot stands in it); the others wait for seeds.
+   */
+  plots: z.object({
+    at: z.array(vec2).min(1),
+    size: vec2,
+    furrows: z.int().min(0),
+    colours: coloursSchema,
   }),
   /**
    * Stepping stones from the yard to each spot: stones this big, this far apart, this colour, and
@@ -241,15 +296,31 @@ export const ranchSchema = z.object({
   /**
    * The nature kit (Kenney's, CC0): the models shipped (in public/<folder>), the palette colour each
    * of its materials takes, and the angle (radians) under which its facets' shading is smoothed into
-   * one soft surface (sharper corners stay sharp).
+   * one soft surface (sharper corners stay sharp). The `solid` ones (big stones, big bushes,
+   * stumps, logs) are in the way, so she walks round them: each its footprint's half width and half
+   * depth (m, x and z, at a scale of 1, measured from the model), grown with its scale and turned
+   * with it. Trees, small bushes and flowers aren't.
    */
   nature: z.object({
     folder: z.string().min(1),
     models: z.array(name).min(1),
     materials: coloursSchema,
     crease: positive,
+    solid: z.record(z.string(), vec2),
   }),
   scenery: z.array(sceneryItemSchema),
+  /**
+   * A low fence round the orchard: sections of the nature kit's `model` at this `scale`, in a ring
+   * `radius` m from the orchard's middle (just outside where she can walk), with a gap `gap` m wide
+   * facing `toward` (where the lane comes in).
+   */
+  orchardFence: z.object({
+    model: name,
+    scale: positive,
+    radius: positive,
+    gap: positive,
+    toward: vec2,
+  }),
 });
 
 /**
@@ -404,8 +475,6 @@ export const sceneSchema = z.object({
   /** The ground disc's radius (m), and the fog that fades it into the sky (from, to: m away). */
   groundRadius: positive,
   fog: z.object({ near: positive, far: positive }),
-  camera: vec3,
-  target: vec3,
   /**
    * The camera shows at least this much of the ranch, as angles (degrees) up and down and across,
    * whatever the screen's shape: a phone held upright runs out of width first, a Chromebook's wide
@@ -472,11 +541,19 @@ export const sceneSchema = z.object({
      */
     her: z.object({ px: z.int().min(16).max(512), at: vec2, half: positive }),
     /**
-     * Up close (the care and water views): the cloud at a set spot on the screen, `at` across and
-     * down it (shares), `depth` m in front of the camera; the puffs from `start` m over its
-     * forehead, or, with its head off the screen (say behind her, before it walks over), trailing
-     * `trail` m from the cloud toward it, flat to the screen; `size` as big.
+     * In the care view only (petting it, its head a metre from the camera, so anywhere above it is
+     * off the screen; every other view puts the bubble over its head in the world): the cloud at a
+     * set spot on the screen, `at` across and down it (shares), `depth` m in front of the camera;
+     * the puffs from `start` m over its forehead, or, with its head off the screen (say behind
+     * her, before it walks over), trailing `trail` m from the cloud toward it, flat to the screen;
+     * `size` as big.
      */
+    /**
+     * In the other close-up views (watering, haying, the tree): still over its head in the world,
+     * but `near.size` as big and `near.above` m up, so a unicorn standing right there keeps its
+     * bubble on the screen.
+     */
+    near: z.object({ above: positive, size: positive }),
     close: z.object({
       at: z.tuple([share, share]),
       depth: positive,
@@ -527,6 +604,65 @@ export const sceneSchema = z.object({
     shadow: share,
   }),
   /**
+   * The apple tree's looks: its apples `apple` m across. Each harvest they `grow` at fresh random
+   * places on the front of its canopy (seeded by the harvest, so it replays): up to `across`
+   * radians either side of its front and `up` radians above (or below) its middle, each `sink` of
+   * its radius in the leaves (so it hangs on them), at least `apart` m between apples, the most
+   * spread out of `tries` picks for each. Growing, they `ripen` from `size` of their size and
+   * `saturation` of their colour's saturation to full. Bare and thirsty, a water drop (`thirsty`:
+   * `size` m, `colour`) floats `above` m clear of its canopy, bobbing `bob` m `hz` times a second. A
+   * picked apple drops into the basket at its foot (`basket`: where, in the tree's frame, its
+   * radius and height) with a bounce (`dropS`). Its soil darkens as it's watered. A tap within
+   * `tapPx` (CSS px) of a ripe apple picks it: a big target for small fingers (picking isn't
+   * aiming).
+   */
+  tree: z.object({
+    tapPx: positive,
+    apple: positive,
+    grow: z.object({
+      across: positive,
+      up: z.tuple([z.number(), z.number()]),
+      sink: share,
+      apart: positive,
+      tries: z.int().min(1),
+    }),
+    ripen: z.object({ size: share, saturation: share }),
+    thirsty: z.object({
+      size: positive,
+      above: z.number().min(0),
+      bob: z.number().min(0),
+      hz: positive,
+      colour: paletteKey,
+    }),
+    basket: z.object({ at: vec3, radius: positive, height: positive }),
+    dropS: positive,
+    /**
+     * Shaking it: her finger's travel across the screen (in shares of its shorter side) pushes its
+     * crown over by `push` radians a second for each share, and a good shake kicks it `kick` more;
+     * it sways back on a damped spring (`stiffness`, `damping`, like the hay heap's bounce), never
+     * more than `most` radians over.
+     */
+    sway: z.object({
+      push: positive,
+      kick: z.number().min(0),
+      stiffness: positive,
+      damping: positive,
+      most: positive,
+    }),
+    /**
+     * An apple shaken loose falls to the grass (at `fall` m/s²) and bounces `bounces` times, each
+     * time going back up at `bounce` of the speed it landed at, then hops into the basket in an
+     * arc `hop` m high over `hopS`.
+     */
+    knock: z.object({
+      fall: positive,
+      bounce: share,
+      bounces: z.int().min(0),
+      hop: z.number().min(0),
+      hopS: positive,
+    }),
+  }),
+  /**
    * An aiming target's "yes, it'll go in" glow (the manger's and the trough's rims): a `colour`
    * band `width` m wide and `opacity` see-through, unlit so it reads as a glow, pulsing `hz` times
    * a second. A yes, never a no: there's no red for a miss.
@@ -568,21 +704,31 @@ export const sceneSchema = z.object({
 
 /** How a character walks: its speed (m/s) and how wide it is (m), for walking round things. */
 const walkerSchema = z.object({ speed: positive, radius: positive });
+/** An area of the world: a round patch of ground, its middle and its radius (m). */
+const areaSchema = z.object({ at: vec2, radius: positive });
 
 /**
- * Walking on the ranch (the rules; the view only draws it). Lara walks where she's sent: to a spot
- * (where she stands to use it: this far in front of it) or to a patch of grass, never farther from
- * the middle of the ranch than `bounds`. Buildings, the trough, the bin and the field are in the
- * way, so she slides round them. The unicorn wanders between its own points, resting at each for
- * a while (seconds, a seeded random time between the two). Anyone this close to where they're
- * going has arrived.
+ * Walking (the rules; the view only draws it). Lara walks where she's sent: to a spot (where she
+ * stands to use it: this far in front of it) or to a patch of grass, never off the ground: the
+ * `areas` (the ranch and the orchard, each a round patch `radius` m across from its middle `at`)
+ * and the `lane` between them. Buildings, the trough, the bin and the field are in the way, so
+ * she slides round them. The unicorn wanders between its own points, resting at each for a while
+ * (seconds, a seeded random time between the two). Anyone this close to where they're going has
+ * arrived.
  */
 export const walkSchema = z.object({
   hero: walkerSchema,
   unicorn: walkerSchema.extend({ rest: z.tuple([z.number().min(0), z.number().min(0)]) }),
   arrive: positive,
   standGap: positive,
-  bounds: positive,
+  areas: z.object({ ranch: areaSchema, orchard: areaSchema }),
+  /**
+   * The lane from the ranch to the orchard: a path through these `points`, from the ranch's side of
+   * the grove to just inside the orchard, `width` m wide. Going from one area to the other, she
+   * follows it (passing each point within `pass` m before heading for the next). A tap on the
+   * grove sends her to its last point, in the orchard; a tap on the sign, to its first, home.
+   */
+  lane: z.object({ points: z.array(vec2).min(2), width: positive, pass: positive }),
   /** Where the unicorn likes to wander (x, z): by the trough, the bin, the field gate, the yard. */
   wander: z.array(vec2).min(2),
   /** The seed for the ranch's random choices, so a run replays the same way. */
@@ -670,6 +816,31 @@ export const haySchema = z.object({
 });
 
 /**
+ * The apple tree: a new game starts with `start.apples` ripe on it and its roots `start.water`
+ * watered. Picked bare, it needs watering: the hose on its roots waters it `fillPerS` a second
+ * (all the way open). Watered, it grows for `growS` of play, its apples swelling and colouring,
+ * into a harvest of `harvest` ripe apples to pick.
+ */
+export const orchardSchema = z.object({
+  start: z.object({ apples: z.int().min(0), water: share }),
+  fillPerS: positive,
+  growS: positive,
+  harvest: z.int().min(1),
+  /**
+   * A good shake (each knocks one ripe apple loose): her finger swiping across the screen turns
+   * back after going at least `travel` one way, at `speed` or faster (travel in shares of the
+   * screen's shorter side, so it feels the same on every phone; speed in those a second). A
+   * wobble under `wobble` isn't a turn; a finger still for `gapS` starts over.
+   */
+  shake: z.object({
+    travel: positive,
+    speed: positive,
+    wobble: positive,
+    gapS: positive,
+  }),
+});
+
+/**
  * Attention: it wants petting. A new game starts it `start.loneliness` lonely (0 to 1). Loneliness
  * builds `loneliness.perS` a second, except while she's caring for it or it's full of love; at
  * `loneliness.lonely` it wants her, and walks over to stand `near` m from her (middle to middle),
@@ -709,9 +880,34 @@ export const saveSchema = z.object({ key: z.string().min(1), everyS: positive })
  * at her chest), easing after her (`ease`: how much of the way it closes in a second, 0 to 1). The
  * map view is the whole ranch, from the scene's camera; switching between them takes `swoopS`.
  */
+/**
+ * A view at a tap with a hose (the trough's, the orchard's): `eye` and `look` in the tap's spot's
+ * own frame (see each). Put down (whenever her finger's off the screen, or on the valve wheel),
+ * the hose lies on the grass at `lies` (shares across and down the screen), its nozzle tipped
+ * `tiltDeg` up and pointing at `sprays`, where its water lands with the valve all the way open
+ * (nearer it, opened less); the hose to it bows `curl` m to the side. Picking it up or putting it
+ * down takes `pickS`.
+ */
+const hoseViewSchema = z.object({
+  eye: vec3,
+  look: vec3,
+  hose: z.object({
+    lies: z.tuple([share, share]),
+    sprays: z.tuple([share, share]),
+    tiltDeg: z.number().min(0).max(90),
+    curl: z.number().min(0),
+    pickS: positive,
+  }),
+});
+
 export const cameraSchema = z.object({
   follow: z.object({ height: positive, back: positive, lookAt: z.number().min(0), ease: share }),
   swoopS: positive,
+  /** The map: the whole of the area she's in, from `eye` looking at `look` (in the world, m). */
+  map: z.object({
+    ranch: z.object({ eye: vec3, look: vec3 }),
+    orchard: z.object({ eye: vec3, look: vec3 }),
+  }),
   /**
    * The care view, about her eyes, a step back from where she stands: the camera at `eye` and
    * looking at `look`, both in the unicorn's own frame (m: x out to her side of it, y up, z toward
@@ -719,14 +915,6 @@ export const cameraSchema = z.object({
    * way down, is within `hideM` of there.
    */
   care: z.object({ eye: vec3, look: vec3, hideM: positive }),
-  /**
-   * The water view at the trough, likewise: `eye` and `look` in the trough's own frame (m: x along
-   * it toward the valve, y up, z out its front, where she stands). Put down (whenever her finger's
-   * off the screen, or on the valve wheel), the hose lies on the grass at `lies` (shares across and
-   * down the screen), its nozzle tipped `tiltDeg` up and pointing at `sprays`, where its water lands
-   * with the valve all the way open (nearer it, opened less); the hose to it bows `curl` m to the
-   * side. Picking it up or putting it down takes `pickS`.
-   */
   /**
    * The hay view at the manger, likewise in the manger's frame (m: x along it, + toward the pile, y
    * up, z out its front). Her pitchfork is `fork.length` m from her hand to its tines; she carries
@@ -746,17 +934,18 @@ export const cameraSchema = z.object({
       pickS: positive,
     }),
   }),
-  water: z.object({
-    eye: vec3,
-    look: vec3,
-    hose: z.object({
-      lies: z.tuple([share, share]),
-      sprays: z.tuple([share, share]),
-      tiltDeg: z.number().min(0).max(90),
-      curl: z.number().min(0),
-      pickS: positive,
-    }),
-  }),
+  /** The tree view at the apple tree, in the tree's frame (m: x across, y up, z out its front). */
+  tree: z.object({ eye: vec3, look: vec3 }),
+  /**
+   * The water view at the trough (see hoseViewSchema), in the trough's own frame (m: x along it
+   * toward the valve, y up, z out its front, where she stands).
+   */
+  water: hoseViewSchema,
+  /**
+   * The hose view at the orchard's tap, likewise, in the tap's own frame (m: x across, y up, z out
+   * its front, where she stands), the plots in view to water the trees in them.
+   */
+  hose: hoseViewSchema,
   /**
    * Her hand in the care view: a mitten `size` (m) across with a rainbow cuff and a stub of sleeve
    * `sleeve` sizes long, tipped `tilt` up off the coat, and no arm. It's drawn `liftPx` above the
@@ -814,6 +1003,7 @@ export const gameDataShape = z.object({
   care: careSchema,
   water: waterSchema,
   hay: haySchema,
+  orchard: orchardSchema,
   attention: attentionSchema,
   save: saveSchema,
   camera: cameraSchema,
@@ -836,7 +1026,7 @@ export type Traits = GameData['herd'][string];
 export type Frame = GameData['frames'][string];
 export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
-/** The ranch's six spots, by name. */
+/** The ranch's spots, by name. */
 export type SpotName = keyof Ranch['spots'];
 export const spotNames = [
   'stable',
@@ -844,6 +1034,13 @@ export const spotNames = [
   'school',
   'trough',
   'feed',
+  'tree',
   'field',
+  'grove',
+  'tap',
+  'sign',
 ] as const satisfies readonly SpotName[];
+/** The world's areas: the ranch, and the orchard through the grove at its right edge. */
+export type Area = keyof Walk['areas'];
+export const areaNames = ['ranch', 'orchard'] as const satisfies readonly Area[];
 export type Scene = GameData['scene'];

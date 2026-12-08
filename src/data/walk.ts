@@ -8,10 +8,27 @@ export const walk = {
   unicorn: { speed: 0.9, radius: 0.6, rest: [3, 8] },
   arrive: 0.12,
   standGap: 0.9,
-  bounds: 11.5,
+  areas: {
+    ranch: { at: [0, 0], radius: 11.5 },
+    // Off the ranch's right edge, past the grove: just big enough for its three plots, the tap and
+    // the sign, so its map fits a phone held upright.
+    orchard: { at: [19.0, -0.4], radius: 5.0 },
+  },
+  // From the yard's side of the grove, through its gap and along to just inside the orchard: about
+  // five seconds' walk.
+  lane: {
+    points: [
+      [5.3, 2.0],
+      [9.4, 1.9],
+      [12.6, 1.5],
+      [15.0, 1.2],
+    ],
+    width: 2,
+    pass: 0.35,
+  },
   wander: [
     [-5.4, 3.4],
-    [5.4, 3.2],
+    [4.3, 3.3],
     [-2.4, 4.9],
     [2.4, 4.9],
     [1.6, 2.4],
@@ -25,6 +42,12 @@ export const walk = {
 export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
   swoopS: 0.9,
+  map: {
+    // A little farther back than the ranch needs, so the grove shows at its right edge.
+    ranch: { eye: [0.4, 18.2, 19.8], look: [0.4, 0, 0.4] },
+    // The orchard is smaller: nearer, so it fills the screen as the ranch's map does.
+    orchard: { eye: [18.2, 12, 11.3], look: [18.2, 0, 0.2] },
+  },
   care: { eye: [1.3, 1.22, 1.8], look: [0, 1.15, 0.85], hideM: 0.8 },
   // High enough to see down into the trough (lower, its near wall hid the water till it was nearly
   // half full), with the valve and gauge still in view.
@@ -37,12 +60,21 @@ export const camera = {
     // playtests: 60 px to the tines hid the shadow and fork under his finger; 18% was a hair far).
     fork: { length: 1.1, carry: 0.95, aimUp: 0.15, lean: 0.35, pickS: 0.18 },
   },
+  // A step back from the tree, a little above her eyes, its apples and the basket both in view.
+  tree: { eye: [0.4, 2.0, 3.6], look: [0, 1.05, 0] },
   water: {
     eye: [1.9, 2.1, 2.1],
     look: [0.4, 0.35, 0],
     // Put down, the hose lies on the grass bottom left (clear of the ✓ and the valve wheel),
     // pointing up the screen toward the trough, its water landing short of it on open grass.
     hose: { lies: [0.24, 0.88], sprays: [0.3, 0.68], tiltDeg: 12, curl: 0.3, pickS: 0.2 },
+  },
+  // At the orchard's tap, a step back and to its side, looking along the row of plots: the tap's
+  // wheel near, her tree beyond it, and the bare plots past that. The hose lies bottom left.
+  hose: {
+    eye: [0.6, 3.3, 3.1],
+    look: [1.0, 0.2, -2.5],
+    hose: { lies: [0.24, 0.88], sprays: [0.34, 0.68], tiltDeg: 12, curl: 0.3, pickS: 0.2 },
   },
   hand: {
     rest: [0.02, -0.2, -0.6],
@@ -98,6 +130,25 @@ export const hay = {
   hunger: { perS: 1 / 300, hungry: 0.5 },
   eat: { gap: 0.02, perS: 0.1, mangerPerHunger: 0.6, worth: 0.3, hearts: 1 },
 } satisfies GameDataInput['hay'];
+
+export const orchard = {
+  // A new game starts with apples ready, so she finds out what the tree is for straight away; then
+  // she waters it to grow more.
+  start: { apples: 3, water: 0 },
+  // Four seconds of the hose all the way open on its roots waters it.
+  fillPerS: 0.25,
+  // Two and a half minutes of play from watered to ripe (Brandon: 2 to 5, tuned once there's
+  // more to do).
+  growS: 150,
+  harvest: 3,
+  // A good shake: back and forth across the tree, each way at least an eighth of the screen (a
+  // small hand's swipe), at a third of the screen a second or more: anything but a slow drag
+  // counts (nothing she tries is wrong). A finger still for over half a second starts over (a
+  // moving finger reports every frame; drawing in software, a test's moves land up to 0.37 s
+  // apart, so 0.35 s read some of them as a finger that had stopped). First guesses, to tune from
+  // her playtest.
+  shake: { travel: 0.12, speed: 0.3, wobble: 0.025, gapS: 0.6 },
+} satisfies GameDataInput['orchard'];
 
 export const attention = {
   // A new game starts not wanting her: thirst comes first, then hunger about a minute in, and this

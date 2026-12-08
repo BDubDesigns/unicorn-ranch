@@ -3,7 +3,9 @@ import type { GameDataInput } from './schema';
 // The ranch: six spots round a grassy yard (x across, z toward the camera, metres), laid out
 // taller than wide for a phone held upright, with room to walk between them. The stable is at the back, Lara's house and the
 // schoolhouse angled in either side of it, the trough and the feed bin either side of the yard, and
-// the fenced field across the front, its gate facing the yard.
+// the fenced field across the front, its gate facing the yard. Off its right edge, through the
+// grove, a lane leads to the orchard: three plots in a row, her red apple tree in the first, its
+// own tap, and the sign home.
 export const ranch = {
   // Where they start: in the yard, facing each other (and us a little). A yaw of 0 faces the
   // camera (+z), for both.
@@ -75,12 +77,92 @@ export const ranch = {
       colours: { wood: 'wood', hay: 'hay', hayDark: 'hayDark' },
       pile: { at: 1.15, radius: 0.45, height: 0.6 },
     },
+    // Her red apple tree, in the orchard's first plot (the one nearest the tap and the way in).
+    tree: {
+      at: [18.0, -1.8],
+      yaw: 0,
+      size: [1.0, 2.6, 1.0],
+      trunk: { radius: 0.13, height: 1.0 },
+      // A big middle puff and a ring of seven round it, alternately up and down.
+      canopy: {
+        radius: 0.75,
+        at: 1.55,
+        middle: 0.8,
+        ring: { count: 7, out: 0.55, size: 0.5, up: [0.25, -0.1] },
+      },
+      roots: 0.5,
+      apple: 'red',
+      colours: {
+        bark: 'bark',
+        leaf: 'leaf',
+        soil: 'soil',
+        soilWet: 'soilWet',
+        basket: 'wood',
+      },
+    },
     field: {
       at: [0, 8.1],
       size: [8.8, 3.8],
       gate: 1.6,
       fence: { model: 'fence_simple', scale: 1.8 },
     },
+    // The way to the orchard: a big clump of trees at the ranch's right edge (where the yard was
+    // empty), the lane through a gap in its middle.
+    grove: {
+      at: [6.4, 2.0],
+      trees: [
+        { model: 'tree_oak', at: [6.1, 0.45], yaw: 0.3, scale: 2.3 },
+        { model: 'tree_fat', at: [7.2, 0.0], yaw: 1.2, scale: 2.6 },
+        { model: 'tree_pineRoundA', at: [8.2, -0.7], yaw: 2.0, scale: 2.4 },
+        { model: 'tree_fat', at: [6.1, 3.6], yaw: 2.4, scale: 2.3 },
+        { model: 'tree_oak', at: [7.2, 4.1], yaw: 0.8, scale: 2.6 },
+        { model: 'tree_default', at: [6.5, 5.1], yaw: 1.6, scale: 2.1 },
+      ],
+    },
+    // The orchard's tap, by the head of the row of plots, facing back toward the way in: she stands
+    // at it looking along them.
+    tap: {
+      at: [16.6, -0.5],
+      yaw: -0.8,
+      size: [0.4, 1.2, 0.4],
+      colours: {
+        valve: 'valve',
+        hose: 'hose',
+        coupling: 'brass',
+        post: 'woodDark',
+        gauge: 'trim',
+        hint: 'sparkle',
+        water: 'water',
+      },
+    },
+    // The way home, beside where the lane comes in: a big sign pointing back, a little stable on it.
+    sign: {
+      at: [14.4, 0.1],
+      yaw: 0.2,
+      size: [1.4, 0.8, 0.14],
+      height: 0.9,
+      colours: {
+        post: 'woodDark',
+        board: 'sign',
+        trim: 'trim',
+        wall: 'stableWall',
+        roof: 'stableRoof',
+        door: 'opening',
+        arrow: 'heart',
+      },
+    },
+  },
+  // The orchard's three plots in a row: her red tree's, and two waiting for seeds from the school
+  // store.
+  plots: {
+    at: [
+      [18.0, -1.8],
+      [20.1, -1.8],
+      [22.2, -1.8],
+    ],
+    size: [1.6, 1.6],
+    furrows: 4,
+    colours: { soil: 'soil', furrow: 'furrow', edge: 'woodDark' },
   },
   paths: {
     routes: [
@@ -91,6 +173,14 @@ export const ranch = {
       { from: [-0.9, 3.9], to: [-2.7, 3] },
       // Off the stable path to the manger.
       { from: [0.6, -1.2], to: [1.95, -2.1] },
+      // To the orchard: from the yard (where the old feed-bin path began) to the grove, through it
+      // along the lane (walk.lane), and inside the orchard past the tap and along the plots.
+      { from: [0.9, 3.9], to: [5.3, 2.0] },
+      { from: [5.3, 2.0], to: [9.4, 1.9] },
+      { from: [9.4, 1.9], to: [12.6, 1.5] },
+      { from: [12.6, 1.5], to: [15.0, 1.2] },
+      { from: [15.0, 1.2], to: [17.4, -0.2] },
+      { from: [17.4, -0.2], to: [22.4, -0.2] },
     ],
     radius: 0.22,
     gap: 0.58,
@@ -127,6 +217,12 @@ export const ranch = {
       'fence_simple',
       'mushroom_red',
       'stone_largeA',
+      'stump_round',
+      'log',
+      'mushroom_redGroup',
+      'flower_purpleB',
+      'flower_yellowB',
+      'grass_large',
     ],
     materials: {
       leafsGreen: 'leaf',
@@ -142,8 +238,17 @@ export const ranch = {
       _defaultMat: 'coatLight',
       stone: 'stone',
       stoneDark: 'stone',
+      woodInner: 'wood',
     },
     crease: 1.5,
+    // In the way (she walks round them): their footprints at a scale of 1, measured from the
+    // models (half width, half depth).
+    solid: {
+      stone_largeA: [0.39, 0.51],
+      plant_bushLarge: [0.19, 0.17],
+      stump_round: [0.16, 0.19],
+      log: [0.12, 0.36],
+    },
   },
   scenery: [
     // Trees round the back, framing the stable (the fog softens the farthest).
@@ -159,18 +264,16 @@ export const ranch = {
     { model: 'tree_oak', at: [-9.6, -2.4], yaw: 1.9, scale: 2.6 },
     { model: 'tree_oak', at: [9.6, -2.1], yaw: 2.2, scale: 2.6 },
     { model: 'tree_fat', at: [-8.7, 3.6], yaw: 0.3, scale: 2.2 },
-    { model: 'tree_fat', at: [8.7, 3.9], yaw: 1.3, scale: 2.2 },
     // Bushes by the buildings.
     { model: 'plant_bushLarge', at: [-3.75, -6.3], yaw: 0, scale: 2.8 },
     { model: 'plant_bush', at: [3.75, -6.45], yaw: 1, scale: 2.8 },
-    { model: 'plant_bushLarge', at: [-6.9, 0.3], yaw: 2, scale: 2.4 },
-    { model: 'plant_bush', at: [6.9, 0.45], yaw: 0.5, scale: 2.4 },
+    { model: 'plant_bushLarge', at: [-8.1, -0.3], yaw: 2, scale: 2.4 },
     // Flowers in front of Lara's house and round the yard.
     { model: 'flower_purpleA', at: [-2.4, -0.9], yaw: 0, scale: 2.2 },
     { model: 'flower_yellowA', at: [-1.8, -1.65], yaw: 1.2, scale: 2.2 },
     { model: 'flower_redA', at: [-2.85, -1.8], yaw: 2.1, scale: 2.2 },
     { model: 'flower_yellowA', at: [-5.4, 4.8], yaw: 0.6, scale: 2 },
-    { model: 'flower_purpleA', at: [5.55, 4.65], yaw: 2.6, scale: 2 },
+    { model: 'flower_purpleA', at: [4.9, 4.9], yaw: 2.6, scale: 2 },
     { model: 'flower_redA', at: [1.2, -0.45], yaw: 1.5, scale: 2 },
     // Mushrooms and stones under the trees, and flowers in the field.
     { model: 'mushroom_red', at: [-3.6, -9.3], yaw: 0.8, scale: 2.2 },
@@ -181,5 +284,43 @@ export const ranch = {
     { model: 'flower_purpleA', at: [-2.1, 9.15], yaw: 1.9, scale: 2 },
     { model: 'flower_redA', at: [3, 7.5], yaw: 1.3, scale: 2 },
     { model: 'flower_yellowA', at: [3.6, 8.1], yaw: 0.4, scale: 2 },
+    // Along the lane to the orchard (the trees on its near side well back, so they never come
+    // between her and the camera following her).
+    { model: 'tree_fat', at: [11.0, -0.6], yaw: 0.9, scale: 2.3 },
+    { model: 'tree_oak', at: [11.4, 7.4], yaw: 2.2, scale: 2.4 },
+    { model: 'plant_bush', at: [10.2, 3.6], yaw: 0.5, scale: 2.2 },
+    { model: 'flower_purpleA', at: [13.2, -0.4], yaw: 1.1, scale: 2 },
+    // Round the orchard's edge: trees behind the plots and down its far side, bushes and flowers.
+    { model: 'tree_oak', at: [16.4, -4.8], yaw: 0.6, scale: 2.6 },
+    { model: 'tree_fat', at: [19.4, -5.4], yaw: 1.8, scale: 2.8 },
+    { model: 'tree_default', at: [22.4, -5.0], yaw: 0.2, scale: 2.6 },
+    { model: 'tree_pineRoundA', at: [24.6, -2.8], yaw: 1.4, scale: 2.4 },
+    { model: 'tree_oak', at: [24.9, 1.6], yaw: 2.5, scale: 2.4 },
+    { model: 'tree_fat', at: [25.2, 6.0], yaw: 0.4, scale: 2.2 },
+    { model: 'plant_bushLarge', at: [19.4, 3.8], yaw: 1.0, scale: 2.4 },
+    { model: 'plant_bush', at: [14.4, -2.9], yaw: 2.1, scale: 2.2 },
+    { model: 'mushroom_red', at: [17.6, -3.6], yaw: 1.2, scale: 2 },
+    { model: 'flower_yellowA', at: [15.4, 3.0], yaw: 0.3, scale: 2 },
+    { model: 'flower_redA', at: [13.5, 2.9], yaw: 1.7, scale: 2 },
+    { model: 'flower_purpleA', at: [23.6, -0.2], yaw: 2.4, scale: 2 },
+    // The orchard's lawn, below and right of the plots (Dec 8 playtest: it was a big empty lawn),
+    // clear of the plots, the path, the tap and the sign: an old stump, a log, a rock, mushrooms,
+    // tufts of long grass and patches of flowers.
+    { model: 'stump_round', at: [17.0, 2.5], yaw: 0.4, scale: 2.2 },
+    { model: 'log', at: [20.6, 2.6], yaw: 1.3, scale: 2.0 },
+    { model: 'stone_largeA', at: [22.4, 2.5], yaw: 0.8, scale: 1.3 },
+    { model: 'mushroom_redGroup', at: [17.7, 3.2], yaw: 0.9, scale: 2.2 },
+    { model: 'mushroom_redGroup', at: [21.6, 3.4], yaw: 2.3, scale: 2 },
+    { model: 'grass_large', at: [23.3, 1.1], yaw: 0.2, scale: 2.2 },
+    { model: 'grass_large', at: [23.9, -0.9], yaw: 1.6, scale: 2.2 },
+    { model: 'grass_large', at: [16.1, 3.5], yaw: 2.8, scale: 2 },
+    { model: 'grass_large', at: [19.0, 1.4], yaw: 1.1, scale: 1.8 },
+    { model: 'plant_bush', at: [24.1, 0.9], yaw: 0.7, scale: 2.2 },
+    { model: 'flower_purpleB', at: [18.4, 2.1], yaw: 0.5, scale: 2.2 },
+    { model: 'flower_yellowB', at: [18.9, 2.5], yaw: 2.0, scale: 2.2 },
+    { model: 'flower_purpleB', at: [21.9, 0.9], yaw: 1.4, scale: 2.2 },
+    { model: 'flower_yellowB', at: [24.2, -2.0], yaw: 0.6, scale: 2.2 },
   ],
+  // A low fence round the orchard, just outside where she walks, open where the lane comes in.
+  orchardFence: { model: 'fence_simple', scale: 1.3, radius: 5.5, gap: 2.6, toward: [13.9, 1.3] },
 } satisfies GameDataInput['ranch'];

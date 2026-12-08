@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Ranch } from '../data';
+import { canopyPuffs } from './canopy';
 import { Parts } from './parts';
 
 type Building = Ranch['spots']['stable'];
@@ -159,34 +160,85 @@ function openBox(parts: Parts, f: Fixture, wood: string, feet: string): void {
 }
 
 /**
- * Where the trough's moving parts are, in its own frame (m): the valve wheel's middle and radius
- * (it faces out the front, +z), the water's floor, its top when full and its size across, and the
- * end of the hose curled on the grass (where the hose in her hand runs from).
+ * Where a tap's moving parts are, on its post `x` m along its spot's own frame: the valve wheel's
+ * middle and radius (it faces out the front, +z), the pressure gauge on top of the post (its
+ * face's middle and radius, facing +z), and the end of the hose curled on the grass (where the
+ * hose in her hand runs from). The trough's and the orchard's tap are the same.
  */
-export interface TroughShape {
+export interface ValveShape {
   wheel: { at: THREE.Vector3; radius: number };
-  /** The pressure gauge on top of the post: its face's middle and radius (it faces +z). */
   gauge: { at: THREE.Vector3; radius: number };
-  water: { floor: number; top: number; length: number; width: number };
-  /** The height of the top of its walls (m). */
-  rim: number;
   hoseEnd: THREE.Vector3;
 }
 
-export function troughShape(f: Fixture): TroughShape {
-  const [length, height, width] = f.size;
-  const postX = length / 2 + 0.35;
+export function valveShape(x: number): ValveShape {
   return {
-    wheel: { at: new THREE.Vector3(postX, 0.72, 0.13), radius: 0.17 },
-    gauge: { at: new THREE.Vector3(postX, 1.2, 0.05), radius: 0.12 },
-    water: { floor: 0.18, top: 0.1 + height * 0.9, length: length - 0.12, width: width - 0.12 },
-    rim: 0.1 + height,
-    hoseEnd: new THREE.Vector3(postX + 0.1, 0.05, 0.42),
+    wheel: { at: new THREE.Vector3(x, 0.72, 0.13), radius: 0.17 },
+    gauge: { at: new THREE.Vector3(x, 1.2, 0.05), radius: 0.12 },
+    hoseEnd: new THREE.Vector3(x + 0.1, 0.05, 0.42),
   };
 }
 
 /**
- * The trough, with the valve's post and the hose curled on the grass. The water and the
+ * Where the trough's moving parts are, in its own frame (m): its tap's (on the post past its end),
+ * the water's floor, its top when full and its size across, and the top of its walls.
+ */
+export interface TroughShape extends ValveShape {
+  water: { floor: number; top: number; length: number; width: number };
+  /** The height of the top of its walls (m). */
+  rim: number;
+}
+
+/** How far past the trough's end its tap's post stands (m). */
+const postOut = 0.35;
+
+export function troughShape(f: Fixture): TroughShape {
+  const [length, height, width] = f.size;
+  return {
+    ...valveShape(length / 2 + postOut),
+    water: { floor: 0.18, top: 0.1 + height * 0.9, length: length - 0.12, width: width - 0.12 },
+    rim: 0.1 + height,
+  };
+}
+
+/**
+ * A tap's post, `x` m along: a round post with a cap and a collar, and the gauge's stem on top. No
+ * spout: the water comes out of the hose, which is fixed to the post's foot with a brass coupling
+ * and lies in a loose curl on the grass in front. The valve wheel and gauge move, so they're drawn
+ * on their own (see Hose).
+ */
+function valvePost(parts: Parts, x: number, c: (part: string) => string): void {
+  parts.add(new THREE.CylinderGeometry(0.075, 0.09, 1, 16), c('post'), [x, 0.5, 0]);
+  parts.add(new THREE.SphereGeometry(0.085, 16, 10), c('post'), [x, 1.0, 0]);
+  parts.add(
+    new THREE.TorusGeometry(0.085, 0.022, 8, 20),
+    c('valve'),
+    [x, 0.86, 0],
+    [Math.PI / 2, 0, 0],
+  );
+  parts.add(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 10), c('post'), [x, 1.08, 0]);
+  parts.add(
+    new THREE.CylinderGeometry(0.06, 0.06, 0.07, 12),
+    c('coupling'),
+    [x, 0.07, 0.08],
+    [Math.PI / 2, 0, 0],
+  );
+  // The hose: from the post's foot, in a loose curl on the grass in front.
+  const curve = new THREE.CatmullRomCurve3(
+    [
+      [x, 0.06, 0.08],
+      [x + 0.35, 0.05, 0.4],
+      [x + 0.1, 0.05, 0.75],
+      [x - 0.35, 0.05, 0.6],
+      [x - 0.25, 0.05, 0.3],
+      [x + 0.1, 0.05, 0.42],
+    ].map(([px, py, pz]) => new THREE.Vector3(px, py, pz)),
+  );
+  parts.add(new THREE.TubeGeometry(curve, 48, 0.045, 8, false), c('hose'));
+}
+
+/**
+ * The trough, with its tap's post past its end and the hose curled on the grass. The water and the
  * valve wheel move, so they're drawn on their own (see TroughView), not merged in here.
  */
 export function trough(f: Fixture): Parts {
@@ -194,38 +246,131 @@ export function trough(f: Fixture): Parts {
   const c = (part: string): string => f.colours[part] ?? 'trim';
   const parts = new Parts();
   openBox(parts, f, c('wood'), c('post'));
-  // The valve: a round post past the trough's end, with a cap and a collar, and the gauge's stem on
-  // top. No spout: the water comes out of the hose, which is fixed to the post's foot with a brass
-  // coupling (a spout over the trough would beg the question why she aims the hose at all).
-  const postX = length / 2 + 0.35;
-  parts.add(new THREE.CylinderGeometry(0.075, 0.09, 1, 16), c('post'), [postX, 0.5, 0]);
-  parts.add(new THREE.SphereGeometry(0.085, 16, 10), c('post'), [postX, 1.0, 0]);
-  parts.add(
-    new THREE.TorusGeometry(0.085, 0.022, 8, 20),
-    c('valve'),
-    [postX, 0.86, 0],
-    [Math.PI / 2, 0, 0],
-  );
-  parts.add(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 10), c('post'), [postX, 1.08, 0]);
-  parts.add(
-    new THREE.CylinderGeometry(0.06, 0.06, 0.07, 12),
-    c('coupling'),
-    [postX, 0.07, 0.08],
-    [Math.PI / 2, 0, 0],
-  );
-  // The hose: from the post's foot, in a loose curl on the grass in front.
-  const curve = new THREE.CatmullRomCurve3(
-    [
-      [postX, 0.06, 0.08],
-      [postX + 0.35, 0.05, 0.4],
-      [postX + 0.1, 0.05, 0.75],
-      [postX - 0.35, 0.05, 0.6],
-      [postX - 0.25, 0.05, 0.3],
-      [postX + 0.1, 0.05, 0.42],
-    ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
-  );
-  parts.add(new THREE.TubeGeometry(curve, 48, 0.045, 8, false), c('hose'));
+  valvePost(parts, length / 2 + postOut, c);
   return parts.place(f.at, f.yaw);
+}
+
+/** The orchard's tap: a post like the trough's, its hose curled on the grass in front. */
+export function tap(f: Fixture): Parts {
+  const c = (part: string): string => f.colours[part] ?? 'trim';
+  const parts = new Parts();
+  valvePost(parts, 0, c);
+  return parts.place(f.at, f.yaw);
+}
+
+/** The sign home. */
+type Sign = Ranch['spots']['sign'];
+
+/**
+ * The sign home: a big board on two posts, pointed at its left end (toward home, -x), with a little
+ * stable on it and a fat arrow pointing the way, on a white backing so it stands out from the
+ * grass and trees. Built facing +z, set on its spot.
+ */
+export function signpost(f: Sign): Parts {
+  const c = (part: string): string => f.colours[part] ?? 'trim';
+  const [width, height, depth] = f.size;
+  const parts = new Parts();
+  const middle = f.height + height / 2;
+  for (const side of [-1, 1]) {
+    parts.add(new THREE.CylinderGeometry(0.06, 0.07, middle + height * 0.3, 10), c('post'), [
+      side * width * 0.3,
+      (middle + height * 0.3) / 2,
+      -depth / 2,
+    ]);
+  }
+  // The board: a pointed shape (the point at its left end), on a white backing a little bigger.
+  const pointed = (w: number, h: number, point: number): THREE.Shape => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-w / 2, 0);
+    shape.lineTo(-w / 2 + point, h / 2);
+    shape.lineTo(w / 2, h / 2);
+    shape.lineTo(w / 2, -h / 2);
+    shape.lineTo(-w / 2 + point, -h / 2);
+    shape.closePath();
+    return shape;
+  };
+  const slab = (shape: THREE.Shape, thick: number): THREE.BufferGeometry =>
+    new THREE.ExtrudeGeometry(shape, {
+      depth: thick,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 2,
+      curveSegments: 1,
+    });
+  const point = height * 0.45;
+  parts.add(slab(pointed(width + 0.1, height + 0.1, point + 0.04), depth * 0.5), c('trim'), [
+    0,
+    middle,
+    -depth / 2,
+  ]);
+  parts.add(slab(pointed(width, height, point), depth * 0.5), c('board'), [
+    0,
+    middle,
+    -depth * 0.15,
+  ]);
+  const front = depth * 0.5;
+  // The arrow, pointing home: a head and a shaft, on the left half.
+  const arrow = new THREE.Shape();
+  const ax = -width * 0.08;
+  const head = height * 0.3;
+  arrow.moveTo(ax - width * 0.3, 0);
+  arrow.lineTo(ax - width * 0.3 + head, head);
+  arrow.lineTo(ax - width * 0.3 + head, head * 0.45);
+  arrow.lineTo(ax, head * 0.45);
+  arrow.lineTo(ax, -head * 0.45);
+  arrow.lineTo(ax - width * 0.3 + head, -head * 0.45);
+  arrow.lineTo(ax - width * 0.3 + head, -head);
+  arrow.closePath();
+  parts.add(slab(arrow, 0.02), c('arrow'), [0, middle, front - 0.01]);
+  // The little stable, on the right half: its walls, a roof with its gable to the front, a door.
+  const sx = width * 0.24;
+  const wall = height * 0.42;
+  const across = height * 0.6;
+  parts.add(box(across, wall, 0.04, 0.02), c('wall'), [sx, middle - height * 0.12, front + 0.01]);
+  const roofShape = new THREE.Shape();
+  roofShape.moveTo(-across * 0.62, 0);
+  roofShape.lineTo(across * 0.62, 0);
+  roofShape.lineTo(0, height * 0.3);
+  roofShape.closePath();
+  parts.add(slab(roofShape, 0.03), c('roof'), [
+    sx,
+    middle - height * 0.12 + wall / 2,
+    front - 0.01,
+  ]);
+  parts.add(box(across * 0.36, wall * 0.62, 0.05, 0.015), c('door'), [
+    sx,
+    middle - height * 0.12 - wall * 0.19,
+    front + 0.02,
+  ]);
+  return parts.place(f.at, f.yaw);
+}
+
+/**
+ * The orchard's plots: each a low bed of soil with a wooden edge, tilled into ridges while it's
+ * waiting for a tree (the planted one is smooth, its tree's soil mound in the middle).
+ */
+export function plots(ranch: Ranch): Parts {
+  const { at, size, furrows, colours } = ranch.plots;
+  const c = (part: string): string => colours[part] ?? 'soil';
+  const [w, d] = size;
+  const parts = new Parts();
+  const [tx, tz] = ranch.spots.tree.at;
+  for (const [x, z] of at) {
+    const plot = new Parts();
+    plot.add(box(w, 0.03, d, 0.01), c('soil'), [0, 0.015, 0]);
+    for (const side of [-1, 1]) {
+      plot.add(box(w + 0.1, 0.1, 0.08, 0.03), c('edge'), [0, 0.05, (side * (d + 0.02)) / 2]);
+      plot.add(box(0.08, 0.1, d, 0.03), c('edge'), [(side * (w + 0.02)) / 2, 0.05, 0]);
+    }
+    const planted = Math.hypot(x - tx, z - tz) < 1e-6;
+    for (let i = 0; i < (planted ? 0 : furrows); i++) {
+      const row = -d / 2 + (d * (i + 0.5)) / furrows;
+      plot.add(box(w * 0.86, 0.06, (d / furrows) * 0.5, 0.025), c('furrow'), [0, 0.03, row]);
+    }
+    parts.take(plot.place([x, z], 0));
+  }
+  return parts;
 }
 
 /** The manger by the stable, where hay goes, and the hay pile beside it. */
@@ -282,4 +427,29 @@ export function feed(f: Manger): Parts {
     );
   }
   return parts.place(f.at, f.yaw);
+}
+
+/** Her apple tree. */
+type AppleTree = Ranch['spots']['tree'];
+
+/**
+ * The apple tree's trunk and leafy canopy: a tapered trunk and a round crown of leafy puffs, in the
+ * tree's own frame (it sways when she shakes it, so TreeView sets it on its spot). Its soil, apples
+ * and basket change as it grows, so they're drawn on their own (see TreeView), not merged in here.
+ */
+export function appleTree(t: AppleTree): Parts {
+  const c = (part: string): string => t.colours[part] ?? 'trim';
+  const parts = new Parts();
+  const { trunk, canopy } = t;
+  parts.add(
+    new THREE.CylinderGeometry(trunk.radius * 0.75, trunk.radius, canopy.at, 10),
+    c('bark'),
+    [0, canopy.at / 2, 0],
+  );
+  // The crown: its puffs (the big middle one a little smoother).
+  for (const [i, puff] of canopyPuffs(canopy).entries()) {
+    const segments: [number, number] = i === 0 ? [18, 12] : [14, 10];
+    parts.add(new THREE.SphereGeometry(puff.radius, ...segments), c('leaf'), puff.center.toArray());
+  }
+  return parts;
 }

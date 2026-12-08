@@ -46,10 +46,10 @@ function copy(model: Model, at: readonly [number, number], yaw: number, scale: n
   return parts.place(at, yaw);
 }
 
-/** Every tree, bush, flower and stone in the layout. */
-export function scenery(ranch: Ranch, models: Map<string, Model>): Parts {
+/** Models from the nature kit, each set down where the data says. */
+function setDown(items: Ranch['scenery'], models: Map<string, Model>): Parts {
   const parts = new Parts();
-  for (const item of ranch.scenery) {
+  for (const item of items) {
     const model = models.get(item.model);
     if (!model) throw new Error(`No nature model ${item.model}`);
     parts.take(copy(model, item.at, item.yaw, item.scale));
@@ -57,13 +57,27 @@ export function scenery(ranch: Ranch, models: Map<string, Model>): Parts {
   return parts;
 }
 
+/** Every tree, bush, flower and stone in the layout. */
+export function scenery(ranch: Ranch, models: Map<string, Model>): Parts {
+  return setDown(ranch.scenery, models);
+}
+
+/** The grove at the ranch's right edge, the way to the orchard: its clump of trees. */
+export function grove(spot: Ranch['spots']['grove'], models: Map<string, Model>): Parts {
+  return setDown(spot.trees, models);
+}
+
 /**
- * The field's fence: sections of the kit's fence round a rectangle, each stretched a little so a
- * side is a whole number of them, with a gap for a gate in the back side, facing the yard.
+ * A fence builder: straight runs of the kit's fence `model` at `scale`, each stretched a little so
+ * a run is a whole number of sections. Runs go from one point on the ground to another.
  */
-export function fence(field: Ranch['spots']['field'], models: Map<string, Model>): Parts {
-  const model = models.get(field.fence.model);
-  if (!model) throw new Error(`No nature model ${field.fence.model}`);
+function fenceRuns(
+  name: string,
+  scale: number,
+  models: Map<string, Model>,
+): { parts: Parts; run: (a: readonly [number, number], b: readonly [number, number]) => void } {
+  const model = models.get(name);
+  if (!model) throw new Error(`No nature model ${name}`);
   // The kit's section runs along x at the back edge of its tile: centre it on the origin.
   const bounds = new THREE.Box3();
   for (const { geometry } of model.list) {
@@ -71,10 +85,8 @@ export function fence(field: Ranch['spots']['field'], models: Map<string, Model>
     if (geometry.boundingBox) bounds.union(geometry.boundingBox);
   }
   const middle = bounds.getCenter(new THREE.Vector3());
-  const unit = (bounds.max.x - bounds.min.x) * field.fence.scale;
+  const unit = (bounds.max.x - bounds.min.x) * scale;
   const parts = new Parts();
-
-  /** A straight run of fence from a to b (x, z, relative to the field's middle). */
   const run = (a: readonly [number, number], b: readonly [number, number]): void => {
     const dx = b[0] - a[0];
     const dz = b[1] - a[1];
@@ -87,22 +99,72 @@ export function fence(field: Ranch['spots']['field'], models: Map<string, Model>
       const section = new Parts();
       for (const { geometry, colour } of model.list) {
         const piece = geometry.clone().translate(-middle.x, 0, -middle.z);
-        const s = field.fence.scale;
-        section.add(piece, colour, [0, 0, 0], [0, 0, 0], [s * stretch, s, s]);
+        section.add(piece, colour, [0, 0, 0], [0, 0, 0], [scale * stretch, scale, scale]);
       }
-      section.place([field.at[0] + a[0] + dx * t, field.at[1] + a[1] + dz * t], yaw);
+      section.place([a[0] + dx * t, a[1] + dz * t], yaw);
       parts.take(section);
     }
   };
+  return { parts, run };
+}
+
+/**
+ * The field's fence: sections of the kit's fence round a rectangle, with a gap for a gate in the
+ * back side, facing the yard.
+ */
+export function fence(field: Ranch['spots']['field'], models: Map<string, Model>): Parts {
+  const { parts, run } = fenceRuns(field.fence.model, field.fence.scale, models);
   const [width, depth] = field.size;
   const x = width / 2;
   const z = depth / 2;
   const gap = field.gate / 2;
-  run([-x, -z], [-gap, -z]);
-  run([gap, -z], [x, -z]);
-  run([x, -z], [x, z]);
-  run([x, z], [-x, z]);
-  run([-x, z], [-x, -z]);
+  const at = (px: number, pz: number): [number, number] => [field.at[0] + px, field.at[1] + pz];
+  run(at(-x, -z), at(-gap, -z));
+  run(at(gap, -z), at(x, -z));
+  run(at(x, -z), at(x, z));
+  run(at(x, z), at(-x, z));
+  run(at(-x, z), at(-x, -z));
+  return parts;
+}
+
+/**
+ * The low fence round the orchard (its middle `at`): a ring of short straight runs, one section
+ * each, with a gap facing where the lane comes in.
+ */
+export function orchardFence(
+  ranch: Ranch,
+  at: readonly [number, number],
+  models: Map<string, Model>,
+): Parts {
+  const { model, scale, radius, gap, toward } = ranch.orchardFence;
+  const { parts, run } = fenceRuns(model, scale, models);
+  const sections = models.get(model);
+  const bounds = new THREE.Box3();
+  for (const { geometry } of sections?.list ?? []) {
+    geometry.computeBoundingBox();
+    if (geometry.boundingBox) bounds.union(geometry.boundingBox);
+  }
+  const unit = Math.max(0.1, (bounds.max.x - bounds.min.x) * scale);
+  const count = Math.max(6, Math.round((Math.PI * 2 * radius) / unit));
+  const open = Math.atan2(toward[1] - at[1], toward[0] - at[0]);
+  const point = (angle: number): [number, number] => [
+    at[0] + Math.cos(angle) * radius,
+    at[1] + Math.sin(angle) * radius,
+  ];
+  for (let i = 0; i < count; i++) {
+    const from = open + ((i + 0.5) / count) * Math.PI * 2;
+    const to = open + ((i + 1.5) / count) * Math.PI * 2;
+    // Leave the gap: runs whose ends come within half of it of the opening.
+    const a = point(from);
+    const b = point(to);
+    const o = point(open);
+    const near = Math.min(
+      Math.hypot(a[0] - o[0], a[1] - o[1]),
+      Math.hypot(b[0] - o[0], b[1] - o[1]),
+    );
+    if (near < gap / 2) continue;
+    run(a, b);
+  }
   return parts;
 }
 

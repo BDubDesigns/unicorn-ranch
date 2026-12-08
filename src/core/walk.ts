@@ -1,17 +1,20 @@
-import type { GameData, SpotName } from '../data';
+import { areaNames, type Area, type GameData, type SpotName } from '../data';
 
 /** A point on the ground: x, z (m). */
 export type Point = readonly [number, number];
 
 /**
  * Where someone is going: the point, the spot it belongs to (if any), what to face there, and which
- * unicorn to pet on arriving (its index), if any.
+ * unicorn to pet on arriving (its index), if any. Going to another area, `via` are the points
+ * along the lane to pass first, in order, and it's a `cross`ing: she walks the whole way.
  */
 export interface Goal {
   at: Point;
   spot: SpotName | null;
   face: Point | null;
   pet: number | null;
+  via?: readonly Point[];
+  cross?: boolean;
 }
 
 /** Someone walking on the ranch. `heading` is their yaw (radians; 0 faces +z, the camera). */
@@ -45,12 +48,16 @@ const stuckS = 3;
 
 const cache = new WeakMap<GameData, Obstacle[]>();
 
-/** Every spot's footprint (the trough's runs on past its end to take in the valve's post). */
+/**
+ * Every spot's footprint (the trough's runs on past its end to take in the valve's post). The
+ * grove has none: the lane runs through it.
+ */
 export function obstacles(data: GameData): Obstacle[] {
   let list = cache.get(data);
   if (list) return list;
   const { spots } = data.ranch;
-  const box = (spot: 'stable' | 'house' | 'school' | 'trough', extra = 0): Obstacle => {
+  type Boxed = 'stable' | 'house' | 'school' | 'trough' | 'tree' | 'tap' | 'sign';
+  const box = (spot: Boxed, extra = 0): Obstacle => {
     const s = spots[spot];
     return { spot, at: s.at, yaw: s.yaw, half: [s.size[0] / 2 + extra, s.size[2] / 2] };
   };
@@ -74,10 +81,33 @@ export function obstacles(data: GameData): Obstacle[] {
     box('school'),
     box('trough', 0.5),
     feed,
+    box('tree'),
     { spot: 'field', at: field.at, yaw: 0, half: [field.size[0] / 2, field.size[1] / 2] },
+    box('tap'),
+    box('sign'),
+    ...solidScenery(data),
   ];
   cache.set(data, list);
   return list;
+}
+
+/**
+ * The scenery that's in the way (big stones, big bushes, stumps, logs: the nature kit's `solid`
+ * models), each its model's footprint grown with its scale and turned with it. Not spots.
+ */
+export function solidScenery(data: GameData): Obstacle[] {
+  const { solid } = data.ranch.nature;
+  return data.ranch.scenery.flatMap((item) => {
+    const half = solid[item.model];
+    if (!half) return [];
+    const o: Obstacle = {
+      spot: null,
+      at: item.at,
+      yaw: item.yaw,
+      half: [half[0] * item.scale, half[1] * item.scale],
+    };
+    return [o];
+  });
 }
 
 /** A point turned by `yaw` about y (as three.js turns things), from an obstacle's frame. */
@@ -94,6 +124,14 @@ function toLocal(o: Obstacle, p: Point): Point {
   const c = Math.cos(o.yaw);
   const s = Math.sin(o.yaw);
   return [dx * c - dz * s, dx * s + dz * c];
+}
+
+/**
+ * A point in a spot's own frame (m: x across it, z out its front), in the world: turned by its yaw
+ * as three.js turns things.
+ */
+export function spotPoint(spot: { at: Point; yaw: number }, x: number, z: number): Point {
+  return toWorld({ spot: null, at: spot.at, yaw: spot.yaw, half: [0, 0] }, x, z);
 }
 
 /**
@@ -120,33 +158,139 @@ export function spotAt(p: Point, data: GameData): SpotName | null {
   return obstacles(data).find((o) => pushOut(o, p, 0) !== null)?.spot ?? null;
 }
 
-/** Where Lara stands to use a spot: `standGap` in front of it (the field's: outside its gate). */
+const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** The nearest point to `p` on the lane, how far along the lane that is (m), and how far off it. */
+function onLane(p: Point, data: GameData): { at: Point; along: number; off: number } {
+  const { points } = data.walk.lane;
+  let best = { at: p, along: 0, off: Infinity };
+  let walked = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (!a || !b) continue;
+    const length = apart(a, b);
+    const t =
+      length > 0
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / length ** 2,
+            ),
+          )
+        : 0;
+    const at: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const off = apart(p, at);
+    if (off < best.off) best = { at, along: walked + length * t, off };
+    walked += length;
+  }
+  return best;
+}
+
+/**
+ * Whether a point is on the ground she can walk on, `inset` m in from its edge: in an area (the
+ * ranch, the orchard) or on the lane between them.
+ */
+export function onGround(p: Point, data: GameData, inset = 0): boolean {
+  const { areas, lane } = data.walk;
+  if (areaNames.some((name) => apart(p, areas[name].at) <= areas[name].radius - inset)) return true;
+  return onLane(p, data).off <= lane.width / 2 - inset;
+}
+
+/** The area a point is in, or nearest (on the lane, whichever end it's nearer). */
+export function areaAt(p: Point, data: GameData): Area {
+  const { areas } = data.walk;
+  const past = (name: Area): number => apart(p, areas[name].at) - areas[name].radius;
+  return areaNames.reduce((best, name) => (past(name) < past(best) ? name : best));
+}
+
+/**
+ * The points along the lane to pass, in order, walking from `from` to `to`: none in the same area;
+ * from one area to the other, the lane's points from where she joins it to where she leaves it
+ * (those behind her, if she's already on it, left out).
+ */
+export function tripVia(from: Point, to: Point, data: GameData): Point[] {
+  const there = areaAt(to, data);
+  if (areaAt(from, data) === there) return [];
+  const { points, pass } = data.walk.lane;
+  const last = points[points.length - 1];
+  const forward = last !== undefined && areaAt(last, data) === there;
+  // Not on it yet, she joins it at its start (never cutting through the grove to a point past it).
+  const near = onLane(from, data);
+  const on = near.off <= data.walk.lane.width / 2;
+  const along = on ? near.along : forward ? -Infinity : Infinity;
+  let walked = 0;
+  const marks = points.map((p, i) => {
+    const before = points[i - 1];
+    walked += before ? apart(before, p) : 0;
+    return { p, walked };
+  });
+  const ahead = marks
+    .filter(({ walked: w }) => (forward ? w > along + pass : w < along - pass))
+    .map(({ p }) => p);
+  return forward ? ahead : ahead.reverse();
+}
+
+/**
+ * Where Lara stands to use a spot: `standGap` in front of it (the field's: outside its gate). The
+ * grove takes her through to the orchard (the lane's far end), the sign home (its near end).
+ */
 export function standPoint(spot: SpotName, data: GameData): Point {
   const gap = data.walk.standGap;
+  const { points } = data.walk.lane;
+  if (spot === 'grove') return points[points.length - 1] ?? data.ranch.spots.grove.at;
+  if (spot === 'sign') return points[0] ?? data.ranch.spots.sign.at;
   if (spot === 'field') {
     const { at, size } = data.ranch.spots.field;
     return [at[0], at[1] - size[1] / 2 - gap];
   }
   const s = data.ranch.spots[spot];
-  const o: Obstacle = { spot, at: s.at, yaw: s.yaw, half: [0, 0] };
-  return toWorld(o, 0, s.size[2] / 2 + gap);
+  return spotPoint(s, 0, s.size[2] / 2 + gap);
 }
 
-/** A goal at a spot: stand in front of it, facing it. */
-export function goToSpot(spot: SpotName, data: GameData): Goal {
-  return { at: standPoint(spot, data), spot, face: data.ranch.spots[spot].at, pet: null };
+/**
+ * A goal at a spot, from `from`: stand in front of it, facing it (by way of the lane, if it's in
+ * the other area). Through the grove or home by the sign, she just goes.
+ */
+export function goToSpot(spot: SpotName, from: Point, data: GameData): Goal {
+  const at = standPoint(spot, data);
+  const face = spot === 'grove' || spot === 'sign' ? null : data.ranch.spots[spot].at;
+  const cross = areaAt(from, data) !== areaAt(at, data);
+  return { at, spot, face, pet: null, via: tripVia(from, at, data), cross };
+}
+
+/**
+ * Whether a point is out past the grove, between the ranch and the orchard (the lane and the grass
+ * either side of it, the whole way across), where a tap never sends her: she only ever crosses
+ * from the grove to the orchard or back, all the way.
+ */
+export function betweenAreas(p: Point, data: GameData): boolean {
+  const { ranch, orchard } = data.walk.areas;
+  if (apart(p, orchard.at) <= orchard.radius) return false;
+  const span = apart(ranch.at, orchard.at) || 1;
+  const across = (q: Point): number =>
+    ((q[0] - ranch.at[0]) * (orchard.at[0] - ranch.at[0]) +
+      (q[1] - ranch.at[1]) * (orchard.at[1] - ranch.at[1])) /
+    span;
+  const along = across(p);
+  return along > across(data.ranch.spots.grove.at) && along < span - orchard.radius;
 }
 
 /**
  * A goal from a tap on the grass: inside a spot's footprint counts as the spot itself (a forgiving
- * target for small fingers); otherwise the point, kept on the ranch and clear of everything.
+ * target for small fingers); otherwise the point, kept on the ground and clear of everything. From
+ * `from`, by way of the lane if it's in the other area. A tap between the areas (see
+ * `betweenAreas`) goes nowhere: null.
  */
-export function goToGround(p: Point, radius: number, data: GameData): Goal {
+export function goToGround(p: Point, radius: number, data: GameData, from: Point = p): Goal | null {
   const spot = spotAt(p, data);
-  if (spot) return goToSpot(spot, data);
-  let at = withinBounds(p, data);
+  if (spot) return goToSpot(spot, from, data);
+  if (betweenAreas(p, data)) return null;
+  let at = ontoGround(p, data);
   for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
-  return { at, spot: null, face: null, pet: null };
+  const cross = areaAt(from, data) !== areaAt(at, data);
+  return { at, spot: null, face: null, pet: null, via: tripVia(from, at, data), cross };
 }
 
 /**
@@ -165,15 +309,28 @@ export function goToWalker(target: Walker, from: Point, gap: number, pet: number
   };
 }
 
-function withinBounds(p: Point, data: GameData): Point {
-  const r = Math.hypot(p[0], p[1]);
-  const max = data.walk.bounds;
-  return r <= max ? p : [(p[0] / r) * max, (p[1] / r) * max];
+/** The nearest point on the ground: `p` itself if it's on it, else the nearest edge. */
+function ontoGround(p: Point, data: GameData): Point {
+  if (onGround(p, data)) return p;
+  const { areas, lane } = data.walk;
+  const edges: Point[] = areaNames.map((name) => {
+    const { at, radius } = areas[name];
+    const r = apart(p, at) || 1;
+    return [at[0] + ((p[0] - at[0]) / r) * radius, at[1] + ((p[1] - at[1]) / r) * radius];
+  });
+  const near = onLane(p, data);
+  const half = lane.width / 2;
+  const off = near.off || 1;
+  edges.push([
+    near.at[0] + ((p[0] - near.at[0]) / off) * half,
+    near.at[1] + ((p[1] - near.at[1]) / off) * half,
+  ]);
+  return edges.reduce((best, e) => (apart(p, e) < apart(p, best) ? e : best));
 }
 
-/** Keeps a walker this wide out of every footprint (and these others) and on the ranch. */
+/** Keeps a walker this wide out of every footprint (and these others) and on the ground. */
 function settle(p: Point, radius: number, data: GameData, others: readonly Obstacle[]): Point {
-  let at = withinBounds(p, data);
+  let at = ontoGround(p, data);
   for (let pass = 0; pass < 2; pass++) {
     for (const o of [...others, ...obstacles(data)]) at = pushOut(o, at, radius)?.at ?? at;
   }
@@ -186,10 +343,11 @@ export function headingTo(from: Point, to: Point): number {
 }
 
 /**
- * Moves a walker toward their goal for one step: straight there, and where something's in the way,
- * sliding along its side (toward the goal) until the way is clear. On arrival they face what the
- * goal says and the goal clears; if they make no headway for a while, they give up. `others` are
- * in the way too (unicorns' bodies, for Lara).
+ * Moves a walker toward their goal for one step: straight there (by way of each point it passes
+ * first, in turn), and where something's in the way, sliding along its side (toward the goal)
+ * until the way is clear. On arrival they face what the goal says and the goal clears; if they
+ * make no headway for a while, they give up. `others` are in the way too (unicorns' bodies, for
+ * Lara).
  */
 export function walkStep(
   w: Walker,
@@ -199,12 +357,19 @@ export function walkStep(
   data: GameData,
   others: readonly Obstacle[] = [],
 ): Walker {
-  const { goal } = w;
+  let goal = w.goal;
   if (!goal) return w;
-  const dx = goal.at[0] - w.at[0];
-  const dz = goal.at[1] - w.at[1];
+  // Past a point on the way: on to the next.
+  for (let next = goal.via?.[0]; next; next = goal.via?.[0]) {
+    if (apart(w.at, next) > data.walk.lane.pass) break;
+    goal = { ...goal, via: goal.via?.slice(1) ?? [] };
+  }
+  const target = goal.via?.[0] ?? goal.at;
+  const dx = target[0] - w.at[0];
+  const dz = target[1] - w.at[1];
   const distance = Math.hypot(dx, dz);
-  if (distance <= data.walk.arrive) {
+  const passing = (goal.via?.length ?? 0) > 0;
+  if (!passing && distance <= data.walk.arrive) {
     const heading = goal.face ? headingTo(w.at, goal.face) : w.heading;
     return { ...w, heading, goal: null, stuckS: 0, slide: 0 };
   }
@@ -225,7 +390,7 @@ export function walkStep(
     move = [along[0] * slide, along[1] * slide];
   }
   const at = settle([w.at[0] + move[0] * stride, w.at[1] + move[1] * stride], radius, data, others);
-  const left = Math.hypot(goal.at[0] - at[0], goal.at[1] - at[1]);
+  const left = Math.hypot(target[0] - at[0], target[1] - at[1]);
   const stuck = left > distance - stride * 0.25 ? w.stuckS + dtS : 0;
   if (stuck > stuckS) return { ...w, at, goal: null, stuckS: 0, slide: 0 };
   const moved = Math.hypot(at[0] - w.at[0], at[1] - w.at[1]);

@@ -2,13 +2,28 @@ import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
 import { thoughtAt, thoughts, type Thought } from '../core/mood';
 import { inManger, mangerPoint, pilePoint } from '../core/hay';
+import { onRoots, treeStage, treeThirsty } from '../core/orchard';
+import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
-import { inTrough, intoTrough, troughPoint } from '../core/water';
-import type { Point } from '../core/walk';
-import { spotNames, type GameData, type SpotName } from '../data';
-import { feed, house, school, stable, trough } from './buildings';
+import { inTrough, intoTrough } from '../core/water';
+import { areaAt, spotPoint, type Point } from '../core/walk';
+import { spotNames, type Area, type GameData, type SpotName } from '../data';
+import {
+  appleTree,
+  feed,
+  house,
+  plots,
+  school,
+  signpost,
+  stable,
+  tap,
+  trough,
+  valveShape,
+} from './buildings';
 import { CareHand } from './hand';
 import { HayView } from './hay';
+import { Hose, type HoseRest } from './hose';
+import { TreeView } from './tree';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
 import { Likeness } from './likeness';
@@ -17,8 +32,8 @@ import { Parts } from './parts';
 import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { ThoughtBubble } from './thought';
-import { TroughView, type HoseRest } from './trough';
-import { fence, loadNature, pathStones, scenery } from './scenery';
+import { TroughView } from './trough';
+import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
 /** What one frame cost to draw: for the ?hud readout and budget-phone checks. */
@@ -35,11 +50,19 @@ export type Tap =
   | { kind: 'ground'; at: Point };
 
 /**
- * Which view the camera is in: following Lara, the whole ranch (the map), or up close at her eyes:
- * caring for a unicorn (the care view) or at the trough (the water view), whenever the state says
- * she's doing that.
+ * Which view the camera is in: following Lara, the whole of the area she's in (the map), or up
+ * close at her eyes: caring for a unicorn (the care view), at the trough (the water view), at the
+ * orchard's tap (the hose view), at the manger (the hay view) or at the apple tree (the tree
+ * view), whenever the state says she's doing that.
  */
-export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hay';
+export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree';
+
+/** A tap with a hose she can be at: its spot, its view's camera, and its moving parts. */
+interface HoseTap {
+  spot: { at: Point; yaw: number };
+  view: GameData['camera']['water'];
+  hose: Hose;
+}
 
 /**
  * What the view hands back to the rules: taps on the ranch, and in the care view how long (s) she
@@ -54,6 +77,12 @@ export interface Input {
   pour: (at: Point | null, seconds: number) => void;
   /** At the manger: a forkful of hay landed at `at` (on the ground). */
   toss: (at: Point | null) => void;
+  /** At the orchard's tap: the hose ran for `seconds`, its water landing on the grass at `at`. */
+  waterTree: (at: Point | null, seconds: number) => void;
+  /** At the apple tree: she tapped a ripe apple, to pick it. */
+  pick: () => void;
+  /** At the apple tree: a good shake (her finger turned back after a quick swipe across). */
+  shake: () => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -99,6 +128,22 @@ export class RanchView {
   readonly #spots: THREE.Group[] = [];
   /** The trough (its walls, post and hose), for where the hose's water lands. */
   readonly #troughSpot: THREE.Group | undefined;
+  /** The orchard tap's post and hose curl (the hose's water can hit them). */
+  readonly #tapSpot: THREE.Group | undefined;
+  /** The apple tree's changing parts, and its crown (trunk, leaves and apples: water hits them). */
+  readonly #tree: TreeView;
+  /** The orchard's tap and its hose (the trough's is the trough view's). */
+  readonly #tapHose: Hose;
+  /** The apple she just tapped (which one drops into the basket), till it's drawn. */
+  #tapped: number | null = null;
+  /** Whether she just shook an apple loose (it falls to the grass first), till it's drawn. */
+  #knocked = false;
+  /** Her finger shaking the apple tree (where it was last, in shares of the screen's shorter side). */
+  #shake: { shake: Shake; last: Point } | null = null;
+  /** The area the map shows (where she is). */
+  #mapArea: Area = 'ranch';
+  /** Whether the tree's soil glows (the hose watering its roots). */
+  #treeGlowing = false;
   readonly #ground: THREE.Mesh;
   readonly #raycaster = new THREE.Raycaster();
   readonly #hearts: Pops;
@@ -203,17 +248,20 @@ export class RanchView {
     this.#scene.fog = new THREE.Fog(materials.colour(scene.sky), scene.fog.near, scene.fog.far);
 
     // Each spot merged on its own (one mesh per colour), so the phone skips drawing the ones off
-    // screen; the trees and flowers all together, and the paths as one mesh.
+    // screen; the trees and flowers all together, and the paths as one mesh. The apple tree's
+    // trunk and leaves go in its crown, which sways when she shakes it.
+    this.#tree = new TreeView(data, materials);
     for (const [spot, parts] of spots) {
-      const group = new THREE.Group();
+      const group = spot === 'tree' ? this.#tree.crown : new THREE.Group();
       group.userData['spot'] = spot;
       for (const mesh of parts.merge(materials)) group.add(mesh);
       this.#spots.push(group);
-      this.#scene.add(group);
+      if (spot !== 'tree') this.#scene.add(group);
     }
     for (const mesh of rest.merge(materials)) this.#scene.add(mesh);
     this.#scene.add(pathStones(data.ranch, materials));
     this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
+    this.#tapSpot = this.#spots.find((g) => g.userData['spot'] === 'tap');
 
     this.#hero = new HeroDoll(data.hero, data.wardrobe, materials);
     this.#hero.root.add(blobShadow(scene.blobShadow.hero, data, materials));
@@ -235,7 +283,11 @@ export class RanchView {
     this.#trough = new TroughView(data, materials);
     this.#hay = new HayView(data, materials);
     this.#scene.add(...this.#hay.objects);
+    this.#scene.add(...this.#tree.objects);
     this.#scene.add(...this.#trough.objects);
+    const tapSpot = data.ranch.spots.tap;
+    this.#tapHose = new Hose(tapSpot, valveShape(0), data.camera.hose.hose, data, materials);
+    this.#scene.add(...this.#tapHose.objects);
     const frame = data.frames[data.hero.frame];
     if (!frame) throw new Error(`No frame ${data.hero.frame}`);
     this.#portrait = new Portrait(
@@ -273,9 +325,16 @@ export class RanchView {
       ['school', school(spots.school)],
       ['trough', trough(spots.trough)],
       ['feed', feed(spots.feed)],
+      ['tree', appleTree(spots.tree)],
       ['field', fence(spots.field, nature)],
+      ['grove', grove(spots.grove, nature)],
+      ['tap', tap(spots.tap)],
+      ['sign', signpost(spots.sign)],
     ]);
-    const rest = new Parts().take(scenery(data.ranch, nature));
+    const rest = new Parts()
+      .take(scenery(data.ranch, nature))
+      .take(plots(data.ranch))
+      .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
     return new RanchView(host, data, renderer, materials, unicorn, built, rest);
   }
 
@@ -302,9 +361,12 @@ export class RanchView {
     delete document.body.dataset['mapReady'];
     delete document.body.dataset['careReady'];
     delete document.body.dataset['waterReady'];
+    delete document.body.dataset['hoseReady'];
     delete document.body.dataset['hayReady'];
+    delete document.body.dataset['treeReady'];
     this.#finger = null;
     this.#turning = null;
+    this.#shake = null;
     this.#hand.jump();
     this.#aimIn = false;
     this.#loaded = false;
@@ -337,11 +399,17 @@ export class RanchView {
     canvas.addEventListener('pointerdown', (event) => {
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
       if (this.#close) this.#finger = { x: event.clientX, y: event.clientY };
-      // At the trough her hand only shows while it's on the hose or the wheel: it comes straight
+      // At the apple tree, a tap on a ripe apple picks it; a finger swiping across shakes it.
+      if (this.#mode === 'tree') {
+        this.#pickAt(event.clientX, event.clientY);
+        const at = this.#screenShare(event.clientX, event.clientY);
+        this.#shake = { shake: shakeStart(at, event.timeStamp / 1000), last: at };
+      }
+      // At a tap her hand only shows while it's on the hose or the wheel: it comes straight
       // there, not from where it last was.
-      if (this.#mode === 'water' || this.#mode === 'hay') this.#hand.jump();
-      // At the trough, a finger landing on the valve wheel (a big target) turns it.
-      const wheel = this.#mode === 'water' ? this.#wheelOnScreen() : null;
+      if (this.#hoseTap || this.#mode === 'hay') this.#hand.jump();
+      // At a tap, a finger landing on the valve wheel (a big target) turns it.
+      const wheel = this.#hoseTap ? this.#wheelOnScreen() : null;
       const off = wheel ? Math.hypot(event.clientX - wheel.x, event.clientY - wheel.y) : Infinity;
       this.#turning =
         wheel && off <= this.#data.camera.hand.wheelPx
@@ -359,8 +427,20 @@ export class RanchView {
         turning.angle = angle;
         // On the screen (y down) clockwise is a positive angle; anticlockwise opens the valve.
         const open = -turned;
-        if (this.#state && atStop(this.#state, open)) this.#trough.bump();
+        if (this.#state && atStop(this.#state, open)) this.#hoseTap?.hose.bump();
         input.turn(open);
+      }
+      const shaking = this.#mode === 'tree' ? this.#shake : null;
+      if (shaking) {
+        // Shaking the tree: it leans after her finger, and a good shake knocks an apple loose.
+        const at = this.#screenShare(event.clientX, event.clientY);
+        const moved = shakeMove(shaking.shake, at, event.timeStamp / 1000, this.#data);
+        this.#tree.shake(at[0] - shaking.last[0], moved.good);
+        this.#shake = { shake: moved.shake, last: at };
+        if (moved.good) {
+          this.#knocked = true;
+          input.shake();
+        }
       }
       if (!this.#close) return;
       if (!finger) return;
@@ -377,6 +457,7 @@ export class RanchView {
       down = undefined;
       this.#finger = null;
       this.#turning = null;
+      this.#shake = null;
       this.#aimIn = false;
     };
     canvas.addEventListener('pointercancel', lift);
@@ -397,18 +478,37 @@ export class RanchView {
     return this.#data.camera.hand.aimUp * this.canvas.getBoundingClientRect().height;
   }
 
+  /** A point on the screen (CSS px) in shares of its shorter side (so a swipe is the same on any phone). */
+  #screenShare(clientX: number, clientY: number): Point {
+    const rect = this.canvas.getBoundingClientRect();
+    const size = Math.max(1, Math.min(rect.width, rect.height));
+    return [(clientX - rect.left) / size, (clientY - rect.top) / size];
+  }
+
+  /** The tap she's at, if any: the trough's (the water view) or the orchard's (the hose view). */
+  get #hoseTap(): HoseTap | null {
+    const { spots } = this.#data.ranch;
+    if (this.#mode === 'water') {
+      return { spot: spots.trough, view: this.#data.camera.water, hose: this.#trough.hose };
+    }
+    if (this.#mode === 'hose') {
+      return { spot: spots.tap, view: this.#data.camera.hose, hose: this.#tapHose };
+    }
+    return null;
+  }
+
   /**
-   * Where the hose lies put down: at set spots on the screen, as seen from the water view (where
+   * Where the hose lies put down: at set spots on the screen, as seen from its tap's view (where
    * the camera ends up, so it doesn't slide as the camera swoops in), on the grass.
    */
-  #hoseRest(): HoseRest {
-    const { lies, sprays } = this.#data.camera.water.hose;
+  #hoseRest(at: HoseTap): HoseRest {
+    const { lies, sprays } = at.view.hose;
     const view = this.#restCamera;
     view.fov = this.#camera.fov;
     view.aspect = this.#camera.aspect;
     view.updateProjectionMatrix();
     const look = new THREE.Vector3();
-    this.#waterView(view.position, look);
+    this.#tapView(at, view.position, look);
     view.lookAt(look);
     view.updateMatrixWorld();
     const grass = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -419,18 +519,19 @@ export class RanchView {
     return { at: onGrass(lies), sprays: onGrass(sprays) };
   }
 
-  /** The water view's eye and where it looks, in the world. */
-  #waterView(eye: THREE.Vector3, look: THREE.Vector3): void {
-    const { eye: e, look: l } = this.#data.camera.water;
-    const [ex, ez] = troughPoint(e[0], e[2], this.#data);
-    const [lx, lz] = troughPoint(l[0], l[2], this.#data);
+  /** A tap's view's eye and where it looks, in the world (from the tap's own frame). */
+  #tapView(at: HoseTap, eye: THREE.Vector3, look: THREE.Vector3): void {
+    const { eye: e, look: l } = at.view;
+    const [ex, ez] = spotPoint(at.spot, e[0], e[2]);
+    const [lx, lz] = spotPoint(at.spot, l[0], l[2]);
     eye.set(ex, e[1], ez);
     look.set(lx, l[1], lz);
   }
 
-  /** The valve wheel's middle on the screen (CSS px). */
+  /** The valve wheel's middle on the screen (CSS px), at the tap she's at. */
   #wheelOnScreen(): { x: number; y: number } {
-    const [x, y] = this.#screenOfPoint(this.#trough.wheel(new THREE.Vector3()).at);
+    const hose = this.#hoseTap?.hose ?? this.#trough.hose;
+    const [x, y] = this.#screenOfPoint(hose.wheel(new THREE.Vector3()).at);
     return { x, y };
   }
 
@@ -472,13 +573,56 @@ export class RanchView {
    */
   landing(): { at: [number, number, number]; into: boolean } {
     // In her hand, where she aims (honestly, as she picks it up); put down, where it lands now.
-    const at = this.#holding ? this.#aim : this.#trough.lands;
+    const at = this.#holding ? this.#aim : (this.#hoseTap?.hose ?? this.#trough.hose).lands;
     return { at: [at.x, at.y, at.z], into: this.#holding && this.#aimIn };
   }
 
-  /** Whether the camera's up close, at her eyes (caring, watering or haying). */
+  /** Whether the camera's up close, at her eyes (caring, watering, hosing, haying or picking). */
   get #close(): boolean {
-    return this.#mode === 'care' || this.#mode === 'water' || this.#mode === 'hay';
+    return (
+      this.#mode === 'care' ||
+      this.#mode === 'water' ||
+      this.#mode === 'hose' ||
+      this.#mode === 'hay' ||
+      this.#mode === 'tree'
+    );
+  }
+
+  /**
+   * A tap at the apple tree: within `tree.tapPx` of a ripe apple on the screen (the nearest, if
+   * more than one), she picks it (the rules say if she can). A finger's reach, not the apple's own
+   * size: it's a small target for a small finger.
+   */
+  #pickAt(clientX: number, clientY: number): void {
+    let best: { index: number; px: number } | null = null;
+    for (const apple of this.#tree.apples) {
+      const [x, y] = this.#screenOfPoint(apple.getWorldPosition(new THREE.Vector3()));
+      const px = Math.hypot(x - clientX, y - clientY);
+      const index = apple.userData['apple'] as number;
+      if (px <= this.#data.scene.tree.tapPx && (!best || px < best.px)) best = { index, px };
+    }
+    if (!best) return;
+    this.#tapped = best.index;
+    this.#input?.pick();
+  }
+
+  /** Where an apple on the tree is on the screen (CSS px), for the end-to-end tests. */
+  appleOnScreen(index: number): [number, number] {
+    return this.#screenOfPoint(this.#tree.slot(index, new THREE.Vector3()));
+  }
+
+  /** Where the apple tree's canopy's middle is on the screen (CSS px), for the end-to-end tests. */
+  treeOnScreen(): [number, number] {
+    const { at, canopy } = this.#data.ranch.spots.tree;
+    return this.#screenOfPoint(new THREE.Vector3(at[0], canopy.at, at[1]));
+  }
+
+  /** Where to put a finger to aim the hose at the apple tree's roots (CSS px), for the tests. */
+  rootsFinger(): [number, number] {
+    const [x, z] = this.#data.ranch.spots.tree.at;
+    const roots = this.#data.ranch.spots.tree.roots * 0.6;
+    const [sx, sy] = this.#screenOfPoint(new THREE.Vector3(x, 0, z + roots));
+    return [sx, sy + this.aimPx];
   }
 
   /**
@@ -591,9 +735,9 @@ export class RanchView {
     return this.#data.camera.hay.fork.aimUp * this.canvas.getBoundingClientRect().height;
   }
 
-  /** Whether she's holding the hose now (her finger's down at the trough, not on the wheel). */
+  /** Whether she's holding the hose now (her finger's down at a tap, not on the wheel). */
   get #holding(): boolean {
-    return this.#mode === 'water' && this.#finger !== null && !this.#turning;
+    return this.#hoseTap !== null && this.#finger !== null && !this.#turning;
   }
 
   /** The valve wheel's middle on the screen (CSS px), for the end-to-end tests. */
@@ -624,8 +768,9 @@ export class RanchView {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const finger = this.#finger;
     this.#onUnicorn = false;
-    if (this.#mode === 'water') {
-      this.#aimWater(state, finger, up);
+    const at = this.#hoseTap;
+    if (at) {
+      this.#aimWater(state, at, finger, up);
       return;
     }
     if (this.#mode === 'hay') {
@@ -656,16 +801,21 @@ export class RanchView {
   }
 
   /**
-   * At the trough. Turning the wheel, her hand grips its rim where the finger is. Otherwise, with
-   * her finger down, she holds the hose low in her view, pointing it where the water lands: where
-   * the finger points (well above it): into the trough where it points into its opening (the
-   * water's under that), or on the grass. Letting go, she puts it down (her hand's hidden then).
+   * At a tap. Turning the wheel, her hand grips its rim where the finger is. Otherwise, with her
+   * finger down, she holds the hose low in her view, pointing it where the water lands: where the
+   * finger points (well above it): at the trough, into it where it points into its opening (the
+   * water's under that); or on the grass. Letting go, she puts it down (her hand's hidden then).
    */
-  #aimWater(state: GameState, finger: { x: number; y: number } | null, up: THREE.Vector3): void {
+  #aimWater(
+    state: GameState,
+    tap: HoseTap,
+    finger: { x: number; y: number } | null,
+    up: THREE.Vector3,
+  ): void {
     const camera = this.#camera;
     const toHer = (at: THREE.Vector3): THREE.Vector3 => camera.position.clone().sub(at);
     if (this.#turning && finger) {
-      const wheel = this.#trough.wheel(new THREE.Vector3());
+      const wheel = tap.hose.wheel(new THREE.Vector3());
       const centre = this.#wheelOnScreen();
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
       const along = right
@@ -683,14 +833,23 @@ export class RanchView {
     // trough's opening (its floor or the inside of its walls), in the trough; on its walls, rim,
     // post or hose, it splashes there; past it all, on the grass.
     const ray = this.#handRay(finger.x, finger.y, this.aimPx);
-    const hit = this.#troughSpot
-      ? this.#raycaster.intersectObject(this.#troughSpot, true)[0]
-      : undefined;
+    // At the trough, the trough; in the orchard, the apple tree (its trunk, leaves and apples) and
+    // the tap's post: the water splashes there.
+    const trough = this.#mode === 'water';
+    const targets = (trough ? [this.#troughSpot] : [this.#tree.crown, this.#tapSpot]).filter(
+      (g) => g !== undefined,
+    );
+    const first = this.#raycaster.intersectObjects(targets, true)[0];
+    const splash = first !== undefined && !trough;
+    const hit = splash ? undefined : first;
     const onGround = ray.intersectPlane(
       new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
       new THREE.Vector3(),
     );
-    if (hit) {
+    if (splash) {
+      this.#aim.copy(first.point);
+      this.#aimIn = false;
+    } else if (hit) {
       const p: Point = [hit.point.x, hit.point.z];
       // Inside it is between its floor and its rim, within its walls (its feet are below).
       const { rim, floor } = this.#trough;
@@ -723,31 +882,50 @@ export class RanchView {
   }
 
   /**
-   * At the trough, the hose: in her hand while her finger's down (not on the wheel), put down on
-   * the grass otherwise, its water going where it points while the valve is open, handed to the
-   * rules (which fill the trough when it lands in it). Elsewhere, put away.
+   * At a tap, its hose: in her hand while her finger's down (not on the wheel), put down on the
+   * grass otherwise, its water going where it points while the valve is open, handed to the rules
+   * (at the trough, which fill it when it lands in it; in the orchard, which water the tree when it
+   * lands on its roots). Elsewhere, put away.
    */
   #watering(state: GameState, dtS: number): void {
-    if (this.#mode !== 'water') {
-      this.#trough.hose(null, dtS, this.#camera);
-      this.#trough.glow(false, dtS);
-      return;
+    const at = this.#hoseTap;
+    for (const hose of [this.#trough.hose, this.#tapHose]) {
+      if (hose !== at?.hose) hose.hose(null, dtS, this.#camera);
     }
+    const trough = at !== null && this.#mode === 'water';
+    const orchard = at !== null && this.#mode === 'hose';
+    if (!trough) this.#trough.glow(false, dtS);
+    if (!orchard) {
+      this.#tree.glow(false, dtS);
+      this.#treeGlowing = false;
+    }
+    if (!at) return;
+    const { hose } = at;
     const grip = this.#holding ? this.#hand.grip(new THREE.Matrix4()) : null;
-    this.#trough.hose(
-      { grip, rest: this.#hoseRest(), aim: this.#aim, flow: state.valve },
+    hose.hose(
+      { grip, rest: this.#hoseRest(at), aim: this.#aim, flow: state.valve },
       dtS,
       this.#camera,
     );
-    const where = this.#trough.inHand ? 'hand' : 'grass';
+    const where = hose.inHand ? 'hand' : 'grass';
     if (document.body.dataset['hose'] !== where) document.body.dataset['hose'] = where;
-    // Only water that went in through the opening, from the hose all the way up in her hand, can
-    // fill it (the rules check it's in there).
-    const lands = this.#trough.lands;
-    const into = this.#holding && this.#aimIn && this.#trough.inHand;
-    if (state.valve > 0) this.#input?.pour(into ? [lands.x, lands.z] : null, dtS);
-    // Filling: the rim glows, and stops once it's full.
-    this.#trough.glow(into && state.valve > 0 && state.trough < 1, dtS);
+    const lands = hose.lands;
+    const aimed = this.#holding && hose.inHand;
+    if (trough) {
+      // Only water that went in through the opening, from the hose all the way up in her hand, can
+      // fill it (the rules check it's in there).
+      const into = aimed && this.#aimIn;
+      if (state.valve > 0) this.#input?.pour(into ? [lands.x, lands.z] : null, dtS);
+      // Filling: the rim glows, and stops once it's full.
+      this.#trough.glow(into && state.valve > 0 && state.trough < 1, dtS);
+      return;
+    }
+    // On the apple tree's roots, from the hose all the way up in her hand: it waters them, and the
+    // soil glows while it needs it.
+    const onTreeRoots = aimed && onRoots([lands.x, lands.z], this.#data);
+    if (state.valve > 0 && onTreeRoots) this.#input?.waterTree([lands.x, lands.z], dtS);
+    this.#treeGlowing = onTreeRoots && state.valve > 0 && treeThirsty(state.tree);
+    this.#tree.glow(this.#treeGlowing, dtS);
   }
 
   /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
@@ -775,7 +953,17 @@ export class RanchView {
     // The care or water view whenever the state says she's caring or watering, and back to her
     // when she's done.
     const close =
-      state.caring !== null ? 'care' : state.watering ? 'water' : state.haying ? 'hay' : null;
+      state.caring !== null
+        ? 'care'
+        : state.watering
+          ? 'water'
+          : state.hosing
+            ? 'hose'
+            : state.haying
+              ? 'hay'
+              : state.picking
+                ? 'tree'
+                : null;
     if (close && this.#mode !== close) this.setMode(close);
     if (!close && this.#close) this.setMode('follow');
     this.#state = state;
@@ -804,7 +992,25 @@ export class RanchView {
     }
     this.#trough.fill(state.trough);
     this.#hay.fill(state.manger, dtS);
-    this.#trough.valve(state.valve, this.#mode === 'water' && state.valve <= 0, dtS);
+    const apple = this.#data.ranch.spots.tree.apple;
+    this.#tree.show(
+      {
+        water: state.tree.water,
+        stage: treeStage(state.tree, this.#data),
+        thirsty: treeThirsty(state.tree),
+        basket: state.basket[apple] ?? 0,
+        picked: this.#tapped,
+        knocked: this.#knocked,
+      },
+      dtS,
+    );
+    this.#tapped = null;
+    this.#knocked = false;
+    this.#tree.update(dtS, this.#camera);
+    // Each tap's wheel shows its valve while she's at it (it's shut whenever she isn't).
+    const shut = state.valve <= 0;
+    this.#trough.hose.valve(state.watering ? state.valve : 0, this.#mode === 'water' && shut, dtS);
+    this.#tapHose.valve(state.hosing ? state.valve : 0, this.#mode === 'hose' && shut, dtS);
     this.#petted(state);
     this.#hero.update(this.#timeS);
     // Up close, it leans its head to her, and holds it there as long as she stays.
@@ -815,20 +1021,29 @@ export class RanchView {
     const up = this.#close;
     this.#hero.root.visible =
       !up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM;
-    // At the trough and the manger, only while her finger's down (on the hose, the wheel or her
-    // fork).
-    const tool = this.#mode === 'water' || this.#mode === 'hay';
-    this.#hand.group.visible = up && (!tool || this.#finger !== null);
+    // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork).
+    // At the apple tree she taps apples and shakes it: no hand.
+    const tool = this.#hoseTap !== null || this.#mode === 'hay';
+    this.#hand.group.visible = up && this.#mode !== 'tree' && (!tool || this.#finger !== null);
     this.#aimHand(state);
     this.#hand.update(dtS);
     this.#stroking(state, dtS);
     this.#watering(state, dtS);
     this.#haying(dtS);
-    // Test hook: <body>'s data-glow names the target glowing now ("trough" or "manger"), if any.
-    const glowing = this.#trough.glowing ? 'trough' : this.#hay.glowing ? 'manger' : null;
+    // Test hook: <body>'s data-glow names the target glowing now ("trough", "manger" or "tree").
+    const glowing = this.#trough.glowing
+      ? 'trough'
+      : this.#hay.glowing
+        ? 'manger'
+        : this.#treeGlowing
+          ? 'tree'
+          : null;
     const tags = document.body.dataset;
     if (glowing === null) delete tags['glow'];
     else if (tags['glow'] !== glowing) tags['glow'] = glowing;
+    // Test hook: <body>'s data-sway is there while the apple tree sways (she's shaking it).
+    if (this.#tree.swaying && tags['sway'] === undefined) tags['sway'] = '';
+    if (!this.#tree.swaying && tags['sway'] !== undefined) delete tags['sway'];
     this.#hearts.update(dtS, this.#camera);
     this.#sparkles.update(dtS, this.#camera);
     this.#think(state, dtS);
@@ -853,7 +1068,13 @@ export class RanchView {
     else this.#needS += dtS;
     this.#thinking = thoughtAt(list, this.#needS, this.#data);
     const head = this.#unicorn.foreheadPosition(new THREE.Vector3());
-    this.#bubble.update(this.#thinking, head, this.#camera, this.#close, dtS);
+    // Over its head in the world in every view, so it's seen only when the unicorn is; but petting,
+    // its head's a metre from the camera and anywhere above it is off the screen, so there the
+    // bubble's pinned to a set spot on the screen instead.
+    // Pinned to the screen petting it; smaller and lower over its head in the other close-up views
+    // (the unicorn's right there when it matters); full size over its head on the ranch.
+    const placement = this.#mode === 'care' ? 'pinned' : this.#close ? 'near' : 'far';
+    this.#bubble.update(this.#thinking, head, this.#camera, placement, dtS);
   }
 
   /** What its thought bubble shows now, if anything (for the page's test hook). */
@@ -932,16 +1153,34 @@ export class RanchView {
    * round); as a map it shows the whole ranch. Between the two it swoops, easing in and out.
    */
   #frame(state: GameState, dtS: number): void {
-    const { camera, scene } = this.#data;
+    const { camera } = this.#data;
     const eye = new THREE.Vector3();
     const look = new THREE.Vector3();
     const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
+    const tapAt = this.#hoseTap;
     if (this.#mode === 'map') {
-      eye.set(...scene.camera);
-      look.set(...scene.target);
-    } else if (this.#mode === 'water') {
-      // About her eyes, a step back from the trough, the valve and the water both in view.
-      this.#waterView(eye, look);
+      // The whole of the area she's in.
+      this.#mapArea = areaAt(state.hero.at, this.#data);
+      const map = camera.map[this.#mapArea];
+      eye.set(...map.eye);
+      look.set(...map.look);
+    } else if (tapAt) {
+      // About her eyes, a step back from the tap: at the trough, the valve and the water both in
+      // view; in the orchard, the valve and the plots.
+      this.#tapView(tapAt, eye, look);
+      this.#closeEye.copy(eye);
+    } else if (this.#mode === 'tree') {
+      // A step back from the apple tree, its apples and the basket at its foot in view.
+      const { at, yaw } = this.#data.ranch.spots.tree;
+      const { eye: e, look: l } = camera.tree;
+      const turn = (x: number, z: number): [number, number] => [
+        at[0] + x * Math.cos(yaw) + z * Math.sin(yaw),
+        at[1] - x * Math.sin(yaw) + z * Math.cos(yaw),
+      ];
+      const [ex, ez] = turn(e[0], e[2]);
+      const [lx, lz] = turn(l[0], l[2]);
+      eye.set(ex, e[1], ez);
+      look.set(lx, l[1], lz);
       this.#closeEye.copy(eye);
     } else if (this.#mode === 'hay') {
       // About her eyes, a step back from the manger and to its left, the pile on the right.
@@ -979,7 +1218,9 @@ export class RanchView {
       if (t >= 1 && this.#mode === 'map') this.#markMap();
       if (t >= 1 && this.#mode === 'care') document.body.dataset['careReady'] = '';
       if (t >= 1 && this.#mode === 'water') document.body.dataset['waterReady'] = '';
+      if (t >= 1 && this.#mode === 'hose') document.body.dataset['hoseReady'] = '';
       if (t >= 1 && this.#mode === 'hay') document.body.dataset['hayReady'] = '';
+      if (t >= 1 && this.#mode === 'tree') document.body.dataset['treeReady'] = '';
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);
@@ -990,21 +1231,30 @@ export class RanchView {
   }
 
   /**
-   * Test hook, once the map has swooped into place: each spot's middle on the screen (CSS px), as
-   * <body>'s data-map-<spot>="x,y", and data-map-ready.
+   * Test hook, once the map has swooped into place: the middle on the screen (CSS px) of each spot
+   * in the area it shows, as <body>'s data-map-<spot>="x,y" (the grove's: its first tree's
+   * crown, as the lane runs through its middle; the sign's, its board), and data-map-ready.
    */
   #markMap(): void {
     this.#camera.position.copy(this.#eye);
     this.#camera.lookAt(this.#look);
     this.#camera.updateMatrixWorld();
     const rect = this.canvas.getBoundingClientRect();
+    const { spots } = this.#data.ranch;
     for (const spot of spotNames) {
-      const [x, z] = this.#data.ranch.spots[spot].at;
-      const p = new THREE.Vector3(x, 0.5, z).project(this.#camera);
+      const key = `map${spot[0]?.toUpperCase() ?? ''}${spot.slice(1)}`;
+      const [x, z] =
+        spot === 'grove' ? (spots.grove.trees[0]?.at ?? spots.grove.at) : spots[spot].at;
+      if (areaAt([x, z], this.#data) !== this.#mapArea) {
+        document.body.removeAttribute(`data-map-${spot}`);
+        continue;
+      }
+      const { sign } = spots;
+      const y = spot === 'grove' ? 1.5 : spot === 'sign' ? sign.height + sign.size[1] / 2 : 0.5;
+      const p = new THREE.Vector3(x, y, z).project(this.#camera);
       const sx = rect.left + ((p.x + 1) / 2) * rect.width;
       const sy = rect.top + ((1 - p.y) / 2) * rect.height;
-      document.body.dataset[`map${spot[0]?.toUpperCase() ?? ''}${spot.slice(1)}`] =
-        `${sx.toFixed(0)},${sy.toFixed(0)}`;
+      document.body.dataset[key] = `${sx.toFixed(0)},${sy.toFixed(0)}`;
     }
     document.body.dataset['mapReady'] = '';
   }
