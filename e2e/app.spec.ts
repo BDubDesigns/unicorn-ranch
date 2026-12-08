@@ -207,6 +207,30 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('petting the unicorn says its lines: a happy sound for a heart, then that it loves her', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await goCare(page);
+  await expect(body).not.toHaveAttribute('data-said');
+  await strokeUntil(page, async () => (await body.getAttribute('data-said')) !== null);
+  await expect(body).toHaveAttribute('data-said', 'pet-heart');
+  await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
+  await expect(body).toHaveAttribute('data-said', 'full-of-love');
+  // Said once each (petting doesn't chatter), as placeholder chimes: no recordings yet, and the
+  // tap on the unicorn started the sound.
+  const said = await page.evaluate(() =>
+    (window as unknown as { said: () => { id: string; sound: string }[] }).said(),
+  );
+  expect(said).toEqual([
+    expect.objectContaining({ id: 'pet-heart', sound: 'placeholder' }),
+    expect.objectContaining({ id: 'full-of-love', sound: 'placeholder' }),
+  ]);
+  expect(errors).toEqual([]);
+});
+
 /**
  * Turns the valve wheel round with a finger: clockwise on the screen (`way` 1) or anticlockwise
  * (-1), a quarter of a turn a move (each move waits a frame, slow on CI's software drawing: at an
