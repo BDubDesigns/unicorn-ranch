@@ -463,10 +463,12 @@ export const sceneSchema = z.object({
     followS: positive,
     icon: positive,
     /**
-     * Up close (the care and water views): the cloud at a set spot on the screen, `at` across and
-     * down it (shares), `depth` m in front of the camera; the puffs from `start` m over its
-     * forehead, or, with its head off the screen (say behind her, before it walks over), trailing
-     * `trail` m from the cloud toward it, flat to the screen; `size` as big.
+     * In the care view only (petting it, its head a metre from the camera, so anywhere above it is
+     * off the screen; every other view puts the bubble over its head in the world): the cloud at a
+     * set spot on the screen, `at` across and down it (shares), `depth` m in front of the camera;
+     * the puffs from `start` m over its forehead, or, with its head off the screen (say behind
+     * her, before it walks over), trailing `trail` m from the cloud toward it, flat to the screen;
+     * `size` as big.
      */
     close: z.object({
       at: z.tuple([share, share]),

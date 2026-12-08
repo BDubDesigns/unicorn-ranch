@@ -84,7 +84,7 @@ export const scene = {
     staggerS: 0.1,
     followS: 0.3,
     icon: 0.3,
-    // Up close (petting, at the trough) the camera's a metre from its head: a set spot on the
+    // Petting it (the care view only) the camera's a metre from its head: a set spot on the
     // screen, upper middle (clear of the tab, the hearts and its horn, and nearer than it), smaller.
     close: { at: [0.42, 0.21], depth: 1, start: 0.16, trail: 0.16, size: 0.33 },
     colour: 'cloud',

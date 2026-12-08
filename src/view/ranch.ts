@@ -948,7 +948,10 @@ export class RanchView {
     else this.#needS += dtS;
     this.#thinking = thoughtAt(list, this.#needS, this.#data);
     const head = this.#unicorn.foreheadPosition(new THREE.Vector3());
-    this.#bubble.update(this.#thinking, head, this.#camera, this.#close, dtS);
+    // Over its head in the world in every view, so it's seen only when the unicorn is; but petting,
+    // its head's a metre from the camera and anywhere above it is off the screen, so there the
+    // bubble's pinned to a set spot on the screen instead.
+    this.#bubble.update(this.#thinking, head, this.#camera, this.#mode === 'care', dtS);
   }
 
   /** What its thought bubble shows now, if anything (for the page's test hook). */

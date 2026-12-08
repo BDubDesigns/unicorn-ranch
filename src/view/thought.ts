@@ -75,8 +75,8 @@ export class ThoughtBubble {
 
   /**
    * Shows `what` over a head at `head` (its forehead, in the world), or puts the bubble away
-   * (null), seen from `camera`; `close` up (the care and water views), smaller and nearer its head,
-   * so it stays on the screen.
+   * (null), seen from `camera`; `close` up (the care view, petting it), smaller and pinned to a
+   * set spot on the screen, so it stays on it.
    */
   update(
     what: Thought | null,
@@ -114,8 +114,9 @@ export class ThoughtBubble {
     const onRight = this.#anchor.clone().project(camera).x > 0;
     this.#side += ((onRight ? -1 : 1) - this.#side) * (1 - Math.exp(-dtS / followS));
     const lift = bob * Math.sin(this.#timeS * Math.PI * 2 * hz);
-    // Up close the camera's a metre from its head, and anywhere above it is off the screen or under
-    // the corner buttons: the cloud sits at a set spot on the screen instead, a set way in front.
+    // Petting it, the camera's a metre from its head, and anywhere above it is off the screen or
+    // under the corner buttons: the cloud sits at a set spot on the screen instead, a set way in
+    // front. Everywhere else it's over its head in the world, so it's seen only when the unicorn is.
     const top = close
       ? this.#onScreen(camera).add(new THREE.Vector3(0, lift * size, 0))
       : this.#anchor
@@ -126,7 +127,7 @@ export class ThoughtBubble {
     const from = this.#anchor
       .clone()
       .add(new THREE.Vector3(0, close ? this.#config.close.start : start, 0));
-    // Up close with its head off the screen, the line to it could pass right by the camera (a puff
+    // Petting it with its head off the screen, the line to it could pass right by the camera (a puff
     // filling the screen): they trail a little way toward it instead, flat to the screen.
     if (close && !onScreen(from, camera))
       from.copy(trailToward(from, top, camera, this.#config.close.trail));
@@ -145,7 +146,7 @@ export class ThoughtBubble {
     this.#icon.scale.setScalar(icon);
   }
 
-  /** Up close: the cloud's spot, `close.at` across and down the screen, `close.depth` m away. */
+  /** Petting it: the cloud's spot, `close.at` across and down the screen, `close.depth` m away. */
   #onScreen(camera: THREE.Camera): THREE.Vector3 {
     const { at, depth } = this.#config.close;
     const ndc = new THREE.Vector3(at[0] * 2 - 1, 1 - at[1] * 2, 0.5).unproject(camera);
