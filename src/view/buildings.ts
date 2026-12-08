@@ -283,3 +283,35 @@ export function feed(f: Manger): Parts {
   }
   return parts.place(f.at, f.yaw);
 }
+
+/** Her apple tree. */
+type AppleTree = Ranch['spots']['tree'];
+
+/**
+ * The apple tree's trunk and leafy canopy: a tapered trunk and a round crown of leafy puffs. Its
+ * soil, blossoms, apples and basket change as it grows, so they're drawn on their own (see
+ * TreeView), not merged in here.
+ */
+export function appleTree(t: AppleTree): Parts {
+  const c = (part: string): string => t.colours[part] ?? 'trim';
+  const parts = new Parts();
+  const { trunk, canopy } = t;
+  parts.add(
+    new THREE.CylinderGeometry(trunk.radius * 0.75, trunk.radius, canopy.at, 10),
+    c('bark'),
+    [0, canopy.at / 2, 0],
+  );
+  // The crown: a big middle puff and a ring of smaller ones round it.
+  const r = canopy.radius;
+  parts.add(new THREE.SphereGeometry(r * 0.8, 18, 12), c('leaf'), [0, canopy.at, 0]);
+  for (let i = 0; i < 7; i++) {
+    const angle = (i / 7) * Math.PI * 2;
+    const up = i % 2 === 0 ? 0.25 : -0.1;
+    parts.add(new THREE.SphereGeometry(r * 0.5, 14, 10), c('leaf'), [
+      Math.cos(angle) * r * 0.55,
+      canopy.at + up * r,
+      Math.sin(angle) * r * 0.55,
+    ]);
+  }
+  return parts.place(t.at, t.yaw);
+}

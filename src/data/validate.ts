@@ -26,6 +26,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   known(wardrobe.shirts, data.hero.shirt, ['hero', 'shirt'], 'shirt');
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
+  known(data.apples, data.ranch.spots.tree.apple, ['ranch', 'spots', 'tree', 'apple'], 'apple');
   // Every unicorn's traits name a horn, mark and apple there are, and colours in the palette.
   for (const [who, traits] of Object.entries(data.herd)) {
     const at = (...path: Path): Path => ['herd', who, ...path];

@@ -37,7 +37,8 @@ export const herd = {
     horn: 'classic',
     sparkle: 'silver',
     mark: { shape: 'star', colour: 'silver' },
-    favourite: 'golden',
+    // Red, the only apple there is in M2 (Brandon, Dec 7: golden waits for school-store trees).
+    favourite: 'red',
   },
 } satisfies GameDataInput['herd'];
 

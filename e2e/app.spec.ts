@@ -535,3 +535,54 @@ test('a hungry unicorn walks to the manger and eats', async ({ page }) => {
   await expect(body).toHaveAttribute('data-eating', '', { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
+
+test('at the apple tree, a tap on each apple picks it into the basket, and ✓ pulses when bare', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.evaluate(() => {
+    (window as unknown as { atTree: () => void }).atTree();
+  });
+  await expect(body).toHaveAttribute('data-tree-ready', '');
+  const apples = Number(await body.getAttribute('data-apples'));
+  expect(apples).toBeGreaterThan(0);
+  const appleAt = (i: number): Promise<[number, number]> =>
+    page.evaluate(
+      (index) => (window as unknown as { appleAt: (i: number) => [number, number] }).appleAt(index),
+      i,
+    );
+  for (let i = 0; i < apples; i++) {
+    const [x, y] = await appleAt(i);
+    // A small finger lands near, not on, the apple: still a pick.
+    await page.mouse.click(x + (i === 0 ? 20 : 0), y);
+    await expect(body).toHaveAttribute('data-basket', String(i + 1));
+  }
+  await expect(body).toHaveAttribute('data-apples', '0');
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
+  expect(errors).toEqual([]);
+});
+
+test("the hose waters a bare apple tree's roots, and its soil glows", async ({ page }) => {
+  const errors = watchErrors(page);
+  await goWater(page);
+  const body = page.locator('body');
+  await page.evaluate(() => {
+    (window as unknown as { setTree: (water: number, apples: number) => void }).setTree(0, 0);
+  });
+  await turnWheel(page, -1, 60, async () => (await body.getAttribute('data-valve')) === '100');
+  const [x, y] = await page.evaluate(() =>
+    (window as unknown as { rootsAt: () => [number, number] }).rootsAt(),
+  );
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 2, y);
+  await expect(body).toHaveAttribute('data-glow', 'tree');
+  await expect
+    .poll(async () => Number(await body.getAttribute('data-tree-water')), { timeout: 15_000 })
+    .toBeGreaterThan(20);
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});

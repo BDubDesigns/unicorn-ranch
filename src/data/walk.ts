@@ -37,6 +37,8 @@ export const camera = {
     // playtests: 60 px to the tines hid the shadow and fork under his finger; 18% was a hair far).
     fork: { length: 1.1, carry: 0.95, aimUp: 0.15, lean: 0.35, pickS: 0.18 },
   },
+  // A step back from the tree, a little above her eyes, its apples and the basket both in view.
+  tree: { eye: [0.4, 2.0, 3.6], look: [0, 1.05, 0] },
   water: {
     eye: [1.9, 2.1, 2.1],
     look: [0.4, 0.35, 0],
@@ -98,6 +100,19 @@ export const hay = {
   hunger: { perS: 1 / 300, hungry: 0.5 },
   eat: { gap: 0.02, perS: 0.1, mangerPerHunger: 0.6, worth: 0.3, hearts: 1 },
 } satisfies GameDataInput['hay'];
+
+export const orchard = {
+  // A new game starts with apples ready, so she finds out what the tree is for straight away; then
+  // she waters it to grow more.
+  start: { apples: 3, water: 0 },
+  // Four seconds of the hose all the way open on its roots waters it.
+  fillPerS: 0.25,
+  // Two and a half minutes of play from watered to ripe (Brandon: 2 to 5, tuned once there's
+  // more to do).
+  growS: 150,
+  green: 0.35,
+  harvest: 3,
+} satisfies GameDataInput['orchard'];
 
 export const save = {
   key: 'unicorn-ranch.save',

@@ -16,6 +16,8 @@ import {
   salt,
   stroke,
   tossHay,
+  pickApple,
+  waterTree,
   touchUnicorn,
   turnValve,
   type GameState,
@@ -111,6 +113,12 @@ view.listen({
   },
   toss: (at) => {
     state = tossHay(state, at, data);
+  },
+  waterTree: (at, seconds: number) => {
+    state = waterTree(state, at, seconds, data);
+  },
+  pick: () => {
+    state = pickApple(state, data);
   },
 });
 
@@ -223,7 +231,9 @@ showMode();
  * with, data-full is there while it's full of love, data-done while the ✓ pulses,
  * data-watering while she's at the trough, data-haying at the manger; data-trough and data-manger
  * are how full they are (in hundredths) and data-valve how far the valve's open (likewise);
- * data-eating is there while the first unicorn eats hay.
+ * data-eating is there while the first unicorn eats hay; data-picking while she's at the apple
+ * tree, data-apples is how many are ripe on it, data-tree-water how watered its roots are (in
+ * hundredths) and data-basket how many apples she's picked.
  */
 let shown: string | undefined;
 function showCaring(): void {
@@ -233,6 +243,8 @@ function showCaring(): void {
   const valve = Math.round(state.valve * 100);
   const manger = Math.round(state.manger * 100);
   const eating = state.unicorns[0]?.eating === true && state.manger > 0;
+  const treeWater = Math.round(state.tree.water * 100);
+  const basket = state.basket[data.ranch.spots.tree.apple] ?? 0;
   const now = [
     state.caring,
     full,
@@ -243,10 +255,14 @@ function showCaring(): void {
     valve,
     manger,
     eating,
+    state.picking,
+    state.tree.apples,
+    treeWater,
+    basket,
   ].join(' ');
   if (now === shown) return;
   shown = now;
-  const close = state.caring !== null || state.watering || state.haying;
+  const close = state.caring !== null || state.watering || state.haying || state.picking;
   if (doneButton) {
     doneButton.hidden = !close;
     doneButton.classList.toggle('done', done);
@@ -265,6 +281,10 @@ function showCaring(): void {
   tag('haying', state.haying ? '' : null);
   tag('manger', String(manger));
   tag('eating', eating ? '' : null);
+  tag('picking', state.picking ? '' : null);
+  tag('apples', String(state.tree.apples));
+  tag('tree-water', String(treeWater));
+  tag('basket', String(basket));
 }
 
 /** Test hook: <body>'s data-thought is what the unicorn's thought bubble shows, while it does. */
@@ -344,6 +364,20 @@ if (params.has('test')) {
     setManger: (level: number) => {
       state = { ...state, manger: level };
     },
+    // Straight to the apple tree, in the tree view.
+    atTree: () => {
+      state = { ...leave(state, data), picking: true };
+      state = { ...state, hero: { ...state.hero, at: standPoint('tree', data), goal: null } };
+    },
+    // The apple tree as the test needs it: its roots watered this much, these apples on it, and
+    // grown this long (s) since watered.
+    setTree: (water: number, apples: number, grownS = 0) => {
+      state = { ...state, tree: { water, grownS, apples } };
+    },
+    // Where an apple on the tree is on the screen (to tap it).
+    appleAt: (index: number) => view.appleOnScreen(index),
+    // Where to put a finger to aim the hose at the apple tree's roots.
+    rootsAt: () => view.rootsFinger(),
     // The first unicorn as hungry as can be, and not thirsty (so a test of eating needn't wait).
     hungry: () => {
       state = {

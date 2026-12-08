@@ -50,7 +50,7 @@ export function obstacles(data: GameData): Obstacle[] {
   let list = cache.get(data);
   if (list) return list;
   const { spots } = data.ranch;
-  const box = (spot: 'stable' | 'house' | 'school' | 'trough', extra = 0): Obstacle => {
+  const box = (spot: 'stable' | 'house' | 'school' | 'trough' | 'tree', extra = 0): Obstacle => {
     const s = spots[spot];
     return { spot, at: s.at, yaw: s.yaw, half: [s.size[0] / 2 + extra, s.size[2] / 2] };
   };
@@ -74,6 +74,7 @@ export function obstacles(data: GameData): Obstacle[] {
     box('school'),
     box('trough', 0.5),
     feed,
+    box('tree'),
     { spot: 'field', at: field.at, yaw: 0, half: [field.size[0] / 2, field.size[1] / 2] },
   ];
   cache.set(data, list);

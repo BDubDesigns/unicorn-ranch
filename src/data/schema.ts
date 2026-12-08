@@ -203,6 +203,19 @@ export const ranchSchema = z.object({
       pile: z.object({ at: z.number(), radius: positive, height: positive }),
     }),
     /**
+     * Her red apple tree, by the trough so the hose reaches it: `size` is its footprint (m, across,
+     * up, front to back) for walking round it and where she stands; a `trunk` this thick and tall
+     * under a round `canopy` (its radius, and how high its middle is); the soil round its foot,
+     * `roots` m across from its middle, is where the hose waters it. It grows `apple` apples (a
+     * name in the apples).
+     */
+    tree: fixtureSchema.extend({
+      trunk: z.object({ radius: positive, height: positive }),
+      canopy: z.object({ radius: positive, at: positive }),
+      roots: positive,
+      apple: name,
+    }),
+    /**
      * The field: a fenced paddock round `at`, its width and depth (m), with a gap for a gate in
      * its back side (-z, facing the yard), this wide. The fence is the nature kit's model, at this
      * scale.
@@ -505,6 +518,21 @@ export const sceneSchema = z.object({
     shadow: share,
   }),
   /**
+   * The apple tree's looks: its apples `apple` m across (blossoms `blossom`), spread `spread`
+   * radians either side of its front across the canopy; a picked apple drops into the basket at
+   * its foot (`basket`: where, in the tree's frame, its radius and height) with a bounce
+   * (`dropS`). Its soil darkens as it's watered. A tap within `tapPx` (CSS px) of a ripe apple
+   * picks it: a big target for small fingers (picking isn't aiming).
+   */
+  tree: z.object({
+    tapPx: positive,
+    apple: positive,
+    blossom: positive,
+    spread: positive,
+    basket: z.object({ at: vec3, radius: positive, height: positive }),
+    dropS: positive,
+  }),
+  /**
    * An aiming target's "yes, it'll go in" glow (the manger's and the trough's rims): a `colour`
    * band `width` m wide and `opacity` see-through, unlit so it reads as a glow, pulsing `hz` times
    * a second. A yes, never a no: there's no red for a miss.
@@ -647,6 +675,20 @@ export const haySchema = z.object({
   }),
 });
 
+/**
+ * The apple tree: a new game starts with `start.apples` ripe on it and its roots `start.water`
+ * watered. Picked bare, it needs watering: the hose on its roots waters it `fillPerS` a second
+ * (all the way open). Watered, it grows for `growS` of play: blossoms, then little green apples
+ * from `green` of the way, then `harvest` ripe apples to pick.
+ */
+export const orchardSchema = z.object({
+  start: z.object({ apples: z.int().min(0), water: share }),
+  fillPerS: positive,
+  growS: positive,
+  green: share,
+  harvest: z.int().min(1),
+});
+
 export const waterSchema = z.object({
   start: z.object({ level: share, thirst: share }),
   valve: z.object({ turns: positive }),
@@ -710,6 +752,8 @@ export const cameraSchema = z.object({
       pickS: positive,
     }),
   }),
+  /** The tree view at the apple tree, in the tree's frame (m: x across, y up, z out its front). */
+  tree: z.object({ eye: vec3, look: vec3 }),
   water: z.object({
     eye: vec3,
     look: vec3,
@@ -778,6 +822,7 @@ export const gameDataShape = z.object({
   care: careSchema,
   water: waterSchema,
   hay: haySchema,
+  orchard: orchardSchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,
@@ -799,7 +844,7 @@ export type Traits = GameData['herd'][string];
 export type Frame = GameData['frames'][string];
 export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
-/** The ranch's six spots, by name. */
+/** The ranch's spots, by name. */
 export type SpotName = keyof Ranch['spots'];
 export const spotNames = [
   'stable',
@@ -807,6 +852,7 @@ export const spotNames = [
   'school',
   'trough',
   'feed',
+  'tree',
   'field',
 ] as const satisfies readonly SpotName[];
 export type Scene = GameData['scene'];

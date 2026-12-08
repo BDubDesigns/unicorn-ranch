@@ -45,6 +45,15 @@ export const scene = {
     // Where it'll land: its shadow (and the shared glow round the rim while it's over it).
     shadow: 0.5,
   },
+  // The apple tree: three apples across the front of its canopy, a basket at its foot.
+  tree: {
+    tapPx: 40,
+    apple: 0.2,
+    blossom: 0.16,
+    spread: 0.9,
+    basket: { at: [-0.6, 0, 0.5], radius: 0.22, height: 0.18 },
+    dropS: 0.45,
+  },
   // An aiming target's glow (the manger's and the trough's rims) while her aim is good and there's
   // room: see-through green (Brandon: gold was the hay's own colour; no red, as missing isn't
   // doing it wrong).

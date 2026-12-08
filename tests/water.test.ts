@@ -136,6 +136,9 @@ describe('thirst', () => {
       drank = unicorn(s).drinking;
     }
     expect(drank).toBe(true);
+    // At its spot behind the trough, not wherever it gave up walking.
+    const [dx, dz] = drinkSpot(data).at;
+    expect(Math.hypot(unicorn(s).at[0] - dx, unicorn(s).at[1] - dz)).toBeLessThan(0.3);
     const before = s.trough;
     s = run(s, 1 / water.drink.perS + 1);
     expect(unicorn(s).drinking).toBe(false);

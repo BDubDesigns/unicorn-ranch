@@ -75,6 +75,26 @@ export const ranch = {
       colours: { wood: 'wood', hay: 'hay', hayDark: 'hayDark' },
       pile: { at: 1.15, radius: 0.45, height: 0.6 },
     },
+    // Her red apple tree, behind the trough and a little to its left, past where the unicorn
+    // drinks: straight ahead in the water view, so she can aim the hose at its roots.
+    tree: {
+      at: [-6.32, 0.65],
+      yaw: 0.5,
+      size: [1.0, 2.6, 1.0],
+      trunk: { radius: 0.13, height: 1.0 },
+      canopy: { radius: 0.75, at: 1.55 },
+      roots: 0.5,
+      apple: 'red',
+      colours: {
+        bark: 'bark',
+        leaf: 'leaf',
+        soil: 'soil',
+        soilWet: 'soilWet',
+        blossom: 'blossom',
+        unripe: 'unripe',
+        basket: 'wood',
+      },
+    },
     field: {
       at: [0, 8.1],
       size: [8.8, 3.8],
@@ -147,7 +167,7 @@ export const ranch = {
     // Bushes by the buildings.
     { model: 'plant_bushLarge', at: [-3.75, -6.3], yaw: 0, scale: 2.8 },
     { model: 'plant_bush', at: [3.75, -6.45], yaw: 1, scale: 2.8 },
-    { model: 'plant_bushLarge', at: [-6.9, 0.3], yaw: 2, scale: 2.4 },
+    { model: 'plant_bushLarge', at: [-8.1, -0.3], yaw: 2, scale: 2.4 },
     { model: 'plant_bush', at: [6.9, 0.45], yaw: 0.5, scale: 2.4 },
     // Flowers in front of Lara's house and round the yard.
     { model: 'flower_purpleA', at: [-2.4, -0.9], yaw: 0, scale: 2.2 },

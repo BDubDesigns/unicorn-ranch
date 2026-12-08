@@ -8,7 +8,7 @@ import { spotAt } from './walk';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 5;
+const version = 6;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -22,6 +22,12 @@ const savedSchema = z.object({
     rng: z.int().min(0),
     trough: z.number().min(0).max(1),
     manger: z.number().min(0).max(1),
+    tree: z.object({
+      water: z.number().min(0).max(1),
+      grownS: z.number().min(0),
+      apples: z.int().min(0),
+    }),
+    basket: z.record(z.string(), z.int().min(0)),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
     frame: z.string(),
     unicorns: z
@@ -55,6 +61,8 @@ export function toSave(state: GameState): string {
       rng: state.rng,
       trough: state.trough,
       manger: state.manger,
+      tree: state.tree,
+      basket: state.basket,
       hero: { ...state.hero, ...still },
       frame: state.frame,
       unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
@@ -81,6 +89,9 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
   if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
+  for (const apple of Object.keys(saved.basket)) {
+    if (!(apple in data.apples)) return { problem: `no apple ${apple}` };
+  }
   for (const unicorn of saved.unicorns) {
     if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
@@ -101,9 +112,12 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       caring: null,
       watering: false,
       haying: false,
+      picking: false,
       valve: 0,
       trough: saved.trough,
       manger: saved.manger,
+      tree: saved.tree,
+      basket: saved.basket,
       hero: { ...saved.hero, ...still },
       frame: saved.frame,
       unicorns: saved.unicorns.map((unicorn) => ({

@@ -1,0 +1,44 @@
+import type { GameData } from '../data';
+import type { Point } from './walk';
+
+/** The apple tree's state: how watered its roots are, how long it's grown, the apples on it. */
+export interface TreeState {
+  /** How watered its roots are (0 to 1): watered all the way, it grows. */
+  water: number;
+  /** How long (s of play) it's grown since it was watered. */
+  grownS: number;
+  /** Ripe apples on it, to pick. */
+  apples: number;
+}
+
+/** What the tree looks like now: ripe (apples to pick), growing (how far, 0 to 1), or bare. */
+export type TreeStage =
+  | { kind: 'ripe'; apples: number }
+  | { kind: 'growing'; share: number; green: boolean }
+  | { kind: 'bare' };
+
+export function treeStage(tree: TreeState, data: GameData): TreeStage {
+  if (tree.apples > 0) return { kind: 'ripe', apples: tree.apples };
+  if (tree.water < 1) return { kind: 'bare' };
+  const share = Math.min(1, tree.grownS / data.orchard.growS);
+  return { kind: 'growing', share, green: share >= data.orchard.green };
+}
+
+/** Whether it needs watering: picked bare, and not watered all the way yet. */
+export function treeThirsty(tree: TreeState): boolean {
+  return tree.apples === 0 && tree.water < 1;
+}
+
+/** Whether water landing here lands on the tree's roots (the soil round its foot). */
+export function onRoots(p: Point, data: GameData): boolean {
+  const { at, roots } = data.ranch.spots.tree;
+  return Math.hypot(p[0] - at[0], p[1] - at[1]) <= roots;
+}
+
+/** A moment of the tree's life: watered all the way, it grows, and ripens into a harvest. */
+export function growTree(tree: TreeState, dt: number, data: GameData): TreeState {
+  if (tree.apples > 0 || tree.water < 1) return tree;
+  const grownS = tree.grownS + dt;
+  if (grownS < data.orchard.growS) return { ...tree, grownS };
+  return { water: 0, grownS: 0, apples: data.orchard.harvest };
+}
