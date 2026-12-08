@@ -477,20 +477,21 @@ export class RanchView {
   }
 
   /**
-   * At the manger, with her finger down: her fork's tines go where she points, `fork.liftPx` above
-   * her finger, `fork.carry` m up (so a forkful drops straight down from where she can see it is);
-   * its handle runs back toward her, her hand on it. Over the pile, it scoops up a forkful.
+   * At the manger, with her finger down: she points where a forkful would land, `fork.aimUp` of the
+   * screen above her finger, and her fork's tines are `fork.carry` m straight up from there (so a
+   * forkful drops straight down onto where she pointed, and neither it nor its shadow is under her
+   * finger); its handle runs back toward her, her hand on it. Over the pile, it scoops a forkful.
    */
   #aimFork(finger: { x: number; y: number } | null): void {
     if (!finger) return;
     const camera = this.#camera;
     const { fork } = this.#data.camera.hay;
-    const ray = this.#handRay(finger.x, finger.y, fork.liftPx);
+    const ray = this.#handRay(finger.x, finger.y, this.#forkUpPx);
     const at = ray.intersectPlane(
-      new THREE.Plane(new THREE.Vector3(0, 1, 0), -fork.carry),
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
       new THREE.Vector3(),
     );
-    if (at) this.#tines.copy(at);
+    if (at) this.#tines.copy(at).setY(fork.carry);
     // Its handle back toward where her hand holds things low in her view.
     const hold = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.hold));
     const back = hold.sub(this.#tines).normalize();
@@ -575,9 +576,13 @@ export class RanchView {
    */
   forkFinger(x: number, z: number): [number, number] {
     const [wx, wz] = mangerPoint(x, z, this.#data);
-    const { carry, liftPx } = this.#data.camera.hay.fork;
-    const [sx, sy] = this.#screenOfPoint(new THREE.Vector3(wx, carry, wz));
-    return [sx, sy + liftPx];
+    const [sx, sy] = this.#screenOfPoint(new THREE.Vector3(wx, 0, wz));
+    return [sx, sy + this.#forkUpPx];
+  }
+
+  /** How far above her finger (CSS px) she points the fork: a share of the screen's height. */
+  get #forkUpPx(): number {
+    return this.#data.camera.hay.fork.aimUp * this.canvas.getBoundingClientRect().height;
   }
 
   /** Whether she's holding the hose now (her finger's down at the trough, not on the wheel). */

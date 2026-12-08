@@ -689,8 +689,9 @@ export const cameraSchema = z.object({
   /**
    * The hay view at the manger, likewise in the manger's frame (m: x along it, + toward the pile, y
    * up, z out its front). Her pitchfork is `fork.length` m from her hand to its tines; she carries
-   * a forkful `fork.carry` m up, `fork.liftPx` above her finger (so it never hides where it'll
-   * drop). Put down, it stands in the pile, its handle leaning `fork.lean` (radians) toward her;
+   * a forkful `fork.carry` m up, over where it would land: the spot on the ground `fork.aimUp` of
+   * the screen's height above her finger (a share, like the hose's), so her finger never hides
+   * where it'll land, nor the fork above it. Put down, it stands in the pile, its handle leaning `fork.lean` (radians) toward her;
    * picking it up or putting it down takes `fork.pickS`.
    */
   hay: z.object({
@@ -699,7 +700,7 @@ export const cameraSchema = z.object({
     fork: z.object({
       length: positive,
       carry: positive,
-      liftPx: z.number().min(0),
+      aimUp: share,
       lean: z.number(),
       pickS: positive,
     }),
