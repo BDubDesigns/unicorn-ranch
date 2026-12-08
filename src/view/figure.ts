@@ -68,7 +68,15 @@ export class Figure {
     const traits = data.herd[model.look];
     if (!traits) throw new Error(`No unicorn ${model.look} in the herd`);
     this.sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
-    this.bubble = new ThoughtBubble(scene.thought, materials, her);
+    // The apple it loves best, for its bubble while it's wild (as the tray draws apples).
+    const favourite = data.apples[traits.favourite];
+    if (!favourite) throw new Error(`No apple ${traits.favourite}`);
+    const apple = {
+      colour: materials.colour(favourite.colour),
+      stem: materials.colour(scene.treat.stem),
+      leaf: materials.colour(scene.treat.leaf),
+    };
+    this.bubble = new ThoughtBubble(scene.thought, materials, her, apple);
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
   }
 

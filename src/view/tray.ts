@@ -54,6 +54,12 @@ export class Tray {
   readonly #row: HTMLElement;
   readonly #slots: Slot[];
   readonly #basketButton: HTMLButtonElement;
+  readonly #handButton: HTMLButtonElement;
+  /**
+   * Whether it's the fence's tray (feeding a wild unicorn, which isn't for petting): no hand, only
+   * the basket, its row open.
+   */
+  #wild = false;
   readonly #basketCount: HTMLElement;
   readonly #chips = new Map<string, { button: HTMLButtonElement; count: HTMLElement }>();
   readonly #data: GameData;
@@ -102,6 +108,8 @@ export class Tray {
     this.#basketCount.className = 'count';
     this.#basketButton.append(this.#basketCount);
     this.#basketButton.addEventListener('click', () => {
+      // At the fence the row stays open: there's no hand to go back to.
+      if (this.#open && this.#wild) return;
       if (this.#open) {
         this.#close();
         input.hand();
@@ -164,6 +172,7 @@ export class Tray {
     });
 
     root.append(hand, this.#basketButton, this.#row);
+    this.#handButton = hand;
     host.append(root);
     this.#root = root;
     this.#slots = [
@@ -175,19 +184,26 @@ export class Tray {
   /**
    * Shows the tray as the state says: there in the care view, the basket while she has apples (the
    * colours she has in its row, with their counts), the tool in use grown and glowing, and the
-   * apple in her hand lifted.
+   * apple in her hand lifted. At the fence (a wild unicorn isn't for petting: Brandon's Dec 8
+   * playtest) there's no hand, only the basket, its row open from the start.
    */
   show(state: GameState): void {
     const caring = state.caring !== null || state.befriending;
     const counts = Object.keys(this.#data.apples).map((name) => state.basket[name] ?? 0);
     const held = state.held.kind === 'apple' ? state.held.apple : 'hand';
-    const now = [caring, held, this.#open, ...counts].join(' ');
+    const now = [caring, state.befriending, held, this.#open, ...counts].join(' ');
     if (now === this.#shown) return;
     this.#shown = now;
     this.#root.hidden = !caring;
+    this.#wild = state.befriending;
+    this.#handButton.hidden = this.#wild;
     const total = counts.reduce((sum, n) => sum + n, 0);
     this.#basketButton.hidden = total === 0;
     if (!caring || total === 0) this.#close();
+    else if (this.#wild && !this.#open) {
+      this.#show(true);
+      this.#shown = now;
+    }
     this.#basketCount.textContent = String(total);
     for (const [name, chip] of this.#chips) {
       const count = state.basket[name] ?? 0;

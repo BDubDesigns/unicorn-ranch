@@ -2,7 +2,7 @@ import type { GameData } from '../data';
 import { newUnicorn } from './herd';
 import type { GameState } from './state';
 import { bareHand, loves, treatHearts } from './treats';
-import { headingTo, type Point } from './walk';
+import { areaAt, headingTo, type Point } from './walk';
 
 /**
  * A wild unicorn at the fence (Brandon, Dec 7 and 8): it comes the first time she picks apples and
@@ -66,6 +66,59 @@ export function canCome(state: GameState, data: GameData): boolean {
     state.unicorns.length < most &&
     !state.unicorns.some((unicorn) => unicorn.look === look)
   );
+}
+
+/**
+ * Its introduction as it arrives: who's being introduced, and how far through it is (s). Not
+ * saved: a game loaded mid-way just has it at the fence.
+ */
+export interface Intro {
+  look: string;
+  s: number;
+}
+
+/**
+ * The first time she picks apples (in the orchard), a wild unicorn is due at the fence (if one
+ * would come: see `canCome`): it arrives, introduced, the next time she's on the ranch.
+ */
+export function callToFence(state: GameState, data: GameData): GameState {
+  if (state.wildDue !== null || !canCome(state, data)) return state;
+  return { ...state, wildDue: data.wild.look };
+}
+
+/**
+ * Whether the wild one that's due arrives now: she's on the ranch (not crossing to or from it) and
+ * not up close at anything, so its introduction plays where it is, and nothing's interrupted.
+ */
+export function arrivesNow(state: GameState, data: GameData): boolean {
+  const busy =
+    state.caring !== null ||
+    state.befriending ||
+    state.watering ||
+    state.hosing ||
+    state.haying ||
+    state.picking;
+  const home = areaAt(state.hero.at, data) === 'ranch' && state.hero.goal?.cross !== true;
+  return state.wildDue !== null && home && !busy;
+}
+
+/**
+ * The wild one that's due arrives at the fence, introduced: she stops where she is to watch, and
+ * for `intro.seconds` taps do nothing.
+ */
+export function arrive(state: GameState, data: GameData): GameState {
+  const came = comeToFence({ ...state, wildDue: null }, data);
+  if (!came.wild) return came;
+  const hero = { ...came.hero, goal: null, stuckS: 0, slide: 0 };
+  return { ...came, hero, intro: { look: came.wild.look, s: 0 } };
+}
+
+/** A moment of the introduction; once it's over, she's free again. */
+export function stepIntro(state: GameState, dt: number, data: GameData): GameState {
+  const intro = state.intro;
+  if (!intro) return state;
+  const s = intro.s + dt;
+  return { ...state, intro: s >= data.wild.intro.seconds ? null : { ...intro, s } };
 }
 
 /** A wild unicorn arrives at the fence (if one would: see `canCome`), waiting with none eaten. */

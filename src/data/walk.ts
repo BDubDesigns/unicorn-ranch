@@ -50,8 +50,12 @@ export const camera = {
   },
   care: { eye: [1.3, 1.22, 1.8], look: [0, 1.15, 0.85], hideM: 0.8 },
   // At the fence: her eyes a step back from the rail and a little to the side of the wild one,
-  // looking over the rail at its face (a guess, from screenshots).
-  fence: { eye: [0.55, 1.25, 1.15], look: [-0.1, 1.0, -0.9] },
+  // looking over the rail at its face, the rail across the bottom of the view above the tray (a
+  // guess, from screenshots).
+  fence: { eye: [0.55, 1.35, 1.6], look: [-0.1, 0.95, -0.9] },
+  // Her introduction: from the yard, a little above and to the side, close in on her face over the
+  // fence (a guess, from screenshots).
+  intro: { eye: [0.9, 1.6, 2.0], look: [-0.15, 1.12, -0.8] },
   // High enough to see down into the trough (lower, its near wall hid the water till it was nearly
   // half full), with the valve and gauge still in view.
   // Above her eyes, a step back from the manger, looking down into it (so its front wall never

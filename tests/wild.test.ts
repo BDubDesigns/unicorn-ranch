@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/core/care';
 import { eatSpots } from '../src/core/hay';
-import { mood, needs, thoughts } from '../src/core/mood';
+import { mood, needs, thoughts, wildThoughts } from '../src/core/mood';
 import { fromSave, toSave } from '../src/core/save';
 import {
   leave,
   newGame,
   pickApple,
+  sendToGround,
   startCare,
   step,
   stroke,
@@ -17,7 +18,7 @@ import {
 } from '../src/core/state';
 import { holdApple, justHadTreat } from '../src/core/treats';
 import { moments } from '../src/core/voice';
-import { onGround, spotAt, type Point } from '../src/core/walk';
+import { areaAt, onGround, spotAt, standPoint, type Point } from '../src/core/walk';
 import { drinkSpots } from '../src/core/water';
 import {
   canCome,
@@ -60,17 +61,83 @@ function feed(state: GameState, apple: string): GameState {
 const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 describe('a wild unicorn at the fence', () => {
-  it('comes the first time she picks an apple, and waits in the field by its rail', () => {
-    const picking = { ...newGame(data), picking: true };
-    expect(picking.wild).toBeNull();
-    const picked = pickApple(picking, data);
-    expect(picked.wild).toMatchObject({ look: data.wild.look, fed: 0, hopS: null });
-    // In the field (behind its fence), facing the yard; it waits there.
-    expect(spotAt(picked.wild?.at ?? [0, 0], data)).toBe('field');
-    const later = run(picked, 60);
-    expect(later.wild?.at).toEqual(picked.wild?.at);
+  it('is due the first time she picks an apple, and arrives introduced once she is home', () => {
+    // Picking, in the orchard: due, not there yet.
+    const game = newGame(data);
+    const orchard = { ...game, hero: { ...game.hero, at: standPoint('tree', data) } };
+    const picked = pickApple({ ...orchard, picking: true }, data);
+    expect(picked.wildDue).toBe(data.wild.look);
+    expect(picked.wild).toBeNull();
+    expect(run(picked, 1).wild).toBeNull();
+    // Home on the ranch, and free: it arrives, with its introduction, and she stops to watch.
+    let s = sendToGround({ ...picked, picking: false }, [0, 3], data);
+    let before = s;
+    for (let t = 0; t < 30 && !s.wild; t += frame) {
+      before = s;
+      s = step(s, frame, data);
+    }
+    expect(s.wild).toMatchObject({ look: data.wild.look, fed: 0, hopS: null });
+    expect(s.intro).toEqual({ look: data.wild.look, s: 0 });
+    expect(s.wildDue).toBeNull();
+    expect(s.hero.goal).toBeNull();
+    expect(moments(before, s, data)).toContain('wildArrives');
+    expect(areaAt(s.hero.at, data)).toBe('ranch');
+    // Taps on her do nothing meanwhile; it's over after `intro.seconds`.
+    expect(touchWild(s, data)).toBe(s);
+    s = run(s, data.wild.intro.seconds + frame);
+    expect(s.intro).toBeNull();
+    // Out in the field (beyond the fence), facing the yard; it waits there.
+    expect(spotAt(s.wild?.at ?? [0, 0], data)).toBe('field');
+    const later = run(s, 60);
+    expect(later.wild?.at).toEqual(s.wild?.at);
     // Picking again doesn't send another.
-    expect(pickApple(later, data).wild).toEqual(later.wild);
+    expect(pickApple({ ...later, picking: true }, data).wildDue).toBeNull();
+  });
+
+  it('thinks of the apple it loves while it waits, not while introduced or hopping over', () => {
+    const waiting = comeToFence(newGame(data), data);
+    expect(wildThoughts(waiting)).toEqual(['apple']);
+    const intro = { look: data.wild.look, s: 0 };
+    expect(wildThoughts({ ...waiting, intro })).toEqual([]);
+    const wild = waiting.wild ? { ...waiting.wild, hopS: 0 } : null;
+    expect(wildThoughts({ ...waiting, wild })).toEqual([]);
+  });
+
+  it('waits to arrive while she is up close at something on the ranch', () => {
+    const due = { ...newGame(data), wildDue: data.wild.look, watering: true };
+    expect(step(due, frame, data).wild).toBeNull();
+    expect(step({ ...due, watering: false }, frame, data).wild?.look).toBe(data.wild.look);
+  });
+
+  it('is saved as due', () => {
+    const due = { ...newGame(data), wildDue: data.wild.look };
+    const loaded = fromSave(toSave(due), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.wildDue).toBe(data.wild.look);
+  });
+
+  it('the field is the front of the ranch beyond one fence: a tap there walks her to the fence', () => {
+    const { field } = data.ranch.spots;
+    const line = field.at[1] - field.size[1] / 2;
+    const ranch = data.walk.areas.ranch;
+    // The front quarter to third of the ranch, across its whole width.
+    const front = (ranch.at[1] + ranch.radius - line) / (ranch.radius * 2);
+    expect(front).toBeGreaterThan(0.2);
+    expect(front).toBeLessThan(0.35);
+    expect(field.size[0]).toBeGreaterThanOrEqual(ranch.radius * 2);
+    // A tap out in the field: she walks up to the fence in front of it, on the yard side.
+    let s = sendToGround(newGame(data), [3, 8.5], data);
+    for (let t = 0; t < 20 && s.hero.goal; t += frame) s = step(s, frame, data);
+    expect(s.hero.at[1]).toBeLessThan(line);
+    expect(Math.abs(s.hero.at[0] - 3)).toBeLessThan(0.3);
+    expect(line - s.hero.at[1]).toBeLessThan(data.walk.standGap + 0.3);
+    // Nobody walks into it.
+    const out: Point[] = [
+      [-5, 8],
+      [0, 7],
+      [5, 10],
+    ];
+    for (const p of out) expect(spotAt(p, data)).toBe('field');
   });
 
   it("doesn't come once she's one of hers, nor when two are already out", () => {

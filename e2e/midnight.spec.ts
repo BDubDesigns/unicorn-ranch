@@ -86,7 +86,7 @@ async function feed(page: Page, apple: string): Promise<void> {
   await page.mouse.up();
 }
 
-test('Midnight comes to the fence the first time she picks an apple, and waits there', async ({
+test('after her first pick Midnight arrives, introduced, once Lara is home, and shows the apple she loves', async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -99,11 +99,31 @@ test('Midnight comes to the fence the first time she picks an apple, and waits t
   const [x, y] = await onScreen(page, 'appleAt', 0);
   await page.mouse.click(x, y);
   await expect(body).toHaveAttribute('data-basket', '1');
-  // She's at the fence, with none eaten, and stays there (back home, she's still waiting).
-  await expect(body).toHaveAttribute('data-wild', '0');
+  // Picked in the orchard: she comes the next time Lara's on the ranch, not before.
+  await page.waitForTimeout(500);
+  await expect(body).not.toHaveAttribute('data-wild');
   await page.getByRole('button', { name: 'Done' }).click();
-  await page.waitForTimeout(1000);
+  await call(page, 'goHome');
+  // Her introduction, checked while it plays: the camera in on her, a frame and her name, and a
+  // tap meanwhile does nothing.
+  await expect(body).toHaveAttribute('data-intro', 'midnight');
+  await expect(body).toHaveAttribute('data-camera', 'intro');
+  await expect(page.locator('#intro')).toBeVisible();
+  await expect(page.locator('#intro-name')).toHaveText('Midnight');
+  await expect(body).toHaveAttribute('data-intro-ready', '');
+  await expect(body).toHaveAttribute('data-intro', 'midnight');
+  await page.mouse.click(180, 200);
+  await expect(body).not.toHaveAttribute('data-goal');
+  const said = await page.evaluate(() =>
+    (window as unknown as { said: () => { id: string }[] }).said().map((line) => line.id),
+  );
+  expect(said).toContain('midnight-arrives');
+  // Then back to Lara; she waits at the fence, none eaten, thinking of the apple she loves.
+  await expect(body).not.toHaveAttribute('data-intro', { timeout: 20_000 });
+  await expect(page.locator('#intro')).toBeHidden();
+  await expect(body).toHaveAttribute('data-camera', 'follow');
   await expect(body).toHaveAttribute('data-wild', '0');
+  await expect(body).toHaveAttribute('data-wild-thought', 'apple');
   // Not one of hers yet: no tab of her own.
   await expect(body).toHaveAttribute('data-tabs', '1');
   expect(errors).toEqual([]);
@@ -118,8 +138,20 @@ test('at the fence, an apple she does not love gets a sniff and a head turn, and
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'callWild');
   await goFence(page);
-  // The tray, as for her own unicorn.
-  await expect(page.getByRole('button', { name: 'Hand' })).toHaveAttribute('aria-pressed', 'true');
+  // A wild one isn't for petting: no hand on the tray, only the basket, its row open.
+  await expect(page.getByRole('button', { name: 'Hand' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Apples' })).toBeVisible();
+  await expect(page.locator('#tray')).toHaveAttribute('data-row', '');
+  // A touch on her does nothing (only apples count): no hand, no hearts.
+  const [mx, my] = await onScreen(page, 'mouthAt');
+  await page.mouse.move(mx, my - 80);
+  await page.mouse.down();
+  for (let i = 0; i < 10; i++) {
+    await page.mouse.move(mx + (i % 2) * 30, my - 80);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+  await expect(body).toHaveAttribute('data-hearts', '0');
   await feed(page, 'green');
   // The sniff and head turn (the same polite decline as a unicorn that's just had a treat),
   // checked while it happens (it lasts a second and a half).

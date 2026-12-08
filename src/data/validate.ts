@@ -242,11 +242,20 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue(['wild', 'fence', 'back', index], 'Past the far side of the field');
   }
   const rail: [number, number] = [field.at[0] + wild.fence.along, field.at[1] - field.size[1] / 2];
-  if (Math.abs(wild.fence.along) > field.size[0] / 2 - data.walk.unicorn.radius) {
-    issue(['wild', 'fence', 'along'], 'It waits inside the field, clear of its ends');
+  // At the fence where it's on the ranch (inside its edge), so Lara can reach it.
+  const ranchArea = data.walk.areas.ranch;
+  const across = Math.sqrt(Math.max(0, ranchArea.radius ** 2 - (rail[1] - ranchArea.at[1]) ** 2));
+  if (Math.abs(rail[0] - ranchArea.at[0]) > across - data.walk.unicorn.radius) {
+    issue(
+      ['wild', 'fence', 'along'],
+      'It waits at the fence where the ranch is, not past its edge',
+    );
   }
-  if (Math.abs(wild.fence.along) < field.gate / 2 + data.walk.unicorn.radius) {
-    issue(['wild', 'fence', 'along'], 'It waits at the rail, not in the gateway');
+  if (data.wild.intro.seconds < data.camera.swoopS * 2) {
+    issue(
+      ['wild', 'intro', 'seconds'],
+      'Too short to swoop in and hold on her before swooping out',
+    );
   }
   if (wild.hop.watchS > wild.hop.waitS) {
     issue(['wild', 'hop', 'watchS'], 'She can only watch from the ranch for as long as it waits');

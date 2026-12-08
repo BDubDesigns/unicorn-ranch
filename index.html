@@ -360,6 +360,62 @@
       #tray.open .chip:active {
         filter: brightness(0.95);
       }
+      /*
+       * A wild unicorn's introduction as it arrives: a frame round its face (the camera puts it in
+       * the middle of the screen) with a soft glow, its name under it, fading in once the camera's
+       * there (sizes and timing from the data, src/data/wild.ts, set by main.ts). It covers the
+       * whole screen, so a tap meanwhile does nothing.
+       */
+      #intro {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+      }
+      #intro[hidden] {
+        display: none;
+      }
+      #intro .ring,
+      #intro .name {
+        position: absolute;
+        left: 50%;
+        opacity: 0;
+        animation: intro-in var(--intro-fade) ease-out var(--intro-delay) forwards;
+      }
+      #intro .ring {
+        top: 50%;
+        width: var(--intro-ring);
+        height: var(--intro-ring);
+        border: 10px solid var(--frame-face);
+        border-radius: 50%;
+        box-shadow:
+          0 0 0 4px var(--frame-ring),
+          0 0 44px 20px rgb(255 255 255 / 55%),
+          inset 0 0 44px 14px rgb(255 255 255 / 45%);
+        transform: translate(-50%, -50%);
+      }
+      #intro .name {
+        top: calc(50% + var(--intro-ring) / 2 + 10px);
+        padding: 6px 20px;
+        border: 3px solid #fff;
+        border-radius: 999px;
+        background: #fff6fb;
+        box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
+        color: #6b2d4a;
+        font:
+          800 30px/1.2 system-ui,
+          sans-serif;
+        transform: translateX(-50%);
+      }
+      @keyframes intro-in {
+        from {
+          opacity: 0;
+          scale: 0.8;
+        }
+        to {
+          opacity: 1;
+          scale: 1;
+        }
+      }
       /* ?debug: tools for testing (not in her game). */
       #salt {
         position: fixed;
@@ -400,6 +456,10 @@
     <button id="salt" type="button" aria-label="Salt lick" hidden>🧂</button>
     <div id="hearts" aria-label="Hearts">❤️ 0</div>
     <div id="tabs"></div>
+    <div id="intro" hidden>
+      <div class="ring"></div>
+      <div class="name" id="intro-name"></div>
+    </div>
     <div id="card" role="dialog" aria-label="How your unicorn feels" hidden>
       <div class="who"><span class="face" id="face">😊</span><span id="name"></span></div>
       <div class="need" id="water-need" title="Water">

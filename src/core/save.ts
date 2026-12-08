@@ -53,6 +53,8 @@ const savedSchema = z.object({
     // A wild unicorn at the fence: who, and how far she's got befriending it (Brandon, Dec 8:
     // over several visits if need be).
     wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
+    // Who's due at the fence (she's picked apples; it comes when she's next on the ranch).
+    wildDue: z.string().nullable(),
   }),
 });
 
@@ -74,6 +76,7 @@ export function toSave(state: GameState): string {
       hero: { ...state.hero, ...still },
       frame: state.frame,
       unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
+      wildDue: state.wildDue,
       wild: state.wild && {
         look: state.wild.look,
         fed: state.wild.fed,
@@ -164,6 +167,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       heading: wildFacing(data),
       hopS: null,
     },
+    wildDue: saved.wildDue !== null && saved.wildDue in data.herd ? saved.wildDue : null,
+    intro: null,
     befriending: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };

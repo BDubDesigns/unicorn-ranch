@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
-import { thoughtAt, thoughts, type Thought } from '../core/mood';
+import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { inManger, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
@@ -61,7 +61,7 @@ export type Tap =
  * orchard's tap (the hose view), at the manger (the hay view) or at the apple tree (the tree
  * view), whenever the state says she's doing that.
  */
-export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree';
+export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree' | 'intro';
 
 /** A tap with a hose she can be at: its spot, its view's camera, and its moving parts. */
 interface HoseTap {
@@ -179,6 +179,10 @@ export class RanchView {
   readonly #touched = new THREE.Vector3();
   /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
   #heartsSeen: number[] | undefined;
+  /** Where the camera was before a wild one's introduction (it goes back there after). */
+  #beforeIntro: CameraMode = 'follow';
+  /** How long (s) since the introduction's last sparkles. */
+  #introSparkleS = 0;
   /** The wild one's hearts as last drawn (null with none at the fence): her apples pop hearts. */
   #wildHeartsSeen: number | null = null;
   /** The view's own clock (s): breathing, blinking and swinging hair. Looks only. */
@@ -388,6 +392,7 @@ export class RanchView {
     delete document.body.dataset['hoseReady'];
     delete document.body.dataset['hayReady'];
     delete document.body.dataset['treeReady'];
+    delete document.body.dataset['introReady'];
     this.#finger = null;
     this.#carry = null;
     this.#turning = null;
@@ -1112,8 +1117,14 @@ export class RanchView {
               : state.picking
                 ? 'tree'
                 : null;
-    if (close && this.#mode !== close) this.setMode(close);
-    if (!close && this.#close) this.setMode('follow');
+    // A wild one's introduction: in on it, then back to where the camera was (following her, or
+    // the map).
+    if (state.intro && this.#mode !== 'intro') {
+      this.#beforeIntro = this.#mode === 'map' ? 'map' : 'follow';
+      this.setMode('intro');
+    } else if (!state.intro && this.#mode === 'intro') this.setMode(this.#beforeIntro);
+    else if (close && this.#mode !== close) this.setMode(close);
+    else if (!close && this.#close) this.setMode('follow');
     this.#state = state;
     this.#dress(state);
     this.#timeS += dtS;
@@ -1154,7 +1165,10 @@ export class RanchView {
     // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork).
     // At the apple tree she taps apples and shakes it: no hand.
     const tool = this.#hoseTap !== null || this.#mode === 'hay';
-    this.#hand.group.visible = up && this.#mode !== 'tree' && (!tool || this.#finger !== null);
+    // At the fence (a wild one isn't for petting) only while she's carrying an apple.
+    const fence = state.befriending && !this.#carrying;
+    this.#hand.group.visible =
+      up && this.#mode !== 'tree' && !fence && (!tool || this.#finger !== null);
     const held = this.#mode === 'care' && state.held.kind === 'apple' ? state.held.apple : null;
     if (held !== this.#heldApple) this.#hand.jump();
     this.#heldApple = held;
@@ -1199,6 +1213,7 @@ export class RanchView {
     );
     flag('carry', this.#carrying);
     flag('hop', (state.wild?.hopS ?? -1) >= 0);
+    this.#introduce(state, dtS);
     this.#hearts.update(dtS, this.#camera);
     for (const figure of figures) figure.sparkles.update(dtS, this.#camera);
     this.#think(state, dtS);
@@ -1280,6 +1295,41 @@ export class RanchView {
       const placement = pinned ? 'pinned' : this.#close ? 'near' : 'far';
       figure.bubble.update(figure.thinking, head, this.#camera, placement, dtS);
     }
+    // The wild one at the fence: the apple it loves best, on the same schedule (pinned to the
+    // screen while she's feeding it, as petting her own).
+    const wild = this.#figure(state.wild?.look);
+    if (state.wild && wild) {
+      const list = wildThoughts(state);
+      if (list.length === 0) wild.needS = -1;
+      else if (wild.needS < 0) wild.needS = 0;
+      else wild.needS += dtS;
+      wild.thinking = thoughtAt(list, wild.needS, this.#data);
+      const head = wild.model.foreheadPosition(new THREE.Vector3());
+      const pinned = this.#mode === 'care' && state.befriending;
+      const placement = pinned ? 'pinned' : this.#close ? 'near' : 'far';
+      wild.bubble.update(wild.thinking, head, this.#camera, placement, dtS);
+    }
+  }
+
+  /**
+   * A wild one's introduction: its sparkles round its head every `intro.sparkleEveryS` once the
+   * camera's in on it (the frame and its name are the page's: see main.ts).
+   */
+  #introduce(state: GameState, dtS: number): void {
+    const figure = this.#figure(state.intro?.look);
+    if (!figure || this.#mode !== 'intro' || this.#swoopS < this.#data.camera.swoopS) {
+      this.#introSparkleS = Infinity;
+      return;
+    }
+    this.#introSparkleS += dtS;
+    if (this.#introSparkleS < this.#data.wild.intro.sparkleEveryS) return;
+    this.#introSparkleS = 0;
+    figure.sparkles.burst(figure.model.foreheadPosition(new THREE.Vector3()), 1.6, 6);
+  }
+
+  /** What the wild one at the fence's thought bubble shows now, if anything (for the test hook). */
+  get wildThinking(): Thought | null {
+    return this.#figure(this.#state?.wild?.look)?.thinking ?? null;
   }
 
   /** What her first unicorn's thought bubble shows now, if anything (for the page's test hook). */
@@ -1448,6 +1498,13 @@ export class RanchView {
       eye.set(ex, e[1], ez);
       look.set(lx, l[1], lz);
       this.#closeEye.copy(eye);
+    } else if (this.#mode === 'intro') {
+      // A wild one's introduction: close in on its face over the fence, from the yard.
+      const { eye: e, look: l } = camera.intro;
+      const [ex, ez] = railPoint(e[0], e[2], this.#data);
+      const [lx, lz] = railPoint(l[0], l[2], this.#data);
+      eye.set(ex, e[1], ez);
+      look.set(lx, l[1], lz);
     } else if (this.#mode === 'care' && state.befriending) {
       // At the fence: about her eyes, a step back from the rail, looking over it at the wild one.
       const { eye: e, look: l } = camera.fence;
@@ -1487,6 +1544,7 @@ export class RanchView {
       if (t >= 1 && this.#mode === 'hose') document.body.dataset['hoseReady'] = '';
       if (t >= 1 && this.#mode === 'hay') document.body.dataset['hayReady'] = '';
       if (t >= 1 && this.#mode === 'tree') document.body.dataset['treeReady'] = '';
+      if (t >= 1 && this.#mode === 'intro') document.body.dataset['introReady'] = '';
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);

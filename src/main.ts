@@ -121,9 +121,9 @@ window.addEventListener('resize', () => {
  */
 view.listen({
   tap: (tap: Tap) => {
-    // Crossing between the ranch and the orchard she walks the whole way: a tap does nothing till
-    // she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
-    if (crossing(state)) return;
+    // A wild unicorn's introduction: taps do nothing till it's over. Crossing between the ranch
+    // and the orchard she walks the whole way: a tap does nothing till she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
+    if (state.intro || crossing(state)) return;
     const before = state;
     if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
     else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
@@ -229,8 +229,9 @@ function showFrame(): void {
   const frame = data.frames[state.frame];
   if (!frame) return;
   const css = (key: string): string => `#${data.palette[key]?.toString(16).padStart(6, '0') ?? ''}`;
-  tabs.style.setProperty('--frame-face', css(frame.face));
-  tabs.style.setProperty('--frame-ring', css(frame.ring));
+  // On the page, for the tabs and a wild one's introduction.
+  document.body.style.setProperty('--frame-face', css(frame.face));
+  document.body.style.setProperty('--frame-ring', css(frame.ring));
   framed = state.frame;
 }
 function openCard(index: number | null): void {
@@ -423,14 +424,47 @@ function showCaring(): void {
   tag('befriending', state.befriending ? '' : null);
 }
 
-/** Test hook: <body>'s data-thought is what the unicorn's thought bubble shows, while it does. */
+/**
+ * Test hooks: <body>'s data-thought is what her first unicorn's thought bubble shows, while it
+ * does, and data-wild-thought what the wild one's at the fence shows ("apple": the one it loves).
+ */
 let thinkingShown: string | null = null;
+let wildThinkingShown: string | null = null;
 function showThinking(): void {
   const now = view.thinking;
-  if (now === thinkingShown) return;
-  thinkingShown = now;
-  if (now === null) document.body.removeAttribute('data-thought');
-  else document.body.setAttribute('data-thought', now);
+  if (now !== thinkingShown) {
+    thinkingShown = now;
+    if (now === null) document.body.removeAttribute('data-thought');
+    else document.body.setAttribute('data-thought', now);
+  }
+  const wild = view.wildThinking;
+  if (wild !== wildThinkingShown) {
+    wildThinkingShown = wild;
+    if (wild === null) document.body.removeAttribute('data-wild-thought');
+    else document.body.setAttribute('data-wild-thought', wild);
+  }
+}
+
+/**
+ * A wild unicorn's introduction as it arrives: the frame round it and its name (the view swoops the
+ * camera in, and sparkles it). Test hook: <body>'s data-intro is who's being introduced, from the
+ * frame it starts to the frame it ends.
+ */
+const intro = document.getElementById('intro');
+const introName = document.getElementById('intro-name');
+if (!intro || !introName) throw new Error('Missing #intro');
+intro.style.setProperty('--intro-ring', `${String(data.wild.intro.ringPx)}px`);
+intro.style.setProperty('--intro-fade', `${String(data.wild.intro.fadeS)}s`);
+intro.style.setProperty('--intro-delay', `${String(data.camera.swoopS)}s`);
+let introShown: string | null = null;
+function showIntro(): void {
+  const now = state.intro?.look ?? null;
+  if (now === introShown || !intro || !introName) return;
+  introShown = now;
+  intro.hidden = now === null;
+  introName.textContent = now === null ? '' : (data.herd[now]?.name ?? now);
+  if (now === null) document.body.removeAttribute('data-intro');
+  else document.body.setAttribute('data-intro', now);
 }
 
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
@@ -468,7 +502,12 @@ if (params.has('test')) {
     },
     // Where the wild one at the fence is on the screen (its side, a little above its middle).
     wildOnScreen: () => (state.wild ? view.screenOf(state.wild.at, 1.0) : null),
-    // The wild one comes to the fence now (as if she'd just picked her first apple).
+    // Straight home to the ranch, by the yard's middle (so a test of something there needn't walk).
+    goHome: () => {
+      const [x, , z] = data.ranch.hero.position;
+      state = { ...leave(state, data), hero: { ...state.hero, at: [x, z], goal: null } };
+    },
+    // The wild one comes to the fence now, with no introduction (as if it had come a while ago).
     callWild: () => {
       state = comeToFence(state, data);
     },
@@ -622,6 +661,7 @@ function frame(now: number): void {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
   }
   showTabs();
+  showIntro();
   showHearts();
   showCaring();
   tray.show(state);

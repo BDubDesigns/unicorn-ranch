@@ -7,7 +7,16 @@ import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './or
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
 import { drinkSpots, inTrough } from './water';
-import { comeToFence, fenceSpot, stepWild, type WildState } from './wild';
+import {
+  arrive,
+  arrivesNow,
+  callToFence,
+  fenceSpot,
+  stepIntro,
+  stepWild,
+  type Intro,
+  type WildState,
+} from './wild';
 import {
   areaAt,
   goToGround,
@@ -79,6 +88,10 @@ export interface GameState {
   caring: number | null;
   /** A wild unicorn waiting at the fence to be befriended, or null. */
   wild: WildState | null;
+  /** Who's due at the fence (a name in the herd: she's picked apples), once she's on the ranch. */
+  wildDue: string | null;
+  /** A wild unicorn's introduction, playing as it arrives (taps do nothing), or null. */
+  intro: Intro | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
@@ -139,6 +152,8 @@ export function newGame(data: GameData): GameState {
     ],
     caring: null,
     wild: null,
+    wildDue: null,
+    intro: null,
     befriending: false,
     held: bareHand,
     watering: false,
@@ -197,21 +212,28 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     const content = state.caring === index || isFull(state, index);
     return content ? ate.unicorn : miss(ate.unicorn, dt, data);
   });
-  // The wild one at the fence steps closer, or hops over and joins.
-  const next = stepWild(
-    {
-      ...state,
-      elapsedS: state.elapsedS + dt,
-      hero,
-      unicorns,
-      trough,
-      manger,
-      tree: growTree(state.tree, dt, data),
-      rng: rng.state,
-    },
+  // The wild one at the fence steps closer, or hops over and joins; its introduction plays on.
+  const next = stepIntro(
+    stepWild(
+      {
+        ...state,
+        elapsedS: state.elapsedS + dt,
+        hero,
+        unicorns,
+        trough,
+        manger,
+        tree: growTree(state.tree, dt, data),
+        rng: rng.state,
+      },
+      dt,
+      data,
+    ),
     dt,
     data,
   );
+  // The wild one that's due arrives, introduced, now she's on the ranch and free (she stops where
+  // she is, so she doesn't walk into a chore mid-introduction).
+  if (arrivesNow(next, data)) return arrive(next, data);
   if (going?.spot === 'trough' && !hero.goal) {
     // At the trough: the water view.
     return { ...next, watering: true, valve: 0 };
@@ -762,13 +784,13 @@ export function waterTree(
 
 /**
  * At the tree, she picks an apple (a tap on it), or shakes one loose (a good shake): one off the
- * tree, into her basket. The first time she picks apples, a wild unicorn comes to the fence
- * (Brandon, Dec 7: see `comeToFence`).
+ * tree, into her basket. The first time she picks apples, a wild unicorn is due at the fence
+ * (Brandon, Dec 7: see `callToFence`), to arrive the next time she's on the ranch.
  */
 export function pickApple(state: GameState, data: GameData): GameState {
   if (!state.picking || state.tree.apples <= 0) return state;
   const colour = data.ranch.spots.tree.apple;
-  return comeToFence(
+  return callToFence(
     {
       ...state,
       tree: { ...state.tree, apples: state.tree.apples - 1 },
@@ -804,7 +826,9 @@ export function startBefriending(state: GameState): GameState {
  */
 export function touchWild(state: GameState, data: GameData): GameState {
   const wild = state.wild;
-  if (!wild || wild.hopS !== null || state.befriending || crossing(state)) return state;
+  if (!wild || wild.hopS !== null || state.befriending || state.intro || crossing(state)) {
+    return state;
+  }
   const from = state.hero.at;
   const at = fenceSpot(data);
   const goal = {

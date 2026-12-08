@@ -42,8 +42,16 @@ export class ThoughtBubble {
   /** Which side of its head it floats (1 the screen's right, -1 its left), eased between. */
   #side = 1;
 
-  /** `her` is the picture of Lara as she looks now, for when it wants her (a `Likeness`). */
-  constructor(config: GameData['scene']['thought'], materials: Materials, her: THREE.Texture) {
+  /**
+   * `her` is the picture of Lara as she looks now, for when it wants her (a `Likeness`); `apple`
+   * the colours of the apple it loves best (palette colours), for when it's wild and wants one.
+   */
+  constructor(
+    config: GameData['scene']['thought'],
+    materials: Materials,
+    her: THREE.Texture,
+    apple: { colour: number; stem: number; leaf: number },
+  ) {
     this.#config = config;
     const white = materials.get(config.colour);
     for (const radius of config.puffs) {
@@ -69,6 +77,7 @@ export class ThoughtBubble {
       water: picture(dropTexture(materials.colour(config.drop))),
       hay: picture(hayTexture(materials.colour(config.hay), materials.colour(config.twine))),
       attention: picture(her, true),
+      apple: picture(appleTexture(apple.colour, apple.stem, apple.leaf)),
     };
     this.#icon = new THREE.Sprite(this.#pictures.water);
     this.#icon.renderOrder = 1;
@@ -260,6 +269,53 @@ function hayTexture(colour: number, twine: number): THREE.Texture {
     // Two bands of twine round it.
     draw.fillStyle = `#${new THREE.Color(twine).getHexString()}`;
     for (const at of [0.32, 0.62]) draw.fillRect(x + w * at, y, size * 0.06, h);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * A round apple with a stem, a leaf and a shine, drawn once on a canvas (as the tray's apples look):
+ * the picture for the apple a wild unicorn loves best.
+ */
+function appleTexture(colour: number, stem: number, leaf: number): THREE.Texture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const draw = canvas.getContext('2d');
+  const css = (c: number): string => `#${new THREE.Color(c).getHexString()}`;
+  if (draw) {
+    const s = size / 64;
+    draw.save();
+    draw.translate(32 * s, 14 * s);
+    draw.rotate((12 * Math.PI) / 180);
+    draw.fillStyle = css(stem);
+    draw.fillRect(-2 * s, -6 * s, 4 * s, 12 * s);
+    draw.restore();
+    draw.save();
+    draw.translate(42 * s, 13 * s);
+    draw.rotate((-25 * Math.PI) / 180);
+    draw.beginPath();
+    draw.ellipse(0, 0, 9 * s, 4.5 * s, 0, 0, Math.PI * 2);
+    draw.fillStyle = css(leaf);
+    draw.fill();
+    draw.restore();
+    const deep = new THREE.Color(colour).multiplyScalar(0.72);
+    const fill = draw.createLinearGradient(0, 20 * s, 0, 58 * s);
+    fill.addColorStop(0, css(colour));
+    fill.addColorStop(1, `#${deep.getHexString()}`);
+    draw.fillStyle = fill;
+    for (const x of [24, 40]) {
+      draw.beginPath();
+      draw.arc(x * s, 38 * s, 18 * s, 0, Math.PI * 2);
+      draw.fill();
+    }
+    draw.beginPath();
+    draw.ellipse(22 * s, 30 * s, 5 * s, 7 * s, (25 * Math.PI) / 180, 0, Math.PI * 2);
+    draw.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    draw.fill();
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;

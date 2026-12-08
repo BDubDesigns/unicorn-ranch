@@ -50,6 +50,7 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
  *   on arriving at one that's already done
  * - orchard: she's just finished crossing, in the orchard
  * - joins: a wild unicorn has just joined her unicorns (one more of them)
+ * - wildArrives: a wild unicorn has just arrived at the fence, its introduction beginning
  */
 export function moments(before: GameState, after: GameState, data: GameData): VoiceTrigger[] {
   const found = new Set<VoiceTrigger>();
@@ -63,6 +64,7 @@ export function moments(before: GameState, after: GameState, data: GameData): Vo
   const fedWild = before.befriending && after.befriending;
   if (fedWild && applesInBasket(after) < applesInBasket(before)) found.add('treat');
   if (after.unicorns.length > before.unicorns.length) found.add('joins');
+  if (after.intro && !before.intro) found.add('wildArrives');
   for (const [i, unicorn] of after.unicorns.entries()) {
     const was = before.unicorns[i];
     if (isFull(after, i) && !isFull(before, i)) found.add('fullOfLove');

@@ -50,6 +50,14 @@ export const voice = {
       on: 'fullOfLove',
       cooldownS: 30,
     },
+    // A wild unicorn arrives at the fence: its name (a placeholder for Brandon to rewrite and record).
+    {
+      id: 'midnight-arrives',
+      who: 'narrator',
+      words: 'Look! It’s Midnight!',
+      on: 'wildArrives',
+      cooldownS: 0,
+    },
     // A wild unicorn she's befriended hops the fence and joins (a placeholder for Brandon to rewrite).
     {
       id: 'new-friend',

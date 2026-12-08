@@ -287,12 +287,27 @@ export function betweenAreas(p: Point, data: GameData): boolean {
  */
 export function goToGround(p: Point, radius: number, data: GameData, from: Point = p): Goal | null {
   const spot = spotAt(p, data);
+  if (spot === 'field') return toFence(p, radius, data, from);
   if (spot) return goToSpot(spot, from, data);
   if (betweenAreas(p, data)) return null;
   let at = ontoGround(p, data);
   for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
   const cross = areaAt(from, data) !== areaAt(at, data);
   return { at, spot: null, face: null, pet: null, via: tripVia(from, at, data), cross };
+}
+
+/**
+ * A tap out in the field (for wild unicorns: she never goes in): she walks up to the fence, on the
+ * yard side, in front of where she tapped, facing out over it.
+ */
+function toFence(p: Point, radius: number, data: GameData, from: Point): Goal {
+  const { at: middle, size } = data.ranch.spots.field;
+  const line = middle[1] - size[1] / 2;
+  let at = ontoGround([p[0], line - data.walk.standGap], data, radius);
+  for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
+  const cross = areaAt(from, data) !== areaAt(at, data);
+  const face: Point = [at[0], line + 1];
+  return { at, spot: 'field', face, pet: null, via: tripVia(from, at, data), cross };
 }
 
 /**
@@ -311,17 +326,21 @@ export function goToWalker(target: Walker, from: Point, gap: number, pet: number
   };
 }
 
-/** The nearest point on the ground: `p` itself if it's on it, else the nearest edge. */
-function ontoGround(p: Point, data: GameData): Point {
-  if (onGround(p, data)) return p;
+/**
+ * The nearest point on the ground (`inset` m in from its edge): `p` itself if it's on it, else the
+ * nearest edge.
+ */
+function ontoGround(p: Point, data: GameData, inset = 0): Point {
+  if (onGround(p, data, inset)) return p;
   const { areas, lane } = data.walk;
   const edges: Point[] = areaNames.map((name) => {
-    const { at, radius } = areas[name];
+    const { at } = areas[name];
+    const radius = areas[name].radius - inset;
     const r = apart(p, at) || 1;
     return [at[0] + ((p[0] - at[0]) / r) * radius, at[1] + ((p[1] - at[1]) / r) * radius];
   });
   const near = onLane(p, data);
-  const half = lane.width / 2;
+  const half = lane.width / 2 - inset;
   const off = near.off || 1;
   edges.push([
     near.at[0] + ((p[0] - near.at[0]) / off) * half,

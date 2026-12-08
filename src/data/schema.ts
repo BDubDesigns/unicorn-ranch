@@ -247,14 +247,15 @@ export const ranchSchema = z.object({
      */
     sign: fixtureSchema.extend({ height: positive }),
     /**
-     * The field: a fenced paddock round `at`, its width and depth (m), with a gap for a gate in
-     * its back side (-z, facing the yard), this wide. The fence is the nature kit's model, at this
-     * scale.
+     * The field: the open grass at the front of the ranch (toward the camera), beyond one long
+     * fence across its whole width, where wild unicorns come. Its middle `at`, its width and depth
+     * (m, running on past the ranch's edge); the fence runs along its yard side (-z), its whole
+     * width, with no gate: Lara stays on the yard side. The fence is the nature kit's model, at
+     * this scale.
      */
     field: z.object({
       at: vec2,
       size: vec2,
-      gate: positive,
       fence: z.object({ model: name, scale: positive }),
     }),
   }),
@@ -994,6 +995,7 @@ export type Speaker = (typeof speakers)[number];
  * - jobDone: the close-up job she's doing is done, the ✓ starting to pulse (`jobDone`'s rule)
  * - orchard: Lara gets to the orchard, at the end of the lane
  * - joins: a wild unicorn she's befriended lands in the yard, one of hers now
+ * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
  */
 export const voiceTriggers = [
   'petHeart',
@@ -1004,6 +1006,7 @@ export const voiceTriggers = [
   'jobDone',
   'orchard',
   'joins',
+  'wildArrives',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
 
@@ -1102,6 +1105,11 @@ export const cameraSchema = z.object({
    */
   fence: z.object({ eye: vec3, look: vec3 }),
   /**
+   * A wild unicorn's introduction, as it arrives: the camera at `eye`, looking at `look` (its face),
+   * in the frame of the rail where it waits (as `fence`).
+   */
+  intro: z.object({ eye: vec3, look: vec3 }),
+  /**
    * The hay view at the manger, likewise in the manger's frame (m: x along it, + toward the pile, y
    * up, z out its front). Her pitchfork is `fork.length` m from her hand to its tines; she carries
    * a forkful `fork.carry` m up, over where it would land: the spot on the ground `fork.aimUp` of
@@ -1181,6 +1189,12 @@ export const timingSchema = z.object({
  * later (she's back on the ranch to watch for the last `hop.watchS` of that): `hop.seconds` through
  * the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's frame: along it, out
  * from it toward the yard), and joins her unicorns, as thirsty, hungry and lonely as `start` says.
+ *
+ * Her coming is introduced: she's due at the fence from the first pick (in the orchard), and
+ * arrives the next time Lara is on the ranch and free (not crossing, not up close), with the camera
+ * swooping in on her (`camera.intro`) for `intro.seconds`: a frame `intro.ringPx` across round her
+ * face, her name under it, fading in over `intro.fadeS` once the camera's there, and her sparkles
+ * every `intro.sparkleEveryS`. Taps do nothing meanwhile; then the camera eases back.
  */
 export const wildSchema = z.object({
   look: name,
@@ -1197,6 +1211,12 @@ export const wildSchema = z.object({
     seconds: positive,
     height: positive,
     land: vec2,
+  }),
+  intro: z.object({
+    seconds: positive,
+    sparkleEveryS: positive,
+    ringPx: positive,
+    fadeS: z.number().min(0),
   }),
   start: z.object({ thirst: share, hunger: share, loneliness: share }),
 });
