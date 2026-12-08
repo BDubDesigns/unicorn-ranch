@@ -19,7 +19,7 @@ interface Falling {
  * says, squashing and springing back as each forkful lands), the pitchfork (standing in the pile,
  * or in her hand with a forkful on its tines), forkfuls falling from it, and the straw that puffs
  * out where they land or where she scoops one. While she carries a forkful, its shadow shows where
- * it would land, and over the manger the rim glows gold. A few draws: the heap, the fork, a
+ * it would land, and over the manger (with room in it) the rim glows green. A few draws: the heap, the fork, a
  * forkful or two, the straw, the shadow and the glow.
  */
 export class HayView {
@@ -117,7 +117,13 @@ export class HayView {
     // The glow: a band round the top of the manger's walls.
     const [outerLength, , outerWidth] = spot.size;
     const { width: band } = this.#config.glow;
-    const glow = materials.get(this.#config.glow.colour, { rim: false });
+    // Unlit and see-through, so it reads as light round the rim rather than paint on it.
+    const glow = new THREE.MeshBasicMaterial({
+      color: materials.colour(this.#config.glow.colour),
+      transparent: true,
+      opacity: this.#config.glow.opacity,
+      depthWrite: false,
+    });
     const top = this.#shape.rim + band / 2;
     for (const side of [-1, 1]) {
       const along = new THREE.Mesh(new THREE.BoxGeometry(outerLength + band, band, band), glow);

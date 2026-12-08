@@ -5,6 +5,7 @@ import { fromSave, toSave } from '../src/core/save';
 import {
   chooseNeed,
   isHungry,
+  jobDone,
   leave,
   newGame,
   sendToSpot,
@@ -178,5 +179,16 @@ describe('which need comes first', () => {
       { thirst: 1, hunger: 1, drinking: true },
     );
     expect(unicorn(step(noHay, frame, data)).drinking).toBe(true);
+  });
+});
+
+describe('the ✓ pulses when the job is done', () => {
+  it('at the manger once it is full, at the trough once it is full, and not on the ranch', () => {
+    expect(jobDone({ ...atManger(), manger: 0.8 })).toBe(false);
+    expect(jobDone({ ...atManger(), manger: 1 })).toBe(true);
+    const watering = { ...newGame(data), watering: true };
+    expect(jobDone({ ...watering, trough: 0.5 })).toBe(false);
+    expect(jobDone({ ...watering, trough: 1 })).toBe(true);
+    expect(jobDone({ ...newGame(data), trough: 1, manger: 1 })).toBe(false);
   });
 });

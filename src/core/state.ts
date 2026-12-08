@@ -366,6 +366,19 @@ export function isFull(state: GameState, index: number): boolean {
 }
 
 /**
+ * Whether the job she's doing up close is done, so the ✓ pulses (time to go and do something
+ * else): the unicorn she's caring for is full of love, the trough she's filling is full, or the
+ * manger she's forking hay into is. One rule for every close-up chore, so a new one only adds its
+ * own line here.
+ */
+export function jobDone(state: GameState): boolean {
+  if (state.caring !== null) return isFull(state, state.caring);
+  if (state.watering) return state.trough >= 1;
+  if (state.haying) return state.manger >= 1;
+  return false;
+}
+
+/**
  * She strokes the unicorn she's caring for, for `seconds`: every `everyS` of stroking gives hearts,
  * and after `fill` lots it's full of love for `fullS`, giving no more till then. Time, not distance:
  * frantic rubbing earns no faster than gentle strokes.

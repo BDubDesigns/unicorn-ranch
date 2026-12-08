@@ -561,7 +561,8 @@ export class RanchView {
     // Carrying a forkful: its shadow where it would land, and the rim glowing over the manger.
     if (this.#loaded && this.#hay.inHand && this.#state) {
       const { from, floor, into } = this.#forkfulLanding(this.#state);
-      this.#hay.aim(new THREE.Vector3(from.x, floor, from.z), into, dtS);
+      // No glow once it's full: another forkful can't go in (the shadow still shows where it'd land).
+      this.#hay.aim(new THREE.Vector3(from.x, floor, from.z), into && this.#state.manger < 1, dtS);
     } else this.#hay.aim(null, false, dtS);
     const tags = document.body.dataset;
     const where = this.#hay.inHand ? 'hand' : 'pile';

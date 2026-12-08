@@ -199,7 +199,7 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
   await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
   await expect(body).toHaveAttribute('data-full', '');
   await expect(body).toHaveAttribute('data-hearts', '3');
-  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/full/);
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
   // (That stroking on gives no more hearts is the rules' to test: tests/care.test.ts.)
   // The ✓ pulses (so it never holds still for a click check).
   await page.getByRole('button', { name: 'Done' }).click({ force: true });

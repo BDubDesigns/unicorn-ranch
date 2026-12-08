@@ -489,7 +489,8 @@ export const sceneSchema = z.object({
    * where she scoops one (`puffs`, colour `straw`). A forkful is `forkful.size` m across and falls
    * at `forkful.fall` m/s². While she carries one, a soft shadow (`shadow` as dark as the others
    * are `blobShadow.opacity`) shows where it would land, and over the manger its rim glows
-   * (`glow`: a `colour` band `width` m wide, pulsing `hz` times a second): a yes, never a no.
+   * while there's room in it (`glow`: a `colour` band `width` m wide and `opacity` see-through,
+   * unlit so it reads as a glow, pulsing `hz` times a second): a yes, never a no.
    */
   hay: z.object({
     heap: z.object({ over: z.number().min(0), lumps: z.number().min(0) }),
@@ -503,7 +504,7 @@ export const sceneSchema = z.object({
     }),
     forkful: z.object({ size: positive, fall: positive }),
     shadow: share,
-    glow: z.object({ colour: paletteKey, width: positive, hz: positive }),
+    glow: z.object({ colour: paletteKey, opacity: share, width: positive, hz: positive }),
   }),
   /**
    * The hose's water: `drops` droplets `size` across, flowing `speed` (shares of the stream a

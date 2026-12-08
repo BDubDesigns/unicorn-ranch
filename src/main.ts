@@ -6,6 +6,7 @@ import { standPoint } from './core/walk';
 import {
   dress,
   isFull,
+  jobDone,
   leave,
   newGame,
   sendToGround,
@@ -216,9 +217,10 @@ mapButton.addEventListener('click', () => {
 showMode();
 
 /**
- * Up close (the care or water view) the ✓ shows in place of the map button, and pulses once the
- * unicorn is full of love (time to go and do something else). Test hooks, from the frame the state
- * says so: <body>'s data-caring is the unicorn she's with, data-full is there while it's full,
+ * Up close (caring, watering or haying) the ✓ shows in place of the map button, and pulses once
+ * the job's done (`jobDone`: full of love, a full trough or manger; time to go and do something
+ * else). Test hooks, from the frame the state says so: <body>'s data-caring is the unicorn she's
+ * with, data-full is there while it's full of love, data-done while the ✓ pulses,
  * data-watering while she's at the trough, data-haying at the manger; data-trough and data-manger
  * are how full they are (in hundredths) and data-valve how far the valve's open (likewise);
  * data-eating is there while the first unicorn eats hay.
@@ -226,6 +228,7 @@ showMode();
 let shown: string | undefined;
 function showCaring(): void {
   const full = state.caring !== null && isFull(state, state.caring);
+  const done = jobDone(state);
   const trough = Math.round(state.trough * 100);
   const valve = Math.round(state.valve * 100);
   const manger = Math.round(state.manger * 100);
@@ -233,6 +236,7 @@ function showCaring(): void {
   const now = [
     state.caring,
     full,
+    done,
     state.watering,
     state.haying,
     trough,
@@ -245,7 +249,7 @@ function showCaring(): void {
   const close = state.caring !== null || state.watering || state.haying;
   if (doneButton) {
     doneButton.hidden = !close;
-    doneButton.classList.toggle('full', full);
+    doneButton.classList.toggle('done', done);
   }
   if (mapButton) mapButton.hidden = close;
   const tag = (name: string, value: string | null): void => {
@@ -254,6 +258,7 @@ function showCaring(): void {
   };
   tag('caring', state.caring === null ? null : String(state.caring));
   tag('full', full ? '' : null);
+  tag('done', done ? '' : null);
   tag('watering', state.watering ? '' : null);
   tag('trough', String(trough));
   tag('valve', String(valve));

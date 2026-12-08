@@ -74,6 +74,8 @@ export const palette = {
   // Hay: warm straw, and a deeper gold for its shadows and stray strands.
   hay: 0xf3d77e,
   hayDark: 0xd9b252,
+  // The manger's rim glowing while a forkful is over it: a fresh green, apart from the hay and wood.
+  glow: 0x52e07c,
   // The portrait tab's classic frame: a white face with a soft pink ring round its window.
   frameFace: 0xffffff,
   frameRing: 0xffd6e7,
