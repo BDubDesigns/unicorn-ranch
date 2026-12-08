@@ -32,9 +32,9 @@ export const camera = {
   hay: {
     eye: [0.3, 3.1, 2.7],
     look: [0.3, 0.1, -0.1],
-    // Where a forkful lands sits 18% of the screen above her finger, the fork above that (60 px to
-    // the tines hid the shadow and the fork under her finger in Brandon's playtest).
-    fork: { length: 1.1, carry: 0.95, aimUp: 0.18, lean: 0.35, pickS: 0.18 },
+    // Where a forkful lands sits 15% of the screen above her finger, the fork above that (Brandon's
+    // playtests: 60 px to the tines hid the shadow and fork under his finger; 18% was a hair far).
+    fork: { length: 1.1, carry: 0.95, aimUp: 0.15, lean: 0.35, pickS: 0.18 },
   },
   water: {
     eye: [1.9, 2.1, 2.1],
