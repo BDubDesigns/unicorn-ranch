@@ -304,7 +304,7 @@ describe('crossing between the ranch and the orchard (Dec 8 playtest)', () => {
   });
 });
 
-describe('rocks, big bushes, stumps and logs', () => {
+describe('trees, rocks, big bushes, stumps and logs', () => {
   const solid = solidScenery(data);
   const radius = data.walk.hero.radius;
 
@@ -317,6 +317,14 @@ describe('rocks, big bushes, stumps and logs', () => {
         String(stone.at),
       ).toBe(true);
       expect(fits(stone.at, radius, data), String(stone.at)).toBe(false);
+    }
+  });
+
+  it('are in the way: every tree, on the ranch and in the orchard, by its trunk', () => {
+    const trees = data.ranch.scenery.filter((s) => s.model.startsWith('tree_'));
+    expect(trees.length).toBeGreaterThan(0);
+    for (const tree of trees) {
+      expect(fits(tree.at, radius, data), `${tree.model} at ${String(tree.at)}`).toBe(false);
     }
   });
 

@@ -244,6 +244,12 @@ export const ranch = {
     // In the way (she walks round them): their footprints at a scale of 1, measured from the
     // models (half width, half depth).
     solid: {
+      // Trees by their trunks (the oak's by its roots, the pine's by its lowest branches, which
+      // come down to her height); she walks under the leaves.
+      tree_default: [0.12, 0.12],
+      tree_fat: [0.12, 0.12],
+      tree_oak: [0.2, 0.19],
+      tree_pineRoundA: [0.25, 0.25],
       stone_largeA: [0.39, 0.51],
       plant_bushLarge: [0.19, 0.17],
       stump_round: [0.16, 0.19],
