@@ -133,7 +133,7 @@ describe('hunger and eating', () => {
 describe('which need comes first', () => {
   const { thirsty } = water.thirst;
   const { hungry } = hay.hunger;
-  const full = { water: 1, hay: 1 };
+  const full = { water: 1, hay: 1, attention: 1 };
 
   it('wants the need it is furthest past, water first on a tie', () => {
     const u = unicorn(newGame(data));
@@ -151,9 +151,9 @@ describe('which need comes first', () => {
   it('goes for the most urgent need that has something waiting, never an empty one first', () => {
     const u = { ...unicorn(newGame(data)), thirst: thirsty + 0.3, hunger: hungry + 0.1 };
     expect(chooseNeed(u, full, data)).toBe('water');
-    expect(chooseNeed(u, { water: 0, hay: 1 }, data)).toBe('hay');
+    expect(chooseNeed(u, { ...full, water: 0 }, data)).toBe('hay');
     // Neither has any: it waits by the most urgent.
-    expect(chooseNeed(u, { water: 0, hay: 0 }, data)).toBe('water');
+    expect(chooseNeed(u, { ...full, water: 0, hay: 0 }, data)).toBe('water');
   });
 
   it('leaves a trough that runs dry for hay that is waiting, if it is hungry too', () => {

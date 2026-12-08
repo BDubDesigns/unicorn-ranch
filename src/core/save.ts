@@ -8,7 +8,7 @@ import { spotAt } from './walk';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 5;
+const version = 6;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -35,6 +35,7 @@ const savedSchema = z.object({
           given: z.int().min(0),
           thirst: z.number().min(0).max(1),
           hunger: z.number().min(0).max(1),
+          loneliness: z.number().min(0).max(1),
           fullUntilS: z.number(),
         }),
       )
