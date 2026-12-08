@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fits } from '../src/core/care';
 import {
   newGame,
   sendToGround,
@@ -90,6 +91,15 @@ describe('the unicorn wandering', () => {
     const a = run(newGame(data), 30);
     const b = run(newGame(data), 30);
     expect(a.unicorns).toEqual(b.unicorns);
+  });
+
+  it('has every point it wanders to clear of every footprint (room for its body)', () => {
+    for (const point of data.walk.wander) {
+      expect({ point, fits: fits(point, data.walk.unicorn.radius, data) }).toEqual({
+        point,
+        fits: true,
+      });
+    }
   });
 
   it('never wanders into a footprint', () => {

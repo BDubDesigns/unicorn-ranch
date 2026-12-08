@@ -16,7 +16,8 @@ export const walk = {
     [2.4, 4.9],
     [1.6, 2.4],
     [-1.8, -3.6],
-    [2.2, -3.8],
+    // In front of the manger, toward the yard (it was by the stable door, where the manger is now).
+    [2.6, -1.7],
   ],
   seed: 'ranch',
 } satisfies GameDataInput['walk'];
