@@ -110,7 +110,6 @@ export const orchard = {
   // Two and a half minutes of play from watered to ripe (Brandon: 2 to 5, tuned once there's
   // more to do).
   growS: 150,
-  green: 0.35,
   harvest: 3,
 } satisfies GameDataInput['orchard'];
 

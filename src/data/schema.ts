@@ -526,17 +526,36 @@ export const sceneSchema = z.object({
     shadow: share,
   }),
   /**
-   * The apple tree's looks: its apples `apple` m across (blossoms `blossom`), spread `spread`
-   * radians either side of its front across the canopy; a picked apple drops into the basket at
-   * its foot (`basket`: where, in the tree's frame, its radius and height) with a bounce
-   * (`dropS`). Its soil darkens as it's watered. A tap within `tapPx` (CSS px) of a ripe apple
-   * picks it: a big target for small fingers (picking isn't aiming).
+   * The apple tree's looks: its apples `apple` m across. Each harvest they `grow` at fresh random
+   * places on the front of its canopy (seeded by the harvest, so it replays): up to `across`
+   * radians either side of its front and `up` radians above (or below) its middle, each `sink` of
+   * its radius in the leaves (so it hangs on them), at least `apart` m between apples, the most
+   * spread out of `tries` picks for each. Growing, they `ripen` from `size` of their size and
+   * `saturation` of their colour's saturation to full. Bare and thirsty, a water drop (`thirsty`:
+   * `size` m, `colour`) floats `above` m clear of its canopy, bobbing `bob` m `hz` times a second. A
+   * picked apple drops into the basket at its foot (`basket`: where, in the tree's frame, its
+   * radius and height) with a bounce (`dropS`). Its soil darkens as it's watered. A tap within
+   * `tapPx` (CSS px) of a ripe apple picks it: a big target for small fingers (picking isn't
+   * aiming).
    */
   tree: z.object({
     tapPx: positive,
     apple: positive,
-    blossom: positive,
-    spread: positive,
+    grow: z.object({
+      across: positive,
+      up: z.tuple([z.number(), z.number()]),
+      sink: share,
+      apart: positive,
+      tries: z.int().min(1),
+    }),
+    ripen: z.object({ size: share, saturation: share }),
+    thirsty: z.object({
+      size: positive,
+      above: z.number().min(0),
+      bob: z.number().min(0),
+      hz: positive,
+      colour: paletteKey,
+    }),
     basket: z.object({ at: vec3, radius: positive, height: positive }),
     dropS: positive,
   }),
@@ -686,14 +705,13 @@ export const haySchema = z.object({
 /**
  * The apple tree: a new game starts with `start.apples` ripe on it and its roots `start.water`
  * watered. Picked bare, it needs watering: the hose on its roots waters it `fillPerS` a second
- * (all the way open). Watered, it grows for `growS` of play: blossoms, then little green apples
- * from `green` of the way, then `harvest` ripe apples to pick.
+ * (all the way open). Watered, it grows for `growS` of play, its apples swelling and colouring,
+ * into a harvest of `harvest` ripe apples to pick.
  */
 export const orchardSchema = z.object({
   start: z.object({ apples: z.int().min(0), water: share }),
   fillPerS: positive,
   growS: positive,
-  green: share,
   harvest: z.int().min(1),
 });
 

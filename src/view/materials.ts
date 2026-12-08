@@ -53,7 +53,7 @@ export class Materials {
   custom(
     colour: number,
     extend: (shader: THREE.WebGLProgramParametersWithUniforms) => void,
-  ): THREE.Material {
+  ): THREE.MeshToonMaterial {
     const material = new THREE.MeshToonMaterial({ color: colour, gradientMap: this.#gradient });
     material.onBeforeCompile = (shader) => {
       this.#addRim(shader);

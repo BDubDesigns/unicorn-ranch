@@ -130,7 +130,12 @@ export function newGame(data: GameData): GameState {
     haying: false,
     manger: data.hay.start.level,
     picking: false,
-    tree: { water: data.orchard.start.water, grownS: 0, apples: data.orchard.start.apples },
+    tree: {
+      water: data.orchard.start.water,
+      grownS: 0,
+      apples: data.orchard.start.apples,
+      harvests: 0,
+    },
     basket: {},
     valve: 0,
     trough: data.water.start.level,

@@ -372,7 +372,7 @@ if (params.has('test')) {
     // The apple tree as the test needs it: its roots watered this much, these apples on it, and
     // grown this long (s) since watered.
     setTree: (water: number, apples: number, grownS = 0) => {
-      state = { ...state, tree: { water, grownS, apples } };
+      state = { ...state, tree: { ...state.tree, water, grownS, apples } };
     },
     // Where an apple on the tree is on the screen (to tap it).
     appleAt: (index: number) => view.appleOnScreen(index),

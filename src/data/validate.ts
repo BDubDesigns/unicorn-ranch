@@ -119,6 +119,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   colour(data.scene.splash.colour, ['scene', 'splash', 'colour']);
   colour(data.scene.hay.puffs.colour, ['scene', 'hay', 'puffs', 'colour']);
   colour(data.scene.glow.colour, ['scene', 'glow', 'colour']);
+  colour(data.scene.tree.thirsty.colour, ['scene', 'tree', 'thirsty', 'colour']);
+  // The tree's apples: a band above and below its middle to grow in, and room between them.
+  const { grow, apple } = data.scene.tree;
+  if (grow.up[1] <= grow.up[0]) {
+    issue(['scene', 'tree', 'grow', 'up'], 'Apples grow from a lower angle up to a higher one');
+  }
+  if (grow.apart < apple) {
+    issue(['scene', 'tree', 'grow', 'apart'], 'Apples this close together would overlap');
+  }
   // Drinking shares its bend between the neck's bones: one share for each, adding up to all of it.
   const { share } = data.unicorn.drink;
   if (share.length !== data.unicorn.nuzzle.bones.length) {

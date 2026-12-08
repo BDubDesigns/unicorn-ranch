@@ -9,19 +9,25 @@ export interface TreeState {
   grownS: number;
   /** Ripe apples on it, to pick. */
   apples: number;
+  /** How many times it's ripened: each harvest is numbered, and grows its apples in new places. */
+  harvests: number;
 }
 
-/** What the tree looks like now: ripe (apples to pick), growing (how far, 0 to 1), or bare. */
+/**
+ * What the tree looks like now: ripe (apples to pick), growing (how far, 0 to 1), or bare. A ripe
+ * or growing tree says which `harvest` is on it (the one that ripened, or the one to come), which
+ * seeds where its apples hang.
+ */
 export type TreeStage =
-  | { kind: 'ripe'; apples: number }
-  | { kind: 'growing'; share: number; green: boolean }
+  | { kind: 'ripe'; apples: number; harvest: number }
+  | { kind: 'growing'; share: number; harvest: number }
   | { kind: 'bare' };
 
 export function treeStage(tree: TreeState, data: GameData): TreeStage {
-  if (tree.apples > 0) return { kind: 'ripe', apples: tree.apples };
+  if (tree.apples > 0) return { kind: 'ripe', apples: tree.apples, harvest: tree.harvests };
   if (tree.water < 1) return { kind: 'bare' };
   const share = Math.min(1, tree.grownS / data.orchard.growS);
-  return { kind: 'growing', share, green: share >= data.orchard.green };
+  return { kind: 'growing', share, harvest: tree.harvests + 1 };
 }
 
 /** Whether it needs watering: picked bare, and not watered all the way yet. */
@@ -40,5 +46,5 @@ export function growTree(tree: TreeState, dt: number, data: GameData): TreeState
   if (tree.apples > 0 || tree.water < 1) return tree;
   const grownS = tree.grownS + dt;
   if (grownS < data.orchard.growS) return { ...tree, grownS };
-  return { water: 0, grownS: 0, apples: data.orchard.harvest };
+  return { water: 0, grownS: 0, apples: data.orchard.harvest, harvests: tree.harvests + 1 };
 }

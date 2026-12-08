@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import type { TreeStage } from '../core/orchard';
 import type { GameData } from '../data';
+import { appleMiddle, appleSpots, canopyPuffs, type AppleSpot } from './canopy';
 import { RimGlow } from './glow';
 import type { Materials } from './materials';
 import { Pops } from './pops';
+import { ripeLook } from './ripen';
+import { dropTexture } from './thought';
 
 /** An apple dropping from the tree into the basket: which, from where, and how far through. */
 interface Dropping {
@@ -12,36 +15,59 @@ interface Dropping {
   t: number;
 }
 
+/** The tree as the view shows it: what the rules say about it now. */
+export interface TreeLook {
+  /** How watered its roots are (0 to 1). */
+  water: number;
+  stage: TreeStage;
+  /** Whether it needs watering (a water drop over it says so). */
+  thirsty: boolean;
+  /** How many apples are in the basket. */
+  basket: number;
+  /** The apple she just tapped, if she did. */
+  picked: number | null;
+}
+
 /**
  * The apple tree's changing parts: the soil round its foot (darker the more it's watered, with a
- * green glow while the hose waters it), what grows on it (blossoms, then little green apples, then
- * ripe ones) and the basket at its foot, filling as she picks. A picked apple drops into the
- * basket with a bounce. In the tree's own frame (x across, y up, z out its front).
+ * green glow while the hose waters it), its apples (hanging on the front of its canopy, somewhere
+ * new each harvest, swelling and colouring in as they grow), a water drop over it while it's
+ * thirsty, and the basket at its foot, filling as she picks. A picked apple drops into the basket
+ * with a bounce. In the tree's own frame (x across, y up, z out its front).
  */
 export class TreeView {
   readonly group = new THREE.Group();
   readonly #config: GameData['scene']['tree'];
+  readonly #canopy: GameData['ranch']['spots']['tree']['canopy'];
   readonly #soil: THREE.Mesh;
   readonly #dry: THREE.Color;
   readonly #wet: THREE.Color;
   readonly #glow: RimGlow;
-  /** Where its apples grow, on the front of its canopy, and what's there now. */
-  readonly #slots: THREE.Vector3[] = [];
+  /** Where its apples hang on its canopy, and for which harvest. */
+  #spots: AppleSpot[] = [];
+  #harvest = -1;
   readonly #fruit: THREE.Mesh[] = [];
+  /** Its apple's colour, ripe; and the one material its apples share while they grow. */
+  readonly #colour: number;
   readonly #ripe: THREE.Material;
-  readonly #unripe: THREE.Material;
-  readonly #blossom: THREE.Material;
-  /** Slots picked since it last ripened (their apples are gone). */
+  readonly #growing: THREE.MeshToonMaterial;
+  /** Apples picked since it last ripened (they're gone), and whether what's on it is ripe. */
   readonly #picked = new Set<number>();
   #apples = 0;
+  #ripeNow = false;
   readonly #basketApples: THREE.Mesh[] = [];
   readonly #dropping: Dropping[] = [];
   readonly #sparkles: Pops;
+  /** The water drop over it while it's thirsty, the top of its canopy, and the time (s) to bob. */
+  readonly #thirsty: THREE.Sprite;
+  readonly #canopyTop: number;
+  #timeS = 0;
 
   constructor(data: GameData, materials: Materials) {
     const spot = data.ranch.spots.tree;
     const colour = (part: string): string => spot.colours[part] ?? 'trim';
     this.#config = data.scene.tree;
+    this.#canopy = spot.canopy;
     this.group.position.set(spot.at[0], 0, spot.at[1]);
     this.group.rotation.y = spot.yaw;
 
@@ -56,29 +82,35 @@ export class TreeView {
     this.#glow = new RimGlow(data.scene.glow, { radius: spot.roots, top: 0.05 }, materials);
     this.group.add(this.#glow.group);
 
-    // Its apples' places: spread across the front of its canopy, a little in front of its surface.
-    const apple = data.apples[spot.apple];
-    this.#ripe = materials.get(apple?.colour ?? 'appleRed');
-    this.#unripe = materials.get(colour('unripe'));
-    this.#blossom = materials.get(colour('blossom'));
-    const { canopy } = spot;
-    const n = data.orchard.harvest;
+    // Its apples: hung on the canopy as each harvest comes (see #place). Growing, they share a
+    // material of their own, its colour filling in as they ripen.
+    const appleColour = data.apples[spot.apple]?.colour ?? 'appleRed';
+    this.#colour = materials.colour(appleColour);
+    this.#ripe = materials.get(appleColour);
+    this.#growing = materials.custom(this.#colour, () => undefined);
     const geometry = new THREE.SphereGeometry(0.5, 14, 10);
-    for (let i = 0; i < n; i++) {
-      const across = n === 1 ? 0 : -this.#config.spread + (2 * this.#config.spread * i) / (n - 1);
-      const up = (i % 2 === 0 ? -0.15 : 0.2) * canopy.radius;
-      // Out on the leaves, not sunk in them (the crown's puffs reach past its radius).
-      const out = canopy.radius * 1.08 + this.#config.apple * 0.3;
-      this.#slots.push(
-        new THREE.Vector3(Math.sin(across) * out, canopy.at + up, Math.cos(across) * out),
-      );
+    for (let i = 0; i < data.orchard.harvest; i++) {
       const fruit = new THREE.Mesh(geometry, this.#ripe);
-      fruit.position.copy(this.#slots[i] ?? new THREE.Vector3());
       fruit.visible = false;
       fruit.userData['apple'] = i;
       this.#fruit.push(fruit);
       this.group.add(fruit);
     }
+
+    // The water drop over its canopy while it's thirsty.
+    const { thirsty } = this.#config;
+    this.#thirsty = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: dropTexture(materials.colour(thirsty.colour)),
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    this.#thirsty.scale.setScalar(thirsty.size);
+    this.#thirsty.renderOrder = 1;
+    this.#thirsty.visible = false;
+    this.group.add(this.#thirsty);
+    this.#canopyTop = Math.max(...canopyPuffs(spot.canopy).map((p) => p.center.y + p.radius));
 
     // The basket at its foot: an open round basket, and the apples in it.
     const { at, radius, height } = this.#config.basket;
@@ -133,16 +165,23 @@ export class TreeView {
 
   /** Its apples you can tap (the ripe ones on it now). */
   get apples(): THREE.Object3D[] {
-    return this.#fruit.filter((f) => f.visible && f.material === this.#ripe);
+    return this.#ripeNow ? this.#fruit.filter((f) => f.visible) : [];
   }
 
   /**
-   * Shows the tree as the rules say: how watered its roots are (0 to 1), what's growing on it, and
-   * how many apples are in the basket. A ripe apple that's gone since last time (she picked it) drops
-   * into the basket; `picked` names which one she tapped, if she did.
+   * Shows the tree as the rules say (see TreeLook). A ripe apple that's gone since last time (she
+   * picked it) drops into the basket: the one she tapped, if she did.
    */
-  show(water: number, stage: TreeStage, basket: number, picked: number | null, dtS: number): void {
+  show(look: TreeLook, dtS: number): void {
+    const { water, stage, thirsty, basket } = look;
+    let { picked } = look;
+    this.#timeS += dtS;
     (this.#soil.material as THREE.MeshToonMaterial).color.lerpColors(this.#dry, this.#wet, water);
+    // A new harvest (growing or ripe): its apples somewhere new, none picked yet.
+    if (stage.kind !== 'bare' && stage.harvest !== this.#harvest) {
+      this.#place(stage.harvest);
+      this.#picked.clear();
+    }
     const ripe = stage.kind === 'ripe' ? stage.apples : 0;
     if (ripe > this.#apples && ripe === this.#fruit.length) this.#picked.clear();
     // Fewer ripe apples than showing: she picked one, the one she tapped (else any).
@@ -157,24 +196,26 @@ export class TreeView {
       picked = null;
     }
     this.#apples = ripe;
-    const { apple, blossom } = this.#config;
+    this.#ripeNow = stage.kind === 'ripe';
+    // Growing, they swell and colour in from pale; ripe, they're full size in the apple's colour.
+    const growing =
+      stage.kind === 'growing' ? ripeLook(this.#colour, stage.share, this.#config.ripen) : null;
+    if (growing) this.#growing.color.setHex(growing.colour);
+    const size = this.#config.apple * (growing?.scale ?? 1);
     for (const [i, fruit] of this.#fruit.entries()) {
-      if (stage.kind === 'ripe') {
-        fruit.visible = !this.#picked.has(i);
-        fruit.material = this.#ripe;
-        fruit.scale.setScalar(apple);
-      } else if (stage.kind === 'growing') {
-        fruit.visible = true;
-        fruit.material = stage.green ? this.#unripe : this.#blossom;
-        // Blossoms open, then little green apples swell toward ripe.
-        const grow = stage.green
-          ? 0.45 + 0.55 * stage.share
-          : 0.5 + 0.5 * Math.min(1, stage.share * 3);
-        fruit.scale.setScalar((stage.green ? apple : blossom) * grow);
-      } else fruit.visible = false;
+      const spot = this.#spots[i];
+      fruit.visible =
+        spot !== undefined &&
+        (stage.kind === 'growing' || (stage.kind === 'ripe' && !this.#picked.has(i)));
+      if (!fruit.visible || !spot) continue;
+      fruit.material = growing ? this.#growing : this.#ripe;
+      fruit.scale.setScalar(size);
+      // The same share of it in the leaves, however big it's grown.
+      appleMiddle(spot, size, this.#config.grow.sink, fruit.position);
     }
     for (const [i, mesh] of this.#basketApples.entries())
       mesh.visible = i < basket - this.#dropping.length;
+    this.#showThirsty(thirsty);
     this.#updateDrops(dtS);
   }
 
@@ -186,12 +227,28 @@ export class TreeView {
   /** An apple's place on the canopy, in the world (for the tests). */
   slot(index: number, target: THREE.Vector3): THREE.Vector3 {
     this.group.updateMatrixWorld();
-    return this.group.localToWorld(target.copy(this.#slots[index] ?? new THREE.Vector3()));
+    const fruit = this.#fruit[index];
+    return this.group.localToWorld(fruit ? target.copy(fruit.position) : target.set(0, 0, 0));
   }
 
   /** Sparkles move on. */
   update(dtS: number, camera: THREE.Camera): void {
     this.#sparkles.update(dtS, camera);
+  }
+
+  /** Hangs this harvest's apples on the canopy (where is seeded by the harvest, so it replays). */
+  #place(harvest: number): void {
+    this.#harvest = harvest;
+    this.#spots = appleSpots(this.#canopy, this.#fruit.length, harvest, this.#config);
+  }
+
+  /** The water drop over its canopy while it's thirsty, bobbing gently. */
+  #showThirsty(thirsty: boolean): void {
+    this.#thirsty.visible = thirsty;
+    if (!thirsty) return;
+    const { above, bob, hz, size } = this.#config.thirsty;
+    const y = this.#canopyTop + above + size / 2;
+    this.#thirsty.position.set(0, y + Math.sin(this.#timeS * hz * Math.PI * 2) * bob, 0);
   }
 
   #drop(index: number): void {

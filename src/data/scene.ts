@@ -45,12 +45,19 @@ export const scene = {
     // Where it'll land: its shadow (and the shared glow round the rim while it's over it).
     shadow: 0.5,
   },
-  // The apple tree: three apples across the front of its canopy, a basket at its foot.
+  // The apple tree: its apples on the front of its canopy, a basket at its foot.
   tree: {
     tapPx: 40,
     apple: 0.2,
-    blossom: 0.16,
-    spread: 0.9,
+    // Each harvest somewhere new on the side facing her: up to 0.7 rad either side of its front
+    // (wider and the outer ones slip round its sides), from a little below its middle to a little
+    // above (higher and they perch on its top), half of each apple's radius in the leaves, and
+    // never closer than 0.3 m (an apple and a half) to the next.
+    grow: { across: 0.7, up: [-0.3, 0.45], sink: 0.5, apart: 0.3, tries: 12 },
+    // Growing, its apples swell from 40% of their size and a third of their colour to ripe.
+    ripen: { size: 0.4, saturation: 0.33 },
+    // Bare and thirsty: a water drop bobbing over its canopy.
+    thirsty: { size: 0.42, above: 0.1, bob: 0.06, hz: 0.7, colour: 'water' },
     basket: { at: [-0.6, 0, 0.5], radius: 0.22, height: 0.18 },
     dropS: 0.45,
   },
