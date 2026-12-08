@@ -84,17 +84,33 @@ export const ranch = {
   },
   paths: {
     routes: [
-      { from: [0, 1.8], to: [0, -4.35] },
+      // Straight through the yard, from the school's door to the stable's.
+      { from: [0, 5.85], to: [0, -4.35] },
       { from: [-0.75, 1.65], to: [-3.45, -0.6] },
       { from: [0.75, 1.65], to: [3.45, -0.6] },
       { from: [-0.9, 3.9], to: [-2.7, 3] },
       // Off the stable path to the manger.
       { from: [0.6, -1.2], to: [1.95, -2.1] },
-      { from: [0, 4.35], to: [0, 5.85] },
     ],
     radius: 0.22,
     gap: 0.58,
     colour: 'path',
+    look: {
+      // How far each stone's outline wanders in and out (a share of its radius), and its bevel.
+      lumps: 0.08,
+      bevel: 0.86,
+      // Stones a little lighter or darker than each other (a share of the colour), and a soft
+      // speckle over them all: dots on a small tile repeated every this many metres.
+      shade: 0.07,
+      speckle: {
+        px: 128,
+        dots: 360,
+        strength: 0.1,
+        size: 0.012,
+        colour: 'pathSpeckle',
+        metres: 0.7,
+      },
+    },
   },
   nature: {
     folder: 'models/nature',
