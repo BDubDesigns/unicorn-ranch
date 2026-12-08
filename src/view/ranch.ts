@@ -150,6 +150,9 @@ export class RanchView {
   /** How far through a swoop between views (s); past `camera.swoopS` it's done. */
   #swoopS = Infinity;
   #placed = false;
+  readonly #materials: Materials;
+  /** The frame round its portrait tab now (a name in the frames). */
+  #framed = '';
 
   private constructor(
     host: HTMLElement,
@@ -160,6 +163,7 @@ export class RanchView {
     spots: Map<SpotName, Parts>,
     rest: Parts,
   ) {
+    this.#materials = materials;
     this.#host = host;
     this.#data = data;
     this.#renderer = renderer;
@@ -205,15 +209,19 @@ export class RanchView {
     this.#scene.add(unicorn.root);
 
     this.#hearts = new Pops(scene.hearts, 'heart', materials);
-    this.#sparkles = new Pops(scene.sparkles, 'sparkle', materials);
+    const traits = data.herd[unicorn.look];
+    if (!traits) throw new Error(`No unicorn ${unicorn.look} in the herd`);
+    this.#sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
     this.#bubble = new ThoughtBubble(scene.thought, materials);
     this.#scene.add(this.#bubble.group);
     this.#scene.add(this.#hearts.group, this.#sparkles.group);
     this.#trough = new TroughView(data, materials);
     this.#scene.add(...this.#trough.objects);
+    const frame = data.frames[data.hero.frame];
+    if (!frame) throw new Error(`No frame ${data.hero.frame}`);
     this.#portrait = new Portrait(
       scene.portrait,
-      materials.colour(scene.portrait.background),
+      materials.colour(frame.window),
       unicorn,
       this.#lights,
     );
@@ -225,15 +233,17 @@ export class RanchView {
     this.resize();
   }
 
-  /** Builds the ranch into `host`, once the models have loaded. */
-  static async create(host: HTMLElement, data: GameData): Promise<RanchView> {
+  /** Builds the ranch into `host`, once the models have loaded, with her first unicorn as `look`. */
+  static async create(host: HTMLElement, data: GameData, look: string): Promise<RanchView> {
+    const traits = data.herd[look];
+    if (!traits) throw new Error(`No unicorn ${look} in the herd`);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.info.autoReset = false;
     const materials = new Materials(data.palette, data.scene);
     renderer.setClearColor(materials.colour(data.scene.sky));
     host.appendChild(renderer.domElement);
     const [unicorn, nature] = await Promise.all([
-      Unicorn.load(data.unicorn, data.wardrobe.horns, materials),
+      Unicorn.load(data.unicorn, look, traits, data.wardrobe.horns, materials),
       loadNature(data.ranch.nature),
     ]);
     unicorn.play(data.unicorn.clips[0] ?? 'Idle');
@@ -837,11 +847,16 @@ export class RanchView {
   }
 
   /**
-   * Changes clothes to match the state. Test hook: <body>'s data-hair, data-shirt and data-horn
-   * change in the frame the new one is put on.
+   * Changes clothes to match the state, and the portrait's frame. Test hook: <body>'s data-hair,
+   * data-shirt, data-horn, data-look and data-frame change in the frame the new one is put on.
    */
   #dress(state: GameState): void {
     const worn = document.body.dataset;
+    if (state.frame !== this.#framed) {
+      const frame = this.#data.frames[state.frame];
+      if (frame) this.#portrait.background = this.#materials.colour(frame.window);
+      this.#framed = state.frame;
+    }
     if (state.hero.hair !== this.#hero.hair) this.#hero.wearHair(state.hero.hair);
     if (state.hero.shirt !== this.#hero.shirt) this.#hero.wearShirt(state.hero.shirt);
     const horn = state.unicorns[0]?.horn;
@@ -849,6 +864,8 @@ export class RanchView {
     worn['hair'] = this.#hero.hair;
     worn['shirt'] = this.#hero.shirt;
     worn['horn'] = this.#unicorn.horn;
+    worn['look'] = this.#unicorn.look;
+    worn['frame'] = this.#framed;
   }
 }
 

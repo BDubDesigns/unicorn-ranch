@@ -49,6 +49,10 @@ export class Portrait {
     this.#restFace = this.#face(new THREE.Vector3());
     this.#rest = new THREE.Vector3(...config.from).add(this.#restFace);
   }
+  /** The colour behind it (its frame's window). */
+  set background(colour: number) {
+    this.#background.set(colour);
+  }
 
   /**
    * The middle of its face now (`below` of the way from its forehead to its muzzle), in its body's

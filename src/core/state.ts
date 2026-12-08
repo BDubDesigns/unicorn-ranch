@@ -20,7 +20,9 @@ export interface HeroState extends Walker {
 
 /** One unicorn on the ranch. */
 export interface UnicornState extends Walker {
-  /** Its horn (a name in the wardrobe's horns). */
+  /** Who it is: its traits (a name in the herd). */
+  look: string;
+  /** Its horn (a name in the wardrobe's horns): its traits' to start with, a reward later. */
   horn: string;
   /** How much longer (s) it rests before wandering on. */
   restS: number;
@@ -49,6 +51,8 @@ export interface GameState {
   /** Time played (s). */
   elapsedS: number;
   hero: HeroState;
+  /** The frame round the unicorn's portrait tab (a name in the frames). */
+  frame: string;
   unicorns: UnicornState[];
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
   caring: number | null;
@@ -65,6 +69,7 @@ export interface GameState {
 /** A fresh game: the hero in her starting clothes, and her first unicorn, both in the yard. */
 export function newGame(data: GameData): GameState {
   const { hero, unicorn } = data.ranch;
+  const first = data.unicorn.start;
   return {
     elapsedS: 0,
     hero: {
@@ -76,9 +81,11 @@ export function newGame(data: GameData): GameState {
       stuckS: 0,
       slide: 0,
     },
+    frame: data.hero.frame,
     unicorns: [
       {
-        horn: data.unicorn.startHorn,
+        look: first,
+        horn: data.herd[first]?.horn ?? '',
         at: [unicorn.position[0], unicorn.position[2]],
         heading: unicorn.yaw,
         goal: null,
@@ -437,10 +444,15 @@ export function sendToUnicorn(state: GameState, index: number, data: GameData): 
   return { ...state, hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
 }
 
-/** A change of clothes: any of her hair and shirt, and the first unicorn's horn. */
+/**
+ * A change of clothes: any of her hair and shirt, the frame round the portrait tab, and the first
+ * unicorn's horn, or who it is (its traits, and their horn unless a horn's named too).
+ */
 export interface Outfit {
   hair?: string | undefined;
   shirt?: string | undefined;
+  frame?: string | undefined;
+  look?: string | undefined;
   horn?: string | undefined;
 }
 
@@ -466,8 +478,12 @@ export function dress(
     hair: pick(wardrobe.hair, outfit.hair, state.hero.hair),
     shirt: pick(wardrobe.shirts, outfit.shirt, state.hero.shirt),
   };
-  const unicorns = state.unicorns.map((unicorn, index) =>
-    index === 0 ? { ...unicorn, horn: pick(wardrobe.horns, outfit.horn, unicorn.horn) } : unicorn,
-  );
-  return { state: { ...state, hero, unicorns }, unknown };
+  const unicorns = state.unicorns.map((unicorn, index) => {
+    if (index !== 0) return unicorn;
+    const look = pick(data.herd, outfit.look, unicorn.look);
+    const horn = look === unicorn.look ? unicorn.horn : (data.herd[look]?.horn ?? unicorn.horn);
+    return { ...unicorn, look, horn: pick(wardrobe.horns, outfit.horn, horn) };
+  });
+  const frame = pick(data.frames, outfit.frame, state.frame);
+  return { state: { ...state, hero, frame, unicorns }, unknown };
 }

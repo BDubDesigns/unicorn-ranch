@@ -8,7 +8,7 @@ import { spotAt } from './walk';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 3;
+const version = 4;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -22,10 +22,12 @@ const savedSchema = z.object({
     rng: z.int().min(0),
     trough: z.number().min(0).max(1),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
+    frame: z.string(),
     unicorns: z
       .array(
         z.object({
           ...walker,
+          look: z.string(),
           horn: z.string(),
           restS: z.number(),
           hearts: z.int().min(0),
@@ -51,13 +53,14 @@ export function toSave(state: GameState): string {
       rng: state.rng,
       trough: state.trough,
       hero: { ...state.hero, ...still },
+      frame: state.frame,
       unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
     },
   });
 }
 
 /**
- * A saved game, if it fits: the right shape, clothes and horns that are in the wardrobe, and
+ * A saved game, if it fits: the right shape, clothes, horns, frame and unicorns that are in the data, and
  * everyone on the ranch and out of every footprint (the layout may have changed since). Otherwise
  * why not.
  */
@@ -74,7 +77,9 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   const { wardrobe, walk } = data;
   if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
   if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
+  if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
   for (const unicorn of saved.unicorns) {
+    if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
   }
   for (const who of [saved.hero, ...saved.unicorns]) {
@@ -95,6 +100,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       valve: 0,
       trough: saved.trough,
       hero: { ...saved.hero, ...still },
+      frame: saved.frame,
       unicorns: saved.unicorns.map((unicorn) => ({
         ...unicorn,
         ...still,

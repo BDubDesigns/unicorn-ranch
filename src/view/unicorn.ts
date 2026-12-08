@@ -1,13 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { UnicornData, Wardrobe } from '../data';
+import { lookParts, type Traits, type UnicornData, type Wardrobe } from '../data';
 import { Horn } from './horn';
 import type { Materials } from './materials';
 
-/** Quaternius's white horse (CC0), given a horn, the palette and plush proportions. */
+/**
+ * Quaternius's white horse (CC0), made one particular unicorn: coloured from its traits (its coat,
+ * muzzle, hooves and a striped mane and tail), given its horn and plush proportions.
+ */
 export class Unicorn {
   readonly root = new THREE.Group();
+  /** Who it is: its traits' name in the herd. */
+  look = '';
   readonly #mixer: THREE.AnimationMixer;
   readonly #clips: THREE.AnimationClip[];
   /** The plush look lowers the body after every pose (its hooves stay put): the legs come out short. */
@@ -76,9 +81,14 @@ export class Unicorn {
     this.#drinkData = config.drink;
   }
 
-  /** Loads the model (from public/, under the site's base path) and makes it a plush unicorn. */
+  /**
+   * Loads the model (from public/, under the site's base path) and makes it a plush unicorn: the one
+   * called `look` in the herd, with these `traits`.
+   */
   static async load(
     config: UnicornData,
+    look: string,
+    traits: Traits,
     horns: Wardrobe['horns'],
     materials: Materials,
   ): Promise<Unicorn> {
@@ -91,6 +101,14 @@ export class Unicorn {
       return clip;
     });
     const unicorn = new Unicorn(model, clips, config);
+    unicorn.look = look;
+    // A part its traits colour (its mane by its first colour), or else a palette colour.
+    const parts: readonly string[] = lookParts;
+    const colourOf = (key: string): string => {
+      if (!parts.includes(key)) return key;
+      if (key === 'mane') return traits.mane[0] ?? key;
+      return traits[key as Exclude<(typeof lookParts)[number], 'mane'>];
+    };
 
     const bone = (name: string): THREE.Bone => {
       // The loader strips characters three.js reserves (the dot in "FrontUpperLeg.L").
@@ -117,8 +135,9 @@ export class Unicorn {
     for (const mesh of meshes) {
       const source = mesh.material;
       const name = Array.isArray(source) ? '' : source.name;
-      const key = config.materials[name];
-      if (!key) throw new Error(`No palette colour for the horse's material ${name}`);
+      const part = config.materials[name];
+      if (!part) throw new Error(`No colour for the horse's material ${name}`);
+      const key = colourOf(part);
       const eye = key === 'eyeDark' || key === 'eyeLight';
       if (eye) eyes.push(mesh);
       mesh.material = materials.get(key, { rim: !eye });
@@ -159,15 +178,15 @@ export class Unicorn {
     const shape = measureHead(bone('Head'), points, config.horn.band);
     const { horn, tip: hornTip } = addHorn(bone('Head'), shape, config, horns, materials);
     unicorn.#horn = horn;
-    horn.wear(config.startHorn);
-    addFluff(bone, points, shape, config, materials);
+    horn.wear(traits.horn);
+    addFluff(bone, points, shape, config, traits.mane, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
     unicorn.#neck = config.nuzzle.bones.map(bone);
     unicorn.#nose.position.copy(shape.nose);
     bone('Head').attach(unicorn.#nose);
     unicorn.#reach = THREE.MathUtils.degToRad(config.drink.dipDeg);
     unicorn.#openEyes = eyes.map((mesh) => ({ mesh, open: mesh.material as THREE.Material }));
-    unicorn.#lid = materials.get(config.eyes.lid);
+    unicorn.#lid = materials.get(colourOf(config.eyes.lid));
     unicorn.#closedEyes = addClosedEyes(bone('Head'), eyes, shape, config.eyes, materials);
     return unicorn;
   }
@@ -551,18 +570,33 @@ function addHorn(
 /**
  * A fluffy mane and tail from round puffs, each fixed to the bone it sits on so it moves with every
  * clip: along the crest of the neck (each neck bone's highest point, dropped into the neck a little
- * and pushed back) and down the tail (the middle of each tail bone's part of the mesh).
+ * and pushed back) and down the tail (the middle of each tail bone's part of the mesh). Its mane's
+ * colours run once along the mane, from its forehead back, and once down the tail, so a rainbow
+ * mane reads as one rainbow.
  */
 function addFluff(
   bone: (name: string) => THREE.Bone,
   points: Map<THREE.Bone, THREE.Vector3[]>,
   shape: HeadShape,
   config: UnicornData,
+  stripes: readonly string[],
   materials: Materials,
 ): void {
   const { mane, tail } = config;
-  const puff = (b: THREE.Bone, at: THREE.Vector3, radius: number): THREE.Mesh => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), materials.get('mane'));
+  const colours = stripes.map((key) => materials.get(key));
+  /** The colour of the `index`th of `count` puffs along a run (the mane, or the tail). */
+  const stripe = (index: number, count: number): THREE.Material => {
+    const material = colours[Math.floor((index * colours.length) / count)];
+    if (!material) throw new Error('A mane needs a colour');
+    return material;
+  };
+  const puff = (
+    b: THREE.Bone,
+    at: THREE.Vector3,
+    radius: number,
+    material: THREE.Material,
+  ): THREE.Mesh => {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), material);
     mesh.position.copy(at);
     b.attach(mesh);
     return mesh;
@@ -580,12 +614,20 @@ function addFluff(
       .setY(top.y - radius * mane.drop);
     return { bone: b, at, radius };
   });
-  // A puff on each crest and one between each pair, so the mane reads as one fluffy ridge.
+  // A puff on each crest and one between each pair, so the mane reads as one fluffy ridge. The
+  // crests run from its withers to its head; its colours run from its forehead back.
+  const count = crests.length * 2 - 1;
+  const fromHead = (made: number): number => count - 1 - made;
   for (const [index, crest] of crests.entries()) {
-    puff(crest.bone, crest.at, crest.radius);
+    puff(crest.bone, crest.at, crest.radius, stripe(fromHead(index * 2), count));
     const next = crests[index + 1];
     if (next)
-      puff(crest.bone, crest.at.clone().lerp(next.at, 0.5), (crest.radius + next.radius) / 2);
+      puff(
+        crest.bone,
+        crest.at.clone().lerp(next.at, 0.5),
+        (crest.radius + next.radius) / 2,
+        stripe(fromHead(index * 2 + 1), count),
+      );
   }
   for (const [index, name] of tail.bones.entries()) {
     const b = bone(name);
@@ -595,7 +637,8 @@ function addFluff(
       .reduce((sum, v) => sum.add(v), new THREE.Vector3())
       .divideScalar(list.length);
     // Never in its portrait (a headshot): no need to draw it there.
-    puff(b, middle, shape.length * (tail.radius[index] ?? 0.25)).userData['portrait'] = false;
+    const radius = shape.length * (tail.radius[index] ?? 0.25);
+    puff(b, middle, radius, stripe(index, tail.bones.length)).userData['portrait'] = false;
   }
 }
 

@@ -109,7 +109,8 @@
         padding: 0;
         border: none;
         border-radius: 22px;
-        background: radial-gradient(circle at center, transparent 32px, #fff 33px);
+        /* Its frame's colours come from the data (src/data/herd.ts, frames), set by main.ts. */
+        background: radial-gradient(circle at center, transparent 32px, var(--frame-face) 33px);
         box-shadow: 0 3px 10px rgb(0 0 0 / 18%);
         cursor: pointer;
         touch-action: manipulation;
@@ -122,7 +123,7 @@
         position: absolute;
         inset: 10px;
         border-radius: 50%;
-        box-shadow: inset 0 0 0 3px #ffd6e7;
+        box-shadow: inset 0 0 0 3px var(--frame-ring);
         pointer-events: none;
       }
       /* Its card: how it feels, under the tab. */

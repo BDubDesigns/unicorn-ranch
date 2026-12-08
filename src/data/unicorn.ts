@@ -3,8 +3,6 @@ import type { GameDataInput } from './schema';
 // The unicorn: Quaternius's CC0 white horse (public/models/horse), made plush. See the schema for
 // what each number means.
 export const unicorn = {
-  // A placeholder: Lara names her (on the owner's checklist).
-  name: 'Unicorn',
   model: 'models/horse/horse_white.glb',
   height: 1.75,
   clips: ['Idle', 'Eating', 'Idle_Headlow', 'Idle_2', 'Walk', 'Gallop'],
@@ -38,6 +36,7 @@ export const unicorn = {
     hz: 1.6,
     easeS: 0.8,
   },
+  // What colours each of the model's materials: a part its traits colour, or a palette colour.
   materials: {
     Main: 'coat',
     Main_Light: 'coatLight',
@@ -47,7 +46,8 @@ export const unicorn = {
     Eye_Black: 'eyeDark',
     Eye_White: 'eyeLight',
   },
-  startHorn: 'classic',
+  // Her first unicorn's traits, in the herd.
+  start: 'first',
   horn: {
     length: 0.75,
     radius: 0.16,

@@ -76,8 +76,33 @@ export const shirtLookSchema = z.object({
 });
 
 /** Everything that can be worn: the tables unlocks hand out from. Lists keep their order. */
+/** The parts of a unicorn its traits colour (the model's materials name these, or a palette colour). */
+export const lookParts = ['coat', 'coatLight', 'muzzle', 'hooves', 'mane'] as const;
+
+/**
+ * A unicorn's traits: its name; its coat (lighter underneath), muzzle and hooves; its mane and
+ * tail, striped through these colours from its forehead back; its horn (in the wardrobe); its
+ * sparkle colour (when it's full of love, levels up or is brushed); the mark on its flank (a shape
+ * from the marks, in a colour); and its favourite apple. Colours are palette names.
+ */
+export const traitsSchema = z.object({
+  name: z.string().min(1),
+  coat: paletteKey,
+  coatLight: paletteKey,
+  muzzle: paletteKey,
+  hooves: paletteKey,
+  mane: z.array(paletteKey).min(1),
+  horn: name,
+  sparkle: paletteKey,
+  mark: z.object({ shape: name, colour: paletteKey }),
+  favourite: name,
+});
+
+/** A frame for the portrait tab: its face, the ring round its window, and behind the portrait. */
+export const frameSchema = z.object({ face: paletteKey, ring: paletteKey, window: paletteKey });
+
 export const wardrobeSchema = z.object({
-  /** Every horn there is. Unicorns start with `unicorn.startHorn`. */
+  /** Every horn there is. Each unicorn starts with its traits' horn. */
   horns: z.record(z.string(), hornLookSchema),
   /** Every hairstyle there is. */
   hair: z.record(z.string(), hairStyleSchema),
@@ -89,9 +114,10 @@ export const wardrobeSchema = z.object({
 export const heroSchema = z.object({
   /** Her name, as the game says and shows it. */
   name: z.string().trim().min(1).max(24),
-  /** What she wears when a new game starts (names in the wardrobe). */
+  /** What she wears when a new game starts (names in the wardrobe), and her portrait tab's frame. */
   hair: name,
   shirt: name,
+  frame: name,
   doll: z.object({
     /** Her overall height scale (1 is about 1.05 m, a five-year-old). */
     scale: positive,
@@ -208,8 +234,6 @@ export const ranchSchema = z.object({
  * size it's drawn at.
  */
 export const unicornSchema = z.object({
-  /** Its name, on its card (a placeholder until Lara names it). */
-  name,
   /** The model's path under public/. */
   model: z.string().min(1),
   /** Height from hoof to ear tip, in metres (a pony is about 1.2 m at the shoulder). */
@@ -279,10 +303,13 @@ export const unicornSchema = z.object({
   }),
   /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
   toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
-  /** The model's materials (by their names in the pack) and the palette colour each takes. */
-  materials: z.record(z.string(), paletteKey),
-  /** The horn every unicorn starts with (a name in the wardrobe's horns). */
-  startHorn: name,
+  /**
+   * The model's materials (by their names in the pack) and what colours each: a part its traits
+   * colour (`lookParts`; the mane takes its first colour), or a palette colour.
+   */
+  materials: z.record(z.string(), name),
+  /** Her first unicorn's traits (a name in the herd). */
+  start: name,
   /**
    * The horn: its length and base radius as shares of the head's length; its spiral groove (how many
    * times it winds round from base to tip, and how deep it cuts, as a share of the radius), drawn
@@ -435,7 +462,7 @@ export const sceneSchema = z.object({
    * The unicorn's live portrait in the corner tab: a camera with a `fov` (degrees) mounted on its
    * body, `from` away (m, in its body's frame: x to its side, y up, z ahead) from the middle of its
    * face in its resting pose (`below` of the way from its forehead to its muzzle), looking at its
-   * face, over a `background` colour. It eases after its face (most of the way in `followS`), and
+   * face, over its frame's `window` colour. It eases after its face (most of the way in `followS`), and
    * rides `ride` of the way with it when its head moves, so its head moves in the frame.
    */
   portrait: z.object({
@@ -444,7 +471,6 @@ export const sceneSchema = z.object({
     below: share,
     followS: positive,
     ride: share,
-    background: paletteKey,
   }),
   /**
    * The hose's water: `drops` droplets `size` across, flowing `speed` (shares of the stream a
@@ -476,7 +502,6 @@ export const sceneSchema = z.object({
     size: positive,
     rise: positive,
     seconds: positive,
-    colour: paletteKey,
     everyS: positive,
   }),
 });
@@ -660,6 +685,14 @@ export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
   wardrobe: wardrobeSchema,
+  /** Every unicorn's traits, by name. */
+  herd: z.record(z.string(), traitsSchema),
+  /** The marks a unicorn can have on its flank. */
+  marks: z.array(z.string().min(1)).min(1),
+  /** The apples the tree grows, each its own colour. */
+  apples: z.record(z.string(), z.object({ colour: paletteKey })),
+  /** The portrait tab's frames. */
+  frames: z.record(z.string(), frameSchema),
   unicorn: unicornSchema,
   ranch: ranchSchema,
   walk: walkSchema,
@@ -682,6 +715,8 @@ export type HornLook = z.output<typeof hornLookSchema>;
 export type HairStyle = z.output<typeof hairStyleSchema>;
 export type ShirtLook = z.output<typeof shirtLookSchema>;
 export type UnicornData = GameData['unicorn'];
+export type Traits = GameData['herd'][string];
+export type Frame = GameData['frames'][string];
 export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
 /** The ranch's six spots, by name. */

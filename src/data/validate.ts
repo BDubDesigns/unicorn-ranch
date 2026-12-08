@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gameDataShape, type GameData } from './schema';
+import { gameDataShape, lookParts, type GameData } from './schema';
 
 type Path = (string | number)[];
 
@@ -24,12 +24,39 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const { wardrobe } = data;
   known(wardrobe.hair, data.hero.hair, ['hero', 'hair'], 'hairstyle');
   known(wardrobe.shirts, data.hero.shirt, ['hero', 'shirt'], 'shirt');
-  known(wardrobe.horns, data.unicorn.startHorn, ['unicorn', 'startHorn'], 'horn');
+  known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
+  known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
+  // Every unicorn's traits name a horn, mark and apple there are, and colours in the palette.
+  for (const [who, traits] of Object.entries(data.herd)) {
+    const at = (...path: Path): Path => ['herd', who, ...path];
+    known(wardrobe.horns, traits.horn, at('horn'), 'horn');
+    known(
+      Object.fromEntries(data.marks.map((m) => [m, true])),
+      traits.mark.shape,
+      at('mark', 'shape'),
+      'mark',
+    );
+    known(data.apples, traits.favourite, at('favourite'), 'apple');
+    for (const part of ['coat', 'coatLight', 'muzzle', 'hooves', 'sparkle'] as const) {
+      colour(traits[part], at(part));
+    }
+    for (const [index, key] of traits.mane.entries()) colour(key, at('mane', index));
+    colour(traits.mark.colour, at('mark', 'colour'));
+  }
+  for (const [apple, { colour: key }] of Object.entries(data.apples)) {
+    colour(key, ['apples', apple, 'colour']);
+  }
+  for (const [frame, look] of Object.entries(data.frames)) {
+    for (const part of ['face', 'ring', 'window'] as const)
+      colour(look[part], ['frames', frame, part]);
+  }
 
   // Every colour named anywhere must be in the palette.
   for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);
+  // The model's materials take a part its traits colour, or a palette colour.
+  const parts: readonly string[] = lookParts;
   for (const [material, key] of Object.entries(data.unicorn.materials)) {
-    colour(key, ['unicorn', 'materials', material]);
+    if (!parts.includes(key)) colour(key, ['unicorn', 'materials', material]);
   }
   for (const [hornName, look] of Object.entries(wardrobe.horns)) {
     if (look.kind === 'solid') colour(look.colour, ['wardrobe', 'horns', hornName, 'colour']);
@@ -83,10 +110,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
 
   colour(data.scene.hearts.colour, ['scene', 'hearts', 'colour']);
-  colour(data.scene.sparkles.colour, ['scene', 'sparkles', 'colour']);
   colour(data.scene.thought.colour, ['scene', 'thought', 'colour']);
   colour(data.scene.thought.drop, ['scene', 'thought', 'drop']);
-  colour(data.scene.portrait.background, ['scene', 'portrait', 'background']);
   colour(data.scene.stream.colour, ['scene', 'stream', 'colour']);
   colour(data.scene.splash.colour, ['scene', 'splash', 'colour']);
   // Drinking shares its bend between the neck's bones: one share for each, adding up to all of it.
@@ -99,7 +124,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   colour(data.unicorn.eyes.colour, ['unicorn', 'eyes', 'colour']);
   colour(data.camera.hand.nozzleColour, ['camera', 'hand', 'nozzleColour']);
-  colour(data.unicorn.eyes.lid, ['unicorn', 'eyes', 'lid']);
+  if (!parts.includes(data.unicorn.eyes.lid))
+    colour(data.unicorn.eyes.lid, ['unicorn', 'eyes', 'lid']);
 
   // One puff size per mane and tail bone.
   for (const part of ['mane', 'tail'] as const) {
