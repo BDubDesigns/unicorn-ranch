@@ -27,6 +27,9 @@ export const unicorn = {
   // Fed its favourite: a happy wiggle, rocking side to side three times a second for a second and
   // a bit, with little hops (a first guess, for Brandon's feel test).
   wiggle: { seconds: 1.3, hz: 3, rollDeg: 7, turnDeg: 9, hop: 0.05 },
+  // Politely declining a treat: a quick sniff at the apple, then its head turned away a moment
+  // (first guesses, for Brandon's feel test; Midnight's wrong apple uses the same).
+  decline: { seconds: 1.6, sniffS: 0.45, sniffDeg: 12, turnDeg: 35 },
   droop: { dipDeg: 18, easeS: 1.2 },
   // Its neck reaches out and down to drink, bending mostly at its base (a share for each nuzzle bone).
   drink: {

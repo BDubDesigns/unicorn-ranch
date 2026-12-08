@@ -868,32 +868,45 @@ test('up close, the tray holds her hand, and no basket before her first apple', 
   expect(errors).toEqual([]);
 });
 
-test('its favourite apple dragged from the basket to its mouth is eaten: 3 hearts, a wiggle, and a little of its belly filled', async ({
+/** Opens the basket's row of apples on the tray (her hand slides away). */
+async function openRow(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Apples' }).click();
+  await expect(page.locator('#tray')).toHaveAttribute('data-row', '');
+  await expect(page.getByRole('button', { name: 'Hand' })).toBeHidden();
+}
+
+/**
+ * Presses an apple in the row and drags it up to the unicorn's mouth at a finger's pace, still
+ * pressed (the caller lets go, after checking what shows while it's held there).
+ */
+async function carryToMouth(page: Page, apple: string): Promise<void> {
+  const from = await middleOf(page, `[data-apple="${apple}"]`);
+  await page.mouse.down();
+  await expect(page.locator('body')).toHaveAttribute('data-held', apple);
+  await dragTo(page, from, () => mouthAt(page));
+  await expect(page.locator('body')).toHaveAttribute('data-carry', '');
+}
+
+test('its favourite apple dragged from the row to its mouth is eaten: 3 hearts, a wiggle, and a little of its belly filled', async ({
   page,
 }) => {
   const errors = watchErrors(page);
   await page.goto('/?test&basket=red:2');
   const body = page.locator('body');
   await goCare(page);
-  const apples = page.getByRole('button', { name: 'Apples' });
-  await expect(apples).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apples' })).toBeVisible();
   const before = await food(page);
-  // The basket fans out its apples; she presses the red one (its favourite) and drags it to its
-  // mouth.
-  await apples.click();
-  await expect(page.locator('#tray')).toHaveAttribute('data-fan', '');
+  await openRow(page);
   await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-count', '2');
-  const red = await middleOf(page, '[data-apple="red"]');
-  await page.mouse.down();
-  await expect(body).toHaveAttribute('data-held', 'red');
-  await dragTo(page, red, () => mouthAt(page));
-  // Over its mouth, the ring round it glows: let go and it's eaten.
+  await carryToMouth(page, 'red');
+  // Over its mouth, the ring round it glows (checked while it does): let go and it's eaten.
   await expect(body).toHaveAttribute('data-glow', 'mouth');
   await page.mouse.up();
   // The wiggle checked while it's happening (it lasts a second or so), before anything else.
   await expect(body).toHaveAttribute('data-wiggle', '');
   await expect(body).toHaveAttribute('data-hearts', '3');
   await expect(body).toHaveAttribute('data-held', 'hand');
+  await expect(body).not.toHaveAttribute('data-carry');
   await expect(body).toHaveAttribute('data-basket', '1');
   await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-count', '1');
   // A little of its belly filled (a tenth; hunger builds slowly meanwhile).
@@ -902,7 +915,30 @@ test('its favourite apple dragged from the basket to its mouth is eaten: 3 heart
   expect(errors).toEqual([]);
 });
 
-test('any other apple, tapped into her hand and held to its mouth, gives 1 heart; the basket goes once it is empty', async ({
+test('a tap on an apple only lifts it: a tap at its mouth then never feeds it', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test&basket=red:1');
+  const body = page.locator('body');
+  await goCare(page);
+  await openRow(page);
+  const red = page.locator('[data-apple="red"]');
+  await red.click();
+  await expect(red).toHaveAttribute('data-lifted', '');
+  await expect(body).toHaveAttribute('data-held', 'red');
+  await expect(body).not.toHaveAttribute('data-carry');
+  // Brandon's playtest: a tap, then a tap just under its mouth, fed it. Not any more.
+  for (const [x, y] of [await mouthAt(page), await strokeAt(page)]) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(200);
+    await expect(body).toHaveAttribute('data-hearts', '0');
+    await expect(body).toHaveAttribute('data-basket', '1');
+  }
+  expect(errors).toEqual([]);
+});
+
+test('any other apple dragged to its mouth gives 1 heart and no wiggle; the basket goes once it is empty', async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -910,21 +946,15 @@ test('any other apple, tapped into her hand and held to its mouth, gives 1 heart
   await page.goto('/?test&basket=green:1');
   const body = page.locator('body');
   await goCare(page);
-  const apples = page.getByRole('button', { name: 'Apples' });
-  await apples.click();
-  await page.locator('[data-apple="green"]').click();
-  await expect(body).toHaveAttribute('data-held', 'green');
-  await expect(page.locator('#tray')).not.toHaveAttribute('data-fan');
-  const [mx, my] = await mouthAt(page);
-  await page.mouse.move(mx, my + 60);
-  await page.mouse.down();
-  await dragTo(page, [mx, my + 60], () => mouthAt(page), 6);
+  await openRow(page);
+  await carryToMouth(page, 'green');
   await page.mouse.up();
   await expect(body).toHaveAttribute('data-hearts', '1');
-  await expect(body).toHaveAttribute('data-held', 'hand');
   await expect(body).not.toHaveAttribute('data-wiggle');
-  // Every apple fed: the basket's gone from the tray.
-  await expect(apples).toBeHidden();
+  await expect(body).toHaveAttribute('data-held', 'hand');
+  // Every apple fed: the basket's gone, the row with it, and her hand is back.
+  await expect(page.getByRole('button', { name: 'Apples' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Hand' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -935,7 +965,7 @@ test('an apple let go away from its mouth stays in her hand, and her basket keep
   await page.goto('/?test&basket=red:2');
   const body = page.locator('body');
   await goCare(page);
-  await page.getByRole('button', { name: 'Apples' }).click();
+  await openRow(page);
   const red = await middleOf(page, '[data-apple="red"]');
   await page.mouse.down();
   // Up the screen, well left of its mouth (over its neck): nothing glows, and letting go there
@@ -944,15 +974,42 @@ test('an apple let go away from its mouth stays in her hand, and her basket keep
     const [mx, my] = await mouthAt(page);
     return [mx - 150, my - 120];
   });
+  await expect(body).toHaveAttribute('data-carry', '');
   await expect(body).not.toHaveAttribute('data-glow');
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  await expect(body).not.toHaveAttribute('data-carry');
   await expect(body).toHaveAttribute('data-held', 'red');
+  await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-lifted', '');
   await expect(body).toHaveAttribute('data-hearts', '0');
   await expect(body).toHaveAttribute('data-basket', '2');
-  // Her hand again: the apple goes back in the basket.
-  await page.getByRole('button', { name: 'Hand' }).click();
+  // The basket again: the row closes, her hand's back, and the apple's back in the basket.
+  await page.getByRole('button', { name: 'Apples' }).click();
+  await expect(page.getByRole('button', { name: 'Hand' })).toBeVisible();
   await expect(body).toHaveAttribute('data-held', 'hand');
   await expect(body).toHaveAttribute('data-basket', '2');
+  expect(errors).toEqual([]);
+});
+
+test('one treat at a time: a second apple straight after is politely declined, and not used up', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test&basket=red:2');
+  const body = page.locator('body');
+  await goCare(page);
+  await openRow(page);
+  await carryToMouth(page, 'red');
+  await page.mouse.up();
+  await expect(body).toHaveAttribute('data-hearts', '3');
+  await expect(body).toHaveAttribute('data-basket', '1');
+  // The second: a sniff and a turn of its head (checked while it's happening), no hearts, and it
+  // stays in her hand, still in the basket.
+  await carryToMouth(page, 'red');
+  await page.mouse.up();
+  await expect(body).toHaveAttribute('data-decline', '');
+  await expect(body).toHaveAttribute('data-held', 'red');
+  await expect(body).toHaveAttribute('data-basket', '1');
+  await expect(body).toHaveAttribute('data-hearts', '3');
+  await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-count', '1');
   expect(errors).toEqual([]);
 });
