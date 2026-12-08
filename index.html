@@ -66,8 +66,8 @@
         cursor: pointer;
         touch-action: manipulation;
       }
-      /* Full of love: the ✓ pulses, time to go and do something else. */
-      #done.full {
+      /* The job's done (full of love, a full trough or manger): the ✓ pulses, time to move on. */
+      #done.done {
         animation: pulse 1.1s ease-in-out infinite;
       }
       @keyframes pulse {
@@ -181,6 +181,9 @@
       #water-bar {
         background: #7cc8f2;
       }
+      #food-bar {
+        background: #e9c45a;
+      }
       #love-bar {
         background: #ff7fb0;
       }
@@ -250,6 +253,10 @@
       <div class="need" id="water-need" title="Water">
         <span>💧</span>
         <div class="bar"><div id="water-bar"></div></div>
+      </div>
+      <div class="need" id="food-need" title="Hay">
+        <span>🌾</span>
+        <div class="bar"><div id="food-bar"></div></div>
       </div>
       <div class="need" title="Love">
         <span>❤️</span>

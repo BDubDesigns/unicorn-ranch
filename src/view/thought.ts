@@ -61,7 +61,10 @@ export class ThoughtBubble {
     // Flattened front to back, so it reads as a cloud and the picture sits close in front of it.
     this.#cloud = new THREE.Mesh(cloud.scale(1, 1, 0.55), white);
     this.group.add(this.#cloud);
-    this.#textures = { water: dropTexture(materials.colour(config.drop)) };
+    this.#textures = {
+      water: dropTexture(materials.colour(config.drop)),
+      hay: hayTexture(materials.colour(config.hay), materials.colour(config.twine)),
+    };
     this.#icon = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: this.#textures.water, transparent: true, depthWrite: false }),
     );
@@ -193,6 +196,65 @@ function popIn(t: number): number {
   if (t >= 1) return 1;
   const u = t - 1;
   return 1 + (overshoot + 1) * u * u * u + overshoot * u * u;
+}
+
+/**
+ * A hay bale, drawn once on a canvas: the picture for "hungry". A rounded golden block with
+ * straw lines along it, two bands of twine round it, and a few straws poking out of the top (the
+ * bale kids know from farm books; a loose bundle read as an hourglass).
+ */
+function hayTexture(colour: number, twine: number): THREE.Texture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const draw = canvas.getContext('2d');
+  if (draw) {
+    const base = new THREE.Color(colour);
+    const deep = base.clone().multiplyScalar(0.78);
+    const line = `#${deep.clone().multiplyScalar(0.78).getHexString()}`;
+    const [x, y, w, h, r] = [size * 0.1, size * 0.3, size * 0.8, size * 0.52, size * 0.12];
+    // Straws poking out of the top, behind the bale.
+    draw.strokeStyle = line;
+    draw.lineWidth = size * 0.025;
+    draw.lineCap = 'round';
+    for (const [from, to] of [
+      [0.3, 0.12],
+      [0.45, 0.08],
+      [0.58, 0.14],
+      [0.72, 0.1],
+    ] as const) {
+      draw.beginPath();
+      draw.moveTo(size * from, y + size * 0.06);
+      draw.lineTo(size * (from + 0.04), size * to + size * 0.06);
+      draw.stroke();
+    }
+    // The bale.
+    draw.beginPath();
+    draw.roundRect(x, y, w, h, r);
+    const fill = draw.createLinearGradient(0, y, 0, y + h);
+    fill.addColorStop(0, `#${base.getHexString()}`);
+    fill.addColorStop(1, `#${deep.getHexString()}`);
+    draw.fillStyle = fill;
+    draw.fill();
+    draw.lineWidth = size * 0.035;
+    draw.stroke();
+    // Straw lines along it.
+    draw.lineWidth = size * 0.015;
+    for (let i = 1; i <= 4; i++) {
+      const ly = y + (h * i) / 5;
+      draw.beginPath();
+      draw.moveTo(x + size * 0.06, ly);
+      draw.lineTo(x + w - size * 0.06, ly + (i % 2 === 0 ? 2 : -2));
+      draw.stroke();
+    }
+    // Two bands of twine round it.
+    draw.fillStyle = `#${new THREE.Color(twine).getHexString()}`;
+    for (const at of [0.32, 0.62]) draw.fillRect(x + w * at, y, size * 0.06, h);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 /** A plump water drop, drawn once on a canvas: the picture for "thirsty". */

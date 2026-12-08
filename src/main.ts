@@ -6,6 +6,7 @@ import { standPoint } from './core/walk';
 import {
   dress,
   isFull,
+  jobDone,
   leave,
   newGame,
   sendToGround,
@@ -14,6 +15,7 @@ import {
   pour,
   salt,
   stroke,
+  tossHay,
   touchUnicorn,
   turnValve,
   type GameState,
@@ -107,6 +109,9 @@ view.listen({
   pour: (at, seconds: number) => {
     state = pour(state, at, seconds, data);
   },
+  toss: (at) => {
+    state = tossHay(state, at, data);
+  },
 });
 
 /**
@@ -162,7 +167,7 @@ document.addEventListener(
  * What each mood looks like on the card: a face, no words (Lara is only starting to read). A need
  * that's low shows as its bar turning red, and a pulsing red ring round its picture.
  */
-const moodFace: Record<Mood, string> = { happy: '😊', thirsty: '🥺', full: '🥰' };
+const moodFace: Record<Mood, string> = { happy: '😊', thirsty: '🥺', hungry: '😋', full: '🥰' };
 /**
  * Keeps the open card up to date (only when something on it changes). Test hook: the card's
  * data-water and data-love are its bars in hundredths, data-mood its mood.
@@ -173,8 +178,9 @@ function showCard(): void {
   const feels = mood(state, 0, data);
   const bars = needs(state, 0, data);
   const water = Math.round(bars.water * 100);
+  const food = Math.round(bars.food * 100);
   const love = Math.round(bars.love * 100);
-  const now = `${feels} ${String(water)} ${String(love)} ${String(bars.thirsty)}`;
+  const now = [feels, water, food, love, bars.thirsty, bars.hungry].join(' ');
   if (now === shownCard) return;
   shownCard = now;
   const set = (id: string, change: (el: HTMLElement) => void): void => {
@@ -184,13 +190,16 @@ function showCard(): void {
   set('face', (el) => (el.textContent = moodFace[feels]));
   set('water-need', (el) => el.classList.toggle('low', bars.thirsty));
   set('water-bar', (el) => (el.style.width = `${String(water)}%`));
+  set('food-need', (el) => el.classList.toggle('low', bars.hungry));
+  set('food-bar', (el) => (el.style.width = `${String(food)}%`));
   set('love-bar', (el) => (el.style.width = `${String(love)}%`));
   card.dataset['water'] = String(water);
+  card.dataset['food'] = String(food);
   card.dataset['love'] = String(love);
   card.dataset['mood'] = feels;
 }
 
-/** The ✓ button: done caring or watering, back to the ranch. */
+/** The ✓ button: done caring, watering or haying, back to the ranch. */
 doneButton.addEventListener('click', () => {
   state = leave(state, data);
 });
@@ -208,24 +217,39 @@ mapButton.addEventListener('click', () => {
 showMode();
 
 /**
- * Up close (the care or water view) the ✓ shows in place of the map button, and pulses once the
- * unicorn is full of love (time to go and do something else). Test hooks, from the frame the state
- * says so: <body>'s data-caring is the unicorn she's with, data-full is there while it's full,
- * data-watering while she's at the trough; data-trough is how full the trough is (in hundredths)
- * and data-valve how far the valve's open (likewise).
+ * Up close (caring, watering or haying) the ✓ shows in place of the map button, and pulses once
+ * the job's done (`jobDone`: full of love, a full trough or manger; time to go and do something
+ * else). Test hooks, from the frame the state says so: <body>'s data-caring is the unicorn she's
+ * with, data-full is there while it's full of love, data-done while the ✓ pulses,
+ * data-watering while she's at the trough, data-haying at the manger; data-trough and data-manger
+ * are how full they are (in hundredths) and data-valve how far the valve's open (likewise);
+ * data-eating is there while the first unicorn eats hay.
  */
 let shown: string | undefined;
 function showCaring(): void {
   const full = state.caring !== null && isFull(state, state.caring);
+  const done = jobDone(state);
   const trough = Math.round(state.trough * 100);
   const valve = Math.round(state.valve * 100);
-  const now = [state.caring, full, state.watering, trough, valve].join(' ');
+  const manger = Math.round(state.manger * 100);
+  const eating = state.unicorns[0]?.eating === true && state.manger > 0;
+  const now = [
+    state.caring,
+    full,
+    done,
+    state.watering,
+    state.haying,
+    trough,
+    valve,
+    manger,
+    eating,
+  ].join(' ');
   if (now === shown) return;
   shown = now;
-  const close = state.caring !== null || state.watering;
+  const close = state.caring !== null || state.watering || state.haying;
   if (doneButton) {
     doneButton.hidden = !close;
-    doneButton.classList.toggle('full', full);
+    doneButton.classList.toggle('done', done);
   }
   if (mapButton) mapButton.hidden = close;
   const tag = (name: string, value: string | null): void => {
@@ -234,9 +258,13 @@ function showCaring(): void {
   };
   tag('caring', state.caring === null ? null : String(state.caring));
   tag('full', full ? '' : null);
+  tag('done', done ? '' : null);
   tag('watering', state.watering ? '' : null);
   tag('trough', String(trough));
   tag('valve', String(valve));
+  tag('haying', state.haying ? '' : null);
+  tag('manger', String(manger));
+  tag('eating', eating ? '' : null);
 }
 
 /** Test hook: <body>'s data-thought is what the unicorn's thought bubble shows, while it does. */
@@ -307,6 +335,25 @@ if (params.has('test')) {
       state = { ...leave(state, data), watering: true, valve: 0 };
       state = { ...state, hero: { ...state.hero, at: standPoint('trough', data), goal: null } };
     },
+    // Straight to the manger, in the hay view (so a test of forking needn't walk there).
+    atManger: () => {
+      state = { ...leave(state, data), haying: true };
+      state = { ...state, hero: { ...state.hero, at: standPoint('feed', data), goal: null } };
+    },
+    // The manger this full (0 to 1).
+    setManger: (level: number) => {
+      state = { ...state, manger: level };
+    },
+    // The first unicorn as hungry as can be, and not thirsty (so a test of eating needn't wait).
+    hungry: () => {
+      state = {
+        ...state,
+        unicorns: state.unicorns.map((u, i) => (i === 0 ? { ...u, hunger: 1, thirst: 0 } : u)),
+      };
+    },
+    // Where to put a finger to hold her fork's tines over a point in the manger's own frame (m):
+    // the pile is at x = feed.pile.at.
+    forkAt: (x: number, z: number) => view.forkFinger(x, z),
     // Where to put a finger to aim the hose at a point in the trough's own frame (m).
     aimAt: (x: number, y: number, z: number) => {
       const [sx, sy] = view.troughPointOnScreen(x, y, z);

@@ -8,7 +8,7 @@ import { spotAt } from './walk';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 4;
+const version = 5;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -21,6 +21,7 @@ const savedSchema = z.object({
     elapsedS: z.number().min(0),
     rng: z.int().min(0),
     trough: z.number().min(0).max(1),
+    manger: z.number().min(0).max(1),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
     frame: z.string(),
     unicorns: z
@@ -33,6 +34,7 @@ const savedSchema = z.object({
           hearts: z.int().min(0),
           given: z.int().min(0),
           thirst: z.number().min(0).max(1),
+          hunger: z.number().min(0).max(1),
           fullUntilS: z.number(),
         }),
       )
@@ -52,6 +54,7 @@ export function toSave(state: GameState): string {
       elapsedS: state.elapsedS,
       rng: state.rng,
       trough: state.trough,
+      manger: state.manger,
       hero: { ...state.hero, ...still },
       frame: state.frame,
       unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
@@ -97,8 +100,10 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       rng: saved.rng,
       caring: null,
       watering: false,
+      haying: false,
       valve: 0,
       trough: saved.trough,
+      manger: saved.manger,
       hero: { ...saved.hero, ...still },
       frame: saved.frame,
       unicorns: saved.unicorns.map((unicorn) => ({
@@ -108,6 +113,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
         strokeS: 0,
         drinking: false,
         drunk: 0,
+        eating: false,
+        eaten: 0,
       })),
     },
   };

@@ -194,7 +194,14 @@ export const ranchSchema = z.object({
     house: buildingSchema,
     school: buildingSchema,
     trough: fixtureSchema,
-    feed: fixtureSchema,
+    /**
+     * The manger by the stable door, where hay goes, with the hay pile beside it: `pile.at` along
+     * its length from its middle (m, + toward its right as you face it), `radius` across and
+     * `height` tall.
+     */
+    feed: fixtureSchema.extend({
+      pile: z.object({ at: z.number(), radius: positive, height: positive }),
+    }),
     /**
      * The field: a fenced paddock round `at`, its width and depth (m), with a gap for a gate in
      * its back side (-z, facing the yard), this wide. The fence is the nature kit's model, at this
@@ -457,6 +464,8 @@ export const sceneSchema = z.object({
     }),
     colour: paletteKey,
     drop: paletteKey,
+    hay: paletteKey,
+    twine: paletteKey,
   }),
   /**
    * The unicorn's live portrait in the corner tab: a camera with a `fov` (degrees) mounted on its
@@ -472,6 +481,35 @@ export const sceneSchema = z.object({
     followS: positive,
     ride: share,
   }),
+  /**
+   * Hay in the manger: the heap stands `heap.over` m above the walls when full, its top lumpy by
+   * `heap.lumps` m. A forkful landing kicks it into a squash (`bounce.kick`, in shares of its
+   * height a second) that springs back past where it was and settles (`stiffness`, `damping`),
+   * spreading `spread` as wide as it squashes. Loose strands puff out where a forkful lands and
+   * where she scoops one (`puffs`, colour `straw`). A forkful is `forkful.size` m across and falls
+   * at `forkful.fall` m/s². While she carries one, a soft shadow (`shadow` as dark as the others
+   * are `blobShadow.opacity`) shows where it would land, and over the manger (with room in it)
+   * its rim glows (the shared `glow`).
+   */
+  hay: z.object({
+    heap: z.object({ over: z.number().min(0), lumps: z.number().min(0) }),
+    bounce: z.object({ kick: positive, stiffness: positive, damping: positive, spread: share }),
+    puffs: z.object({
+      count: z.int().min(1),
+      size: positive,
+      rise: positive,
+      seconds: positive,
+      colour: paletteKey,
+    }),
+    forkful: z.object({ size: positive, fall: positive }),
+    shadow: share,
+  }),
+  /**
+   * An aiming target's "yes, it'll go in" glow (the manger's and the trough's rims): a `colour`
+   * band `width` m wide and `opacity` see-through, unlit so it reads as a glow, pulsing `hz` times
+   * a second. A yes, never a no: there's no red for a miss.
+   */
+  glow: z.object({ colour: paletteKey, opacity: share, width: positive, hz: positive }),
   /**
    * The hose's water: `drops` droplets `size` across, flowing `speed` (shares of the stream a
    * second) in an arc `arc` m high to where it lands, which splashes a burst every `splashS`. The
@@ -587,6 +625,28 @@ export const careSchema = z.object({
  * away part way, a good drink so far (at least `drink.worth` of thirst) still gives the hearts.
  * Nothing worse ever happens to a thirsty unicorn.
  */
+/**
+ * Hay, the everyday food: the manger starts `start.level` full and the first unicorn
+ * `start.hunger` hungry. Each forkful she drops in fills it `forkful`, landing at least `inside` m
+ * in from its outside edges. Hunger builds `hunger.perS` a second; at `hunger.hungry` it goes to
+ * eat (or waits by an empty manger), standing `eat.gap` m behind it, eating `eat.perS` of hunger a
+ * second (each takes `mangerPerHunger` of the manger) till it's full. A meal of `worth` or more
+ * gives `hearts`.
+ */
+export const haySchema = z.object({
+  start: z.object({ level: share, hunger: share }),
+  forkful: positive,
+  inside: z.number().min(0),
+  hunger: z.object({ perS: positive, hungry: share }),
+  eat: z.object({
+    gap: z.number().min(0),
+    perS: positive,
+    mangerPerHunger: positive,
+    worth: share,
+    hearts: z.int().min(0),
+  }),
+});
+
 export const waterSchema = z.object({
   start: z.object({ level: share, thirst: share }),
   valve: z.object({ turns: positive }),
@@ -631,6 +691,25 @@ export const cameraSchema = z.object({
    * with the valve all the way open (nearer it, opened less); the hose to it bows `curl` m to the
    * side. Picking it up or putting it down takes `pickS`.
    */
+  /**
+   * The hay view at the manger, likewise in the manger's frame (m: x along it, + toward the pile, y
+   * up, z out its front). Her pitchfork is `fork.length` m from her hand to its tines; she carries
+   * a forkful `fork.carry` m up, over where it would land: the spot on the ground `fork.aimUp` of
+   * the screen's height above her finger (a share, like the hose's), so her finger never hides
+   * where it'll land, nor the fork above it. Put down, it stands in the pile, its handle leaning `fork.lean` (radians) toward her;
+   * picking it up or putting it down takes `fork.pickS`.
+   */
+  hay: z.object({
+    eye: vec3,
+    look: vec3,
+    fork: z.object({
+      length: positive,
+      carry: positive,
+      aimUp: share,
+      lean: z.number(),
+      pickS: positive,
+    }),
+  }),
   water: z.object({
     eye: vec3,
     look: vec3,
@@ -698,6 +777,7 @@ export const gameDataShape = z.object({
   walk: walkSchema,
   care: careSchema,
   water: waterSchema,
+  hay: haySchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,

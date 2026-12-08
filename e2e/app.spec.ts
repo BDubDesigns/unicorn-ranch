@@ -1,6 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { checkHits, nextFrames, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
+import { hay } from '../src/data/walk';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -198,7 +199,7 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
   await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
   await expect(body).toHaveAttribute('data-full', '');
   await expect(body).toHaveAttribute('data-hearts', '3');
-  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/full/);
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
   // (That stroking on gives no more hearts is the rules' to test: tests/care.test.ts.)
   // The ✓ pulses (so it never holds still for a click check).
   await page.getByRole('button', { name: 'Done' }).click({ force: true });
@@ -289,6 +290,12 @@ test('the hose lies on the grass; held and aimed into the trough it fills it, an
   await page.mouse.move(ax + 4, ay);
   await expect(body).toHaveAttribute('data-hose', 'hand');
   await expect.poll(level, { timeout: 15_000 }).toBeGreaterThan(before + 10);
+  // Filling: the trough's rim glows. Full, it stops.
+  await expect(body).toHaveAttribute('data-glow', 'trough');
+  await page.evaluate(() => {
+    (window as unknown as { setTrough: (level: number) => void }).setTrough(1);
+  });
+  await expect(body).not.toHaveAttribute('data-glow');
   // Let go: she puts it down on the grass, still running, and the trough stops filling (a unicorn
   // drinking may lower it, never raise it).
   await page.mouse.up();
@@ -443,5 +450,88 @@ test('a thirsty unicorn thinks of water now and then, and stops once it is drink
     .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 25_000 })
     .toBeLessThan(100);
   await expect(body).not.toHaveAttribute('data-thought');
+  expect(errors).toEqual([]);
+});
+
+/** Straight to the manger, in the hay view, the fork standing in the pile. */
+async function goHay(page: Page): Promise<void> {
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.evaluate(() => {
+    (window as unknown as { atManger: () => void }).atManger();
+  });
+  await expect(body).toHaveAttribute('data-hay-ready', '');
+  await expect(body).toHaveAttribute('data-fork', 'pile');
+}
+
+/** Where to put a finger to hold the fork's tines over a point in the manger's own frame (m). */
+function forkAt(page: Page, x: number, z: number): Promise<[number, number]> {
+  return page.evaluate(
+    ([px, pz]) =>
+      (window as unknown as { forkAt: (x: number, z: number) => [number, number] }).forkAt(px, pz),
+    [x, z] as const,
+  );
+}
+
+/**
+ * Forks hay: a finger down on the pile (it scoops a forkful), carried at a finger's pace to `to`,
+ * and let go there.
+ */
+async function forkful(page: Page, to: [number, number], glows = false): Promise<void> {
+  const body = page.locator('body');
+  const pile = await forkAt(page, ranch.spots.feed.pile.at, 0);
+  await page.mouse.move(pile[0], pile[1]);
+  await page.mouse.down();
+  await page.mouse.move(pile[0] + 2, pile[1]);
+  await expect(body).toHaveAttribute('data-load', '');
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(
+      pile[0] + ((to[0] - pile[0]) * i) / 8,
+      pile[1] + ((to[1] - pile[1]) * i) / 8,
+    );
+    await page.waitForTimeout(30);
+  }
+  // Over the manger with room, its rim glows; anywhere else, it doesn't.
+  if (glows) await expect(body).toHaveAttribute('data-glow', 'manger');
+  else await expect(body).not.toHaveAttribute('data-glow');
+  await page.mouse.up();
+  await expect(body).not.toHaveAttribute('data-load');
+}
+
+test('a forkful from the pile into the manger fills it; dropped on the grass, it does not', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await goHay(page);
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-manger', '0');
+  // Onto the grass in front of the manger: it lands there, and the manger stays empty.
+  await forkful(page, await forkAt(page, 0, 1.2));
+  await expect(body).toHaveAttribute('data-fork', 'pile');
+  await page.waitForTimeout(800);
+  await expect(body).toHaveAttribute('data-manger', '0');
+  // Into the manger: a forkful's worth, once it lands.
+  await forkful(page, await forkAt(page, 0, 0), true);
+  await expect(body).toHaveAttribute('data-manger', String(Math.round(hay.forkful * 100)));
+  // Full, it doesn't glow: there's no room.
+  await page.evaluate(() => {
+    (window as unknown as { setManger: (level: number) => void }).setManger(1);
+  });
+  await forkful(page, await forkAt(page, 0, 0));
+  expect(errors).toEqual([]);
+});
+
+test('a hungry unicorn walks to the manger and eats', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.evaluate(() => {
+    const hooks = window as unknown as { setManger: (level: number) => void; hungry: () => void };
+    hooks.setManger(1);
+    hooks.hungry();
+  });
+  await expect(body).toHaveAttribute('data-eating', '', { timeout: 30_000 });
   expect(errors).toEqual([]);
 });

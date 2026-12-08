@@ -67,11 +67,13 @@ export const ranch = {
         hint: 'sparkle',
       },
     },
+    // The manger, right of the stable door (clear of the path in), the hay pile on its right.
     feed: {
-      at: [3.9, 1.65],
-      yaw: -0.5,
-      size: [1.1, 0.55, 0.75],
-      colours: { wood: 'wood', apple: 'apple', carrot: 'carrot', leaf: 'leaf' },
+      at: [2.0, -3.6],
+      yaw: 0,
+      size: [1.3, 0.42, 0.7],
+      colours: { wood: 'wood', hay: 'hay', hayDark: 'hayDark' },
+      pile: { at: 1.15, radius: 0.45, height: 0.6 },
     },
     field: {
       at: [0, 8.1],
@@ -86,7 +88,8 @@ export const ranch = {
       { from: [-0.75, 1.65], to: [-3.45, -0.6] },
       { from: [0.75, 1.65], to: [3.45, -0.6] },
       { from: [-0.9, 3.9], to: [-2.7, 3] },
-      { from: [0.9, 3.9], to: [2.7, 2.7] },
+      // Off the stable path to the manger.
+      { from: [0.6, -1.2], to: [1.95, -2.1] },
       { from: [0, 4.35], to: [0, 5.85] },
     ],
     radius: 0.22,
@@ -152,7 +155,7 @@ export const ranch = {
     { model: 'flower_redA', at: [-2.85, -1.8], yaw: 2.1, scale: 2.2 },
     { model: 'flower_yellowA', at: [-5.4, 4.8], yaw: 0.6, scale: 2 },
     { model: 'flower_purpleA', at: [5.55, 4.65], yaw: 2.6, scale: 2 },
-    { model: 'flower_redA', at: [2.1, -1.8], yaw: 1.5, scale: 2 },
+    { model: 'flower_redA', at: [1.2, -0.45], yaw: 1.5, scale: 2 },
     // Mushrooms and stones under the trees, and flowers in the field.
     { model: 'mushroom_red', at: [-3.6, -9.3], yaw: 0.8, scale: 2.2 },
     { model: 'mushroom_red', at: [4.05, -9], yaw: 2, scale: 1.8 },
