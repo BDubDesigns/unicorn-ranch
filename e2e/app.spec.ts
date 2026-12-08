@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { checkHits, nextFrames, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
-import { hay } from '../src/data/walk';
+import { hay, walk } from '../src/data/walk';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -622,6 +622,35 @@ test('a tap on the grove on the map walks Lara out to the orchard', async ({ pag
   await expect(body).toHaveAttribute('data-map-ready', '');
   await expect(body).toHaveAttribute('data-map-sign', /\d+,\d+/);
   await expect(body).not.toHaveAttribute('data-map-trough');
+  expect(errors).toEqual([]);
+});
+
+test('taps while Lara walks along the lane to the orchard do not stop her', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await tapOnMap(page, 'grove');
+  await expect(body).toHaveAttribute('data-crossing', '');
+  // Out past the grove, on the lane (Brandon's playtest: a tap here left her standing on it).
+  const heroX = (): Promise<number> =>
+    page.evaluate(() => (window as unknown as { heroAt: () => [number, number] }).heroAt()[0]);
+  await expect.poll(heroX, { timeout: 15_000 }).toBeGreaterThan(walk.lane.points[1]?.[0] ?? 9);
+  const box = await page.locator('#app canvas').boundingBox();
+  const [w, h] = [box?.width ?? 400, box?.height ?? 800];
+  for (const [x, y] of [
+    [w / 2, h / 2],
+    [w * 0.3, h * 0.7],
+    [w * 0.7, h * 0.4],
+  ] as const) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(200);
+  }
+  await expect(body).toHaveAttribute('data-goal', 'grove');
+  await expect(body).toHaveAttribute('data-crossing', '');
+  await expect(body).toHaveAttribute('data-arrived', 'grove', { timeout: 25_000 });
+  await expect(body).toHaveAttribute('data-area', 'orchard');
+  await expect(body).not.toHaveAttribute('data-crossing');
   expect(errors).toEqual([]);
 });
 

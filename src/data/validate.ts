@@ -104,6 +104,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, item] of ranch.spots.grove.trees.entries()) {
     known(models, item.model, ['ranch', 'spots', 'grove', 'trees', index, 'model'], 'model');
   }
+  for (const model of Object.keys(ranch.nature.solid)) {
+    known(models, model, ['ranch', 'nature', 'solid', model], 'model');
+  }
+  known(models, ranch.orchardFence.model, ['ranch', 'orchardFence', 'model'], 'model');
   // Her tree stands in one of the orchard's plots, and the plots are in the orchard.
   const { areas, lane } = data.walk;
   const inArea = (p: readonly [number, number], area: keyof typeof areas): boolean =>

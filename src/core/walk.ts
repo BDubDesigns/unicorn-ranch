@@ -6,7 +6,7 @@ export type Point = readonly [number, number];
 /**
  * Where someone is going: the point, the spot it belongs to (if any), what to face there, and which
  * unicorn to pet on arriving (its index), if any. Going to another area, `via` are the points
- * along the lane to pass first, in order.
+ * along the lane to pass first, in order, and it's a `cross`ing: she walks the whole way.
  */
 export interface Goal {
   at: Point;
@@ -14,6 +14,7 @@ export interface Goal {
   face: Point | null;
   pet: number | null;
   via?: readonly Point[];
+  cross?: boolean;
 }
 
 /** Someone walking on the ranch. `heading` is their yaw (radians; 0 faces +z, the camera). */
@@ -84,9 +85,29 @@ export function obstacles(data: GameData): Obstacle[] {
     { spot: 'field', at: field.at, yaw: 0, half: [field.size[0] / 2, field.size[1] / 2] },
     box('tap'),
     box('sign'),
+    ...solidScenery(data),
   ];
   cache.set(data, list);
   return list;
+}
+
+/**
+ * The scenery that's in the way (big stones, big bushes, stumps, logs: the nature kit's `solid`
+ * models), each its model's footprint grown with its scale and turned with it. Not spots.
+ */
+export function solidScenery(data: GameData): Obstacle[] {
+  const { solid } = data.ranch.nature;
+  return data.ranch.scenery.flatMap((item) => {
+    const half = solid[item.model];
+    if (!half) return [];
+    const o: Obstacle = {
+      spot: null,
+      at: item.at,
+      yaw: item.yaw,
+      half: [half[0] * item.scale, half[1] * item.scale],
+    };
+    return [o];
+  });
 }
 
 /** A point turned by `yaw` about y (as three.js turns things), from an obstacle's frame. */
@@ -235,20 +256,41 @@ export function standPoint(spot: SpotName, data: GameData): Point {
 export function goToSpot(spot: SpotName, from: Point, data: GameData): Goal {
   const at = standPoint(spot, data);
   const face = spot === 'grove' || spot === 'sign' ? null : data.ranch.spots[spot].at;
-  return { at, spot, face, pet: null, via: tripVia(from, at, data) };
+  const cross = areaAt(from, data) !== areaAt(at, data);
+  return { at, spot, face, pet: null, via: tripVia(from, at, data), cross };
+}
+
+/**
+ * Whether a point is out past the grove, between the ranch and the orchard (the lane and the grass
+ * either side of it, the whole way across), where a tap never sends her: she only ever crosses
+ * from the grove to the orchard or back, all the way.
+ */
+export function betweenAreas(p: Point, data: GameData): boolean {
+  const { ranch, orchard } = data.walk.areas;
+  if (apart(p, orchard.at) <= orchard.radius) return false;
+  const span = apart(ranch.at, orchard.at) || 1;
+  const across = (q: Point): number =>
+    ((q[0] - ranch.at[0]) * (orchard.at[0] - ranch.at[0]) +
+      (q[1] - ranch.at[1]) * (orchard.at[1] - ranch.at[1])) /
+    span;
+  const along = across(p);
+  return along > across(data.ranch.spots.grove.at) && along < span - orchard.radius;
 }
 
 /**
  * A goal from a tap on the grass: inside a spot's footprint counts as the spot itself (a forgiving
  * target for small fingers); otherwise the point, kept on the ground and clear of everything. From
- * `from`, by way of the lane if it's in the other area.
+ * `from`, by way of the lane if it's in the other area. A tap between the areas (see
+ * `betweenAreas`) goes nowhere: null.
  */
-export function goToGround(p: Point, radius: number, data: GameData, from: Point = p): Goal {
+export function goToGround(p: Point, radius: number, data: GameData, from: Point = p): Goal | null {
   const spot = spotAt(p, data);
   if (spot) return goToSpot(spot, from, data);
+  if (betweenAreas(p, data)) return null;
   let at = ontoGround(p, data);
   for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
-  return { at, spot: null, face: null, pet: null, via: tripVia(from, at, data) };
+  const cross = areaAt(from, data) !== areaAt(at, data);
+  return { at, spot: null, face: null, pet: null, via: tripVia(from, at, data), cross };
 }
 
 /**

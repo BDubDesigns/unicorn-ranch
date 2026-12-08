@@ -4,6 +4,7 @@ import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
 import { areaAt, standPoint } from './core/walk';
 import {
+  crossing,
   dress,
   isFull,
   jobDone,
@@ -95,9 +96,14 @@ window.addEventListener('resize', () => {
  */
 view.listen({
   tap: (tap: Tap) => {
+    // Crossing between the ranch and the orchard she walks the whole way: a tap does nothing till
+    // she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
+    if (crossing(state)) return;
+    const before = state;
     if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
     else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
     else state = sendToGround(state, tap.at, data);
+    if (tap.kind === 'ground' && state === before) return;
     document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
     view.setMode('follow');
     showMode();
@@ -246,7 +252,7 @@ showMode();
  * data-eating is there while the first unicorn eats hay; data-picking while she's at the apple
  * tree, data-apples is how many are ripe on it, data-tree-water how watered its roots are (in
  * hundredths) and data-basket how many apples she's picked; data-area is the area she's in
- * ("ranch" or "orchard").
+ * ("ranch" or "orchard"), and data-crossing is there while she walks from one to the other.
  */
 let shown: string | undefined;
 function showCaring(): void {
@@ -266,6 +272,7 @@ function showCaring(): void {
     state.watering,
     state.hosing,
     area,
+    crossing(state),
     state.haying,
     trough,
     valve,
@@ -295,6 +302,7 @@ function showCaring(): void {
   tag('watering', state.watering ? '' : null);
   tag('hosing', state.hosing ? '' : null);
   tag('area', area);
+  tag('crossing', crossing(state) ? '' : null);
   tag('trough', String(trough));
   tag('valve', String(valve));
   tag('haying', state.haying ? '' : null);
@@ -395,6 +403,11 @@ if (params.has('test')) {
     },
     // Where the apple tree's canopy is on the screen (to shake it across).
     treeAt: () => view.treeOnScreen(),
+    // Where Lara is on the ground (x, z), and a walk to a point there as a tap on it would send her.
+    heroAt: () => state.hero.at,
+    walkTo: (x: number, z: number) => {
+      state = sendToGround(state, [x, z], data);
+    },
     // The apple tree as the test needs it: its roots watered this much, these apples on it, and
     // grown this long (s) since watered.
     setTree: (water: number, apples: number, grownS = 0) => {

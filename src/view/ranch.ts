@@ -33,7 +33,7 @@ import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { ThoughtBubble } from './thought';
 import { TroughView } from './trough';
-import { fence, grove, loadNature, pathStones, scenery } from './scenery';
+import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
 /** What one frame cost to draw: for the ?hud readout and budget-phone checks. */
@@ -331,7 +331,10 @@ export class RanchView {
       ['tap', tap(spots.tap)],
       ['sign', signpost(spots.sign)],
     ]);
-    const rest = new Parts().take(scenery(data.ranch, nature)).take(plots(data.ranch));
+    const rest = new Parts()
+      .take(scenery(data.ranch, nature))
+      .take(plots(data.ranch))
+      .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
     return new RanchView(host, data, renderer, materials, unicorn, built, rest);
   }
 

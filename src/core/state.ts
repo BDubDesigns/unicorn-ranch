@@ -489,7 +489,7 @@ export function leaveCare(state: GameState, data: GameData): GameState {
  */
 export function touchUnicorn(state: GameState, index: number, data: GameData): GameState {
   const was = state.unicorns[index];
-  if (!was || state.caring === index) return state;
+  if (!was || state.caring === index || crossing(state)) return state;
   // Still stepping out to meet her: let it finish.
   const unicorn = was.pace > 1 && was.goal ? was : stop(was, data);
   const pose = poseAfter(unicorn);
@@ -702,15 +702,27 @@ export function leave(state: GameState, data: GameData): GameState {
   return stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))));
 }
 
+/**
+ * Whether she's crossing between the ranch and the orchard: once she sets off along the lane, she
+ * walks the whole way, and no tap stops or turns her (Brandon's playtest, Dec 8: a tap part way
+ * left her standing on the lane).
+ */
+export function crossing(state: GameState): boolean {
+  return state.hero.goal?.cross === true;
+}
+
 /** Lara heads for a spot (a tap on it), by way of the lane if it's in the other area. */
 export function sendToSpot(state: GameState, spot: SpotName, data: GameData): GameState {
+  if (crossing(state)) return state;
   const hero = { ...state.hero, goal: goToSpot(spot, state.hero.at, data), stuckS: 0, slide: 0 };
   return { ...leave(state, data), hero };
 }
 
-/** Lara heads for a patch of grass (a tap on the ground). */
+/** Lara heads for a patch of grass (a tap on the ground); between the areas, she doesn't. */
 export function sendToGround(state: GameState, at: Point, data: GameData): GameState {
+  if (crossing(state)) return state;
   const goal = goToGround(at, data.walk.hero.radius, data, state.hero.at);
+  if (!goal) return state;
   return { ...leave(state, data), hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
 }
 

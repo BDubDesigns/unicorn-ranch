@@ -3,18 +3,30 @@ import { fits } from '../src/core/care';
 import { needsWater, onRoots, treeStage, treeThirsty } from '../src/core/orchard';
 import { fromSave, toSave } from '../src/core/save';
 import {
+  crossing,
   jobDone,
   leave,
   newGame,
   pickApple,
+  sendToGround,
   sendToSpot,
   step,
+  touchUnicorn,
   turnValve,
   waterTree,
   type GameState,
 } from '../src/core/state';
-import { areaAt, onGround, standPoint, tripVia, type Point } from '../src/core/walk';
-import { loadGameData } from '../src/data';
+import {
+  areaAt,
+  betweenAreas,
+  onGround,
+  pushOut,
+  solidScenery,
+  standPoint,
+  tripVia,
+  type Point,
+} from '../src/core/walk';
+import { loadGameData, spotNames } from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 60;
@@ -235,3 +247,122 @@ describe('the way to the orchard and home', () => {
     );
   });
 });
+
+describe('crossing between the ranch and the orchard (Dec 8 playtest)', () => {
+  const sentOut = (): GameState => sendToSpot(newGame(data), 'grove', data);
+  /** Part way along the lane, on her way out. */
+  function midway(): GameState {
+    let s = sentOut();
+    while (s.hero.at[0] < (data.walk.lane.points[1]?.[0] ?? 9)) s = step(s, frame, data);
+    return s;
+  }
+
+  it('is a crossing once she sets off for the other area, and not within one', () => {
+    expect(crossing(sentOut())).toBe(true);
+    expect(crossing(sendToSpot(newGame(data), 'trough', data))).toBe(false);
+  });
+
+  it('ignores every tap till she gets there: on the grass, a spot or the unicorn', () => {
+    const s = midway();
+    expect(crossing(s)).toBe(true);
+    const yard = data.walk.areas.ranch.at;
+    expect(sendToGround(s, yard, data)).toBe(s);
+    expect(sendToGround(s, s.hero.at, data)).toBe(s);
+    expect(sendToSpot(s, 'trough', data)).toBe(s);
+    expect(sendToSpot(s, 'sign', data)).toBe(s);
+    expect(touchUnicorn(s, 0, data)).toBe(s);
+  });
+
+  it('walks the whole way however often she is tapped, and then taps work again', () => {
+    let s = sentOut();
+    for (let t = 0; t < 30 && s.hero.goal; t += frame) {
+      s = step(s, frame, data);
+      if (crossing(s)) s = sendToGround(s, data.walk.areas.ranch.at, data);
+    }
+    expect(s.hero.goal).toBeNull();
+    expect(areaAt(s.hero.at, data)).toBe('orchard');
+    expect(crossing(s)).toBe(false);
+    expect(sendToSpot(s, 'tap', data).hero.goal?.spot).toBe('tap');
+  });
+
+  it('never sends her onto the lane, or anywhere between the areas, from a tap', () => {
+    const start = newGame(data);
+    const { points } = data.walk.lane;
+    const out: Point[] = [...points.slice(1, -1), [12, 4], [13, -3], [10, 1.9]];
+    for (const p of out) {
+      expect(betweenAreas(p, data), String(p)).toBe(true);
+      expect(sendToGround(start, p, data), String(p)).toBe(start);
+    }
+    // In the yard and in the orchard, a tap walks her there as ever.
+    for (const p of [
+      [1, 2],
+      [19, 1.5],
+    ] as Point[]) {
+      expect(betweenAreas(p, data), String(p)).toBe(false);
+      expect(sendToGround(start, p, data).hero.goal, String(p)).not.toBeNull();
+    }
+  });
+});
+
+describe('rocks, big bushes, stumps and logs', () => {
+  const solid = solidScenery(data);
+  const radius = data.walk.hero.radius;
+
+  it('are in the way: every big stone in both areas', () => {
+    const stones = data.ranch.scenery.filter((s) => s.model.startsWith('stone_large'));
+    expect(stones.length).toBeGreaterThan(0);
+    for (const stone of stones) {
+      expect(
+        solid.some((o) => o.at === stone.at),
+        String(stone.at),
+      ).toBe(true);
+      expect(fits(stone.at, radius, data), String(stone.at)).toBe(false);
+    }
+  });
+
+  it('keep her out: sent into the orchard rock, she stops beside it', () => {
+    const rock = solid.find((o) => areaAt(o.at, data) === 'orchard');
+    if (!rock) throw new Error('No rock in the orchard');
+    let s = sendToGround({ ...newGame(data), hero: atSpot('tap') }, rock.at, data);
+    for (let t = 0; t < 20 && s.hero.goal; t += frame) {
+      s = step(s, frame, data);
+      expect(pushOut(rock, s.hero.at, radius - 0.02)).toBeNull();
+    }
+  });
+
+  it('are clear of the lane, the paths, the plots and where she stands', () => {
+    const { lane, areas } = data.walk;
+    const along = (a: Point, b: Point, every: number): Point[] => {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / every);
+      return Array.from({ length: n + 1 }, (_, i) => [
+        a[0] + ((b[0] - a[0]) * i) / n,
+        a[1] + ((b[1] - a[1]) * i) / n,
+      ]);
+    };
+    const lanePoints = lane.points.slice(1).flatMap((b, i) => along(lane.points[i] ?? b, b, 0.25));
+    const stones = data.ranch.paths.routes.flatMap(({ from, to }) => along(from, to, 0.25));
+    const [w, d] = data.ranch.plots.size;
+    const plots = data.ranch.plots.at.flatMap(([x, z]) =>
+      [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j): Point => [x + (i * w) / 2, z + (j * d) / 2])),
+    );
+    for (const o of solid) {
+      for (const p of lanePoints) expect(pushOut(o, p, radius), `lane ${String(p)}`).toBeNull();
+      for (const p of stones)
+        expect(pushOut(o, p, data.ranch.paths.radius), `path ${String(p)}`).toBeNull();
+      for (const p of plots) expect(pushOut(o, p, 0.1), `plot ${String(p)}`).toBeNull();
+    }
+    for (const spot of spotNames) {
+      expect(fits(standPoint(spot, data), radius, data), spot).toBe(true);
+    }
+    for (const point of data.walk.wander) {
+      expect(fits(point, data.walk.unicorn.radius, data), String(point)).toBe(true);
+    }
+    expect(areas.orchard.radius).toBeLessThan(data.ranch.orchardFence.radius);
+  });
+});
+
+/** Lara standing at a spot's stand point. */
+function atSpot(spot: (typeof spotNames)[number]): GameState['hero'] {
+  const s = newGame(data);
+  return { ...s.hero, at: standPoint(spot, data) };
+}

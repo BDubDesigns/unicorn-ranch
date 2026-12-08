@@ -296,15 +296,31 @@ export const ranchSchema = z.object({
   /**
    * The nature kit (Kenney's, CC0): the models shipped (in public/<folder>), the palette colour each
    * of its materials takes, and the angle (radians) under which its facets' shading is smoothed into
-   * one soft surface (sharper corners stay sharp).
+   * one soft surface (sharper corners stay sharp). The `solid` ones (big stones, big bushes,
+   * stumps, logs) are in the way, so she walks round them: each its footprint's half width and half
+   * depth (m, x and z, at a scale of 1, measured from the model), grown with its scale and turned
+   * with it. Trees, small bushes and flowers aren't.
    */
   nature: z.object({
     folder: z.string().min(1),
     models: z.array(name).min(1),
     materials: coloursSchema,
     crease: positive,
+    solid: z.record(z.string(), vec2),
   }),
   scenery: z.array(sceneryItemSchema),
+  /**
+   * A low fence round the orchard: sections of the nature kit's `model` at this `scale`, in a ring
+   * `radius` m from the orchard's middle (just outside where she can walk), with a gap `gap` m wide
+   * facing `toward` (where the lane comes in).
+   */
+  orchardFence: z.object({
+    model: name,
+    scale: positive,
+    radius: positive,
+    gap: positive,
+    toward: vec2,
+  }),
 });
 
 /**

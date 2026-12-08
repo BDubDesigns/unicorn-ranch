@@ -59,12 +59,12 @@ describe('walking', () => {
 
   it('counts a tap on a building as the building', () => {
     const goal = goToGround(data.ranch.spots.school.at, data.walk.hero.radius, data);
-    expect(goal.spot).toBe('school');
+    expect(goal?.spot).toBe('school');
   });
 
   it("keeps a tap past the ranch's edge on the ranch", () => {
     const goal = goToGround([-100, 0], data.walk.hero.radius, data);
-    expect(Math.hypot(...goal.at)).toBeCloseTo(data.walk.areas.ranch.radius, 5);
+    expect(Math.hypot(...(goal?.at ?? [0, 0]))).toBeCloseTo(data.walk.areas.ranch.radius, 5);
   });
 
   it('walks her up to the unicorn, beside it', () => {

@@ -217,6 +217,12 @@ export const ranch = {
       'fence_simple',
       'mushroom_red',
       'stone_largeA',
+      'stump_round',
+      'log',
+      'mushroom_redGroup',
+      'flower_purpleB',
+      'flower_yellowB',
+      'grass_large',
     ],
     materials: {
       leafsGreen: 'leaf',
@@ -232,8 +238,17 @@ export const ranch = {
       _defaultMat: 'coatLight',
       stone: 'stone',
       stoneDark: 'stone',
+      woodInner: 'wood',
     },
     crease: 1.5,
+    // In the way (she walks round them): their footprints at a scale of 1, measured from the
+    // models (half width, half depth).
+    solid: {
+      stone_largeA: [0.39, 0.51],
+      plant_bushLarge: [0.19, 0.17],
+      stump_round: [0.16, 0.19],
+      log: [0.12, 0.36],
+    },
   },
   scenery: [
     // Trees round the back, framing the stable (the fog softens the farthest).
@@ -269,9 +284,10 @@ export const ranch = {
     { model: 'flower_purpleA', at: [-2.1, 9.15], yaw: 1.9, scale: 2 },
     { model: 'flower_redA', at: [3, 7.5], yaw: 1.3, scale: 2 },
     { model: 'flower_yellowA', at: [3.6, 8.1], yaw: 0.4, scale: 2 },
-    // Along the lane to the orchard.
+    // Along the lane to the orchard (the trees on its near side well back, so they never come
+    // between her and the camera following her).
     { model: 'tree_fat', at: [11.0, -0.6], yaw: 0.9, scale: 2.3 },
-    { model: 'tree_oak', at: [11.6, 4.4], yaw: 2.2, scale: 2.4 },
+    { model: 'tree_oak', at: [11.4, 7.4], yaw: 2.2, scale: 2.4 },
     { model: 'plant_bush', at: [10.2, 3.6], yaw: 0.5, scale: 2.2 },
     { model: 'flower_purpleA', at: [13.2, -0.4], yaw: 1.1, scale: 2 },
     // Round the orchard's edge: trees behind the plots and down its far side, bushes and flowers.
@@ -280,13 +296,31 @@ export const ranch = {
     { model: 'tree_default', at: [22.4, -5.0], yaw: 0.2, scale: 2.6 },
     { model: 'tree_pineRoundA', at: [24.6, -2.8], yaw: 1.4, scale: 2.4 },
     { model: 'tree_oak', at: [24.9, 1.6], yaw: 2.5, scale: 2.4 },
-    { model: 'tree_fat', at: [23.0, 4.2], yaw: 0.4, scale: 2.2 },
+    { model: 'tree_fat', at: [25.2, 6.0], yaw: 0.4, scale: 2.2 },
     { model: 'plant_bushLarge', at: [19.4, 3.8], yaw: 1.0, scale: 2.4 },
     { model: 'plant_bush', at: [14.4, -2.9], yaw: 2.1, scale: 2.2 },
     { model: 'mushroom_red', at: [17.6, -3.6], yaw: 1.2, scale: 2 },
-    { model: 'stone_largeA', at: [21.4, 2.6], yaw: 0.8, scale: 1.3 },
     { model: 'flower_yellowA', at: [15.4, 3.0], yaw: 0.3, scale: 2 },
     { model: 'flower_redA', at: [13.5, 2.9], yaw: 1.7, scale: 2 },
     { model: 'flower_purpleA', at: [23.6, -0.2], yaw: 2.4, scale: 2 },
+    // The orchard's lawn, below and right of the plots (Dec 8 playtest: it was a big empty lawn),
+    // clear of the plots, the path, the tap and the sign: an old stump, a log, a rock, mushrooms,
+    // tufts of long grass and patches of flowers.
+    { model: 'stump_round', at: [17.0, 2.5], yaw: 0.4, scale: 2.2 },
+    { model: 'log', at: [20.6, 2.6], yaw: 1.3, scale: 2.0 },
+    { model: 'stone_largeA', at: [22.4, 2.5], yaw: 0.8, scale: 1.3 },
+    { model: 'mushroom_redGroup', at: [17.7, 3.2], yaw: 0.9, scale: 2.2 },
+    { model: 'mushroom_redGroup', at: [21.6, 3.4], yaw: 2.3, scale: 2 },
+    { model: 'grass_large', at: [23.3, 1.1], yaw: 0.2, scale: 2.2 },
+    { model: 'grass_large', at: [23.9, -0.9], yaw: 1.6, scale: 2.2 },
+    { model: 'grass_large', at: [16.1, 3.5], yaw: 2.8, scale: 2 },
+    { model: 'grass_large', at: [19.0, 1.4], yaw: 1.1, scale: 1.8 },
+    { model: 'plant_bush', at: [24.1, 0.9], yaw: 0.7, scale: 2.2 },
+    { model: 'flower_purpleB', at: [18.4, 2.1], yaw: 0.5, scale: 2.2 },
+    { model: 'flower_yellowB', at: [18.9, 2.5], yaw: 2.0, scale: 2.2 },
+    { model: 'flower_purpleB', at: [21.9, 0.9], yaw: 1.4, scale: 2.2 },
+    { model: 'flower_yellowB', at: [24.2, -2.0], yaw: 0.6, scale: 2.2 },
   ],
+  // A low fence round the orchard, just outside where she walks, open where the lane comes in.
+  orchardFence: { model: 'fence_simple', scale: 1.3, radius: 5.5, gap: 2.6, toward: [13.9, 1.3] },
 } satisfies GameDataInput['ranch'];
