@@ -1232,7 +1232,7 @@ export class RanchView {
   /**
    * Test hook, once the map has swooped into place: the middle on the screen (CSS px) of each spot
    * in the area it shows, as <body>'s data-map-<spot>="x,y" (the grove's: its first tree's
-   * crown, as the lane runs through its middle), and data-map-ready.
+   * crown, as the lane runs through its middle; the sign's, its board), and data-map-ready.
    */
   #markMap(): void {
     this.#camera.position.copy(this.#eye);
@@ -1248,7 +1248,9 @@ export class RanchView {
         document.body.removeAttribute(`data-map-${spot}`);
         continue;
       }
-      const p = new THREE.Vector3(x, spot === 'grove' ? 1.5 : 0.5, z).project(this.#camera);
+      const { sign } = spots;
+      const y = spot === 'grove' ? 1.5 : spot === 'sign' ? sign.height + sign.size[1] / 2 : 0.5;
+      const p = new THREE.Vector3(x, y, z).project(this.#camera);
       const sx = rect.left + ((p.x + 1) / 2) * rect.width;
       const sy = rect.top + ((1 - p.y) / 2) * rect.height;
       document.body.dataset[key] = `${sx.toFixed(0)},${sy.toFixed(0)}`;

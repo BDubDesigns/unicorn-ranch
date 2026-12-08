@@ -232,7 +232,10 @@ async function turnWheel(
 }
 
 /** A ?test hook's screen point (CSS px). */
-async function hook(page: Page, name: 'wheelAt' | 'troughAt'): Promise<[number, number]> {
+async function hook(
+  page: Page,
+  name: 'wheelAt' | 'troughAt' | 'rootsAt' | 'treeAt',
+): Promise<[number, number]> {
   return page.evaluate(
     (fn) => (window as unknown as Record<string, () => [number, number]>)[fn]?.() ?? [0, 0],
     name,
@@ -565,25 +568,149 @@ test('at the apple tree, a tap on each apple picks it into the basket, and ✓ p
   expect(errors).toEqual([]);
 });
 
-test("the hose waters a bare apple tree's roots, and its soil glows", async ({ page }) => {
-  const errors = watchErrors(page);
-  await goWater(page);
-  const body = page.locator('body');
-  await page.evaluate(() => {
-    (window as unknown as { setTree: (water: number, apples: number) => void }).setTree(0, 0);
-  });
-  await turnWheel(page, -1, 60, async () => (await body.getAttribute('data-valve')) === '100');
-  const [x, y] = await page.evaluate(() =>
-    (window as unknown as { rootsAt: () => [number, number] }).rootsAt(),
+/** Calls a ?test hook that takes no arguments (atTree, atTap, ...). */
+async function call(page: Page, name: string): Promise<void> {
+  await page.evaluate((fn) => {
+    (window as unknown as Record<string, () => void>)[fn]?.();
+  }, name);
+}
+
+/** The apple tree as the test needs it: its roots watered this much, these apples on it. */
+async function setTree(page: Page, water: number, apples: number): Promise<void> {
+  await page.evaluate(
+    ([w, a]) => {
+      (window as unknown as { setTree: (w: number, a: number) => void }).setTree(w, a);
+    },
+    [water, apples] as const,
   );
+}
+
+/** Opens the map (the area she's in) and taps a spot on it. */
+async function tapOnMap(page: Page, spot: string): Promise<void> {
+  const body = page.locator('body');
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-map-ready', '');
+  const [x, y] = ((await body.getAttribute(`data-map-${spot}`)) ?? '').split(',').map(Number);
+  await page.mouse.click(x ?? 0, y ?? 0);
+  await expect(body).toHaveAttribute('data-goal', spot);
+}
+
+/** In the orchard, walking round (at the apple tree, and ✓ back from its view). */
+async function goOrchard(page: Page): Promise<void> {
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'atTree');
+  await expect(body).toHaveAttribute('data-picking', '');
+  await page.getByRole('button', { name: 'Done' }).click({ force: true });
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  await expect(body).toHaveAttribute('data-area', 'orchard');
+}
+
+test('a tap on the grove on the map walks Lara out to the orchard', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expect(body).toHaveAttribute('data-area', 'ranch');
+  await tapOnMap(page, 'grove');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  await expect(body).toHaveAttribute('data-arrived', 'grove', { timeout: 25_000 });
+  await expect(body).toHaveAttribute('data-area', 'orchard');
+  // Its map is the orchard's: the tap, the tree and the sign on it, not the ranch's spots.
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-map-ready', '');
+  await expect(body).toHaveAttribute('data-map-sign', /\d+,\d+/);
+  await expect(body).not.toHaveAttribute('data-map-trough');
+  expect(errors).toEqual([]);
+});
+
+test('in the orchard, a tap on the sign walks Lara home to the ranch', async ({ page }) => {
+  const errors = watchErrors(page);
+  await goOrchard(page);
+  const body = page.locator('body');
+  await tapOnMap(page, 'sign');
+  await expect(body).toHaveAttribute('data-arrived', 'sign', { timeout: 25_000 });
+  await expect(body).toHaveAttribute('data-area', 'ranch');
+  expect(errors).toEqual([]);
+});
+
+test("a tap on the orchard's tap takes Lara to its hose view; with no tree thirsty, ✓ pulses", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await goOrchard(page);
+  const body = page.locator('body');
+  await tapOnMap(page, 'tap');
+  await expect(body).toHaveAttribute('data-hosing', '', { timeout: 15_000 });
+  await expect(body).toHaveAttribute('data-camera', 'hose');
+  // The tree has apples on it: it needs no water, so there's nothing to do here.
+  await expect(body).toHaveAttribute('data-done', '');
+  await page.getByRole('button', { name: 'Done' }).click({ force: true });
+  await expect(body).not.toHaveAttribute('data-hosing');
+  expect(errors).toEqual([]);
+});
+
+test("the orchard's hose waters a thirsty tree's roots, the soil glows, and ✓ pulses once watered", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await setTree(page, 0, 0);
+  await call(page, 'atTap');
+  await expect(body).toHaveAttribute('data-hose-ready', '');
+  await expect(body).not.toHaveAttribute('data-done');
+  await turnWheel(page, -1, 60, async () => (await body.getAttribute('data-valve')) === '100');
+  const [x, y] = await hook(page, 'rootsAt');
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 2, y);
+  await expect(body).toHaveAttribute('data-hose', 'hand');
   await expect(body).toHaveAttribute('data-glow', 'tree');
-  await expect
-    .poll(async () => Number(await body.getAttribute('data-tree-water')), { timeout: 15_000 })
-    .toBeGreaterThan(20);
+  // Watered all the way: no tree needs water, the glow stops and the ✓ pulses.
+  await expect(body).toHaveAttribute('data-tree-water', '100', { timeout: 15_000 });
+  await expect(body).not.toHaveAttribute('data-glow');
+  await expect(body).toHaveAttribute('data-done', '');
   await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
+test('shaking the apple tree sways it, and each good shake drops an apple into the basket', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'atTree');
+  await expect(body).toHaveAttribute('data-tree-ready', '');
+  await expect(body).toHaveAttribute('data-apples', '3');
+  // Back and forth across its trunk (clear of the apples, so no tap picks one), at a finger's
+  // pace: two fifths of the screen each way, three moves a stroke (drawing in software, each move
+  // lands a frame later, about a quarter of a second: still quick enough to be a shake).
+  const [tx, ty] = await hook(page, 'treeAt');
+  const box = await page.locator('#app canvas').boundingBox();
+  const width = box?.width ?? 400;
+  const y = ty + (box?.height ?? 800) * 0.17;
+  const step = (width * 0.4) / 3;
+  let x = tx - width * 0.2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 0; i < 60; i++) {
+    if (i % 3 === 0 && (await body.getAttribute('data-apples')) === '0') break;
+    x += (Math.floor(i / 3) % 2 === 0 ? 1 : -1) * step;
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(30);
+  }
+  await expect(body).toHaveAttribute('data-sway', '');
+  await page.mouse.up();
+  await expect(body).toHaveAttribute('data-apples', '0');
+  await expect(body).toHaveAttribute('data-basket', '3');
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
+  // Let go, it springs back and settles.
+  await expect(body).not.toHaveAttribute('data-sway');
   expect(errors).toEqual([]);
 });
 

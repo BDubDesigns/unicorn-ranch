@@ -195,7 +195,10 @@ export function tripVia(from: Point, to: Point, data: GameData): Point[] {
   const { points, pass } = data.walk.lane;
   const last = points[points.length - 1];
   const forward = last !== undefined && areaAt(last, data) === there;
-  const along = onLane(from, data).along;
+  // Not on it yet, she joins it at its start (never cutting through the grove to a point past it).
+  const near = onLane(from, data);
+  const on = near.off <= data.walk.lane.width / 2;
+  const along = on ? near.along : forward ? -Infinity : Infinity;
   let walked = 0;
   const marks = points.map((p, i) => {
     const before = points[i - 1];

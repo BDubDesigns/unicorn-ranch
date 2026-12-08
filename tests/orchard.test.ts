@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/core/care';
-import { onRoots, treeStage, treeThirsty } from '../src/core/orchard';
+import { needsWater, onRoots, treeStage, treeThirsty } from '../src/core/orchard';
 import { fromSave, toSave } from '../src/core/save';
 import {
   jobDone,
@@ -9,10 +9,11 @@ import {
   pickApple,
   sendToSpot,
   step,
+  turnValve,
   waterTree,
   type GameState,
 } from '../src/core/state';
-import { standPoint, type Point } from '../src/core/walk';
+import { areaAt, onGround, standPoint, tripVia, type Point } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 
 const data = loadGameData();
@@ -107,5 +108,130 @@ describe('the apple tree', () => {
     expect(fromSave(toSave({ ...s, basket: { banana: 1 } }), data)).toEqual({
       problem: 'no apple banana',
     });
+  });
+});
+
+describe("the orchard's tap", () => {
+  /** At the orchard's tap, in the hose view. */
+  function atTap(tree: Partial<GameState['tree']> = {}): GameState {
+    const s = newGame(data);
+    const at = standPoint('tap', data);
+    return { ...s, hero: { ...s.hero, at }, hosing: true, tree: { ...s.tree, ...tree } };
+  }
+
+  it('takes her to the hose view when she walks to it, and closes it when she leaves', () => {
+    expect(fits(standPoint('tap', data), data.walk.hero.radius, data)).toBe(true);
+    let s = sendToSpot(newGame(data), 'tap', data);
+    for (let t = 0; t < 30 && !s.hosing; t += frame) s = step(s, frame, data);
+    expect(s.hosing).toBe(true);
+    s = turnValve(s, Math.PI, data);
+    expect(s.valve).toBeGreaterThan(0);
+    const left = leave(s, data);
+    expect(left.hosing).toBe(false);
+    expect(left.valve).toBe(0);
+  });
+
+  it('is done (the ✓ pulses) when no tree needs water, and not while one does', () => {
+    expect(needsWater([])).toBe(false);
+    // A tree with apples on it doesn't need water: done straight away.
+    expect(jobDone(atTap())).toBe(true);
+    const thirsty = { ...atTap({ apples: 0, water: 0 }), valve: 1 };
+    expect(needsWater([thirsty.tree])).toBe(true);
+    expect(jobDone(thirsty)).toBe(false);
+    let s = thirsty;
+    for (let t = 0; t < 1 / orchard.fillPerS + 0.1; t += frame)
+      s = waterTree(s, roots, frame, data);
+    expect(s.tree.water).toBe(1);
+    expect(jobDone(s)).toBe(true);
+  });
+
+  it("is the only hose that waters a tree: the trough's is for the unicorns", () => {
+    const bare = { ...newGame(data), tree: { water: 0, grownS: 0, apples: 0, harvests: 0 } };
+    const trough = { ...bare, watering: true, valve: 1 };
+    expect(waterTree(trough, roots, 1, data).tree.water).toBe(0);
+    expect(waterTree({ ...bare, hosing: true, valve: 1 }, roots, 1, data).tree.water).toBeCloseTo(
+      orchard.fillPerS,
+    );
+  });
+});
+
+describe('the way to the orchard and home', () => {
+  /** Runs till she gets there (or gives up), checking she's on the ground every step. */
+  function walkThere(start: GameState, seconds = 30): { s: GameState; off: number } {
+    let s = start;
+    let off = 0;
+    for (let t = 0; t < seconds && s.hero.goal; t += frame) {
+      s = step(s, frame, data);
+      if (!onGround(s.hero.at, data)) off++;
+    }
+    return { s, off };
+  }
+  const near = (a: Point, b: Point): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.2;
+
+  it('has the tree, the tap and the sign in the orchard, and the grove on the ranch', () => {
+    for (const spot of ['tree', 'tap', 'sign'] as const) {
+      expect(areaAt(data.ranch.spots[spot].at, data), spot).toBe('orchard');
+    }
+    expect(areaAt(data.ranch.spots.grove.at, data)).toBe('ranch');
+    expect(areaAt(newGame(data).hero.at, data)).toBe('ranch');
+  });
+
+  it('walks her out to the orchard when she taps the grove, along the lane', () => {
+    const sent = sendToSpot(newGame(data), 'grove', data);
+    expect(sent.hero.goal?.via?.length).toBeGreaterThan(0);
+    const { s, off } = walkThere(sent);
+    expect(off).toBe(0);
+    expect(s.hero.goal).toBeNull();
+    expect(near(s.hero.at, standPoint('grove', data))).toBe(true);
+    expect(areaAt(s.hero.at, data)).toBe('orchard');
+  });
+
+  it('walks her home when she taps the sign', () => {
+    const out = walkThere(sendToSpot(newGame(data), 'grove', data)).s;
+    const { s, off } = walkThere(sendToSpot(out, 'sign', data));
+    expect(off).toBe(0);
+    expect(near(s.hero.at, standPoint('sign', data))).toBe(true);
+    expect(areaAt(s.hero.at, data)).toBe('ranch');
+  });
+
+  it('goes by the lane from anywhere on the ranch to anything in the orchard, and back', () => {
+    for (const spot of ['house', 'stable', 'feed', 'trough', 'field'] as const) {
+      const from = walkThere(sendToSpot(newGame(data), spot, data)).s;
+      const there = walkThere(sendToSpot(from, 'tree', data), 40);
+      expect(there.off, spot).toBe(0);
+      expect(near(there.s.hero.at, standPoint('tree', data)), spot).toBe(true);
+      const back = walkThere(sendToSpot(there.s, spot, data), 40);
+      expect(back.off, spot).toBe(0);
+      expect(near(back.s.hero.at, standPoint(spot, data)), spot).toBe(true);
+    }
+  });
+
+  it('takes no detour along the lane within an area', () => {
+    expect(tripVia(standPoint('house', data), standPoint('trough', data), data)).toEqual([]);
+    expect(tripVia(standPoint('tap', data), standPoint('tree', data), data)).toEqual([]);
+    // Already part way along it, she doesn't go back to its start.
+    const { points } = data.walk.lane;
+    const middle = points[1] ?? [0, 0];
+    expect(tripVia(middle, standPoint('tree', data), data)).not.toContainEqual(points[0]);
+  });
+
+  it('keeps a lonely unicorn on the ranch: it waits by the grove while she is in the orchard', () => {
+    const start = newGame(data);
+    const inOrchard = { ...start, hero: { ...start.hero, at: standPoint('tap', data) } };
+    const lonely = {
+      ...inOrchard,
+      unicorns: inOrchard.unicorns.map((u) => ({ ...u, thirst: 0, hunger: 0, loneliness: 1 })),
+    };
+    let s = lonely;
+    for (let t = 0; t < 40; t += frame) {
+      s = step(s, frame, data);
+      const unicorn = s.unicorns[0];
+      if (unicorn) expect(areaAt(unicorn.at, data)).toBe('ranch');
+    }
+    const unicorn = s.unicorns[0];
+    const home = data.walk.lane.points[0] ?? [0, 0];
+    expect(unicorn && Math.hypot(unicorn.at[0] - home[0], unicorn.at[1] - home[1])).toBeLessThan(
+      data.attention.far,
+    );
   });
 });
