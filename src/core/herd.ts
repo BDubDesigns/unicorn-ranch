@@ -34,5 +34,6 @@ export function newUnicorn(
     eating: false,
     eaten: 0,
     loneliness: needs.loneliness,
+    treatUntilS: 0,
   };
 }

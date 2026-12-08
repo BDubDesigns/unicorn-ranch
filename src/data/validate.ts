@@ -176,6 +176,14 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       `A harvest of ${String(data.orchard.harvest)} apples would fill its belly (hay fills it)`,
     );
   }
+  const { decline } = data.unicorn;
+  if (decline.sniffS >= decline.seconds) {
+    issue(['unicorn', 'decline', 'sniffS'], 'The sniff comes before it turns its head away');
+  }
+  const { row } = data.scene.tray;
+  if (row.least > row.chip) {
+    issue(['scene', 'tray', 'row', 'least'], 'Its apples shrink to fit, never grow');
+  }
   if (data.treats.hearts.other > data.treats.hearts.favourite) {
     issue(['treats', 'hearts', 'other'], 'Its favourite apple gives the most hearts');
   }
@@ -246,12 +254,6 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const land: [number, number] = [rail[0] + wild.hop.land[0], rail[1] - wild.hop.land[1]];
   if (!inArea(land, 'ranch') || wild.hop.land[1] <= data.walk.unicorn.radius) {
     issue(['wild', 'hop', 'land'], `(${land[0]}, ${land[1]}) isn't in the yard`);
-  }
-
-  // A sniff, then time to turn its head away and back.
-  const { sniff } = data.unicorn;
-  if (sniff.sniffS + sniff.turnS * 2 > sniff.seconds) {
-    issue(['unicorn', 'sniff', 'seconds'], 'Too short to sniff, then turn away and back');
   }
 
   // The horn roots on the forehead, behind where the face's line is measured to.

@@ -26,8 +26,6 @@ export interface WildState {
    * standing, about to hop (`hop.waitS` from its last apple).
    */
   hopS: number | null;
-  /** When (s of play) it last sniffed an apple it doesn't love and turned away, or null. */
-  sniffedS: number | null;
 }
 
 /** A point in the frame of the field's yard-side rail where the wild one waits (m: x along it, z out toward the yard). */
@@ -80,7 +78,6 @@ export function comeToFence(state: GameState, data: GameData): GameState {
     at: wildStand(0, data),
     heading: wildFacing(data),
     hopS: null,
-    sniffedS: null,
   };
   return { ...state, wild };
 }
@@ -88,8 +85,10 @@ export function comeToFence(state: GameState, data: GameData): GameState {
 /**
  * She feeds the apple in her hand to the wild one, over the rail. Its favourite: it eats it (one
  * fewer in her basket), it gives hearts as any apple does, and it's a step nearer befriended; with
- * the last one it's about to hop the fence (`hop.waitS` from now). Any other: it sniffs and turns away, and the apple stays
- * in her hand, not used up. Nothing in her hand, or not at the fence: nothing changes.
+ * the last one it's about to hop the fence (`hop.waitS` from now). Any other it declines (a sniff
+ * and a turn of its head, as her own do when they've just had a treat): the apple stays in her
+ * hand, not used up. Unlike her own, it takes its favourite one after another. Nothing in her
+ * hand, or not at the fence: nothing changes.
  */
 export function feedWild(state: GameState, data: GameData): GameState {
   const wild = state.wild;
@@ -99,9 +98,8 @@ export function feedWild(state: GameState, data: GameData): GameState {
   const { apple } = state.held;
   const have = state.basket[apple] ?? 0;
   if (have <= 0) return { ...state, held: bareHand };
-  if (!loves(wild.look, apple, data)) {
-    return { ...state, wild: { ...wild, sniffedS: state.elapsedS } };
-  }
+  // Not one at a time here (Brandon: three reds in a row still befriend her).
+  if (!loves(wild.look, apple, data)) return state;
   const fed = wild.fed + 1;
   return {
     ...state,
@@ -167,16 +165,20 @@ export function stepWild(state: GameState, dt: number, data: GameData): GameStat
 
 /**
  * The wild one joins her unicorns, standing where it lands (facing the way it hopped), with the
- * hearts her apples gave it; she's back on the ranch if she was at the fence.
+ * hearts her apples gave it, and as one of hers it's just had a treat (its last apple, at the
+ * fence: `treats.cooldownS` from then); she's back on the ranch if she was at the fence.
  */
 export function join(state: GameState, data: GameData): GameState {
   const wild = state.wild;
   if (!wild) return state;
   const at = landing(data);
   const heading = headingTo(wildStand(data.wild.befriend - 1, data), at);
+  // How long ago its last apple was (none to go by, loading a save: now).
+  const since = wild.hopS === null ? 0 : wild.hopS + data.wild.hop.waitS;
   const friend = {
     ...newUnicorn(wild.look, at, heading, data.wild.start, data),
     hearts: wild.hearts,
+    treatUntilS: state.elapsedS - since + data.treats.cooldownS,
   };
   const away = state.befriending ? { befriending: false, held: bareHand } : {};
   return { ...state, ...away, wild: null, unicorns: [...state.unicorns, friend] };

@@ -59,6 +59,8 @@ export interface UnicornState extends Walker {
   eaten: number;
   /** How much it wants her attention (0 to 1): petting fills that. */
   loneliness: number;
+  /** Until when (s of play) it's just had a treat: it politely declines another till then. */
+  treatUntilS: number;
 }
 
 /** What a unicorn needs: water (it's thirsty), hay (it's hungry) or her (it's lonely). */

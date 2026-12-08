@@ -62,11 +62,17 @@ async function dragToMouth(page: Page, from: [number, number], moves = 10): Prom
   }
 }
 
-/** Holds an apple of this colour from the basket up to its mouth, and lets go when it glows. */
+/**
+ * Carries an apple of this colour out of the basket's row up to its mouth (opening the row if it
+ * isn't open), and lets go once the ring round its mouth glows.
+ */
 async function feed(page: Page, apple: string): Promise<void> {
   const body = page.locator('body');
-  await page.getByRole('button', { name: 'Apples' }).click();
-  await expect(page.locator('#tray')).toHaveAttribute('data-fan', '');
+  const tray = page.locator('#tray');
+  if ((await tray.getAttribute('data-row')) === null) {
+    await page.getByRole('button', { name: 'Apples' }).click();
+    await expect(tray).toHaveAttribute('data-row', '');
+  }
   const chip = page.locator(`[data-apple="${apple}"]`);
   await chip.hover();
   const box = await chip.boundingBox();
@@ -75,6 +81,7 @@ async function feed(page: Page, apple: string): Promise<void> {
   await page.mouse.down();
   await expect(body).toHaveAttribute('data-held', apple);
   await dragToMouth(page, from);
+  await expect(body).toHaveAttribute('data-carry', '');
   await expect(body).toHaveAttribute('data-glow', 'mouth');
   await page.mouse.up();
 }
@@ -114,10 +121,11 @@ test('at the fence, an apple she does not love gets a sniff and a head turn, and
   // The tray, as for her own unicorn.
   await expect(page.getByRole('button', { name: 'Hand' })).toHaveAttribute('aria-pressed', 'true');
   await feed(page, 'green');
-  // The sniff and head turn, checked while it happens (it lasts a second and a half).
-  await expect(body).toHaveAttribute('data-sniff', '');
+  // The sniff and head turn (the same polite decline as a unicorn that's just had a treat),
+  // checked while it happens (it lasts a second and a half).
+  await expect(body).toHaveAttribute('data-decline', '');
   await expect(body).toHaveAttribute('data-held', 'green');
-  await expect(body).not.toHaveAttribute('data-sniff');
+  await expect(body).not.toHaveAttribute('data-decline');
   // Still in her hand, still in her basket, and none eaten.
   await expect(body).toHaveAttribute('data-held', 'green');
   await expect(page.locator('[data-apple="green"]')).toHaveAttribute('data-count', '1');

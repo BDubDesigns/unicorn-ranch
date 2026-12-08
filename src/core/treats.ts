@@ -51,15 +51,34 @@ export function atMouth(apple: Point3, mouth: Point3, data: GameData): boolean {
 }
 
 /**
+ * Whether a unicorn has just had a treat (within `treats.cooldownS` of play), so it politely
+ * declines another: one treat at a time, so apples saved up can't be heaped on it for hearts.
+ */
+export function justHadTreat(state: GameState, index: number): boolean {
+  const unicorn = state.unicorns[index];
+  return unicorn !== undefined && state.elapsedS < unicorn.treatUntilS;
+}
+
+/**
+ * Whether the unicorn she's caring for would decline the apple in her hand now (it's just had a
+ * treat). The view asks, to show a polite sniff and a turn of its head rather than a gulp.
+ */
+export function declines(state: GameState): boolean {
+  return state.caring !== null && state.held.kind === 'apple' && justHadTreat(state, state.caring);
+}
+
+/**
  * She feeds the apple in her hand to the unicorn she's caring for: it's used up (one fewer in her
  * basket), it gives hearts (its favourite colour the most) and fills a little of its belly (hay is
- * what fills it), and her hand's empty again. Nothing in her hand, or nobody to feed: nothing
- * changes. (Full of love or not: an apple she gives always counts.)
+ * what fills it), and her hand's empty again; it's had its treat for `treats.cooldownS`. Just had
+ * one, it declines: the apple stays in her hand, not used up, and no hearts. Nothing in her hand,
+ * or nobody to feed: nothing changes. (Full of love or not: an apple she gives always counts.)
  */
 export function feedApple(state: GameState, data: GameData): GameState {
   const index = state.caring;
   const unicorn = index === null ? undefined : state.unicorns[index];
   if (index === null || !unicorn || state.held.kind !== 'apple') return state;
+  if (declines(state)) return state;
   const { apple } = state.held;
   const have = state.basket[apple] ?? 0;
   if (have <= 0) return { ...state, held: bareHand };
@@ -67,6 +86,7 @@ export function feedApple(state: GameState, data: GameData): GameState {
     ...unicorn,
     hearts: unicorn.hearts + treatHearts(unicorn.look, apple, data),
     hunger: Math.max(0, unicorn.hunger - data.treats.food),
+    treatUntilS: state.elapsedS + data.treats.cooldownS,
   };
   return {
     ...state,

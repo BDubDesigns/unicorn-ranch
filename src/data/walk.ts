@@ -157,6 +157,9 @@ export const treats = {
   // Let go with the apple this near its muzzle's tip (m) and it takes it: about the width of its
   // muzzle either side, a big target for a small finger (a guess, to tune from her playtest).
   mouth: 0.16,
+  // One treat at a time (Brandon's Dec 8 playtest: nine favourites saved up shouldn't give 27
+  // hearts): two minutes of play after one, it politely declines another. A first guess.
+  cooldownS: 120,
 } satisfies GameDataInput['treats'];
 
 export const orchard = {

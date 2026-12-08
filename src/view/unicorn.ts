@@ -73,11 +73,11 @@ export class Unicorn {
   /** Its body as it wiggles (between the root, which stands where the rules say, and the model). */
   readonly #rocker = new THREE.Group();
   readonly #wiggle: UnicornData['wiggle'];
+  readonly #decline: UnicornData['decline'];
+  /** How far through politely declining a treat (s gone), or null when it isn't. */
+  #declineS: number | null = null;
   /** How far through a happy wiggle (s left). */
   #wiggleS = 0;
-  readonly #sniff: UnicornData['sniff'];
-  /** How far through sniffing an apple it doesn't love and turning away (s left). */
-  #sniffS = 0;
   readonly #hopData: UnicornData['hop'];
   /** How far through its hop over the fence (0 to 1), or null on the ground. */
   #hopT: number | null = null;
@@ -86,6 +86,7 @@ export class Unicorn {
     this.#rocker.add(model);
     this.root.add(this.#rocker);
     this.#wiggle = config.wiggle;
+    this.#decline = config.decline;
     this.#mixer = new THREE.AnimationMixer(model);
     this.#clips = clips;
     this.#gait = config.gait;
@@ -94,7 +95,6 @@ export class Unicorn {
     this.#eyesData = config.eyes;
     this.#droopData = config.droop;
     this.#drinkData = config.drink;
-    this.#sniff = config.sniff;
     this.#hopData = config.hop;
   }
 
@@ -252,19 +252,6 @@ export class Unicorn {
   }
 
   /**
-   * Offered an apple it doesn't love: a quick sniff, then it turns its head away from her for a
-   * moment, and back.
-   */
-  sniff(): void {
-    this.#sniffS = this.#sniff.seconds;
-  }
-
-  /** Whether it's sniffing an apple or turned away from it now. */
-  get sniffing(): boolean {
-    return this.#sniffS > 0;
-  }
-
-  /**
    * Leans its head to her (turned toward `to`, a little low) and holds it there a while: called
    * again, it only holds longer, so it never starts over with a jerk.
    */
@@ -306,6 +293,19 @@ export class Unicorn {
    * A happy wiggle (it's been fed its favourite apple): it rocks side to side with little hops,
    * then settles. Looks only: it stays where the rules stand it.
    */
+  /**
+   * Politely declines a treat: a sniff at the apple, then its head turned away from her a moment
+   * (it's just had one; Midnight, offered the wrong apple, does the same). Looks only.
+   */
+  decline(): void {
+    this.#declineS = 0;
+  }
+
+  /** Whether it's declining a treat now. */
+  get declining(): boolean {
+    return this.#declineS !== null;
+  }
+
   wiggle(): void {
     this.#wiggleS = this.#wiggle.seconds;
   }
@@ -356,7 +356,10 @@ export class Unicorn {
     for (const eye of this.#closedEyes) eye.visible = closed;
     this.#tossS = Math.max(0, this.#tossS - dtS);
     this.#wiggleS = Math.max(0, this.#wiggleS - dtS);
-    this.#sniffS = Math.max(0, this.#sniffS - dtS);
+    if (this.#declineS !== null) {
+      this.#declineS += dtS;
+      if (this.#declineS >= this.#decline.seconds) this.#declineS = null;
+    }
     this.#rock();
     for (const [index, bone] of this.#neck.entries()) {
       const unbent = this.#unbent[index];
@@ -398,6 +401,20 @@ export class Unicorn {
   }
 
   /**
+   * How far into declining a treat it is (0 to 1 each): the sniff (down and up again over
+   * `sniffS`), and its head turned away (in after the sniff, held, and back by the end).
+   */
+  #declining(): { sniff: number; away: number } {
+    const t = this.#declineS;
+    if (t === null) return { sniff: 0, away: 0 };
+    const { seconds, sniffS } = this.#decline;
+    const sniff = t < sniffS ? Math.sin((t / sniffS) * Math.PI) : 0;
+    const after = Math.max(0, (t - sniffS) / (seconds - sniffS));
+    const away = Math.sin(Math.min(1, after) * Math.PI);
+    return { sniff, away };
+  }
+
+  /**
    * Turns its neck and head on top of whatever clip is playing: toward her and down a little in a
    * lean (easing in, holding, easing out), and up in a toss. The turn is shared between the neck
    * bones, so the neck curves rather than kinking at one joint.
@@ -410,18 +427,17 @@ export class Unicorn {
     const walk = this.#stride * this.#stride * (3 - 2 * this.#stride);
     const { bobDeg, hz } = this.#drinkData;
     const lap = Math.sin(this.#lapS * Math.PI * 2 * hz) * bobDeg;
-    // Sniffing: its nose bobs down and up a few times, then it turns its head away from her, and
-    // at the end back (easing over `turnS` each way).
-    const { seconds, sniffS, awayDeg, turnS } = this.#sniff;
-    const into = seconds - this.#sniffS;
-    const sniffing = this.#sniffS > 0 && into < sniffS;
-    const bob = sniffing ? 0.5 - 0.5 * Math.cos(into * Math.PI * 2 * this.#sniff.hz) : 0;
-    const turned = Math.min((into - sniffS) / turnS, this.#sniffS / turnS);
-    const away = this.#sniffS > 0 && !sniffing ? smooth(turned) : 0;
-    const sniff = bob + away;
-    if (nuzzle === 0 && toss === 0 && droop === 0 && drink === 0 && walk === 0 && sniff === 0) {
+    const { sniff, away } = this.#declining();
+    if (
+      nuzzle === 0 &&
+      toss === 0 &&
+      droop === 0 &&
+      drink === 0 &&
+      walk === 0 &&
+      sniff === 0 &&
+      away === 0
+    )
       return;
-    }
     this.root.updateMatrixWorld(true);
     // Its forward and the way to her, on the ground.
     const heading = this.root.rotation.y;
@@ -430,13 +446,14 @@ export class Unicorn {
       this.#leanAt.z - this.root.position.z,
     );
     const limit = THREE.MathUtils.degToRad(this.#nuzzle.turnDeg);
-    const towardHer = Math.atan2(Math.sin(toHer - heading), Math.cos(toHer - heading));
-    // Turning away from an apple it doesn't love: the other way from her (eased in and out).
-    const awayTurn = -(towardHer >= 0 ? 1 : -1) * THREE.MathUtils.degToRad(awayDeg) * away;
-    // (Turned away, it isn't leaning to her.)
-    const turn = THREE.MathUtils.clamp(towardHer, -limit, limit) * nuzzle * (1 - away) + awayTurn;
+    const herWay = Math.atan2(Math.sin(toHer - heading), Math.cos(toHer - heading));
+    // Declining, it turns its head the other way from her (and while turned away it isn't also
+    // leaning to her, which all but cancelled the turn).
+    const turn =
+      THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle * (1 - away) -
+      Math.sign(herWay || 1) * THREE.MathUtils.degToRad(this.#decline.turnDeg) * away;
     const dip =
-      THREE.MathUtils.degToRad(this.#sniff.bobDeg) * bob +
+      THREE.MathUtils.degToRad(this.#decline.sniffDeg) * sniff +
       THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle +
       THREE.MathUtils.degToRad(this.#droopData.dipDeg) * droop -
       THREE.MathUtils.degToRad(this.#gait.liftDeg) * walk -
@@ -567,12 +584,6 @@ export class Unicorn {
     this.#action = next;
     return clip.name;
   }
-}
-
-/** Eased in and out (0 to 1). */
-function smooth(t: number): number {
-  const c = Math.min(1, Math.max(0, t));
-  return c * c * (3 - 2 * c);
 }
 
 /**

@@ -10,7 +10,7 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 9;
+const version = 10;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -46,6 +46,7 @@ const savedSchema = z.object({
           hunger: z.number().min(0).max(1),
           loneliness: z.number().min(0).max(1),
           fullUntilS: z.number(),
+          treatUntilS: z.number(),
         }),
       )
       .min(1),
@@ -162,7 +163,6 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       at: wildStand(wild.fed, data),
       heading: wildFacing(data),
       hopS: null,
-      sniffedS: null,
     },
     befriending: false,
   };

@@ -15,7 +15,7 @@ import {
   type GameState,
   type UnicornState,
 } from '../src/core/state';
-import { holdApple } from '../src/core/treats';
+import { holdApple, justHadTreat } from '../src/core/treats';
 import { moments } from '../src/core/voice';
 import { onGround, spotAt, type Point } from '../src/core/walk';
 import { drinkSpots } from '../src/core/water';
@@ -99,7 +99,6 @@ describe('a wild unicorn at the fence', () => {
     expect(sniffed.held).toEqual({ kind: 'apple', apple: 'green' });
     expect(sniffed.basket).toEqual(s.basket);
     expect(sniffed.wild?.fed).toBe(0);
-    expect(sniffed.wild?.sniffedS).toBe(s.elapsedS);
     expect(moments(s, sniffed, data)).not.toContain('treat');
   });
 
@@ -149,6 +148,10 @@ describe('a wild unicorn at the fence', () => {
     const friend = s.unicorns[1];
     expect(friend?.look).toBe(data.wild.look);
     expect(friend?.hearts).toBe(data.treats.hearts.favourite * data.wild.befriend);
+    // Three in a row befriended her (no one-at-a-time at the fence); one of hers now, she's just
+    // had a treat (her last apple) like any of them.
+    expect(justHadTreat(s, 1)).toBe(true);
+    expect(justHadTreat(run(s, data.treats.cooldownS), 1)).toBe(false);
     expect(moments(before, s, data)).toContain('joins');
     // Landed in the yard, clear of everything.
     expect(onGround(landing(data), data)).toBe(true);
