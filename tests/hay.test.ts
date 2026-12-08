@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/core/care';
-import { eatSpot, inManger, mangerPoint, pilePoint } from '../src/core/hay';
+import {
+  eatSpot,
+  inManger,
+  landingHalf,
+  mangerLanding,
+  mangerLocal,
+  mangerPoint,
+  overManger,
+  pilePoint,
+} from '../src/core/hay';
 import { fromSave, toSave } from '../src/core/save';
 import {
   chooseNeed,
@@ -15,12 +24,13 @@ import {
   type GameState,
   type UnicornState,
 } from '../src/core/state';
-import { spotAt, standPoint } from '../src/core/walk';
+import { spotAt, standPoint, type Point } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 60;
 const { hay, water } = data;
+const { size } = data.scene.hay.forkful;
 
 function run(state: GameState, seconds: number): GameState {
   let s = state;
@@ -65,11 +75,11 @@ describe('the manger and forking hay', () => {
     expect(s.manger).toBe(1);
   });
 
-  it('does not fill from hay dropped on the grass or on its wall, nor away from the manger', () => {
+  it('does not fill from hay dropped on the grass or past its wall, nor away from the manger', () => {
     const [length] = data.ranch.spots.feed.size;
     const s = atManger();
     expect(tossHay(s, mangerPoint(0, 1, data), data).manger).toBe(0);
-    expect(tossHay(s, mangerPoint(length / 2, 0, data), data).manger).toBe(0);
+    expect(tossHay(s, mangerPoint(length / 2 + size / 2, 0, data), data).manger).toBe(0);
     expect(tossHay(s, null, data).manger).toBe(0);
     expect(tossHay({ ...s, haying: false }, mangerPoint(0, 0, data), data).manger).toBe(0);
   });
@@ -77,6 +87,76 @@ describe('the manger and forking hay', () => {
   it('has the pile beside the manger, inside its footprint (a tap on it goes there) but not in it', () => {
     expect(spotAt(pilePoint(data), data)).toBe('feed');
     expect(inManger(pilePoint(data), data)).toBe(false);
+  });
+});
+
+describe('a forkful goes in by its footprint, not just its middle', () => {
+  const [length, , width] = data.ranch.spots.feed.size;
+  const [landX, landZ] = landingHalf(data);
+  /** Where its middle is for `share` of its footprint to be over the manger, past an edge `half` out. */
+  const past = (half: number, share: number): number => half + size / 2 - share * size;
+  /** The manger's frame of a point on the ranch. */
+  const local = (p: Point | null): Point | null => p && mangerLocal(p, data);
+
+  it('measures how much of it is over the manger: all, half on the rim line, none past it', () => {
+    expect(overManger(mangerPoint(0, 0, data), data)).toBe(1);
+    expect(overManger(mangerPoint(0, width / 2, data), data)).toBeCloseTo(0.5);
+    expect(overManger(mangerPoint(-length / 2, 0, data), data)).toBeCloseTo(0.5);
+    expect(overManger(mangerPoint(0, width / 2 + size / 2, data), data)).toBeCloseTo(0);
+    expect(overManger(mangerPoint(0, width / 2 + size, data), data)).toBe(0);
+    expect(overManger(mangerPoint(length / 2, width / 2, data), data)).toBeCloseTo(0.25);
+  });
+
+  it('counts one in with its middle over the grass in front, once enough of it is over the manger', () => {
+    // Brandon's playtest: its middle just in front of the front wall, a little of it over the rim.
+    const z = past(width / 2, hay.catch * 1.2);
+    expect(z).toBeGreaterThan(width / 2);
+    expect(inManger(mangerPoint(0, z, data), data)).toBe(true);
+    expect(inManger(mangerPoint(0, past(width / 2, hay.catch * 0.8), data), data)).toBe(false);
+    // The same at the back, and at either end.
+    expect(inManger(mangerPoint(0, -z, data), data)).toBe(true);
+    const x = past(length / 2, hay.catch * 1.2);
+    expect(inManger(mangerPoint(x, 0, data), data)).toBe(true);
+    expect(inManger(mangerPoint(-x, 0, data), data)).toBe(true);
+    expect(inManger(mangerPoint(past(length / 2, hay.catch * 0.8), 0, data), data)).toBe(false);
+  });
+
+  it('is stricter at the corners, where less of it is over the manger', () => {
+    const edge = Math.sqrt(hay.catch);
+    // A share over each edge, so the share of it over the manger is the two multiplied.
+    const corner = (share: number): Point =>
+      mangerPoint(past(length / 2, share), -past(width / 2, share), data);
+    expect(inManger(corner(edge * 1.1), data)).toBe(true);
+    expect(inManger(corner(edge * 0.9), data)).toBe(false);
+    // Over the front wall as much as counts there, but at a corner too: half of that, so it misses.
+    const front = past(width / 2, hay.catch * 1.5);
+    expect(inManger(mangerPoint(0, front, data), data)).toBe(true);
+    expect(inManger(mangerPoint(length / 2, front, data), data)).toBe(false);
+  });
+
+  it('lands where it was let go when that is well inside', () => {
+    expect(local(mangerLanding(mangerPoint(0.1, -0.05, data), data))).toEqual([
+      expect.closeTo(0.1),
+      expect.closeTo(-0.05),
+    ]);
+  });
+
+  it('lands in the hay, moved in to the nearest place all of it fits, never on the rim or grass', () => {
+    // Let go over the front wall: straight back in, along it as far as she was.
+    const front = local(mangerLanding(mangerPoint(0.2, past(width / 2, 0.5), data), data));
+    expect(front).toEqual([expect.closeTo(0.2), expect.closeTo(landZ)]);
+    // At a corner: in from both sides.
+    const corner = local(mangerLanding(mangerPoint(-length / 2, width / 2, data), data));
+    expect(corner).toEqual([expect.closeTo(-landX), expect.closeTo(landZ)]);
+    // All of it on the hay, `inside` in from the manger's edges.
+    expect(landX + size / 2).toBeCloseTo(length / 2 - hay.inside);
+    expect(landZ + size / 2).toBeCloseTo(width / 2 - hay.inside);
+    expect(mangerLanding(mangerPoint(0, width / 2 + size, data), data)).toBeNull();
+  });
+
+  it('fills the manger from where it lands', () => {
+    const at = mangerLanding(mangerPoint(0, past(width / 2, hay.catch * 1.2), data), data);
+    expect(tossHay(atManger(), at, data).manger).toBeCloseTo(hay.forkful);
   });
 
   it('has somewhere to eat behind the manger, clear of it, the stable and the pile', () => {

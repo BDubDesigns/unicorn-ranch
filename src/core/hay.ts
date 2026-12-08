@@ -22,12 +22,48 @@ export function mangerLocal(p: Point, data: GameData): Point {
   return [dx * c - dz * s, dx * s + dz * c];
 }
 
-/** Whether hay dropped here goes in the manger: inside its walls, `hay.inside` in from its edges. */
-export function inManger(p: Point, data: GameData): boolean {
+/**
+ * How much of the footprint of a forkful over `p` (a square `scene.hay.forkful.size` across in the
+ * manger's frame, its shadow's size) is over the manger's top, inside its rim (`feed.size`, where
+ * the glow runs): 0 to 1.
+ */
+export function overManger(p: Point, data: GameData): number {
   const [x, z] = mangerLocal(p, data);
   const [length, , width] = data.ranch.spots.feed.size;
-  const margin = data.hay.inside;
-  return Math.abs(x) <= length / 2 - margin && Math.abs(z) <= width / 2 - margin;
+  const { size } = data.scene.hay.forkful;
+  const over = (at: number, half: number): number =>
+    Math.max(0, Math.min(at + size / 2, half) - Math.max(at - size / 2, -half)) / size;
+  return over(x, length / 2) * over(z, width / 2);
+}
+
+/**
+ * Where a forkful let go over `p` lands, or null when it misses the manger. It goes in once
+ * `hay.catch` of its footprint is over the manger's top (Brandon's playtest: once its shadow
+ * crosses the rim it counts, even with its middle still over the grass), and lands at the nearest
+ * point to `p` where all of it is on the hay, at least `hay.inside` in from the manger's edges:
+ * never on the rim or the grass.
+ */
+export function mangerLanding(p: Point, data: GameData): Point | null {
+  if (overManger(p, data) < data.hay.catch) return null;
+  const [x, z] = mangerLocal(p, data);
+  const [hx, hz] = landingHalf(data);
+  const clamp = (v: number, half: number): number => Math.min(half, Math.max(-half, v));
+  return mangerPoint(clamp(x, hx), clamp(z, hz), data);
+}
+
+/** Whether a forkful let go over `p` goes in the manger (see mangerLanding). */
+export function inManger(p: Point, data: GameData): boolean {
+  return mangerLanding(p, data) !== null;
+}
+
+/**
+ * How far from the manger's middle a forkful's middle can land, along it and across it (m): all of
+ * it `hay.inside` in from the manger's edges.
+ */
+export function landingHalf(data: GameData): Point {
+  const [length, , width] = data.ranch.spots.feed.size;
+  const reach = data.hay.inside + data.scene.hay.forkful.size / 2;
+  return [length / 2 - reach, width / 2 - reach];
 }
 
 /** Where the hay pile is, on the ranch (its middle). */

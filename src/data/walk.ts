@@ -124,7 +124,12 @@ export const hay = {
   start: { level: 0, hunger: 0.3 },
   // Five forkfuls fill it (Brandon's playtest: 20% a forkful, Dec 7; eight felt slow).
   forkful: 0.2,
+  // Each lands all of it 5 cm in from the manger's edges, on the hay. It goes in once a tenth of
+  // it is inside the rim's line, about when its shadow reaches across the wall's top (Brandon's
+  // Dec 8 playtest: with its shadow half under the front wall it missed, "a bit finicky for a
+  // kid"; a quarter still missed that): a first guess, to tune from her play.
   inside: 0.05,
+  catch: 0.1,
   // Hungry again about 5 minutes after a good meal (a little slower than thirst, so the two
   // needs drift apart rather than always coming together).
   hunger: { perS: 1 / 300, hungry: 0.5 },

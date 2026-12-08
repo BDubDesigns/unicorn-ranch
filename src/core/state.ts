@@ -656,7 +656,8 @@ export function stopHosing(state: GameState): GameState {
 
 /**
  * At the manger, a forkful of hay lands at `at` (on the ground, or nowhere): landing in the
- * manger, it fills it a forkful's worth.
+ * manger (the view drops one that counts as in onto the hay: see mangerLanding), it fills it a
+ * forkful's worth.
  */
 export function tossHay(state: GameState, at: Point | null, data: GameData): GameState {
   if (!state.haying || !at || !inManger(at, data)) return state;
