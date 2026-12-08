@@ -142,7 +142,7 @@ export class Tray {
    * colours she has in its fan, with their counts), the tool in her hand grown and glowing.
    */
   show(state: GameState): void {
-    const caring = state.caring !== null;
+    const caring = state.caring !== null || state.befriending;
     const counts = Object.keys(this.#data.apples).map((name) => state.basket[name] ?? 0);
     const held = state.held.kind === 'apple' ? state.held.apple : 'hand';
     const now = [caring, held, this.#open, ...counts].join(' ');

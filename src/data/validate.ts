@@ -142,6 +142,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['walk', 'unicorn', 'rest'], 'The longest rest is shorter than the shortest');
   }
 
+  if (!data.unicorn.clips.includes(data.unicorn.hop.clip)) {
+    issue(['unicorn', 'hop', 'clip'], `The hop clip ${data.unicorn.hop.clip} isn't in its clips`);
+  }
   if (!data.unicorn.clips.includes(data.unicorn.gait.clip)) {
     issue(
       ['unicorn', 'gait', 'clip'],
@@ -213,6 +216,42 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, line] of data.voice.lines.entries()) {
     if (ids.has(line.id)) issue(['voice', 'lines', index, 'id'], `Two lines called "${line.id}"`);
     ids.add(line.id);
+  }
+
+  // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
+  const { wild } = data;
+  const { field } = ranch.spots;
+  known(data.herd, wild.look, ['wild', 'look'], 'unicorn in the herd');
+  if (wild.fence.back.length !== wild.befriend) {
+    issue(['wild', 'fence', 'back'], `One place for each apple short of ${String(wild.befriend)}`);
+  }
+  for (const [index, back] of wild.fence.back.entries()) {
+    const before = wild.fence.back[index - 1];
+    if (before !== undefined && back >= before) {
+      issue(['wild', 'fence', 'back', index], 'Each apple brings it closer to the rail');
+    }
+    if (back > field.size[1])
+      issue(['wild', 'fence', 'back', index], 'Past the far side of the field');
+  }
+  const rail: [number, number] = [field.at[0] + wild.fence.along, field.at[1] - field.size[1] / 2];
+  if (Math.abs(wild.fence.along) > field.size[0] / 2 - data.walk.unicorn.radius) {
+    issue(['wild', 'fence', 'along'], 'It waits inside the field, clear of its ends');
+  }
+  if (Math.abs(wild.fence.along) < field.gate / 2 + data.walk.unicorn.radius) {
+    issue(['wild', 'fence', 'along'], 'It waits at the rail, not in the gateway');
+  }
+  if (wild.hop.watchS > wild.hop.waitS) {
+    issue(['wild', 'hop', 'watchS'], 'She can only watch from the ranch for as long as it waits');
+  }
+  const land: [number, number] = [rail[0] + wild.hop.land[0], rail[1] - wild.hop.land[1]];
+  if (!inArea(land, 'ranch') || wild.hop.land[1] <= data.walk.unicorn.radius) {
+    issue(['wild', 'hop', 'land'], `(${land[0]}, ${land[1]}) isn't in the yard`);
+  }
+
+  // A sniff, then time to turn its head away and back.
+  const { sniff } = data.unicorn;
+  if (sniff.sniffS + sniff.turnS * 2 > sniff.seconds) {
+    issue(['unicorn', 'sniff', 'seconds'], 'Too short to sniff, then turn away and back');
   }
 
   // The horn roots on the forehead, behind where the face's line is measured to.

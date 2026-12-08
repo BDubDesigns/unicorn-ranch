@@ -14,11 +14,13 @@ export const bareHand: Held = { kind: 'hand' };
 export type Point3 = readonly [number, number, number];
 
 /**
- * She takes an apple of this colour from her basket into her hand, caring for a unicorn. Not one
- * she hasn't got (or away from the care view): nothing changes.
+ * She takes an apple of this colour from her basket into her hand, caring for a unicorn (or at the
+ * fence, feeding the wild one). Not one she hasn't got (or away from the care view): nothing
+ * changes.
  */
 export function holdApple(state: GameState, apple: string): GameState {
-  if (state.caring === null || (state.basket[apple] ?? 0) <= 0) return state;
+  const close = state.caring !== null || state.befriending;
+  if (!close || (state.basket[apple] ?? 0) <= 0) return state;
   return { ...state, held: { kind: 'apple', apple } };
 }
 

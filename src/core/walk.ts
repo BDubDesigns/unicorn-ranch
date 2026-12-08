@@ -15,6 +15,8 @@ export interface Goal {
   pet: number | null;
   via?: readonly Point[];
   cross?: boolean;
+  /** Going to the fence, to feed the wild unicorn waiting there on arriving. */
+  befriend?: boolean;
 }
 
 /** Someone walking on the ranch. `heading` is their yaw (radians; 0 faces +z, the camera). */

@@ -27,6 +27,13 @@ export const unicorn = {
   // Fed its favourite: a happy wiggle, rocking side to side three times a second for a second and
   // a bit, with little hops (a first guess, for Brandon's feel test).
   wiggle: { seconds: 1.3, hz: 3, rollDeg: 7, turnDeg: 9, hop: 0.05 },
+  // Offered an apple it doesn't love (a wild one): a quick sniff, then its head turned away for a
+  // moment (a first guess, for Brandon's feel test).
+  sniff: { seconds: 1.6, sniffS: 0.6, turnS: 0.3, bobDeg: 5, hz: 4, awayDeg: 45 },
+  // Hopping the fence: nose up going up, nose down coming down.
+  hop: { pitchDeg: 18, clip: 'Gallop' },
+  // Its mark on each flank, over its hip: drawn simply, a flat shape just proud of its coat.
+  mark: { size: 0.17, along: 0.28, up: 0.6, out: 0.004 },
   droop: { dipDeg: 18, easeS: 1.2 },
   // Its neck reaches out and down to drink, bending mostly at its base (a share for each nuzzle bone).
   drink: {

@@ -411,6 +411,29 @@ export const unicornSchema = z.object({
     hop: z.number().min(0),
   }),
   /**
+   * A wild unicorn offered an apple that isn't its favourite: it sniffs it (its head bobbing
+   * `bobDeg` down and up, `hz` times a second, for `sniffS`), then turns its head away `awayDeg`
+   * and holds it there till `seconds` is up, easing away and back over `turnS` each.
+   */
+  sniff: z.object({
+    seconds: positive,
+    sniffS: positive,
+    turnS: positive,
+    bobDeg: z.number().min(0).max(30),
+    hz: positive,
+    awayDeg: z.number().min(0).max(80),
+  }),
+  /**
+   * Hopping the fence: its body pitches nose up `pitchDeg` rising, and nose down coming down, its
+   * legs going in `clip`.
+   */
+  hop: z.object({ pitchDeg: z.number().min(0).max(45), clip: z.string().min(1) }),
+  /**
+   * Its mark, on each flank: `size` m across, its middle `along` of the way from its tail end to
+   * its nose and `up` of its height off the ground, `out` m proud of its coat.
+   */
+  mark: z.object({ size: positive, along: share, up: share, out: z.number().min(0) }),
+  /**
    * The model's materials (by their names in the pack) and what colours each: a part its traits
    * colour (`lookParts`; the mane takes its first colour), or a palette colour.
    */
@@ -856,6 +879,13 @@ export const haySchema = z.object({
   hunger: z.object({ perS: positive, hungry: share }),
   eat: z.object({
     gap: z.number().min(0),
+    /**
+     * Its second eating spot (the first is at its far end from the pile): behind it, at the pile's
+     * end, `back.along` m along it from its middle, `back.gap` m out from its back. Behind it is a
+     * narrow way between it and the stable, open only at its far end from the pile: anyone going in
+     * or coming out passes `back.way` first (in its frame, m).
+     */
+    back: z.object({ along: z.number(), gap: z.number().min(0), way: vec2 }),
     perS: positive,
     mangerPerHunger: positive,
     worth: share,
@@ -923,6 +953,8 @@ export const waterSchema = z.object({
   thirst: z.object({ perS: positive, thirsty: share }),
   drink: z.object({
     gap: z.number().min(0),
+    /** Its two drinking spots, side by side behind it: this far (m) each way along it from its middle. */
+    spread: z.number().min(0),
     perS: positive,
     troughPerThirst: positive,
     worth: share,
@@ -946,6 +978,7 @@ export type Speaker = (typeof speakers)[number];
  * - unicornDrinks / unicornEats: a unicorn starts drinking from the trough / eating from the manger
  * - jobDone: the close-up job she's doing is done, the ✓ starting to pulse (`jobDone`'s rule)
  * - orchard: Lara gets to the orchard, at the end of the lane
+ * - joins: a wild unicorn she's befriended lands in the yard, one of hers now
  */
 export const voiceTriggers = [
   'petHeart',
@@ -955,6 +988,7 @@ export const voiceTriggers = [
   'unicornEats',
   'jobDone',
   'orchard',
+  'joins',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
 
@@ -1047,6 +1081,12 @@ export const cameraSchema = z.object({
    */
   care: z.object({ eye: vec3, look: vec3, hideM: positive }),
   /**
+   * The care view at the fence, feeding a wild unicorn over the rail: the camera at `eye`, looking
+   * at `look`, in the rail's frame there (m: x along it, y up, z out from it toward the yard, where
+   * she stands), so the rail is in front and it holds still as the wild one steps closer.
+   */
+  fence: z.object({ eye: vec3, look: vec3 }),
+  /**
    * The hay view at the manger, likewise in the manger's frame (m: x along it, + toward the pile, y
    * up, z out its front). Her pitchfork is `fork.length` m from her hand to its tines; she carries
    * a forkful `fork.carry` m up, over where it would land: the spot on the ground `fork.aimUp` of
@@ -1116,6 +1156,36 @@ export const timingSchema = z.object({
   maxStepS: positive,
 });
 
+/**
+ * Wild unicorns at the fence. The first time she picks apples, `look` (a name in the herd) comes to
+ * the field and waits by its yard-side rail, `fence.along` m along it from the field's middle,
+ * facing the yard, its middle `fence.back[n]` m back from the rail once it's eaten n of its
+ * favourite apples: one entry for each apple short of `befriend` (each a step closer). It never
+ * comes while `most` unicorns are already out. Lara feeds it standing `fence.stand.out` m out from
+ * the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence, `hop.waitS`
+ * later (she's back on the ranch to watch for the last `hop.watchS` of that): `hop.seconds` through
+ * the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's frame: along it, out
+ * from it toward the yard), and joins her unicorns, as thirsty, hungry and lonely as `start` says.
+ */
+export const wildSchema = z.object({
+  look: name,
+  most: z.int().min(1),
+  befriend: z.int().min(1),
+  fence: z.object({
+    along: z.number(),
+    back: z.array(positive).min(1),
+    stand: z.object({ out: positive, along: z.number() }),
+  }),
+  hop: z.object({
+    waitS: z.number().min(0),
+    watchS: z.number().min(0),
+    seconds: positive,
+    height: positive,
+    land: vec2,
+  }),
+  start: z.object({ thirst: share, hunger: share, loneliness: share }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -1137,6 +1207,7 @@ export const gameDataShape = z.object({
   treats: treatsSchema,
   orchard: orchardSchema,
   attention: attentionSchema,
+  wild: wildSchema,
   voice: voiceSchema,
   save: saveSchema,
   camera: cameraSchema,

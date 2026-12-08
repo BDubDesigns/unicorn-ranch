@@ -3,13 +3,14 @@ import type { GameData } from '../data';
 import type { GameState } from './state';
 import { bareHand } from './treats';
 import { onGround, spotAt } from './walk';
+import { join, wildFacing, wildStand } from './wild';
 
 /**
  * The save: the game state as plain JSON, written to this device. Before launch there are no save
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 8;
+const version = 9;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -48,6 +49,9 @@ const savedSchema = z.object({
         }),
       )
       .min(1),
+    // A wild unicorn at the fence: who, and how far she's got befriending it (Brandon, Dec 8:
+    // over several visits if need be).
+    wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
   }),
 });
 
@@ -69,6 +73,11 @@ export function toSave(state: GameState): string {
       hero: { ...state.hero, ...still },
       frame: state.frame,
       unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
+      wild: state.wild && {
+        look: state.wild.look,
+        fed: state.wild.fed,
+        hearts: state.wild.hearts,
+      },
     },
   });
 }
@@ -95,6 +104,19 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   for (const apple of Object.keys(saved.basket)) {
     if (!(apple in data.apples)) return { problem: `no apple ${apple}` };
   }
+  if (saved.unicorns.length > data.wild.most) {
+    return {
+      problem: `${String(saved.unicorns.length)} unicorns out (at most ${String(data.wild.most)})`,
+    };
+  }
+  const { wild } = saved;
+  if (wild) {
+    if (!(wild.look in data.herd)) return { problem: `no wild unicorn ${wild.look} in the herd` };
+    if (saved.unicorns.some((u) => u.look === wild.look)) {
+      return { problem: `${wild.look} is at the fence and on the ranch` };
+    }
+    if (saved.unicorns.length >= data.wild.most) return { problem: 'no room for the wild one' };
+  }
   for (const unicorn of saved.unicorns) {
     if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
@@ -108,33 +130,41 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     if (unicorn.given >= data.care.pet.fill) return { problem: `${unicorn.given} hearts given` };
   }
   const still = { goal: null, stuckS: 0, slide: 0 };
-  return {
-    state: {
-      elapsedS: saved.elapsedS,
-      rng: saved.rng,
-      caring: null,
-      held: bareHand,
-      watering: false,
-      hosing: false,
-      haying: false,
-      picking: false,
-      valve: 0,
-      trough: saved.trough,
-      manger: saved.manger,
-      tree: saved.tree,
-      basket: saved.basket,
-      hero: { ...saved.hero, ...still },
-      frame: saved.frame,
-      unicorns: saved.unicorns.map((unicorn) => ({
-        ...unicorn,
-        ...still,
-        pace: 1,
-        strokeS: 0,
-        drinking: false,
-        drunk: 0,
-        eating: false,
-        eaten: 0,
-      })),
+  const loaded: GameState = {
+    elapsedS: saved.elapsedS,
+    rng: saved.rng,
+    caring: null,
+    held: bareHand,
+    watering: false,
+    hosing: false,
+    haying: false,
+    picking: false,
+    valve: 0,
+    trough: saved.trough,
+    manger: saved.manger,
+    tree: saved.tree,
+    basket: saved.basket,
+    hero: { ...saved.hero, ...still },
+    frame: saved.frame,
+    unicorns: saved.unicorns.map((unicorn) => ({
+      ...unicorn,
+      ...still,
+      pace: 1,
+      strokeS: 0,
+      drinking: false,
+      drunk: 0,
+      eating: false,
+      eaten: 0,
+    })),
+    // It waits where its apples brought it; saved part way over the fence, it's landed.
+    wild: wild && {
+      ...wild,
+      at: wildStand(wild.fed, data),
+      heading: wildFacing(data),
+      hopS: null,
+      sniffedS: null,
     },
+    befriending: false,
   };
+  return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };
 }

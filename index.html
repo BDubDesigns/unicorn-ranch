@@ -97,13 +97,20 @@
         pointer-events: none;
       }
       /*
-       * The unicorn's tab, top left: a white rounded square with a round window, the unicorn's live
-       * portrait drawn on the canvas under it. The white paints over all but the window.
+       * Her unicorns' tabs, a row top left: each a white rounded square with a round window, its
+       * unicorn's live portrait drawn on the canvas under it. The white paints over all but the
+       * window.
        */
-      #tab {
+      #tabs {
         position: fixed;
         top: max(12px, env(safe-area-inset-top));
         left: max(12px, env(safe-area-inset-left));
+        display: flex;
+        gap: 10px;
+      }
+      #tabs .tab {
+        position: relative;
+        flex: none;
         width: 84px;
         height: 84px;
         padding: 0;
@@ -115,11 +122,17 @@
         cursor: pointer;
         touch-action: manipulation;
       }
-      #tab:active {
+      #tabs .tab:active {
         transform: scale(0.94);
       }
+      /* The tab whose card is open. */
+      #tabs .tab[aria-expanded='true'] {
+        box-shadow:
+          0 0 0 4px var(--frame-ring),
+          0 3px 10px rgb(0 0 0 / 18%);
+      }
       /* The window the portrait shows through (the canvas draws it exactly here). */
-      #window {
+      #tabs .window {
         position: absolute;
         inset: 10px;
         border-radius: 50%;
@@ -326,11 +339,11 @@
       #salt[hidden] {
         display: none;
       }
-      /* ?hud: the frame-rate readout. */
+      /* ?hud: the frame-rate readout, under the tabs. */
       #hud {
         position: fixed;
-        top: 8px;
-        left: 108px;
+        top: 104px;
+        left: 12px;
         padding: 4px 8px;
         border-radius: 6px;
         background: rgb(0 0 0 / 45%);
@@ -348,9 +361,7 @@
     <button id="done" type="button" aria-label="Done" hidden>✓</button>
     <button id="salt" type="button" aria-label="Salt lick" hidden>🧂</button>
     <div id="hearts" aria-label="Hearts">❤️ 0</div>
-    <button id="tab" type="button" aria-label="Your unicorn" aria-expanded="false">
-      <span id="window"></span>
-    </button>
+    <div id="tabs"></div>
     <div id="card" role="dialog" aria-label="How your unicorn feels" hidden>
       <div class="who"><span class="face" id="face">😊</span><span id="name"></span></div>
       <div class="need" id="water-need" title="Water">
