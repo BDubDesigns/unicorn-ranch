@@ -503,6 +503,11 @@ export const sceneSchema = z.object({
     followS: positive,
     icon: positive,
     /**
+     * The picture of Lara when it wants her attention: her doll straight on, from in front, `half`
+     * m either side of `at` (x, y on her doll, m, before its scale), drawn `px` pixels square.
+     */
+    her: z.object({ px: z.int().min(16).max(512), at: vec2, half: positive }),
+    /**
      * In the care view only (petting it, its head a metre from the camera, so anywhere above it is
      * off the screen; every other view puts the bubble over its head in the world): the cloud at a
      * set spot on the screen, `at` across and down it (shares), `depth` m in front of the camera;
@@ -802,6 +807,20 @@ export const orchardSchema = z.object({
   }),
 });
 
+/**
+ * Attention: it wants petting. A new game starts it `start.loneliness` lonely (0 to 1). Loneliness
+ * builds `loneliness.perS` a second, except while she's caring for it or it's full of love; at
+ * `loneliness.lonely` it wants her, and walks over to stand `near` m from her (middle to middle),
+ * facing her; if she goes more than `far` m off, it follows. Each heart she strokes into it fills
+ * an equal share of what's missing, so it stops being lonely the moment it's full of love.
+ */
+export const attentionSchema = z.object({
+  start: z.object({ loneliness: share }),
+  loneliness: z.object({ perS: positive, lonely: share }),
+  near: positive,
+  far: positive,
+});
+
 export const waterSchema = z.object({
   start: z.object({ level: share, thirst: share }),
   valve: z.object({ turns: positive }),
@@ -952,6 +971,7 @@ export const gameDataShape = z.object({
   water: waterSchema,
   hay: haySchema,
   orchard: orchardSchema,
+  attention: attentionSchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,

@@ -26,6 +26,7 @@ import { Hose, type HoseRest } from './hose';
 import { TreeView } from './tree';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
+import { Likeness } from './likeness';
 import { Materials } from './materials';
 import { Parts } from './parts';
 import { Pops } from './pops';
@@ -171,6 +172,8 @@ export class RanchView {
   readonly #sparkles: Pops;
   /** Its thought bubble: what it needs (and for how long, for showing it on and off). */
   readonly #bubble: ThoughtBubble;
+  /** Lara's picture, for its bubble when it wants her. */
+  readonly #likeness: Likeness;
   /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
   #needS = -1;
   #thinking: Thought | null = null;
@@ -272,7 +275,8 @@ export class RanchView {
     const traits = data.herd[unicorn.look];
     if (!traits) throw new Error(`No unicorn ${unicorn.look} in the herd`);
     this.#sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
-    this.#bubble = new ThoughtBubble(scene.thought, materials);
+    this.#likeness = new Likeness(data, materials);
+    this.#bubble = new ThoughtBubble(scene.thought, materials, this.#likeness.texture);
     this.#scene.add(this.#bubble.group);
     this.#scene.add(this.#hearts.group, this.#sparkles.group);
     this.#trough = new TroughView(data, materials);
@@ -1258,11 +1262,13 @@ export class RanchView {
   }
 
   /**
-   * Changes clothes to match the state, and the portrait's frame. Test hook: <body>'s data-hair,
-   * data-shirt, data-horn, data-look and data-frame change in the frame the new one is put on.
+   * Changes clothes to match the state, and the portrait's frame; draws her picture again if she's
+   * changed. Test hook: <body>'s data-hair, data-shirt, data-horn, data-look and data-frame change
+   * in the frame the new one is put on.
    */
   #dress(state: GameState): void {
     const worn = document.body.dataset;
+    this.#likeness.draw(this.#renderer, state.hero.hair, state.hero.shirt);
     if (state.frame !== this.#framed) {
       const frame = this.#data.frames[state.frame];
       if (frame) this.#portrait.background = this.#materials.colour(frame.window);

@@ -179,10 +179,16 @@ document.addEventListener(
  * What each mood looks like on the card: a face, no words (Lara is only starting to read). A need
  * that's low shows as its bar turning red, and a pulsing red ring round its picture.
  */
-const moodFace: Record<Mood, string> = { happy: '😊', thirsty: '🥺', hungry: '😋', full: '🥰' };
+const moodFace: Record<Mood, string> = {
+  happy: '😊',
+  thirsty: '🥺',
+  hungry: '😋',
+  lonely: '🤗',
+  full: '🥰',
+};
 /**
  * Keeps the open card up to date (only when something on it changes). Test hook: the card's
- * data-water and data-love are its bars in hundredths, data-mood its mood.
+ * data-water, data-food and data-love are its bars in hundredths, data-mood its mood.
  */
 let shownCard = '';
 function showCard(): void {
@@ -192,7 +198,7 @@ function showCard(): void {
   const water = Math.round(bars.water * 100);
   const food = Math.round(bars.food * 100);
   const love = Math.round(bars.love * 100);
-  const now = [feels, water, food, love, bars.thirsty, bars.hungry].join(' ');
+  const now = [feels, water, food, love, bars.thirsty, bars.hungry, bars.lonely].join(' ');
   if (now === shownCard) return;
   shownCard = now;
   const set = (id: string, change: (el: HTMLElement) => void): void => {
@@ -204,6 +210,7 @@ function showCard(): void {
   set('water-bar', (el) => (el.style.width = `${String(water)}%`));
   set('food-need', (el) => el.classList.toggle('low', bars.hungry));
   set('food-bar', (el) => (el.style.width = `${String(food)}%`));
+  set('love-need', (el) => el.classList.toggle('low', bars.lonely));
   set('love-bar', (el) => (el.style.width = `${String(love)}%`));
   card.dataset['water'] = String(water);
   card.dataset['food'] = String(food);
@@ -402,6 +409,16 @@ if (params.has('test')) {
       state = {
         ...state,
         unicorns: state.unicorns.map((u, i) => (i === 0 ? { ...u, hunger: 1, thirst: 0 } : u)),
+      };
+    },
+    // The first unicorn this lonely (0 to 1), and not thirsty or hungry (so a test of it wanting her
+    // needn't wait minutes).
+    setLoneliness: (level: number) => {
+      state = {
+        ...state,
+        unicorns: state.unicorns.map((u, i) =>
+          i === 0 ? { ...u, loneliness: level, thirst: 0, hunger: 0 } : u,
+        ),
       };
     },
     // Where to put a finger to hold her fork's tines over a point in the manger's own frame (m):

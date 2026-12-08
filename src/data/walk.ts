@@ -146,6 +146,18 @@ export const orchard = {
   shake: { travel: 0.12, speed: 0.6, wobble: 0.025, gapS: 0.35 },
 } satisfies GameDataInput['orchard'];
 
+export const attention = {
+  // A new game starts not wanting her: thirst comes first, then hunger about a minute in, and this
+  // about two and a half minutes in.
+  start: { loneliness: 0 },
+  // Wants her again about three and a half minutes after she pets it full: a minute full of love,
+  // then two and a half building (a guess, for Brandon's playtest).
+  loneliness: { perS: 1 / 300, lonely: 0.5 },
+  // Comes to stand with its nose just short of her, and follows once she's a few steps off.
+  near: 1.8,
+  far: 2.8,
+} satisfies GameDataInput['attention'];
+
 export const save = {
   key: 'unicorn-ranch.save',
   everyS: 5,

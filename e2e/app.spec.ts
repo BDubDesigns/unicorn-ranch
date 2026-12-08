@@ -586,3 +586,34 @@ test("the hose waters a bare apple tree's roots, and its soil glows", async ({ p
   await page.mouse.up();
   expect(errors).toEqual([]);
 });
+
+test('a lonely unicorn thinks of Lara, and petting it full of love fills its love bar', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.evaluate(() => {
+    (window as unknown as { setLoneliness: (level: number) => void }).setLoneliness(1);
+  });
+  // Her picture in its bubble (the next time it shows), and on its card the love bar red.
+  await expect(body).toHaveAttribute('data-thought', 'attention', { timeout: 15_000 });
+  const tab = page.getByRole('button', { name: 'Your unicorn' });
+  const card = page.getByRole('dialog', { name: 'How your unicorn feels' });
+  await tab.click();
+  await expect(card).toHaveAttribute('data-mood', 'lonely');
+  await expect(card).toHaveAttribute('data-love', '0');
+  await expect(page.locator('#love-need')).toHaveClass(/\blow\b/);
+  await tab.click();
+  await expect(card).toBeHidden();
+  // Petted till it's full of love: no longer lonely, its bar full, and the bubble gone.
+  await goCare(page);
+  await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
+  await expect(body).toHaveAttribute('data-full', '');
+  await expect(body).not.toHaveAttribute('data-thought');
+  await tab.click();
+  await expect(card).toHaveAttribute('data-love', '100');
+  await expect(page.locator('#love-need')).not.toHaveClass(/\blow\b/);
+  expect(errors).toEqual([]);
+});
