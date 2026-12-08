@@ -92,7 +92,7 @@ export function obstacles(data: GameData): Obstacle[] {
 }
 
 /**
- * The scenery that's in the way (big stones, big bushes, stumps, logs: the nature kit's `solid`
+ * The scenery that's in the way (tree trunks, big stones, big bushes, stumps, logs: the nature kit's `solid`
  * models), each its model's footprint grown with its scale and turned with it. Not spots.
  */
 export function solidScenery(data: GameData): Obstacle[] {
