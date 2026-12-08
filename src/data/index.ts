@@ -9,7 +9,7 @@ import { scene, timing } from './scene';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { parseGameData } from './validate';
-import { camera, care, hay, save, walk, water } from './walk';
+import { attention, camera, care, hay, save, walk, water } from './walk';
 import { wardrobe } from './wardrobe';
 
 export * from './schema';
@@ -29,6 +29,7 @@ export const rawGameData: GameDataInput = {
   care,
   water,
   hay,
+  attention,
   save,
   camera,
   scene,

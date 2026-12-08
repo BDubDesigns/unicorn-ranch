@@ -31,7 +31,8 @@ export class ThoughtBubble {
   readonly #puffs: THREE.Mesh[] = [];
   readonly #cloud: THREE.Mesh;
   readonly #icon: THREE.Sprite;
-  readonly #textures: Record<Thought, THREE.Texture>;
+  /** Each picture's material (Lara's own, as its edges are premultiplied). */
+  readonly #pictures: Record<Thought, THREE.SpriteMaterial>;
   /** How far in it's popped (s since it began showing, or going: s left of its pop out). */
   #popS = 0;
   #showing = false;
@@ -41,7 +42,8 @@ export class ThoughtBubble {
   /** Which side of its head it floats (1 the screen's right, -1 its left), eased between. */
   #side = 1;
 
-  constructor(config: GameData['scene']['thought'], materials: Materials) {
+  /** `her` is the picture of Lara as she looks now, for when it wants her (a `Likeness`). */
+  constructor(config: GameData['scene']['thought'], materials: Materials, her: THREE.Texture) {
     this.#config = config;
     const white = materials.get(config.colour);
     for (const radius of config.puffs) {
@@ -61,13 +63,14 @@ export class ThoughtBubble {
     // Flattened front to back, so it reads as a cloud and the picture sits close in front of it.
     this.#cloud = new THREE.Mesh(cloud.scale(1, 1, 0.55), white);
     this.group.add(this.#cloud);
-    this.#textures = {
-      water: dropTexture(materials.colour(config.drop)),
-      hay: hayTexture(materials.colour(config.hay), materials.colour(config.twine)),
+    const picture = (map: THREE.Texture, premultipliedAlpha = false): THREE.SpriteMaterial =>
+      new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, premultipliedAlpha });
+    this.#pictures = {
+      water: picture(dropTexture(materials.colour(config.drop))),
+      hay: picture(hayTexture(materials.colour(config.hay), materials.colour(config.twine))),
+      attention: picture(her, true),
     };
-    this.#icon = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.#textures.water, transparent: true, depthWrite: false }),
-    );
+    this.#icon = new THREE.Sprite(this.#pictures.water);
     this.#icon.renderOrder = 1;
     this.#cloud.add(this.#icon);
     this.group.visible = false;
@@ -94,7 +97,7 @@ export class ThoughtBubble {
       this.#showing = showing;
       this.#popS = 0;
     } else this.#popS += dtS;
-    if (what) this.#icon.material.map = this.#textures[what];
+    if (what) this.#icon.material = this.#pictures[what];
     // Popping in: each puff after the one before, then the cloud. Going: all together.
     if (!showing && this.#popS >= popS) {
       this.group.visible = false;

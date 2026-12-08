@@ -88,6 +88,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.scene.fog.far <= data.scene.fog.near) {
     issue(['scene', 'fog', 'far'], 'The fog must end farther away than it starts');
   }
+  // A unicorn that wants her stands clear of her, and only follows once she's farther than that
+  // (or it would set off again the moment it got there).
+  const { near, far } = data.attention;
+  if (near <= data.walk.unicorn.radius + data.walk.hero.radius) {
+    issue(['attention', 'near'], `${near} m from her, it would stand on her`);
+  }
+  if (far <= near) issue(['attention', 'far'], 'It must follow from farther off than it stands');
 
   // The unicorn's wander points are on the ranch.
   for (const [index, [x, z]] of data.walk.wander.entries()) {

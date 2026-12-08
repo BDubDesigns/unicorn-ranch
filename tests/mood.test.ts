@@ -34,10 +34,18 @@ describe("the unicorn's card", () => {
     expect(needs(s, 0, data).love).toBe(1);
   });
 
-  it('shows water full when it is not thirsty, and love by the hearts toward full', () => {
-    const s = withUnicorn({ thirst: 0.25, given: 1 });
+  it('shows water full when it is not thirsty, and love as the opposite of loneliness', () => {
+    const s = withUnicorn({ thirst: 0.25, loneliness: 0.3 });
     expect(needs(s, 0, data).water).toBeCloseTo(0.75);
-    expect(needs(s, 0, data).love).toBeCloseTo(1 / data.care.pet.fill);
+    expect(needs(s, 0, data).love).toBeCloseTo(0.7);
+    expect(needs(s, 0, data).lonely).toBe(false);
+  });
+
+  it('is lonely when she is its most urgent need, and shows the love bar red', () => {
+    const s = withUnicorn({ thirst: 0, hunger: 0, loneliness: 0.9 });
+    expect(mood(s, 0, data)).toBe('lonely');
+    expect(needs(s, 0, data)).toMatchObject({ lonely: true, thirsty: false, hungry: false });
+    expect(needs(s, 0, data).love).toBeCloseTo(0.1);
   });
 });
 
@@ -56,6 +64,12 @@ describe('the thought bubble', () => {
     expect(thoughts(withUnicorn({ thirst: 0, hunger: 1 }), 0, data)).toEqual(['hay']);
     const drinking = { ...withUnicorn({ thirst: 1, hunger: 1, drinking: true }), trough: 0.5 };
     expect(thoughts(drinking, 0, data)).toEqual(['hay']);
+  });
+
+  it('shows her while it wants her, taking turns with its other needs, but not while she is with it', () => {
+    const lonely = withUnicorn({ thirst: 0.9, hunger: 0, loneliness: 1 });
+    expect(thoughts(lonely, 0, data)).toEqual(['attention', 'water']);
+    expect(thoughts({ ...lonely, caring: 0 }, 0, data)).toEqual(['water']);
   });
 
   it('takes turns with two needs, a picture each time, most urgent first', () => {

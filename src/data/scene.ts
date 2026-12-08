@@ -75,6 +75,8 @@ export const scene = {
     staggerS: 0.1,
     followS: 0.3,
     icon: 0.3,
+    // Her head, pigtails and the top of her shirt (its rainbow too), as she looks now.
+    her: { px: 128, at: [0, 0.74], half: 0.4 },
     // Up close (petting, at the trough) the camera's a metre from its head: a set spot on the
     // screen, upper middle (clear of the tab, the hearts and its horn, and nearer than it), smaller.
     close: { at: [0.42, 0.21], depth: 1, start: 0.16, trail: 0.16, size: 0.33 },
