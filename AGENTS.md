@@ -33,6 +33,10 @@ rules the code follows. Design, decisions, history and progress live in **Notion
 - **One slice at a time.** Summarize the plan and ask questions before coding. Small PRs.
 - **Branch + PR for every change.** Never push to `main`. Merge only when the owner says so, except
   for simple changes (below).
+- **`main` requires CI to pass before anything merges** (branch protection: `check` and every
+  `e2e (N)` shard). It's the standing default once a project has a solid foundation. `gh pr merge
+--auto` waits for required checks only, so without them it merges mid-CI. Never merge with
+  `--admin`.
 - **Simple changes merge without waiting** once CI passes and you've checked the preview yourself,
   with a screenshot of the change on a phone-sized viewport. Simple means something you can judge
   from a screenshot or a clear rule, with nothing to feel-test: a label, a confirm card, a bug fix
@@ -99,7 +103,8 @@ refuses to update a git dependency in place under `allow-git=root`.
 
 CI runs all of these on every pull request and on main. The e2e tests run in software-rendered 3D
 on CI (no GPU), one browser per machine, split across machines by measured time with qc-kit's
-`e2e-shards`; add machines to the matrix in `ci.yml` once e2e takes about 5 minutes. Locally, e2e
+`e2e-shards`; add machines to the matrix in `ci.yml` once e2e takes about 5 minutes, and add each
+new `e2e (N)` job to `main`'s required checks. Locally, e2e
 draws 3D on the GPU (`playwright.config.ts`; `PW_SOFTWARE=1` turns it off), about 5× faster. Every
 test must pass both ways, so write them for both:
 
