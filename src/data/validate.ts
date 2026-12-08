@@ -117,6 +117,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   colour(data.scene.stream.colour, ['scene', 'stream', 'colour']);
   colour(data.scene.splash.colour, ['scene', 'splash', 'colour']);
   colour(data.scene.hay.puffs.colour, ['scene', 'hay', 'puffs', 'colour']);
+  colour(data.scene.hay.glow.colour, ['scene', 'hay', 'glow', 'colour']);
   // Drinking shares its bend between the neck's bones: one share for each, adding up to all of it.
   const { share } = data.unicorn.drink;
   if (share.length !== data.unicorn.nuzzle.bones.length) {

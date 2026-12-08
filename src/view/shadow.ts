@@ -1,0 +1,41 @@
+import * as THREE from 'three';
+import type { GameData } from '../data';
+import type { Materials } from './materials';
+
+/**
+ * A soft round shadow on the ground under someone (a child of them, so it follows and turns with
+ * them): far cheaper than a shadow map on a budget phone. Longer front to back, as they face +z.
+ */
+export function blobShadow(
+  radius: number,
+  data: GameData,
+  materials: Materials,
+  opacity = data.scene.blobShadow.opacity,
+): THREE.Mesh {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('No 2D canvas');
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(0,0,0,1)');
+  gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(radius * 1.4, radius * 2),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas),
+      color: materials.colour(data.scene.shadow),
+      transparent: true,
+      opacity,
+      depthWrite: false,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.005;
+  // Not a target for taps: a tap on the grass under someone is the grass.
+  shadow.raycast = () => undefined;
+  // Nor in the unicorn's portrait.
+  shadow.userData['portrait'] = false;
+  return shadow;
+}

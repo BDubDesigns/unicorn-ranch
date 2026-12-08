@@ -9,6 +9,7 @@ import { spotNames, type GameData, type SpotName } from '../data';
 import { feed, house, school, stable, trough } from './buildings';
 import { CareHand } from './hand';
 import { HayView } from './hay';
+import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
 import { Materials } from './materials';
 import { Parts } from './parts';
@@ -521,11 +522,24 @@ export class RanchView {
   #dropForkful(): void {
     if (!this.#loaded || !this.#state) return;
     this.#loaded = false;
+    const { from, floor, into } = this.#forkfulLanding(this.#state);
+    this.#hay.drop(from, floor, into);
+  }
+
+  /**
+   * Where the forkful on her fork is, and where it would land, straight down: on the hay in the
+   * manger (`into`), on the pile, or on the grass.
+   */
+  #forkfulLanding(state: GameState): { from: THREE.Vector3; floor: number; into: boolean } {
     const { length } = this.#data.camera.hay.fork;
     this.#hay.forkGroup.updateMatrixWorld();
     const from = this.#hay.forkGroup.localToWorld(new THREE.Vector3(0, length * 0.9, 0.04));
     const into = inManger([from.x, from.z], this.#data);
-    this.#hay.drop(from, into ? this.#hay.top(this.#state.manger) : 0, into);
+    const { pile } = this.#data.ranch.spots.feed;
+    const [px, pz] = pilePoint(this.#data);
+    const onPile = Math.hypot(from.x - px, from.z - pz) <= pile.radius * 0.8;
+    const floor = into ? this.#hay.top(state.manger) : onPile ? pile.height * 0.85 : 0;
+    return { from, floor, into };
   }
 
   /**
@@ -543,6 +557,11 @@ export class RanchView {
     }
     const holding = this.#finger !== null;
     this.#hay.hold(holding ? this.#forkAt : null, this.#loaded, dtS);
+    // Carrying a forkful: its shadow where it would land, and the rim glowing over the manger.
+    if (this.#loaded && this.#hay.inHand && this.#state) {
+      const { from, floor, into } = this.#forkfulLanding(this.#state);
+      this.#hay.aim(new THREE.Vector3(from.x, floor, from.z), into, dtS);
+    } else this.#hay.aim(null, false, dtS);
     const tags = document.body.dataset;
     const where = this.#hay.inHand ? 'hand' : 'pile';
     if (tags['fork'] !== where) tags['fork'] = where;
@@ -997,37 +1016,4 @@ export class RanchView {
     worn['look'] = this.#unicorn.look;
     worn['frame'] = this.#framed;
   }
-}
-
-/**
- * A soft round shadow on the ground under someone (a child of them, so it follows and turns with
- * them): far cheaper than a shadow map on a budget phone. Longer front to back, as they face +z.
- */
-function blobShadow(radius: number, data: GameData, materials: Materials): THREE.Mesh {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('No 2D canvas');
-  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, 'rgba(0,0,0,1)');
-  gradient.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 64, 64);
-  const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(radius * 1.4, radius * 2),
-    new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(canvas),
-      color: materials.colour(data.scene.shadow),
-      transparent: true,
-      opacity: data.scene.blobShadow.opacity,
-      depthWrite: false,
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.005;
-  // Not a target for taps: a tap on the grass under someone is the grass.
-  shadow.raycast = () => undefined;
-  // Nor in the unicorn's portrait.
-  shadow.userData['portrait'] = false;
-  return shadow;
 }

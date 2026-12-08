@@ -3,6 +3,7 @@ import type { GameData } from '../data';
 import { mangerShape, type MangerShape } from './buildings';
 import type { Materials } from './materials';
 import { Pops } from './pops';
+import { blobShadow } from './shadow';
 
 /** A forkful falling from her fork: where it is, how fast it's falling, and where it lands. */
 interface Falling {
@@ -17,8 +18,9 @@ interface Falling {
  * The manger's moving parts and her pitchfork: the heap of hay in the manger (as high as the state
  * says, squashing and springing back as each forkful lands), the pitchfork (standing in the pile,
  * or in her hand with a forkful on its tines), forkfuls falling from it, and the straw that puffs
- * out where they land or where she scoops one. A few draws: the heap, the fork, a forkful or two,
- * and the straw.
+ * out where they land or where she scoops one. While she carries a forkful, its shadow shows where
+ * it would land, and over the manger the rim glows gold. A few draws: the heap, the fork, a
+ * forkful or two, the straw, the shadow and the glow.
  */
 export class HayView {
   readonly group = new THREE.Group();
@@ -41,6 +43,10 @@ export class HayView {
   readonly #fallingGeometry: THREE.BufferGeometry;
   readonly #hay: THREE.Material;
   readonly #puffs: Pops;
+  /** Where a carried forkful would land, and the glow round the rim while that's in the manger. */
+  readonly #shadow: THREE.Mesh;
+  readonly #glow = new THREE.Group();
+  #glowS = 0;
 
   constructor(data: GameData, materials: Materials) {
     const spot = data.ranch.spots.feed;
@@ -105,11 +111,45 @@ export class HayView {
     this.forkGroup.visible = false;
 
     this.#puffs = new Pops(this.#config.puffs, 'straw', materials);
+
+    this.#shadow = blobShadow(this.#config.forkful.size, data, materials, this.#config.shadow);
+    this.#shadow.visible = false;
+    // The glow: a band round the top of the manger's walls.
+    const [outerLength, , outerWidth] = spot.size;
+    const { width: band } = this.#config.glow;
+    const glow = materials.get(this.#config.glow.colour, { rim: false });
+    const top = this.#shape.rim + band / 2;
+    for (const side of [-1, 1]) {
+      const along = new THREE.Mesh(new THREE.BoxGeometry(outerLength + band, band, band), glow);
+      along.position.set(0, top, (side * outerWidth) / 2);
+      const across = new THREE.Mesh(new THREE.BoxGeometry(band, band, outerWidth + band), glow);
+      across.position.set((side * outerLength) / 2, top, 0);
+      this.#glow.add(along, across);
+    }
+    this.#glow.visible = false;
+    this.group.add(this.#glow);
+  }
+
+  /**
+   * While she carries a forkful: where it would land (`at`, on whatever's under it, null when
+   * she isn't carrying one), and whether that's in the manger (the rim glows, pulsing).
+   */
+  aim(at: THREE.Vector3 | null, into: boolean, dtS: number): void {
+    this.#shadow.visible = at !== null;
+    if (at) this.#shadow.position.set(at.x, at.y + 0.008, at.z);
+    this.#glow.visible = at !== null && into;
+    this.#glowS = this.#glow.visible ? this.#glowS + dtS : 0;
+    const pulse = 1 + 0.45 * Math.sin(this.#glowS * Math.PI * 2 * this.#config.glow.hz);
+    // Thicker and thinner, not longer: each band's length is along x (along) or z (across).
+    for (const [index, band] of this.#glow.children.entries()) {
+      if (index % 2 === 0) band.scale.set(1, pulse, pulse);
+      else band.scale.set(pulse, pulse, 1);
+    }
   }
 
   /** What's added to the scene: the manger's heap, the fork, and the straw. */
   get objects(): THREE.Object3D[] {
-    return [this.group, this.forkGroup, this.#puffs.group];
+    return [this.group, this.forkGroup, this.#puffs.group, this.#shadow];
   }
 
   /** The manger's shape, in its own frame. */
@@ -183,6 +223,7 @@ export class HayView {
   putAway(): void {
     this.forkGroup.visible = false;
     this.#held = 0;
+    this.aim(null, false, 0);
   }
 
   /**

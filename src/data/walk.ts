@@ -87,8 +87,8 @@ export const hay = {
   // Not hungry at first: water is the first chore she meets, and hunger comes along about a
   // minute in. The manger starts empty.
   start: { level: 0, hunger: 0.3 },
-  // Eight forkfuls fill it.
-  forkful: 0.125,
+  // Five forkfuls fill it (Brandon's playtest: 20% a forkful, Dec 7; eight felt slow).
+  forkful: 0.2,
   inside: 0.05,
   // Hungry again about 5 minutes after a good meal (a little slower than thirst, so the two
   // needs drift apart rather than always coming together).
