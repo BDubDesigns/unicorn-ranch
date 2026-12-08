@@ -598,9 +598,23 @@ export const cameraSchema = z.object({
   care: z.object({ eye: vec3, look: vec3, hideM: positive }),
   /**
    * The water view at the trough, likewise: `eye` and `look` in the trough's own frame (m: x along
-   * it toward the valve, y up, z out its front, where she stands).
+   * it toward the valve, y up, z out its front, where she stands). Put down (whenever her finger's
+   * off the screen, or on the valve wheel), the hose lies on the grass at `lies` (shares across and
+   * down the screen), its nozzle tipped `tiltDeg` up and pointing at `sprays`, where its water lands
+   * with the valve all the way open (nearer it, opened less); the hose to it bows `curl` m to the
+   * side. Picking it up or putting it down takes `pickS`.
    */
-  water: z.object({ eye: vec3, look: vec3 }),
+  water: z.object({
+    eye: vec3,
+    look: vec3,
+    hose: z.object({
+      lies: z.tuple([share, share]),
+      sprays: z.tuple([share, share]),
+      tiltDeg: z.number().min(0).max(90),
+      curl: z.number().min(0),
+      pickS: positive,
+    }),
+  }),
   /**
    * Her hand in the care view: a mitten `size` (m) across with a rainbow cuff and a stub of sleeve
    * `sleeve` sizes long, tipped `tilt` up off the coat, and no arm. It's drawn `liftPx` above the
@@ -620,8 +634,11 @@ export const cameraSchema = z.object({
     nozzleColour: paletteKey,
     wheelPx: positive,
     liftPx: z.number().min(0),
-    /** At the trough, the hose aims `aimPx` above her finger (CSS px), so it never hides the aim. */
-    aimPx: z.number().min(0),
+    /**
+     * At the trough, the hose's water lands `aimUp` of the screen's height above her finger (a
+     * share, so it feels the same on every phone), well clear of her finger, like a real hose's.
+     */
+    aimUp: share,
     size: positive,
     sleeve: positive,
     tilt: z.number(),

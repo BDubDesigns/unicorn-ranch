@@ -10,12 +10,22 @@ const hosePuffs = 22;
 /** How far round (radians) the gauge's scale goes, shut to full. */
 const sweep = Math.PI * 1.5;
 
+/** The brass collar's radius, where the hose meets the nozzle (a little over the hose's 0.05). */
+const collarR = 0.058;
+
+/** Where the hose lies put down: its nozzle on the grass, and where its water lands there (all the way open). */
+export interface HoseRest {
+  at: THREE.Vector3;
+  sprays: THREE.Vector3;
+}
+
 /**
  * The trough's moving parts: its water (as high as the state says); the valve wheel, turned as far
  * as the valve's open (wiggling when she pushes it past a stop), with a turning arrow round it while
- * it's shut, to show which way opens it; the pressure gauge's needle; and at the trough the hose in
- * her hand (brass where it meets the nozzle), its water arcing to where she aims and splashing there, fuller the more it's open. The hose and the stream are each one instanced mesh, so they cost a draw each
- * however many puffs and drops they have.
+ * it's shut, to show which way opens it; the pressure gauge's needle; and at the trough the hose,
+ * its brass nozzle in her hand or put down on the grass, its water arcing from it (to where she aims,
+ * or along the grass) and splashing there, fuller the more it's open. The hose and the stream are
+ * each one instanced mesh, so they cost a draw each however many puffs and drops they have.
  */
 export class TroughView {
   readonly group = new THREE.Group();
@@ -29,8 +39,18 @@ export class TroughView {
   readonly #needle = new THREE.Group();
   readonly #hint = new THREE.Group();
   readonly #hose: THREE.InstancedMesh;
-  /** The brass collar where the hose meets the nozzle in her hand. */
-  readonly #collar: THREE.Mesh;
+  readonly #rest: GameData['camera']['water']['hose'];
+  /**
+   * The nozzle, with the brass collar where the hose meets it, in its own frame: +y along it from
+   * the collar, its tip `#tipY` along.
+   */
+  readonly #nozzle = new THREE.Group();
+  readonly #tipY: number;
+  /** How far it's picked up (0 on the grass, 1 in her hand), and her hand's grip when it last had it. */
+  #held = 0;
+  readonly #grip = new THREE.Matrix4();
+  /** Where its water lands now (in the world). */
+  readonly #lands = new THREE.Vector3();
   readonly #drops: THREE.InstancedMesh;
   readonly #splash: Pops;
   readonly #dummy = new THREE.Object3D();
@@ -43,6 +63,7 @@ export class TroughView {
     const colour = (part: string): string => spot.colours[part] ?? 'trim';
     this.#shape = troughShape(spot);
     this.#config = data.scene.stream;
+    this.#rest = data.camera.water.hose;
     this.#turns = data.water.valve.turns;
     this.group.position.set(spot.at[0], 0, spot.at[1]);
     this.group.rotation.y = spot.yaw;
@@ -119,13 +140,22 @@ export class TroughView {
       materials.get(this.#config.colour, { rim: false }),
       this.#config.drops,
     );
-    // A little bigger than the hose, so it covers the hose's last puff (green there read as water
-    // bunched up in the hose).
-    this.#collar = new THREE.Mesh(
-      new THREE.SphereGeometry(0.058, 12, 8),
-      materials.get(colour('coupling')),
+    // The nozzle, brass like a real hose's, narrowing to its tip; its collar a little bigger than
+    // the hose, so it covers the hose's last puff (green there read as water bunched up in it).
+    const { size, nozzle, nozzleColour } = data.camera.hand;
+    this.#tipY = size * 0.25 + nozzle;
+    this.#nozzle.add(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(size * 0.16, size * 0.22, nozzle, 12).translate(
+          0,
+          size * 0.25 + nozzle / 2,
+          0,
+        ),
+        materials.get(nozzleColour),
+      ),
+      new THREE.Mesh(new THREE.SphereGeometry(collarR, 12, 8), materials.get(colour('coupling'))),
     );
-    this.#collar.visible = false;
+    this.#nozzle.visible = false;
     for (const mesh of [this.#hose, this.#drops]) {
       mesh.frustumCulled = false;
       mesh.visible = false;
@@ -135,7 +165,7 @@ export class TroughView {
 
   /** What's added to the scene: the trough's parts, the hose and stream, and the splashes. */
   get objects(): THREE.Object3D[] {
-    return [this.group, this.#hose, this.#collar, this.#drops, this.#splash.group];
+    return [this.group, this.#hose, this.#nozzle, this.#drops, this.#splash.group];
   }
 
   /** The valve wheel's middle in the world, and its radius (m). */
@@ -188,42 +218,85 @@ export class TroughView {
     this.#wiggleS = Math.max(this.#wiggleS, 0.25);
   }
 
+  /** Whether the hose is all the way up in her hand (only then does its water go where she aims). */
+  get inHand(): boolean {
+    return this.#held >= 1;
+  }
+
+  /** Where the hose's water lands now (in the world). */
+  get lands(): THREE.Vector3 {
+    return this.#lands;
+  }
+
   /**
-   * At the trough: the hose from the grass up to her hand (`nozzle`, its tip at `tip`), and, with
-   * the valve open (`flow`, 0 to 1), its water arcing to `lands`, splashing there. Pass null to put
-   * it all away.
+   * At the trough: the hose from its end on the grass to its nozzle, in her hand (`grip`, the
+   * nozzle's frame there) or, with no grip, put down on the grass (`rest`), eased between over
+   * `pickS`. With the valve open (`flow`, 0 to 1) its water arcs from the nozzle's tip: in her hand,
+   * to `aim`; on the grass, toward `rest.sprays`, landing nearer the less it's open. Pass null to
+   * put it all away (it starts on the grass next time).
    */
-  hold(
-    at: { nozzle: THREE.Vector3; tip: THREE.Vector3; lands: THREE.Vector3; flow: number } | null,
+  hose(
+    at: { grip: THREE.Matrix4 | null; rest: HoseRest; aim: THREE.Vector3; flow: number } | null,
     dtS: number,
     camera: THREE.Camera,
   ): void {
     this.#hose.visible = at !== null;
-    this.#collar.visible = at !== null;
+    this.#nozzle.visible = at !== null;
     this.#drops.visible = at !== null && at.flow > 0;
     this.#splash.update(dtS, camera);
-    if (!at) return;
-    // The hose: from its end on the grass up to her hand, in one gentle droop.
+    if (!at) {
+      this.#held = 0;
+      return;
+    }
+    const { pickS, tiltDeg, curl } = this.#rest;
+    if (at.grip) this.#grip.copy(at.grip);
+    this.#held = Math.min(1, Math.max(0, this.#held + ((at.grip ? 1 : -1) * dtS) / pickS));
+    const held = this.#held * this.#held * (3 - 2 * this.#held);
+    // Lying on the grass: on its collar, tipped up a little, pointing where its water goes.
+    const along = at.rest.sprays.clone().sub(at.rest.at).setY(0).normalize();
+    const tilt = THREE.MathUtils.degToRad(tiltDeg);
+    const lying = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      along.clone().multiplyScalar(Math.cos(tilt)).setY(Math.sin(tilt)),
+    );
+    const inHand = new THREE.Vector3();
+    const turned = new THREE.Quaternion();
+    this.#grip.decompose(inHand, turned, new THREE.Vector3());
+    this.#nozzle.position.lerpVectors(at.rest.at.clone().setY(collarR), inHand, held);
+    this.#nozzle.quaternion.slerpQuaternions(lying, turned, held);
+    this.#nozzle.updateMatrixWorld();
+    const join = this.#nozzle.position;
+    const tip = this.#nozzle.localToWorld(new THREE.Vector3(0, this.#tipY, 0));
+    // The hose: from its end on the grass to the nozzle, in one gentle droop; lying on the grass,
+    // bowed toward her, as a dropped hose lies.
     this.group.updateMatrixWorld();
     const end = this.group.localToWorld(this.#shape.hoseEnd.clone());
-    const sag = end.clone().lerp(at.nozzle, 0.5);
+    const sag = end.clone().lerp(join, 0.5);
     sag.y = Math.max(end.y, sag.y - this.#config.droop);
-    const hose = new THREE.QuadraticBezierCurve3(end, sag, at.nozzle);
+    const across = new THREE.Vector3(join.z - end.z, 0, end.x - join.x).normalize();
+    if (across.dot(camera.position.clone().sub(sag)) < 0) across.negate();
+    sag.addScaledVector(across, curl * (1 - held));
+    const hose = new THREE.QuadraticBezierCurve3(end, sag, join);
     for (let i = 0; i < hosePuffs; i++) {
       this.#dummy.position.copy(hose.getPoint(i / (hosePuffs - 1)));
       this.#dummy.updateMatrix();
       this.#hose.setMatrixAt(i, this.#dummy.matrix);
     }
     this.#hose.instanceMatrix.needsUpdate = true;
-    this.#collar.position.copy(at.nozzle);
+    // Where it lands: on the grass ahead of it (a trickle nearer, all the way open at `sprays`), or
+    // where she aims, eased between as she picks it up or puts it down.
+    const onGrass = at.rest.at
+      .clone()
+      .lerp(at.rest.sprays, 0.35 + 0.65 * at.flow)
+      .setY(0);
+    this.#lands.lerpVectors(onGrass, at.aim, held);
     if (at.flow <= 0) return;
     // The water: drops flowing along an arc from the nozzle's tip, up a little and down to where it
-    // lands; a thinner stream when the valve's only partly open.
-    // A trickle that barely arcs when it's only a little open; a big, fast arc all the way open.
+    // lands; a trickle that barely arcs when it's only a little open, a big, fast arc all the way.
     const { arc, speed, drops, splashS } = this.#config;
-    const top = at.tip.clone().lerp(at.lands, 0.5);
-    top.y = Math.max(at.tip.y, at.lands.y) + arc * (0.2 + 0.8 * at.flow);
-    const stream = new THREE.QuadraticBezierCurve3(at.tip, top, at.lands);
+    const top = tip.clone().lerp(this.#lands, 0.5);
+    top.y = Math.max(tip.y, this.#lands.y) + arc * (0.2 + 0.8 * at.flow);
+    const stream = new THREE.QuadraticBezierCurve3(tip, top, this.#lands);
     this.#flow = (this.#flow + dtS * speed * (0.4 + 0.6 * at.flow)) % 1;
     for (let i = 0; i < drops; i++) {
       const t = (i / drops + this.#flow) % 1;
@@ -237,7 +310,7 @@ export class TroughView {
     this.#splashS += dtS;
     if (this.#splashS >= splashS) {
       this.#splashS = 0;
-      this.#splash.burst(at.lands);
+      this.#splash.burst(this.#lands);
     }
   }
 }

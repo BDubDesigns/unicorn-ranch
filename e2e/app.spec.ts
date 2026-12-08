@@ -1,5 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
-import { checkHits, type CheckPoint } from '@qcfailed/kit/hit-map';
+import { checkHits, nextFrames, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
@@ -266,21 +266,34 @@ test('the valve opens anticlockwise, not clockwise from shut, and ✓ closes it'
   expect(errors).toEqual([]);
 });
 
-test('with the valve open, aiming the hose into the trough fills it', async ({ page }) => {
+test('the hose lies on the grass; held and aimed into the trough it fills it, and let go it stops', async ({
+  page,
+}) => {
   const errors = watchErrors(page);
   await goWater(page);
   const body = page.locator('body');
+  const level = async (): Promise<number> => Number(await body.getAttribute('data-trough'));
+  const inTrough = (): Promise<boolean> => landsInTrough.probe(page);
+  // Put down, it lies on the grass; opened, it runs there, not into the trough.
+  await expect(body).toHaveAttribute('data-hose', 'grass');
   await turnWheel(page, -1, 60, async () => (await body.getAttribute('data-valve')) === '100');
-  // Aim into the trough and hold it there: it fills (faster than a unicorn can drink it).
-  const before = Number(await body.getAttribute('data-trough'));
+  expect(await inTrough()).toBe(false);
+  // Pick it up, aim into the trough and hold it there: it fills (faster than a unicorn can drink).
+  const before = await level();
   const [ax, ay] = await hook(page, 'troughAt');
   await page.mouse.move(ax, ay);
   await page.mouse.down();
   await page.mouse.move(ax + 4, ay);
-  await expect
-    .poll(async () => Number(await body.getAttribute('data-trough')), { timeout: 15_000 })
-    .toBeGreaterThan(before + 10);
+  await expect(body).toHaveAttribute('data-hose', 'hand');
+  await expect.poll(level, { timeout: 15_000 }).toBeGreaterThan(before + 10);
+  // Let go: she puts it down on the grass, still running, and the trough stops filling (a unicorn
+  // drinking may lower it, never raise it).
   await page.mouse.up();
+  await expect(body).toHaveAttribute('data-hose', 'grass');
+  const after = await level();
+  await nextFrames(page, 30);
+  expect(await level()).toBeLessThanOrEqual(after);
+  expect(await inTrough()).toBe(false);
   expect(errors).toEqual([]);
 });
 
