@@ -90,8 +90,6 @@ export const ranch = {
         leaf: 'leaf',
         soil: 'soil',
         soilWet: 'soilWet',
-        blossom: 'blossom',
-        unripe: 'unripe',
         basket: 'wood',
       },
     },

@@ -258,7 +258,7 @@ function hayTexture(colour: number, twine: number): THREE.Texture {
 }
 
 /** A plump water drop, drawn once on a canvas: the picture for "thirsty". */
-function dropTexture(colour: number): THREE.Texture {
+export function dropTexture(colour: number): THREE.Texture {
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;

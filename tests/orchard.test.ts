@@ -36,7 +36,7 @@ function atTree(): GameState {
 /** At the trough with the valve all the way open, and the tree picked bare. */
 function wateringBare(): GameState {
   const s = newGame(data);
-  return { ...s, watering: true, valve: 1, tree: { water: 0, grownS: 0, apples: 0 } };
+  return { ...s, watering: true, valve: 1, tree: { ...s.tree, water: 0, apples: 0 } };
 }
 
 describe('the apple tree', () => {
@@ -77,26 +77,29 @@ describe('the apple tree', () => {
     // Not on the grass beside it, not with apples still on it, not with the valve shut.
     const grass: Point = [tree.at[0] + tree.roots * 2, tree.at[1]];
     expect(waterTree(wateringBare(), grass, 1, data).tree.water).toBe(0);
-    const ripe = { ...wateringBare(), tree: { water: 0, grownS: 0, apples: 2 } };
+    const ripe = { ...wateringBare(), tree: { water: 0, grownS: 0, apples: 2, harvests: 0 } };
     expect(waterTree(ripe, roots, 1, data).tree.water).toBe(0);
     expect(waterTree({ ...wateringBare(), valve: 0 }, roots, 1, data).tree.water).toBe(0);
   });
 
-  it('grows once watered: blossoms, then green apples, then a ripe harvest', () => {
+  it('grows once watered, its apples growing toward the next harvest, till they ripen', () => {
     const thirsty = wateringBare();
     expect(treeThirsty(thirsty.tree)).toBe(true);
     expect(treeStage(run(thirsty, 30).tree, data).kind).toBe('bare');
-    const watered = { ...thirsty, watering: false, tree: { water: 1, grownS: 0, apples: 0 } };
-    const early = treeStage(run(watered, orchard.growS * orchard.green * 0.5).tree, data);
-    expect(early).toMatchObject({ kind: 'growing', green: false });
-    const later = treeStage(run(watered, orchard.growS * (orchard.green + 0.1)).tree, data);
-    expect(later).toMatchObject({ kind: 'growing', green: true });
+    const watered = { ...thirsty, watering: false, tree: { ...thirsty.tree, water: 1 } };
+    expect(treeThirsty(watered.tree)).toBe(false);
+    const half = treeStage(run(watered, orchard.growS / 2).tree, data);
+    expect(half).toMatchObject({ kind: 'growing', harvest: 1 });
+    if (half.kind === 'growing') expect(half.share).toBeCloseTo(0.5, 1);
     const ripe = run(watered, orchard.growS + 1).tree;
-    expect(ripe).toEqual({ water: 0, grownS: 0, apples: orchard.harvest });
+    expect(ripe).toEqual({ water: 0, grownS: 0, apples: orchard.harvest, harvests: 1 });
+    // The same harvest that was growing is the one that ripens.
+    expect(treeStage(ripe, data)).toMatchObject({ kind: 'ripe', harvest: 1 });
   });
 
   it('keeps the tree and her basket', () => {
-    const s = { ...newGame(data), tree: { water: 0.4, grownS: 0, apples: 0 }, basket: { red: 2 } };
+    const kept = { water: 0.4, grownS: 0, apples: 0, harvests: 3 };
+    const s = { ...newGame(data), tree: kept, basket: { red: 2 } };
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
     expect(loaded.state.tree).toEqual(s.tree);

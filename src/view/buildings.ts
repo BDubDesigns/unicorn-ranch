@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Ranch } from '../data';
+import { canopyPuffs } from './canopy';
 import { Parts } from './parts';
 
 type Building = Ranch['spots']['stable'];
@@ -289,7 +290,7 @@ type AppleTree = Ranch['spots']['tree'];
 
 /**
  * The apple tree's trunk and leafy canopy: a tapered trunk and a round crown of leafy puffs. Its
- * soil, blossoms, apples and basket change as it grows, so they're drawn on their own (see
+ * soil, apples and basket change as it grows, so they're drawn on their own (see
  * TreeView), not merged in here.
  */
 export function appleTree(t: AppleTree): Parts {
@@ -301,17 +302,10 @@ export function appleTree(t: AppleTree): Parts {
     c('bark'),
     [0, canopy.at / 2, 0],
   );
-  // The crown: a big middle puff and a ring of smaller ones round it.
-  const r = canopy.radius;
-  parts.add(new THREE.SphereGeometry(r * 0.8, 18, 12), c('leaf'), [0, canopy.at, 0]);
-  for (let i = 0; i < 7; i++) {
-    const angle = (i / 7) * Math.PI * 2;
-    const up = i % 2 === 0 ? 0.25 : -0.1;
-    parts.add(new THREE.SphereGeometry(r * 0.5, 14, 10), c('leaf'), [
-      Math.cos(angle) * r * 0.55,
-      canopy.at + up * r,
-      Math.sin(angle) * r * 0.55,
-    ]);
+  // The crown: its puffs (the big middle one a little smoother).
+  for (const [i, puff] of canopyPuffs(canopy).entries()) {
+    const segments: [number, number] = i === 0 ? [18, 12] : [14, 10];
+    parts.add(new THREE.SphereGeometry(puff.radius, ...segments), c('leaf'), puff.center.toArray());
   }
   return parts.place(t.at, t.yaw);
 }

@@ -884,10 +884,13 @@ export class RanchView {
     this.#hay.fill(state.manger, dtS);
     const apple = this.#data.ranch.spots.tree.apple;
     this.#tree.show(
-      state.tree.water,
-      treeStage(state.tree, this.#data),
-      state.basket[apple] ?? 0,
-      this.#tapped,
+      {
+        water: state.tree.water,
+        stage: treeStage(state.tree, this.#data),
+        thirsty: treeThirsty(state.tree),
+        basket: state.basket[apple] ?? 0,
+        picked: this.#tapped,
+      },
       dtS,
     );
     this.#tapped = null;
