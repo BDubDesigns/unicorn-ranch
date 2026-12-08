@@ -87,6 +87,9 @@ export const scene = {
     // Petting it (the care view only) the camera's a metre from its head: a set spot on the
     // screen, upper middle (clear of the tab, the hearts and its horn, and nearer than it), smaller.
     close: { at: [0.42, 0.21], depth: 1, start: 0.16, trail: 0.16, size: 0.33 },
+    // In the other close-up views: over its head, but smaller and lower, so a unicorn right there
+    // keeps its bubble on the screen (full size, it rose above the top of the water view).
+    near: { above: 0.45, size: 0.55 },
     colour: 'cloud',
     drop: 'water',
     hay: 'hay',

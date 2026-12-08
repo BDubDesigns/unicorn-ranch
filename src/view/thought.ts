@@ -75,19 +75,24 @@ export class ThoughtBubble {
 
   /**
    * Shows `what` over a head at `head` (its forehead, in the world), or puts the bubble away
-   * (null), seen from `camera`; `close` up (the care view, petting it), smaller and pinned to a
-   * set spot on the screen, so it stays on it.
+   * (null), seen from `camera`. `placement` is how: `pinned` petting it (smaller, at a set spot on
+   * the screen, as its head is a metre from the camera); `near` in the other close-up views
+   * (still over its head in the world, but smaller and lower, so a unicorn standing right there
+   * keeps its bubble on the screen); `far` on the ranch.
    */
   update(
     what: Thought | null,
     head: THREE.Vector3,
     camera: THREE.Camera,
-    close: boolean,
+    placement: 'pinned' | 'near' | 'far',
     dtS: number,
   ): void {
-    const { popS, staggerS, puffs, bob, hz, followS, cloud, icon, start, above, side } =
-      this.#config;
-    const size = close ? this.#config.close.size : 1;
+    const { popS, staggerS, puffs, bob, hz, followS, cloud, icon, side } = this.#config;
+    const close = placement === 'pinned';
+    const near = placement === 'near';
+    const size = close ? this.#config.close.size : near ? this.#config.near.size : 1;
+    const above = near ? this.#config.near.above : this.#config.above;
+    const start = near ? this.#config.start * size : this.#config.start;
     this.#timeS += dtS;
     const showing = what !== null;
     if (showing !== this.#showing) {
@@ -121,8 +126,8 @@ export class ThoughtBubble {
       ? this.#onScreen(camera).add(new THREE.Vector3(0, lift * size, 0))
       : this.#anchor
           .clone()
-          .addScaledVector(right, side * this.#side)
-          .add(new THREE.Vector3(0, above + lift, 0));
+          .addScaledVector(right, side * size * this.#side)
+          .add(new THREE.Vector3(0, above + lift * size, 0));
     // The puffs, spaced along the gap from clear of its horn to the cloud's edge, smallest first.
     const from = this.#anchor
       .clone()

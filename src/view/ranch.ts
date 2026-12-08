@@ -951,7 +951,10 @@ export class RanchView {
     // Over its head in the world in every view, so it's seen only when the unicorn is; but petting,
     // its head's a metre from the camera and anywhere above it is off the screen, so there the
     // bubble's pinned to a set spot on the screen instead.
-    this.#bubble.update(this.#thinking, head, this.#camera, this.#mode === 'care', dtS);
+    // Pinned to the screen petting it; smaller and lower over its head in the other close-up views
+    // (the unicorn's right there when it matters); full size over its head on the ranch.
+    const placement = this.#mode === 'care' ? 'pinned' : this.#close ? 'near' : 'far';
+    this.#bubble.update(this.#thinking, head, this.#camera, placement, dtS);
   }
 
   /** What its thought bubble shows now, if anything (for the page's test hook). */

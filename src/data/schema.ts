@@ -470,6 +470,12 @@ export const sceneSchema = z.object({
      * her, before it walks over), trailing `trail` m from the cloud toward it, flat to the screen;
      * `size` as big.
      */
+    /**
+     * In the other close-up views (watering, haying, the tree): still over its head in the world,
+     * but `near.size` as big and `near.above` m up, so a unicorn standing right there keeps its
+     * bubble on the screen.
+     */
+    near: z.object({ above: positive, size: positive }),
     close: z.object({
       at: z.tuple([share, share]),
       depth: positive,
