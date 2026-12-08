@@ -8,7 +8,6 @@ export const palette = {
   shadow: 0x2b4a2b,
   coat: 0xfdf6ee,
   coatLight: 0xffffff,
-  mane: 0xf3a6d6,
   muzzle: 0xf6cfd2,
   hooves: 0xe8c268,
   horn: 0xffe08a,
@@ -64,4 +63,17 @@ export const palette = {
   sparkle: 0xffd86b,
   // Thought bubbles: a soft white cloud.
   cloud: 0xffffff,
+  // Midnight, the wild unicorn: deep blue, lighter underneath and at its muzzle, and silver.
+  midnightCoat: 0x3b4a8c,
+  midnightLight: 0x55649f,
+  midnightMuzzle: 0x6a78b3,
+  silver: 0xd9e0ec,
+  silverLight: 0xf3f5fa,
+  // The apple tree's three colours (favourites).
+  appleRed: 0xf0525a,
+  appleGreen: 0xa6d86a,
+  appleGolden: 0xf6c84c,
+  // The portrait tab's classic frame: a white face with a soft pink ring round its window.
+  frameFace: 0xffffff,
+  frameRing: 0xffd6e7,
 } satisfies GameDataInput['palette'];

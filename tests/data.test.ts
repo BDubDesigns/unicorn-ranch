@@ -27,9 +27,28 @@ describe('game data', () => {
     expect(() => parseGameData(bad)).toThrow(/No hairstyle called "mohawk"/);
   });
 
-  it('starts unicorns with a horn that is in the wardrobe', () => {
-    const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, startHorn: 'antler' } };
-    expect(() => parseGameData(bad)).toThrow(/unicorn\.startHorn/);
+  it('starts her first unicorn as one in the herd, and her tab in a frame there is', () => {
+    const noOne = { ...rawGameData, unicorn: { ...rawGameData.unicorn, start: 'pegasus' } };
+    expect(() => parseGameData(noOne)).toThrow(/No unicorn in the herd called "pegasus"/);
+    const noFrame = { ...rawGameData, hero: { ...rawGameData.hero, frame: 'velvet' } };
+    expect(() => parseGameData(noFrame)).toThrow(/No frame called "velvet"/);
+  });
+
+  it("checks every unicorn's horn, mark, favourite apple and colours", () => {
+    const traits = rawGameData.herd['midnight'];
+    if (!traits) throw new Error('Midnight is in the herd');
+    const odd = {
+      ...traits,
+      horn: 'antler',
+      mark: { shape: 'skull', colour: 'silver' },
+      favourite: 'banana',
+      mane: ['silver', 'plaid'],
+    };
+    const bad = { ...rawGameData, herd: { ...rawGameData.herd, midnight: odd } };
+    expect(() => parseGameData(bad)).toThrow(/herd\.midnight\.horn/);
+    expect(() => parseGameData(bad)).toThrow(/No mark called "skull"/);
+    expect(() => parseGameData(bad)).toThrow(/No apple called "banana"/);
+    expect(() => parseGameData(bad)).toThrow(/herd\.midnight\.mane\[1\]/);
   });
 
   it('names only colours that are in the palette', () => {

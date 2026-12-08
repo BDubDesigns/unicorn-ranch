@@ -60,21 +60,24 @@ function save(): void {
 }
 
 let state = load();
-// Try-on links: ?hair=, ?shirt= and ?horn= start in those (for screenshots, tests and showing off
-// an unlock). Names that aren't in the wardrobe are left out with a warning.
+// Try-on links: ?hair=, ?shirt=, ?horn=, ?frame= and ?look= (another unicorn from the herd, as her
+// first one: ?look=midnight) start in those, for screenshots, tests and showing off an unlock.
+// Names that aren't in the data are left out with a warning.
 const tryOn = dress(
   state,
   {
     hair: params.get('hair') ?? undefined,
     shirt: params.get('shirt') ?? undefined,
     horn: params.get('horn') ?? undefined,
+    frame: params.get('frame') ?? undefined,
+    look: params.get('look') ?? undefined,
   },
   data,
 );
 state = tryOn.state;
-if (tryOn.unknown.length > 0) console.warn(`Not in the wardrobe: ${tryOn.unknown.join(', ')}`);
+if (tryOn.unknown.length > 0) console.warn(`Not in the data: ${tryOn.unknown.join(', ')}`);
 
-const view = await RanchView.create(host, data);
+const view = await RanchView.create(host, data, state.unicorns[0]?.look ?? data.unicorn.start);
 window.addEventListener('resize', () => {
   view.resize();
 });
@@ -117,7 +120,20 @@ const portraitWindow = document.getElementById('window');
 if (!tab || !card || !portraitWindow) throw new Error('Missing #tab, #card or #window');
 view.showPortrait(portraitWindow);
 const nameTag = document.getElementById('name');
-if (nameTag) nameTag.textContent = data.unicorn.name;
+if (nameTag) nameTag.textContent = data.herd[state.unicorns[0]?.look ?? '']?.name ?? '';
+
+/** The portrait tab in its frame's colours (from the palette), whenever the frame changes. */
+let framed = '';
+function showFrame(): void {
+  if (!tab || state.frame === framed) return;
+  const frame = data.frames[state.frame];
+  if (!frame) return;
+  const css = (key: string): string => `#${data.palette[key]?.toString(16).padStart(6, '0') ?? ''}`;
+  tab.style.setProperty('--frame-face', css(frame.face));
+  tab.style.setProperty('--frame-ring', css(frame.ring));
+  framed = state.frame;
+}
+showFrame();
 function openCard(open: boolean): void {
   if (!card || !tab) return;
   card.hidden = !open;
@@ -336,6 +352,7 @@ function frame(now: number): void {
   showHearts();
   showCaring();
   showCard();
+  showFrame();
   if (state.elapsedS - savedAtS >= data.save.everyS) {
     savedAtS = state.elapsedS;
     save();

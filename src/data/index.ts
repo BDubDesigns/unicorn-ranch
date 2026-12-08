@@ -2,6 +2,7 @@
 // Code reads these; it never repeats them.
 
 import { hero } from './hero';
+import { apples, frames, herd, marks } from './herd';
 import { palette } from './palette';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
@@ -18,6 +19,10 @@ export const rawGameData: GameDataInput = {
   hero,
   palette,
   wardrobe,
+  herd,
+  marks,
+  apples,
+  frames,
   unicorn,
   ranch,
   walk,

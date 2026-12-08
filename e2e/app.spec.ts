@@ -26,12 +26,15 @@ test.describe("at the phone's own resolution", () => {
     await expect(body).toHaveAttribute('data-hair', 'pigtails');
     await expect(body).toHaveAttribute('data-shirt', 'rainbow');
     await expect(body).toHaveAttribute('data-horn', 'classic');
+    await expect(body).toHaveAttribute('data-look', 'first');
+    await expect(body).toHaveAttribute('data-frame', 'classic');
     expect(errors).toEqual([]);
   });
 });
 
-// Everything in the wardrobe draws (try-on links start in it).
+// Everything in the wardrobe and the herd draws (try-on links start in it).
 const tryOns = [
+  ['look', 'midnight'],
   ['horn', 'gold'],
   ['horn', 'rainbow'],
   ['hair', 'loose'],
