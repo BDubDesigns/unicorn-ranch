@@ -1,7 +1,8 @@
 import type { GameDataInput } from './schema';
 
 // The voice: every line the game says. The words are placeholders (Brandon writes the real ones),
-// and so are the sounds until his recordings land: each speaker has its own soft chime till then.
+// and so are the sounds until his recordings land: till then the browser reads each line's words
+// out in its speaker's voice (or, with no text-to-speech on the device, plays its soft chime).
 export const voice = {
   // Where the recordings load from: one voice set per copy of the game (an R2 bucket, all rights
   // reserved, decided Dec 7). Empty: no recordings yet, so every line plays its placeholder.
@@ -38,6 +39,43 @@ export const voice = {
       ringS: 0.25,
       bend: 1.25,
       volume: 0.2,
+    },
+  },
+  // Text-to-speech, the stand-in that says the words. Turn it off (back to the chimes) here.
+  speech: {
+    enabled: true,
+    lang: 'en',
+    // Voices differ by device: the names are the nicest of each kind on Apple (Aaron, Daniel,
+    // Samantha), Windows and Edge (Microsoft ... Online), and Chrome (Google ...). Android names its
+    // voices by language only, so there it's the phone's default voice, told apart by pitch and
+    // rate. A first guess, to tune by ear.
+    speakers: {
+      // Dad: warm and natural, a touch slower than normal.
+      narrator: {
+        pitch: 1,
+        rate: 0.95,
+        volume: 1,
+        voices: [
+          'Aaron',
+          'Microsoft Andrew Online',
+          'Microsoft Guy Online',
+          'Google UK English Male',
+        ],
+      },
+      // The owl: lower and slower, a wise old teacher.
+      owl: {
+        pitch: 0.7,
+        rate: 0.8,
+        volume: 1,
+        voices: ['Daniel', 'Microsoft Ryan Online', 'Google UK English Male'],
+      },
+      // A unicorn: higher and quicker, bubbly.
+      unicorn: {
+        pitch: 1.5,
+        rate: 1.15,
+        volume: 0.9,
+        voices: ['Samantha', 'Microsoft Ana Online', 'Microsoft Aria Online', 'Google US English'],
+      },
     },
   },
   // In priority order: when two moments come at once (the last heart that fills it with love), the

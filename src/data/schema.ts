@@ -911,6 +911,31 @@ const placeholderSchema = z.object({
 });
 
 /**
+ * How a speaker sounds as the browser's own text-to-speech, the stand-in that says a line's words
+ * till its recording lands: its `pitch` (0 to 2, 1 is the voice's own), `rate` (1 is normal
+ * speed), `volume` (0 to 1), and the `voices` it would rather use, by name (matched, ignoring case,
+ * within the names `speechSynthesis.getVoices()` gives; the first that's there wins). With none
+ * of them on the device, it's the device's default voice. Voices differ by device and browser.
+ */
+const speechVoiceSchema = z.object({
+  pitch: z.number().min(0).max(2),
+  rate: z.number().min(0.1).max(10),
+  volume: share,
+  voices: z.array(z.string().trim().min(1)).default([]),
+});
+
+/**
+ * Text-to-speech for lines with no recording yet (`enabled` false: the placeholder chimes
+ * instead), in voices whose language starts with `lang` (a language code such as "en"), each
+ * speaker in its own.
+ */
+const speechSchema = z.object({
+  enabled: z.boolean(),
+  lang: z.string().regex(/^[a-z]{2,3}$/, 'a language code, like "en"'),
+  speakers: z.record(z.enum(speakers), speechVoiceSchema),
+});
+
+/**
  * One voice line: its `id` (also its recording's file name, so lower case, digits and dashes), who
  * says it, its `words` (what Brandon reads when recording, and the caption), the moment it plays
  * `on`, and how long (s of play) before it can play again (so petting doesn't chatter).
@@ -925,8 +950,9 @@ const lineSchema = z.object({
 
 /**
  * The voice: every line the game says, and how. Each line's recording loads from
- * `<recordings.base>/<id>.<recordings.ext>`; with no base (or no file there) it plays its speaker's
- * placeholder instead, so a line never waits on recording. When moments come together, the line
+ * `<recordings.base>/<id>.<recordings.ext>`; with no base (or no file there) it plays a stand-in
+ * instead (its words in text-to-speech, `speech`, or with no speech on the device its speaker's
+ * placeholder chime), so a line never waits on recording. When moments come together, the line
  * earlier in the list wins; no line starts within `gapS` (s) of the last, so they never talk over
  * each other (one that would is left out, not queued).
  */
@@ -934,6 +960,7 @@ export const voiceSchema = z.object({
   recordings: z.object({ base: z.string(), ext: z.string().regex(/^[a-z0-9]+$/) }),
   gapS: z.number().min(0),
   placeholders: z.record(z.enum(speakers), placeholderSchema),
+  speech: speechSchema,
   lines: z.array(lineSchema).min(1),
 });
 
