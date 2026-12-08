@@ -50,6 +50,8 @@ export const voice = {
       on: 'fullOfLove',
       cooldownS: 30,
     },
+    // Fed an apple from her hand (a first placeholder line, for Brandon to rewrite).
+    { id: 'treat', who: 'unicorn', words: 'Crunch! Yum, an apple!', on: 'treat', cooldownS: 5 },
     {
       id: 'pet-heart',
       who: 'unicorn',

@@ -206,6 +206,147 @@
           box-shadow: 0 0 0 6px rgb(255 90 110 / 35%);
         }
       }
+      /*
+       * The care view's tool tray along the bottom, clear of the ✓ (sizes and colours from the
+       * data, src/data/scene.ts, set by src/view/tray.ts): her hand, the basket, and the basket's
+       * row of apples, which opens as her hand slides away. The tool in use grows and glows.
+       */
+      #tray {
+        position: fixed;
+        left: max(var(--tray-edge), env(safe-area-inset-left));
+        right: calc(max(var(--tray-edge), env(safe-area-inset-right)) + var(--tray-clear));
+        bottom: max(var(--tray-edge), env(safe-area-inset-bottom));
+        display: flex;
+        align-items: flex-end;
+        pointer-events: none;
+      }
+      #tray[hidden],
+      #tray [hidden] {
+        display: none;
+      }
+      #tray .tool,
+      #tray .chip {
+        position: relative;
+        flex: none;
+        padding: 6px;
+        border: 4px solid var(--tray-ring);
+        border-radius: 50%;
+        background: var(--tray-face);
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        box-sizing: border-box;
+        cursor: pointer;
+        touch-action: none;
+        pointer-events: auto;
+        transition:
+          transform var(--tray-slide),
+          box-shadow var(--tray-slide),
+          opacity var(--tray-slide),
+          width var(--tray-slide),
+          margin var(--tray-slide);
+      }
+      #tray .tool {
+        width: var(--tray-button);
+        height: var(--tray-button);
+        margin-right: var(--tray-gap);
+      }
+      #tray svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #tray .tool.held {
+        transform: scale(var(--tray-held));
+        box-shadow:
+          0 0 0 5px color-mix(in srgb, var(--tray-glow) 55%, transparent),
+          0 0 18px 6px color-mix(in srgb, var(--tray-glow) 45%, transparent);
+      }
+      /* The row open: her hand slides away to the left, and the basket takes its place. */
+      #tray.open .tool.hand {
+        width: 0;
+        margin-right: 0;
+        padding: 0;
+        border-width: 0;
+        opacity: 0;
+        transform: translateX(-120%);
+        pointer-events: none;
+      }
+      /* The row open shows each apple's count; the basket's total would sit on the first. */
+      #tray.open .basket .count {
+        display: none;
+      }
+      #tray .count {
+        position: absolute;
+        right: -6px;
+        bottom: -6px;
+        min-width: 26px;
+        padding: 1px 5px;
+        border: 3px solid var(--tray-ring);
+        border-radius: 999px;
+        background: var(--tray-count);
+        color: #fff;
+        font:
+          800 17px/1.2 system-ui,
+          sans-serif;
+        text-align: center;
+        box-sizing: border-box;
+        pointer-events: none;
+      }
+      /* Its apples in a row, centred in the space left along the bottom, smaller if they must be. */
+      #tray .row {
+        flex: 1;
+        min-width: 0;
+        padding-left: 4px;
+        display: flex;
+        justify-content: center;
+        gap: var(--tray-row-gap);
+      }
+      #tray .chip {
+        flex: 0 1 var(--tray-chip);
+        min-width: var(--tray-least);
+        aspect-ratio: 1;
+        padding: 3px;
+        border-width: 3px;
+        transform: scale(0.2);
+        opacity: 0;
+        pointer-events: none;
+      }
+      #tray.open .chip {
+        transform: scale(1);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      /* The apple in her hand: lifted out of the row, glowing; out on her finger, just a shadow. */
+      #tray.open .chip.lifted {
+        transform: translateY(calc(var(--tray-lift) * -1));
+        box-shadow:
+          0 0 0 5px color-mix(in srgb, var(--tray-glow) 55%, transparent),
+          0 0 18px 6px color-mix(in srgb, var(--tray-glow) 45%, transparent);
+      }
+      #tray.open .chip.bounce {
+        animation: tray-bounce var(--tray-bounce) ease-out;
+      }
+      #tray.open .chip.out svg {
+        opacity: 0.25;
+      }
+      @keyframes tray-bounce {
+        0% {
+          transform: translateY(0);
+        }
+        35% {
+          transform: translateY(calc(var(--tray-lift) * -2));
+        }
+        65% {
+          transform: translateY(calc(var(--tray-lift) * -0.6));
+        }
+        100% {
+          transform: translateY(calc(var(--tray-lift) * -1));
+        }
+      }
+      #tray .tool:active,
+      #tray.open .chip:active {
+        filter: brightness(0.95);
+      }
       /* ?debug: tools for testing (not in her game). */
       #salt {
         position: fixed;

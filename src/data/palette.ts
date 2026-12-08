@@ -88,4 +88,8 @@ export const palette = {
   // The portrait tab's classic frame: a white face with a soft pink ring round its window.
   frameFace: 0xffffff,
   frameRing: 0xffd6e7,
+  // The care view's tool tray: soft lilac buttons (like the map button) with white rings, and the
+  // counts on its apples in a deep plum, easy to read.
+  trayFace: 0xc9a8e8,
+  trayCount: 0x6b2d4a,
 } satisfies GameDataInput['palette'];

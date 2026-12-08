@@ -131,6 +131,21 @@ export const hay = {
   eat: { gap: 0.02, perS: 0.1, mangerPerHunger: 0.6, worth: 0.3, hearts: 1 },
 } satisfies GameDataInput['hay'];
 
+export const treats = {
+  // Its favourite colour: three hearts and a happy wiggle; any other apple, one (Brandon, Dec 7).
+  hearts: { favourite: 3, other: 1 },
+  // A small boost to hunger (Brandon, Dec 8: "impractical to feed them to full using treats but it
+  // should raise it a little for sure"): a tenth of a full belly each, a first guess, so a harvest
+  // of three fills less than a third of it. Hay is the way to fill it.
+  food: 0.1,
+  // Let go with the apple this near its muzzle's tip (m) and it takes it: about the width of its
+  // muzzle either side, a big target for a small finger (a guess, to tune from her playtest).
+  mouth: 0.16,
+  // One treat at a time (Brandon's Dec 8 playtest: nine favourites saved up shouldn't give 27
+  // hearts): two minutes of play after one, it politely declines another. A first guess.
+  cooldownS: 120,
+} satisfies GameDataInput['treats'];
+
 export const orchard = {
   // A new game starts with apples ready, so she finds out what the tree is for straight away; then
   // she waters it to grow more.

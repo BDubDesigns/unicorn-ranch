@@ -399,6 +399,29 @@ export const unicornSchema = z.object({
   /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
   toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
   /**
+   * A happy wiggle (fed its favourite apple): its body rocks side to side `rollDeg` and swings
+   * `turnDeg` round, `hz` times a second, with a little hop `hop` m high each way, for `seconds`,
+   * easing out.
+   */
+  /**
+   * Politely declining a treat (it's just had one; a wild one, offered the wrong apple): for the
+   * first `sniffS` it reaches its nose down `sniffDeg` to the apple, then turns its head away from
+   * her `turnDeg` and holds it, easing back by the end of `seconds`.
+   */
+  decline: z.object({
+    seconds: positive,
+    sniffS: positive,
+    sniffDeg: z.number().min(0).max(45),
+    turnDeg: z.number().min(0).max(60),
+  }),
+  wiggle: z.object({
+    seconds: positive,
+    hz: positive,
+    rollDeg: z.number().min(0).max(30),
+    turnDeg: z.number().min(0).max(45),
+    hop: z.number().min(0),
+  }),
+  /**
    * The model's materials (by their names in the pack) and what colours each: a part its traits
    * colour (`lookParts`; the mane takes its first colour), or a palette colour.
    */
@@ -700,6 +723,56 @@ export const sceneSchema = z.object({
     seconds: positive,
     everyS: positive,
   }),
+  /**
+   * An apple carried from the tray in the care view: `apple` m across, with a `stem` and a `leaf`
+   * (palette names). It rides `aboveUp` of the screen's height above her fingertip (a share, so it
+   * feels the same on every phone; it rises there over the first `riseShare` of that distance she
+   * drags, so it starts under her finger where she picked it), so her finger never hides it or the
+   * mouth. Fed, it goes the last of the way into its mouth over `gulpS`, and hearts pop there:
+   * `hearts.count` for each heart it gave, so the favourite's three show as more.
+   */
+  treat: z.object({
+    apple: positive,
+    stem: paletteKey,
+    leaf: paletteKey,
+    aboveUp: share,
+    riseShare: positive,
+    gulpS: positive,
+  }),
+  /**
+   * The care view's tool tray along the bottom: big round buttons `button` CSS px across, `gap`
+   * apart and `edge` from the screen's edges, clear of the ✓ (`clear` px kept free at the right):
+   * her hand, and (once she has apples) the basket. The tool in use grows `held` as big and glows
+   * (`colours.glow`). A tap on the basket slides her hand away and opens a row of the apple colours
+   * she has, `row.chip` px across (smaller, down to `row.least`, if they don't all fit), each with
+   * its count, centred along the bottom, over `row.slideS`; a tap on the basket again closes it and
+   * brings her hand back. A tap on an apple lifts it `row.liftPx` with a bounce over `row.bounceS`
+   * (drag me!), never feeding; dragged more than `dragPx`, it comes out of the row on her finger.
+   */
+  tray: z.object({
+    button: positive,
+    gap: z.number().min(0),
+    edge: z.number().min(0),
+    clear: z.number().min(0),
+    held: z.number().min(1),
+    dragPx: positive,
+    row: z.object({
+      chip: positive,
+      least: positive,
+      gap: z.number().min(0),
+      slideS: positive,
+      liftPx: z.number().min(0),
+      bounceS: positive,
+    }),
+    colours: z.object({
+      face: paletteKey,
+      ring: paletteKey,
+      glow: paletteKey,
+      count: paletteKey,
+      basket: paletteKey,
+      weave: paletteKey,
+    }),
+  }),
 });
 
 /** How a character walks: its speed (m/s) and how wide it is (m), for walking round things. */
@@ -816,6 +889,22 @@ export const haySchema = z.object({
 });
 
 /**
+ * Treats: apples she feeds by hand in the care view, dragged to its mouth. Let go with the apple
+ * within `mouth` m of its muzzle's tip and it eats it (anywhere else, it stays in her hand). Each
+ * apple fed leaves her basket, gives `hearts.favourite` hearts if it's the unicorn's favourite
+ * colour (and a happy wiggle) or `hearts.other` if not, and fills `food` of a full belly: a small
+ * boost (hay is the way to fill it), so a whole harvest can't fill it on its own. One treat at a
+ * time: for `cooldownS` of play after one, that unicorn has just had a treat, and politely declines
+ * another (the apple stays in her hand, not used up, and no hearts).
+ */
+export const treatsSchema = z.object({
+  hearts: z.object({ favourite: z.int().min(1), other: z.int().min(0) }),
+  food: share,
+  mouth: positive,
+  cooldownS: z.number().min(0),
+});
+
+/**
  * The apple tree: a new game starts with `start.apples` ripe on it and its roots `start.water`
  * watered. Picked bare, it needs watering: the hose on its roots waters it `fillPerS` a second
  * (all the way open). Watered, it grows for `growS` of play, its apples swelling and colouring,
@@ -880,6 +969,7 @@ export type Speaker = (typeof speakers)[number];
 /**
  * The game moments a line can play on (src/core/voice.ts says exactly when each happens):
  * - petHeart: a stroke gives the unicorn she's caring for a heart
+ * - treat: she feeds the unicorn she's caring for an apple from her hand
  * - fullOfLove: a unicorn becomes full of love
  * - unicornDrinks / unicornEats: a unicorn starts drinking from the trough / eating from the manger
  * - jobDone: the close-up job she's doing is done, the ✓ starting to pulse (`jobDone`'s rule)
@@ -887,6 +977,7 @@ export type Speaker = (typeof speakers)[number];
  */
 export const voiceTriggers = [
   'petHeart',
+  'treat',
   'fullOfLove',
   'unicornDrinks',
   'unicornEats',
@@ -1071,6 +1162,7 @@ export const gameDataShape = z.object({
   care: careSchema,
   water: waterSchema,
   hay: haySchema,
+  treats: treatsSchema,
   orchard: orchardSchema,
   attention: attentionSchema,
   voice: voiceSchema,

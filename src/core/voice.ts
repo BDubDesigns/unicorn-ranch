@@ -1,5 +1,6 @@
 import type { GameData, VoiceLine, VoiceTrigger } from '../data';
 import { crossing, isFull, jobDone, type GameState, type UnicornState } from './state';
+import { applesInBasket } from './treats';
 import { areaAt } from './walk';
 
 /**
@@ -38,7 +39,8 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
 /**
  * The moments that happened between two states (a frame apart), each once:
  * - petHeart: the unicorn she was already caring for has more hearts (from her stroking it; not
- *   the hearts a drink or meal it stops for gives as she gets there)
+ *   the hearts a drink or meal it stops for gives as she gets there, nor an apple's)
+ * - treat: she fed the unicorn she was already caring for an apple (one fewer in her basket)
  * - fullOfLove: a unicorn that wasn't full of love is
  * - unicornDrinks / unicornEats: a unicorn starts drinking (at the trough with water in it: it's
  *   just got there, or she's just poured some in) / eating (likewise, the manger and hay)
@@ -51,7 +53,9 @@ export function moments(before: GameState, after: GameState, data: GameData): Vo
   const index = after.caring;
   if (index !== null && before.caring === index) {
     const was = before.unicorns[index]?.hearts ?? 0;
-    if ((after.unicorns[index]?.hearts ?? 0) > was) found.add('petHeart');
+    const fed = applesInBasket(after) < applesInBasket(before);
+    if (fed) found.add('treat');
+    else if ((after.unicorns[index]?.hearts ?? 0) > was) found.add('petHeart');
   }
   for (const [i, unicorn] of after.unicorns.entries()) {
     const was = before.unicorns[i];

@@ -24,8 +24,10 @@ import {
   turnValve,
   type GameState,
 } from './core/state';
+import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
 import { loadGameData } from './data';
 import { RanchView, type Tap } from './view/ranch';
+import { Tray } from './view/tray';
 
 // Bad data throws here, at startup, with every problem listed.
 const data = loadGameData();
@@ -82,6 +84,20 @@ const tryOn = dress(
 );
 state = tryOn.state;
 if (tryOn.unknown.length > 0) console.warn(`Not in the data: ${tryOn.unknown.join(', ')}`);
+// ?basket=red:3,green:2 puts those apples in her basket (to try apples she can't grow yet, or feed
+// without picking first). Apples that aren't in the data are left out with a warning.
+const basketLink = params.get('basket');
+if (basketLink !== null) {
+  const apples = Object.fromEntries(
+    basketLink.split(',').map((item) => {
+      const [name = '', count = '1'] = item.split(':');
+      return [name, Number(count) || 0];
+    }),
+  );
+  const filled = fillBasket(state, apples, data);
+  state = filled.state;
+  if (filled.unknown.length > 0) console.warn(`No such apples: ${filled.unknown.join(', ')}`);
+}
 
 // The voice: says a line at the moments in its list (placeholder chimes till the recordings land).
 const voice = new Voice(data, state);
@@ -134,6 +150,28 @@ view.listen({
   shake: () => {
     state = pickApple(state, data);
   },
+  feed: () => {
+    state = feedApple(state, data);
+  },
+});
+
+/** The care view's tool tray: what's in her hand (her hand, or an apple from her basket). */
+const tray = new Tray(document.body, data, {
+  hand: () => {
+    state = holdHand(state);
+  },
+  apple: (apple: string) => {
+    state = holdApple(state, apple);
+  },
+  grab: (x: number, y: number) => {
+    view.grab(x, y);
+  },
+  drag: (x: number, y: number) => {
+    view.drag(x, y);
+  },
+  release: (feed: boolean) => {
+    view.release(feed);
+  },
 });
 
 /**
@@ -167,7 +205,9 @@ function openCard(open: boolean): void {
   tab.setAttribute('aria-expanded', String(open));
   if (open) document.body.setAttribute('data-card', '');
   else document.body.removeAttribute('data-card');
+  // Filled in now, not on the next frame: its hooks never show the last time's.
   shownCard = '';
+  showCard();
 }
 tab.addEventListener('click', () => {
   openCard(card.hidden !== false);
@@ -255,7 +295,8 @@ showMode();
  * full they are (in hundredths) and data-valve how far the valve she's at is open (likewise);
  * data-eating is there while the first unicorn eats hay; data-picking while she's at the apple
  * tree, data-apples is how many are ripe on it, data-tree-water how watered its roots are (in
- * hundredths) and data-basket how many apples she's picked; data-area is the area she's in
+ * hundredths) and data-basket how many apples she's picked (of its colour); data-held is what's in
+ * her hand in the care view ("hand", or an apple's colour); data-area is the area she's in
  * ("ranch" or "orchard"), and data-crossing is there while she walks from one to the other.
  */
 let shown: string | undefined;
@@ -269,6 +310,7 @@ function showCaring(): void {
   const treeWater = Math.round(state.tree.water * 100);
   const basket = state.basket[data.ranch.spots.tree.apple] ?? 0;
   const area = areaAt(state.hero.at, data);
+  const held = state.held.kind === 'apple' ? state.held.apple : state.held.kind;
   const now = [
     state.caring,
     full,
@@ -286,6 +328,7 @@ function showCaring(): void {
     state.tree.apples,
     treeWater,
     basket,
+    held,
   ].join(' ');
   if (now === shown) return;
   shown = now;
@@ -316,6 +359,7 @@ function showCaring(): void {
   tag('apples', String(state.tree.apples));
   tag('tree-water', String(treeWater));
   tag('basket', String(basket));
+  tag('held', held);
 }
 
 /** Test hook: <body>'s data-thought is what the unicorn's thought bubble shows, while it does. */
@@ -440,6 +484,8 @@ if (params.has('test')) {
         ),
       };
     },
+    // Where to put a finger to hold an apple at the unicorn's mouth, in the care view.
+    mouthAt: () => view.mouthFinger(),
     // Where to put a finger to hold her fork's tines over a point in the manger's own frame (m):
     // the pile is at x = feed.pile.at.
     forkAt: (x: number, z: number) => view.forkFinger(x, z),
@@ -487,6 +533,7 @@ function frame(now: number): void {
   }
   showHearts();
   showCaring();
+  tray.show(state);
   voice.hear(state);
   showCard();
   showFrame();
