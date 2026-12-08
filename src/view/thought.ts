@@ -123,6 +123,10 @@ export class ThoughtBubble {
     const from = this.#anchor
       .clone()
       .add(new THREE.Vector3(0, close ? this.#config.close.start : start, 0));
+    // Up close with its head off the screen, the line to it could pass right by the camera (a puff
+    // filling the screen): they trail a little way toward it instead, flat to the screen.
+    if (close && !onScreen(from, camera))
+      from.copy(trailToward(from, top, camera, this.#config.close.trail));
     const edge = top
       .clone()
       .addScaledVector(from.clone().sub(top).normalize(), cloud * size * 1.15);
@@ -145,6 +149,42 @@ export class ThoughtBubble {
     const eye = camera.getWorldPosition(new THREE.Vector3());
     return eye.clone().addScaledVector(ndc.sub(eye).normalize(), depth);
   }
+}
+
+/** Whether a point's in front of the camera and inside the screen. */
+function onScreen(point: THREE.Vector3, camera: THREE.Camera): boolean {
+  const ahead = point.clone().applyMatrix4(camera.matrixWorldInverse).z < 0;
+  const ndc = point.clone().project(camera);
+  return ahead && Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1;
+}
+
+/**
+ * A point `length` m from `from`, flat to the screen (as far from the camera), the way toward
+ * `to` looks on the screen (or would, were it behind the camera): down, if that can't be told.
+ */
+function trailToward(
+  to: THREE.Vector3,
+  from: THREE.Vector3,
+  camera: THREE.Camera,
+  length: number,
+): THREE.Vector3 {
+  const view = camera.matrixWorldInverse;
+  const a = from.clone().applyMatrix4(view);
+  const b = to.clone().applyMatrix4(view);
+  // Behind the camera, its side and height on the screen are the way to it (no projection).
+  const at = (p: THREE.Vector3): THREE.Vector2 =>
+    p.z < -1e-3
+      ? new THREE.Vector2(p.x / -p.z, p.y / -p.z)
+      : new THREE.Vector2(p.x, p.y).multiplyScalar(1e3);
+  const way = at(b).sub(at(a));
+  if (way.lengthSq() < 1e-9) way.set(0, -1);
+  way.normalize();
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  return from
+    .clone()
+    .addScaledVector(right, way.x * length)
+    .addScaledVector(up, way.y * length);
 }
 
 /** A soft pop: up from nothing, a little past full size, and back (0 before it starts). */
