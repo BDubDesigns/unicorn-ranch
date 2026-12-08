@@ -206,6 +206,109 @@
           box-shadow: 0 0 0 6px rgb(255 90 110 / 35%);
         }
       }
+      /*
+       * The care view's tool tray, bottom left: big round buttons (sizes and colours from the data,
+       * src/data/scene.ts, set by src/view/tray.ts). The tool in her hand grows and glows.
+       */
+      #tray {
+        position: fixed;
+        left: max(var(--tray-edge), env(safe-area-inset-left));
+        bottom: max(var(--tray-edge), env(safe-area-inset-bottom));
+        display: flex;
+        gap: var(--tray-gap);
+        align-items: flex-end;
+      }
+      #tray[hidden],
+      #tray [hidden] {
+        display: none;
+      }
+      #tray .tool,
+      #tray .chip {
+        position: relative;
+        padding: 6px;
+        border: 4px solid var(--tray-ring);
+        border-radius: 50%;
+        background: var(--tray-face);
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        cursor: pointer;
+        touch-action: none;
+        transition:
+          transform var(--tray-fold),
+          box-shadow var(--tray-fold),
+          opacity var(--tray-fold);
+      }
+      #tray .tool {
+        width: var(--tray-button);
+        height: var(--tray-button);
+      }
+      #tray svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #tray .tool.held {
+        transform: scale(var(--tray-held));
+        box-shadow:
+          0 0 0 5px color-mix(in srgb, var(--tray-glow) 55%, transparent),
+          0 0 18px 6px color-mix(in srgb, var(--tray-glow) 45%, transparent);
+      }
+      #tray .basket {
+        position: relative;
+      }
+      /* The apple in her hand, sitting in the basket. */
+      #tray .held-apple {
+        position: absolute;
+        left: 22%;
+        top: 2%;
+        width: 56%;
+        height: 56%;
+        pointer-events: none;
+      }
+      #tray .count {
+        position: absolute;
+        right: -6px;
+        bottom: -6px;
+        min-width: 26px;
+        padding: 1px 5px;
+        border: 3px solid var(--tray-ring);
+        border-radius: 999px;
+        background: var(--tray-count);
+        color: #fff;
+        font:
+          800 17px/1.2 system-ui,
+          sans-serif;
+        text-align: center;
+        box-sizing: border-box;
+        pointer-events: none;
+      }
+      /* Its apples fanned out in an arc above the basket (folded away into it till she taps it). */
+      #tray .fan {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 0;
+        height: 0;
+      }
+      #tray .chip {
+        position: absolute;
+        left: calc(var(--tray-chip) / -2);
+        top: calc(var(--tray-chip) / -2);
+        width: var(--tray-chip);
+        height: var(--tray-chip);
+        transform: translate(0, 0) scale(0.2);
+        opacity: 0;
+        pointer-events: none;
+      }
+      #tray.open .chip {
+        transform: translate(var(--fan-x), var(--fan-y)) scale(1);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #tray .tool:active,
+      #tray.open .chip:active {
+        filter: brightness(0.95);
+      }
       /* ?debug: tools for testing (not in her game). */
       #salt {
         position: fixed;

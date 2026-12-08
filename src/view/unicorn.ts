@@ -68,9 +68,16 @@ export class Unicorn {
   readonly #drinkData: UnicornData['drink'];
   /** How far through a happy toss of its head (s left). */
   #tossS = 0;
+  /** Its body as it wiggles (between the root, which stands where the rules say, and the model). */
+  readonly #rocker = new THREE.Group();
+  readonly #wiggle: UnicornData['wiggle'];
+  /** How far through a happy wiggle (s left). */
+  #wiggleS = 0;
 
   private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[], config: UnicornData) {
-    this.root.add(model);
+    this.#rocker.add(model);
+    this.root.add(this.#rocker);
+    this.#wiggle = config.wiggle;
     this.#mixer = new THREE.AnimationMixer(model);
     this.#clips = clips;
     this.#gait = config.gait;
@@ -248,6 +255,19 @@ export class Unicorn {
     this.#tossS = this.#toss.seconds;
   }
 
+  /**
+   * A happy wiggle (it's been fed its favourite apple): it rocks side to side with little hops,
+   * then settles. Looks only: it stays where the rules stand it.
+   */
+  wiggle(): void {
+    this.#wiggleS = this.#wiggle.seconds;
+  }
+
+  /** Whether it's wiggling now. */
+  get wiggling(): boolean {
+    return this.#wiggleS > 0;
+  }
+
   /** Where its forehead is (the horn's base), in the world. */
   foreheadPosition(target: THREE.Vector3): THREE.Vector3 {
     return this.#horn ? this.#horn.mesh.getWorldPosition(target) : target.copy(this.root.position);
@@ -288,6 +308,8 @@ export class Unicorn {
       mesh.material = closed ? (this.#lid ?? open) : open;
     for (const eye of this.#closedEyes) eye.visible = closed;
     this.#tossS = Math.max(0, this.#tossS - dtS);
+    this.#wiggleS = Math.max(0, this.#wiggleS - dtS);
+    this.#rock();
     for (const [index, bone] of this.#neck.entries()) {
       const unbent = this.#unbent[index];
       if (unbent) bone.quaternion.copy(unbent);
@@ -300,6 +322,25 @@ export class Unicorn {
     this.#bend();
     this.#aimDrink(dtS);
     this.#horn?.update(dtS);
+  }
+
+  /**
+   * Its happy wiggle: side to side (a rock and a swing round), each way with a little hop off its
+   * hooves, fading out as it ends.
+   */
+  #rock(): void {
+    const { seconds, hz, rollDeg, turnDeg, hop } = this.#wiggle;
+    const left = this.#wiggleS / seconds;
+    const phase = (seconds - this.#wiggleS) * hz * Math.PI * 2;
+    // Easing out: the last of it settles rather than stopping dead.
+    const fade = left * left * (3 - 2 * left);
+    const sway = Math.sin(phase) * fade;
+    this.#rocker.rotation.set(
+      0,
+      THREE.MathUtils.degToRad(turnDeg) * sway,
+      THREE.MathUtils.degToRad(rollDeg) * sway,
+    );
+    this.#rocker.position.y = Math.abs(Math.sin(phase)) * hop * fade;
   }
 
   /**

@@ -4,6 +4,7 @@ import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpot, inManger } from './hay';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
+import { bareHand, type Held } from './treats';
 import { drinkSpot, inTrough } from './water';
 import {
   areaAt,
@@ -70,6 +71,8 @@ export interface GameState {
   unicorns: UnicornState[];
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
   caring: number | null;
+  /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
+  held: Held;
   /** Whether she's at the trough in the water view. */
   watering: boolean;
   /** Whether she's at the orchard's tap in the hose view, watering the trees. */
@@ -136,6 +139,7 @@ export function newGame(data: GameData): GameState {
       },
     ],
     caring: null,
+    held: bareHand,
     watering: false,
     hosing: false,
     haying: false,
@@ -410,7 +414,7 @@ export function startCare(state: GameState, index: number, data: GameData): Game
     heading: headingTo(state.hero.at, neckOf(unicorn, data)),
   };
   const unicorns = state.unicorns.map((u, i) => (i === index ? stop(u, data) : u));
-  return { ...state, hero, unicorns, caring: index };
+  return { ...state, hero, unicorns, caring: index, held: bareHand };
 }
 
 /** Whether a unicorn is full of love just now (it gives no hearts till it's had a rest). */
@@ -475,9 +479,11 @@ export function leaveCare(state: GameState, data: GameData): GameState {
     ...u,
     restS: Math.max(u.restS, data.care.pet.restS),
   });
+  // Whatever's in her hand goes back in the basket.
   return {
     ...state,
     caring: null,
+    held: bareHand,
     unicorns: state.unicorns.map((u, i) => (i === index ? rest(u) : u)),
   };
 }
@@ -496,6 +502,7 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
   const withUnicorn = (u: UnicornState): GameState => ({
     ...stopPicking(stopHaying(stopHosing(stopWatering(state)))),
     caring: null,
+    held: bareHand,
     unicorns: state.unicorns.map((other, i) => (i === index ? u : other)),
   });
   const send = (s: GameState, spot: Point, at: Pose): GameState => ({

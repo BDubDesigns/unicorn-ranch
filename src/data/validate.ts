@@ -159,6 +159,23 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   colour(data.scene.hay.puffs.colour, ['scene', 'hay', 'puffs', 'colour']);
   colour(data.scene.glow.colour, ['scene', 'glow', 'colour']);
   colour(data.scene.tree.thirsty.colour, ['scene', 'tree', 'thirsty', 'colour']);
+  // The apple in her hand, and the tool tray.
+  colour(data.scene.treat.stem, ['scene', 'treat', 'stem']);
+  colour(data.scene.treat.leaf, ['scene', 'treat', 'leaf']);
+  for (const [part, key] of Object.entries(data.scene.tray.colours)) {
+    colour(key, ['scene', 'tray', 'colours', part]);
+  }
+  // Treats are a small boost to hunger (Brandon, Dec 8): a whole harvest mustn't fill it.
+  const harvestFood = data.treats.food * data.orchard.harvest;
+  if (harvestFood >= 1) {
+    issue(
+      ['treats', 'food'],
+      `A harvest of ${String(data.orchard.harvest)} apples would fill its belly (hay fills it)`,
+    );
+  }
+  if (data.treats.hearts.other > data.treats.hearts.favourite) {
+    issue(['treats', 'hearts', 'other'], 'Its favourite apple gives the most hearts');
+  }
   // The tree's apples: a band above and below its middle to grow in, and room between them.
   const { grow, apple } = data.scene.tree;
   if (grow.up[1] <= grow.up[0]) {

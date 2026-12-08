@@ -399,6 +399,18 @@ export const unicornSchema = z.object({
   /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
   toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
   /**
+   * A happy wiggle (fed its favourite apple): its body rocks side to side `rollDeg` and swings
+   * `turnDeg` round, `hz` times a second, with a little hop `hop` m high each way, for `seconds`,
+   * easing out.
+   */
+  wiggle: z.object({
+    seconds: positive,
+    hz: positive,
+    rollDeg: z.number().min(0).max(30),
+    turnDeg: z.number().min(0).max(45),
+    hop: z.number().min(0),
+  }),
+  /**
    * The model's materials (by their names in the pack) and what colours each: a part its traits
    * colour (`lookParts`; the mane takes its first colour), or a palette colour.
    */
@@ -700,6 +712,42 @@ export const sceneSchema = z.object({
     seconds: positive,
     everyS: positive,
   }),
+  /**
+   * An apple in her hand in the care view: `apple` m across, with a `stem` and a `leaf` (palette
+   * names). Fed, it goes the last of the way into its mouth over `gulpS`, and hearts pop there:
+   * `hearts.count` for each heart it gave, so the favourite's three show as more.
+   */
+  treat: z.object({
+    apple: positive,
+    stem: paletteKey,
+    leaf: paletteKey,
+    gulpS: positive,
+  }),
+  /**
+   * The care view's tool tray: big round buttons bottom left (the ✓ stays bottom right), `button`
+   * CSS px across, `gap` apart and `edge` from the screen's edges: her hand, and (once she has
+   * apples) the basket. The tool in her hand grows `held` as big and glows (`colours.glow`). A tap
+   * on the basket fans its apples out above it, one button `fan.chip` px across for each colour
+   * she has, on an arc `fan.radius` px from the basket's middle, `fan.apartDeg` apart (degrees),
+   * each with its count; a tap (or a press and drag) on one puts it in her hand, and the fan folds
+   * back over `fan.foldS`. A press that moves less than `tapPx` is a tap.
+   */
+  tray: z.object({
+    button: positive,
+    gap: z.number().min(0),
+    edge: z.number().min(0),
+    held: z.number().min(1),
+    tapPx: positive,
+    fan: z.object({ chip: positive, radius: positive, apartDeg: positive, foldS: positive }),
+    colours: z.object({
+      face: paletteKey,
+      ring: paletteKey,
+      glow: paletteKey,
+      count: paletteKey,
+      basket: paletteKey,
+      weave: paletteKey,
+    }),
+  }),
 });
 
 /** How a character walks: its speed (m/s) and how wide it is (m), for walking round things. */
@@ -813,6 +861,19 @@ export const haySchema = z.object({
     worth: share,
     hearts: z.int().min(0),
   }),
+});
+
+/**
+ * Treats: apples she feeds by hand in the care view, dragged to its mouth. Let go with the apple
+ * within `mouth` m of its muzzle's tip and it eats it (anywhere else, it stays in her hand). Each
+ * apple fed leaves her basket, gives `hearts.favourite` hearts if it's the unicorn's favourite
+ * colour (and a happy wiggle) or `hearts.other` if not, and fills `food` of a full belly: a small
+ * boost (hay is the way to fill it), so a whole harvest can't fill it on its own.
+ */
+export const treatsSchema = z.object({
+  hearts: z.object({ favourite: z.int().min(1), other: z.int().min(0) }),
+  food: share,
+  mouth: positive,
 });
 
 /**
@@ -1003,6 +1064,7 @@ export const gameDataShape = z.object({
   care: careSchema,
   water: waterSchema,
   hay: haySchema,
+  treats: treatsSchema,
   orchard: orchardSchema,
   attention: attentionSchema,
   save: saveSchema,

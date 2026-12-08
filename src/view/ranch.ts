@@ -5,6 +5,7 @@ import { inManger, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
+import { atMouth, loves, type Point3 } from '../core/treats';
 import { inTrough, intoTrough } from '../core/water';
 import { areaAt, spotPoint, type Point } from '../core/walk';
 import { spotNames, type Area, type GameData, type SpotName } from '../data';
@@ -32,6 +33,7 @@ import { Parts } from './parts';
 import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { ThoughtBubble } from './thought';
+import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
 import { Unicorn } from './unicorn';
@@ -83,6 +85,8 @@ export interface Input {
   pick: () => void;
   /** At the apple tree: a good shake (her finger turned back after a quick swipe across). */
   shake: () => void;
+  /** Up close: she let go of the apple in her hand at the unicorn's mouth, to feed it. */
+  feed: () => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -198,6 +202,14 @@ export class RanchView {
   #pace = 1;
   /** The view's own clock (s): breathing, blinking and swinging hair. Looks only. */
   #timeS = 0;
+  /** The apple in her hand (and its gulp into the unicorn's mouth), and the glow round its mouth. */
+  readonly #treat: TreatView;
+  /** The apple in her hand as last drawn (a name in the apples), or null. */
+  #heldApple: string | null = null;
+  /** Where the apple in her hand is drawn now. */
+  readonly #applePoint = new THREE.Vector3();
+  /** Just fed: where its mouth was, and whether the apple was its favourite (for the hearts). */
+  #fed: { at: THREE.Vector3; loved: boolean } | null = null;
 
   #mode: CameraMode = 'follow';
   /** Where the camera is and what it looks at now, and where a swoop between views started. */
@@ -300,6 +312,8 @@ export class RanchView {
     // Her hand in the care view.
     this.#hand = new CareHand(data.camera.hand, data.hero.doll.rainbow.arcs, materials);
     this.#scene.add(this.#hand.group);
+    this.#treat = new TreatView(data, materials);
+    this.#scene.add(this.#treat.group);
 
     this.resize();
   }
@@ -463,6 +477,7 @@ export class RanchView {
     canvas.addEventListener('pointercancel', lift);
     canvas.addEventListener('pointerup', (event) => {
       const was = down;
+      this.#letGo();
       lift();
       if (!was || this.#close) return;
       const moved = Math.hypot(event.clientX - was.x, event.clientY - was.y);
@@ -471,6 +486,74 @@ export class RanchView {
       const tap = this.#hit(event.clientX, event.clientY);
       if (tap) input.tap(tap);
     });
+  }
+
+  /**
+   * The tool tray hands over a finger pressed on an apple in its fan (it's in her hand now): her
+   * hand follows it from there, as it would a finger on the screen, till `release`.
+   */
+  grab(clientX: number, clientY: number): void {
+    if (this.#mode !== 'care') return;
+    this.#finger = { x: clientX, y: clientY };
+  }
+
+  /** The finger the tray handed over moved. */
+  drag(clientX: number, clientY: number): void {
+    if (this.#finger) this.#finger = { x: clientX, y: clientY };
+  }
+
+  /** The finger the tray handed over let go (`feed`: not cancelled). */
+  release(feed: boolean): void {
+    if (feed) this.#letGo();
+    this.#finger = null;
+  }
+
+  /**
+   * She lets go in the care view: an apple in her hand, drawn at the unicorn's mouth, is fed to it
+   * (the rules say so; it goes the last of the way in). Anywhere else, it stays in her hand.
+   */
+  #letGo(): void {
+    const state = this.#state;
+    const apple = this.#heldApple;
+    if (this.#mode !== 'care' || !this.#finger || apple === null || state?.caring == null) return;
+    const at = this.#appleAt(this.#finger, new THREE.Vector3());
+    const mouth = this.#unicorn.nosePosition(new THREE.Vector3());
+    if (!atMouth(point3(at), point3(mouth), this.#data)) return;
+    const look = state.unicorns[state.caring]?.look ?? '';
+    this.#fed = { at: mouth, loved: loves(look, apple, this.#data) };
+    this.#treat.gulp(apple, at, mouth);
+    this.#heldApple = null;
+    this.#input?.feed();
+  }
+
+  /**
+   * Where the apple in her hand is: under a finger on the screen (a little above it, as her hand
+   * is), as far away as the unicorn's mouth, so what she sees over its mouth is at its mouth; with
+   * no finger down, in her hand waiting low in her view.
+   */
+  #appleAt(finger: { x: number; y: number } | null, target: THREE.Vector3): THREE.Vector3 {
+    const camera = this.#camera;
+    if (!finger) {
+      const rest = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.rest));
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+      return target.copy(rest).addScaledVector(up, this.#appleAbove);
+    }
+    const mouth = this.#unicorn.nosePosition(new THREE.Vector3());
+    const forward = camera.getWorldDirection(new THREE.Vector3());
+    const depth = new THREE.Plane().setFromNormalAndCoplanarPoint(forward, mouth);
+    const ray = this.#handRay(finger.x, finger.y);
+    return ray.intersectPlane(depth, target) ?? ray.at(camera.position.distanceTo(mouth), target);
+  }
+
+  /** How far the apple in her hand sits above her mitten's middle (m): in her fingertips. */
+  get #appleAbove(): number {
+    return this.#data.camera.hand.size * 0.55 + this.#data.scene.treat.apple * 0.3;
+  }
+
+  /** Where to put a finger to hold an apple at the unicorn's mouth (CSS px), for the tests. */
+  mouthFinger(): [number, number] {
+    const [x, y] = this.#screenOfPoint(this.#unicorn.nosePosition(new THREE.Vector3()));
+    return [x, y + this.#data.camera.hand.liftPx];
   }
 
   /** How far above her finger (CSS px) the hose's water lands: a share of the screen's height. */
@@ -777,6 +860,19 @@ export class RanchView {
       this.#aimFork(finger);
       return;
     }
+    if (this.#heldApple !== null) {
+      // An apple in her hand: she holds it out, in her fingertips, where her finger points.
+      const at = this.#appleAt(finger, this.#applePoint);
+      const toHer = camera.position.clone().sub(at).normalize();
+      const hand = at
+        .clone()
+        .addScaledVector(up, -this.#appleAbove)
+        .addScaledVector(toHer, -this.#data.scene.treat.apple * 0.3);
+      // Snapped there, not eased: the apple goes exactly where her finger does.
+      this.#hand.jump();
+      this.#hand.place(hand, toHer, up, false);
+      return;
+    }
     if (!finger) {
       const at = camera.localToWorld(new THREE.Vector3(...this.#data.camera.hand.rest));
       this.#hand.place(at, camera.position.clone().sub(at), up, false);
@@ -1025,8 +1121,12 @@ export class RanchView {
     // At the apple tree she taps apples and shakes it: no hand.
     const tool = this.#hoseTap !== null || this.#mode === 'hay';
     this.#hand.group.visible = up && this.#mode !== 'tree' && (!tool || this.#finger !== null);
+    const held = this.#mode === 'care' && state.held.kind === 'apple' ? state.held.apple : null;
+    if (held !== this.#heldApple) this.#hand.jump();
+    this.#heldApple = held;
     this.#aimHand(state);
     this.#hand.update(dtS);
+    this.#feeding(dtS);
     this.#stroking(state, dtS);
     this.#watering(state, dtS);
     this.#haying(dtS);
@@ -1037,13 +1137,18 @@ export class RanchView {
         ? 'manger'
         : this.#treeGlowing
           ? 'tree'
-          : null;
+          : this.#treat.glowing
+            ? 'mouth'
+            : null;
     const tags = document.body.dataset;
     if (glowing === null) delete tags['glow'];
     else if (tags['glow'] !== glowing) tags['glow'] = glowing;
     // Test hook: <body>'s data-sway is there while the apple tree sways (she's shaking it).
     if (this.#tree.swaying && tags['sway'] === undefined) tags['sway'] = '';
     if (!this.#tree.swaying && tags['sway'] !== undefined) delete tags['sway'];
+    // Test hook: <body>'s data-wiggle is there while the unicorn wiggles (fed its favourite).
+    if (this.#unicorn.wiggling && tags['wiggle'] === undefined) tags['wiggle'] = '';
+    if (!this.#unicorn.wiggling && tags['wiggle'] !== undefined) delete tags['wiggle'];
     this.#hearts.update(dtS, this.#camera);
     this.#sparkles.update(dtS, this.#camera);
     this.#think(state, dtS);
@@ -1088,6 +1193,23 @@ export class RanchView {
   }
 
   /**
+   * The apple in her hand, drawn where she holds it, and the ring round the unicorn's mouth glowing
+   * while it's there (let go now, it takes it); an apple she's fed going into its mouth.
+   */
+  #feeding(dtS: number): void {
+    const camera = this.#camera;
+    const apple = this.#heldApple;
+    this.#treat.hold(apple, this.#applePoint, camera);
+    const mouth = this.#unicorn.nosePosition(new THREE.Vector3());
+    const over =
+      apple !== null &&
+      this.#finger !== null &&
+      atMouth(point3(this.#applePoint), point3(mouth), this.#data);
+    this.#treat.glow(over, mouth, camera, dtS);
+    this.#treat.update(dtS, camera);
+  }
+
+  /**
    * Her hand moving on the unicorn is stroking: the time is handed to the rules (which give the
    * hearts), and a unicorn that's full of love sparkles instead, and leans into it all the same.
    */
@@ -1125,11 +1247,22 @@ export class RanchView {
     const full = state.caring !== null && isFull(state, state.caring);
     const filled = full && !this.#fullSeen;
     this.#fullSeen = full;
+    const fed = this.#fed;
+    this.#fed = null;
     if (!seen) return;
     for (const [index, hearts] of given.entries()) {
-      if (hearts <= (seen[index] ?? hearts)) continue;
+      const before = seen[index] ?? hearts;
+      if (hearts <= before) continue;
+      const { care, count } = this.#data.scene.hearts;
+      if (fed && state.caring === index) {
+        // Fed an apple: hearts from its mouth, a burst for each heart it gave (its favourite's
+        // three show as more), its eyes happily shut, and for its favourite a happy wiggle.
+        this.#hearts.burst(fed.at, care, count * (hearts - before));
+        this.#unicorn.content();
+        if (fed.loved) this.#unicorn.wiggle();
+      }
       // Stroked, from her hand; otherwise (a good drink) from over its head.
-      if (state.caring === index) this.#hearts.burst(this.#touched, this.#data.scene.hearts.care);
+      else if (state.caring === index) this.#hearts.burst(this.#touched, care);
       else this.#hearts.burst(this.#unicorn.foreheadPosition(new THREE.Vector3()));
     }
     if (filled) {
@@ -1287,4 +1420,9 @@ export class RanchView {
     worn['look'] = this.#unicorn.look;
     worn['frame'] = this.#framed;
   }
+}
+
+/** A point in the world as the rules take one. */
+function point3(v: THREE.Vector3): Point3 {
+  return [v.x, v.y, v.z];
 }

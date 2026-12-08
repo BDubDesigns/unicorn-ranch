@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { GameData } from '../data';
 import type { GameState } from './state';
+import { bareHand } from './treats';
 import { onGround, spotAt } from './walk';
 
 /**
@@ -112,6 +113,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       elapsedS: saved.elapsedS,
       rng: saved.rng,
       caring: null,
+      held: bareHand,
       watering: false,
       hosing: false,
       haying: false,
