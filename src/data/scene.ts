@@ -42,12 +42,13 @@ export const scene = {
     bounce: { kick: 4.5, stiffness: 150, damping: 7, spread: 0.6 },
     puffs: { count: 9, size: 0.16, rise: 0.35, seconds: 0.7, colour: 'hayDark' },
     forkful: { size: 0.2, fall: 9 },
-    // Where it'll land: its shadow, and a see-through green glow round the manger's rim while it's
-    // over it and there's room (Brandon: gold was the hay's colour; no red, as missing isn't doing
-    // it wrong).
+    // Where it'll land: its shadow (and the shared glow round the rim while it's over it).
     shadow: 0.5,
-    glow: { colour: 'glow', opacity: 0.6, width: 0.05, hz: 1.6 },
   },
+  // An aiming target's glow (the manger's and the trough's rims) while her aim is good and there's
+  // room: see-through green (Brandon: gold was the hay's own colour; no red, as missing isn't
+  // doing it wrong).
+  glow: { colour: 'glow', opacity: 0.6, width: 0.05, hz: 1.6 },
   stream: {
     droop: 0.25,
     drops: 26,

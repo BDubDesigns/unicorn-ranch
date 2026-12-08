@@ -488,9 +488,8 @@ export const sceneSchema = z.object({
    * spreading `spread` as wide as it squashes. Loose strands puff out where a forkful lands and
    * where she scoops one (`puffs`, colour `straw`). A forkful is `forkful.size` m across and falls
    * at `forkful.fall` m/s². While she carries one, a soft shadow (`shadow` as dark as the others
-   * are `blobShadow.opacity`) shows where it would land, and over the manger its rim glows
-   * while there's room in it (`glow`: a `colour` band `width` m wide and `opacity` see-through,
-   * unlit so it reads as a glow, pulsing `hz` times a second): a yes, never a no.
+   * are `blobShadow.opacity`) shows where it would land, and over the manger (with room in it)
+   * its rim glows (the shared `glow`).
    */
   hay: z.object({
     heap: z.object({ over: z.number().min(0), lumps: z.number().min(0) }),
@@ -504,8 +503,13 @@ export const sceneSchema = z.object({
     }),
     forkful: z.object({ size: positive, fall: positive }),
     shadow: share,
-    glow: z.object({ colour: paletteKey, opacity: share, width: positive, hz: positive }),
   }),
+  /**
+   * An aiming target's "yes, it'll go in" glow (the manger's and the trough's rims): a `colour`
+   * band `width` m wide and `opacity` see-through, unlit so it reads as a glow, pulsing `hz` times
+   * a second. A yes, never a no: there's no red for a miss.
+   */
+  glow: z.object({ colour: paletteKey, opacity: share, width: positive, hz: positive }),
   /**
    * The hose's water: `drops` droplets `size` across, flowing `speed` (shares of the stream a
    * second) in an arc `arc` m high to where it lands, which splashes a burst every `splashS`. The

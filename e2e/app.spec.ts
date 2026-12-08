@@ -290,6 +290,12 @@ test('the hose lies on the grass; held and aimed into the trough it fills it, an
   await page.mouse.move(ax + 4, ay);
   await expect(body).toHaveAttribute('data-hose', 'hand');
   await expect.poll(level, { timeout: 15_000 }).toBeGreaterThan(before + 10);
+  // Filling: the trough's rim glows. Full, it stops.
+  await expect(body).toHaveAttribute('data-glow', 'trough');
+  await page.evaluate(() => {
+    (window as unknown as { setTrough: (level: number) => void }).setTrough(1);
+  });
+  await expect(body).not.toHaveAttribute('data-glow');
   // Let go: she puts it down on the grass, still running, and the trough stops filling (a unicorn
   // drinking may lower it, never raise it).
   await page.mouse.up();
@@ -472,7 +478,7 @@ function forkAt(page: Page, x: number, z: number): Promise<[number, number]> {
  * Forks hay: a finger down on the pile (it scoops a forkful), carried at a finger's pace to `to`,
  * and let go there.
  */
-async function forkful(page: Page, to: [number, number]): Promise<void> {
+async function forkful(page: Page, to: [number, number], glows = false): Promise<void> {
   const body = page.locator('body');
   const pile = await forkAt(page, ranch.spots.feed.pile.at, 0);
   await page.mouse.move(pile[0], pile[1]);
@@ -486,6 +492,9 @@ async function forkful(page: Page, to: [number, number]): Promise<void> {
     );
     await page.waitForTimeout(30);
   }
+  // Over the manger with room, its rim glows; anywhere else, it doesn't.
+  if (glows) await expect(body).toHaveAttribute('data-glow', 'manger');
+  else await expect(body).not.toHaveAttribute('data-glow');
   await page.mouse.up();
   await expect(body).not.toHaveAttribute('data-load');
 }
@@ -503,8 +512,13 @@ test('a forkful from the pile into the manger fills it; dropped on the grass, it
   await page.waitForTimeout(800);
   await expect(body).toHaveAttribute('data-manger', '0');
   // Into the manger: a forkful's worth, once it lands.
-  await forkful(page, await forkAt(page, 0, 0));
+  await forkful(page, await forkAt(page, 0, 0), true);
   await expect(body).toHaveAttribute('data-manger', String(Math.round(hay.forkful * 100)));
+  // Full, it doesn't glow: there's no room.
+  await page.evaluate(() => {
+    (window as unknown as { setManger: (level: number) => void }).setManger(1);
+  });
+  await forkful(page, await forkAt(page, 0, 0));
   expect(errors).toEqual([]);
 });
 

@@ -725,6 +725,7 @@ export class RanchView {
   #watering(state: GameState, dtS: number): void {
     if (this.#mode !== 'water') {
       this.#trough.hose(null, dtS, this.#camera);
+      this.#trough.glow(false, dtS);
       return;
     }
     const grip = this.#holding ? this.#hand.grip(new THREE.Matrix4()) : null;
@@ -740,6 +741,8 @@ export class RanchView {
     const lands = this.#trough.lands;
     const into = this.#holding && this.#aimIn && this.#trough.inHand;
     if (state.valve > 0) this.#input?.pour(into ? [lands.x, lands.z] : null, dtS);
+    // Filling: the rim glows, and stops once it's full.
+    this.#trough.glow(into && state.valve > 0 && state.trough < 1, dtS);
   }
 
   /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
@@ -816,6 +819,11 @@ export class RanchView {
     this.#stroking(state, dtS);
     this.#watering(state, dtS);
     this.#haying(dtS);
+    // Test hook: <body>'s data-glow names the target glowing now ("trough" or "manger"), if any.
+    const glowing = this.#trough.glowing ? 'trough' : this.#hay.glowing ? 'manger' : null;
+    const tags = document.body.dataset;
+    if (glowing === null) delete tags['glow'];
+    else if (tags['glow'] !== glowing) tags['glow'] = glowing;
     this.#hearts.update(dtS, this.#camera);
     this.#sparkles.update(dtS, this.#camera);
     this.#think(state, dtS);

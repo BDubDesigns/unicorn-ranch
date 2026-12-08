@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameData } from '../data';
 import { troughShape, type TroughShape } from './buildings';
+import { RimGlow } from './glow';
 import type { Materials } from './materials';
 import { Pops } from './pops';
 
@@ -52,6 +53,9 @@ export class TroughView {
   /** Where its water lands now (in the world). */
   readonly #lands = new THREE.Vector3();
   readonly #drops: THREE.InstancedMesh;
+  /** Its rim glows while she's filling it (the shared aiming glow). */
+  readonly #glow: RimGlow;
+  #glowing = false;
   readonly #splash: Pops;
   readonly #dummy = new THREE.Object3D();
   /** How far along the stream its drops have flowed (0 to 1, wrapping), and since the last splash. */
@@ -161,6 +165,9 @@ export class TroughView {
       mesh.visible = false;
     }
     this.#splash = new Pops(data.scene.splash, 'sparkle', materials);
+    const [length, , width] = spot.size;
+    this.#glow = new RimGlow(data.scene.glow, { length, width, top: this.#shape.rim }, materials);
+    this.group.add(this.#glow.group);
   }
 
   /** What's added to the scene: the trough's parts, the hose and stream, and the splashes. */
@@ -211,6 +218,20 @@ export class TroughView {
     this.#needle.rotation.z = sweep / 2 - open * sweep;
     this.#hint.visible = hint;
     if (hint) this.#hint.rotation.z += dtS * 1.6;
+  }
+
+  /**
+   * Its rim glows green while she's filling it: the hose in her hand aimed into it, the valve open
+   * and room left. It stops once it's full.
+   */
+  glow(on: boolean, dtS: number): void {
+    this.#glow.show(on, dtS);
+    this.#glowing = on;
+  }
+
+  /** Whether its rim is glowing now. */
+  get glowing(): boolean {
+    return this.#glowing;
   }
 
   /** A wiggle of the wheel: she's turning it past a stop. */
