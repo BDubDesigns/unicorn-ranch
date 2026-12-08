@@ -143,8 +143,11 @@ export const orchard = {
   harvest: 3,
   // A good shake: back and forth across the tree, each way at least an eighth of the screen (a
   // small hand's swipe), at a third of the screen a second or more: anything but a slow drag
-  // counts (nothing she tries is wrong). A first guess, to tune from her playtest.
-  shake: { travel: 0.12, speed: 0.3, wobble: 0.025, gapS: 0.35 },
+  // counts (nothing she tries is wrong). A finger still for over half a second starts over (a
+  // moving finger reports every frame; drawing in software, a test's moves land up to 0.37 s
+  // apart, so 0.35 s read some of them as a finger that had stopped). First guesses, to tune from
+  // her playtest.
+  shake: { travel: 0.12, speed: 0.3, wobble: 0.025, gapS: 0.6 },
 } satisfies GameDataInput['orchard'];
 
 export const attention = {

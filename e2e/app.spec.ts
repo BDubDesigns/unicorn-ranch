@@ -688,19 +688,20 @@ test('shaking the apple tree sways it, and each good shake drops an apple into t
   await expect(body).toHaveAttribute('data-tree-ready', '');
   await expect(body).toHaveAttribute('data-apples', '3');
   // Back and forth across its trunk (clear of the apples, so no tap picks one), at a finger's
-  // pace: two fifths of the screen each way, three moves a stroke (drawing in software, each move
-  // lands a frame later, about a quarter of a second: still quick enough to be a shake).
+  // pace: two fifths of the screen each way, two moves a stroke. (Drawing in software, each move
+  // lands a frame later, about 0.3 s with two browsers at once: two moves a stroke stays quick
+  // enough to be a shake, not a drag.)
   const [tx, ty] = await hook(page, 'treeAt');
   const box = await page.locator('#app canvas').boundingBox();
   const width = box?.width ?? 400;
   const y = ty + (box?.height ?? 800) * 0.17;
-  const step = (width * 0.4) / 3;
+  const step = (width * 0.4) / 2;
   let x = tx - width * 0.2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let i = 0; i < 60; i++) {
-    if (i % 3 === 0 && (await body.getAttribute('data-apples')) === '0') break;
-    x += (Math.floor(i / 3) % 2 === 0 ? 1 : -1) * step;
+  for (let i = 0; i < 40; i++) {
+    if (i % 2 === 0 && (await body.getAttribute('data-apples')) === '0') break;
+    x += (Math.floor(i / 2) % 2 === 0 ? 1 : -1) * step;
     await page.mouse.move(x, y);
     await page.waitForTimeout(30);
   }

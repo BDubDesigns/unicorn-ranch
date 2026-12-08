@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Ranch } from '../data';
+import type { Materials } from './materials';
 import { Parts, plain } from './parts';
 
 /** One model from the nature kit: its pieces, each with the palette colour its material takes. */
@@ -115,22 +116,112 @@ export function fence(field: Ranch['spots']['field'], models: Map<string, Model>
   return parts;
 }
 
-/** Stepping stones from the yard to each spot: flat round discs along each route. */
-export function paths(ranch: Ranch): Parts {
-  const { routes, radius, gap, colour } = ranch.paths;
-  const parts = new Parts();
+/** A fixed, even spread of numbers in [0, 1) from an index (looks only, so not the seeded RNG). */
+function scatter(n: number): number {
+  const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * Stepping stones from the yard to each spot, as one mesh: each stone a low disc with a wandering
+ * outline and a bevel, a shade lighter or darker than the next, under a soft speckle that runs on
+ * across every stone (its tile is laid in world metres, so no two stones look stamped).
+ */
+export function pathStones(ranch: Ranch, materials: Materials): THREE.Mesh {
+  const { routes, radius, gap, colour, look } = ranch.paths;
+  const stones: THREE.BufferGeometry[] = [];
+  let n = 0;
   for (const { from, to } of routes) {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const count = Math.max(1, Math.floor(length / gap));
-    for (let i = 0; i <= count; i++) {
+    for (let i = 0; i <= count; i++, n++) {
       const t = i / count;
       // Every other stone a little smaller and nudged aside, so the path doesn't look ruled.
       const size = radius * (i % 2 === 0 ? 1 : 0.85);
       const nudge = (i % 2 === 0 ? 1 : -1) * radius * 0.25;
       const x = from[0] + (to[0] - from[0]) * t + nudge;
       const z = from[1] + (to[1] - from[1]) * t;
-      parts.add(new THREE.CylinderGeometry(size, size, 0.04, 16), colour, [x, 0.02, z]);
+      stones.push(stone(n, size, x, z, look));
     }
   }
-  return parts;
+  const merged = mergeGeometries(stones);
+  for (const geometry of stones) geometry.dispose();
+  const material = materials.custom(materials.colour(colour), () => undefined);
+  if (material instanceof THREE.MeshToonMaterial) {
+    material.vertexColors = true;
+    material.map = speckle(look.speckle, materials.colour(look.speckle.colour));
+  }
+  return new THREE.Mesh(merged, material);
+}
+
+/** One stone, set down at (x, z): its outline wanders, its top is bevelled, its shade its own. */
+function stone(
+  n: number,
+  size: number,
+  x: number,
+  z: number,
+  look: Ranch['paths']['look'],
+): THREE.BufferGeometry {
+  const height = 0.04;
+  const geometry = new THREE.CylinderGeometry(size * look.bevel, size, height, 18);
+  const position = geometry.attributes['position'];
+  if (!position) return geometry;
+  const phase = scatter(n) * Math.PI * 2;
+  const lumpy = 2 + Math.floor(scatter(n + 0.5) * 3);
+  const shade = 1 + look.shade * (scatter(n + 0.25) * 2 - 1);
+  const colours: number[] = [];
+  const uvs: number[] = [];
+  for (let i = 0; i < position.count; i++) {
+    const px = position.getX(i);
+    const pz = position.getZ(i);
+    const angle = Math.atan2(pz, px);
+    const out = 1 + look.lumps * Math.sin(angle * lumpy + phase);
+    const wx = px * out + x;
+    const wz = pz * out + z;
+    position.setXYZ(i, wx, position.getY(i) + height / 2, wz);
+    colours.push(shade, shade, shade);
+    uvs.push(wx / look.speckle.metres, wz / look.speckle.metres);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** The speckle tile: white, with soft dots a little darker or lighter, repeating seamlessly. */
+function speckle(
+  { px, dots, strength, size }: Ranch['paths']['look']['speckle'],
+  fleck: number,
+): THREE.Texture {
+  const [fr, fg, fb] = [(fleck >> 16) & 255, (fleck >> 8) & 255, fleck & 255];
+  const canvas = document.createElement('canvas');
+  canvas.width = px;
+  canvas.height = px;
+  const context = canvas.getContext('2d');
+  if (context) {
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, px, px);
+    for (let i = 0; i < dots; i++) {
+      const cx = scatter(i * 3 + 1) * px;
+      const cy = scatter(i * 3 + 2) * px;
+      const r = 0.5 + scatter(i * 3 + 3) * px * size;
+      const dark = scatter(i + 0.75) < 0.7;
+      const alpha = strength * (0.4 + scatter(i + 0.33) * 0.6);
+      context.fillStyle = dark
+        ? `rgba(${String(fr)},${String(fg)},${String(fb)},${String(alpha)})`
+        : `rgba(255,255,255,${String(alpha)})`;
+      // Drawn at each wrap so dots on the tile's edge carry over and it repeats without seams.
+      for (const ox of [-px, 0, px])
+        for (const oy of [-px, 0, px]) {
+          context.beginPath();
+          context.arc(cx + ox, cy + oy, r, 0, Math.PI * 2);
+          context.fill();
+        }
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }

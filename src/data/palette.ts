@@ -37,6 +37,8 @@ export const palette = {
   woodDark: 0xc9926b,
   stone: 0xdfe3ea,
   path: 0xf4e4c4,
+  // The speckle's darker flecks on the path stones.
+  pathSpeckle: 0xa08a70,
   water: 0x8fd3f5,
   trim: 0xffffff,
   door: 0xd29c78,

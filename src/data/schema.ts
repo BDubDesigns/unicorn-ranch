@@ -269,12 +269,29 @@ export const ranchSchema = z.object({
     furrows: z.int().min(0),
     colours: coloursSchema,
   }),
-  /** Stepping stones from the yard to each spot: discs this big, this far apart, this colour. */
+  /**
+   * Stepping stones from the yard to each spot: stones this big, this far apart, this colour, and
+   * their look (uneven outlines, a bevel, a little shade between stones, a soft speckle).
+   */
   paths: z.object({
     routes: z.array(z.object({ from: vec2, to: vec2 })),
     radius: positive,
     gap: positive,
     colour: paletteKey,
+    look: z.object({
+      lumps: z.number().min(0).max(0.3),
+      bevel: z.number().gt(0).max(1),
+      shade: z.number().min(0).max(0.3),
+      speckle: z.object({
+        px: z.number().int().min(16).max(512),
+        dots: z.number().int().min(0),
+        strength: z.number().min(0).max(1),
+        /** The biggest dot's radius, a share of the tile. */
+        size: z.number().gt(0).max(0.1),
+        colour: paletteKey,
+        metres: positive,
+      }),
+    }),
   }),
   /**
    * The nature kit (Kenney's, CC0): the models shipped (in public/<folder>), the palette colour each

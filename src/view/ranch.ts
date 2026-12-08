@@ -33,7 +33,7 @@ import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { ThoughtBubble } from './thought';
 import { TroughView } from './trough';
-import { fence, grove, loadNature, paths, scenery } from './scenery';
+import { fence, grove, loadNature, pathStones, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
 /** What one frame cost to draw: for the ?hud readout and budget-phone checks. */
@@ -248,8 +248,8 @@ export class RanchView {
     this.#scene.fog = new THREE.Fog(materials.colour(scene.sky), scene.fog.near, scene.fog.far);
 
     // Each spot merged on its own (one mesh per colour), so the phone skips drawing the ones off
-    // screen; the trees, flowers and paths all together. The apple tree's trunk and leaves go in
-    // its crown, which sways when she shakes it.
+    // screen; the trees and flowers all together, and the paths as one mesh. The apple tree's
+    // trunk and leaves go in its crown, which sways when she shakes it.
     this.#tree = new TreeView(data, materials);
     for (const [spot, parts] of spots) {
       const group = spot === 'tree' ? this.#tree.crown : new THREE.Group();
@@ -259,6 +259,7 @@ export class RanchView {
       if (spot !== 'tree') this.#scene.add(group);
     }
     for (const mesh of rest.merge(materials)) this.#scene.add(mesh);
+    this.#scene.add(pathStones(data.ranch, materials));
     this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
     this.#tapSpot = this.#spots.find((g) => g.userData['spot'] === 'tap');
 
@@ -330,10 +331,7 @@ export class RanchView {
       ['tap', tap(spots.tap)],
       ['sign', signpost(spots.sign)],
     ]);
-    const rest = new Parts()
-      .take(paths(data.ranch))
-      .take(scenery(data.ranch, nature))
-      .take(plots(data.ranch));
+    const rest = new Parts().take(scenery(data.ranch, nature)).take(plots(data.ranch));
     return new RanchView(host, data, renderer, materials, unicorn, built, rest);
   }
 

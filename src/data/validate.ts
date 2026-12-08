@@ -78,6 +78,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
   }
   colour(ranch.paths.colour, ['ranch', 'paths', 'colour']);
+  colour(ranch.paths.look.speckle.colour, ['ranch', 'paths', 'look', 'speckle', 'colour']);
   for (const [material, key] of Object.entries(ranch.nature.materials)) {
     colour(key, ['ranch', 'nature', 'materials', material]);
   }
