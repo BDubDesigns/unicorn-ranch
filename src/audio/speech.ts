@@ -18,6 +18,17 @@ const languageOf = (voice: SpeechSynthesisVoice): string =>
   voice.lang.toLowerCase().replace('_', '-');
 
 /**
+ * The words as said aloud: notes in brackets ("(a happy whinny)") are for whoever records the
+ * line, not for the voice, so they're left out.
+ */
+export function spoken(words: string): string {
+  return words
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * The voice to say a speaker's lines in: the first of its preferred `names` the device has (a
  * voice whose name holds it, ignoring case) in the language `lang`; otherwise the default voice
  * in that language, then any in it, then the device's default, then any. Null with no voices.
@@ -114,7 +125,7 @@ export class Speech {
     const voice = this.voiceFor(line.who);
     if (!voice) return false;
     const { pitch, rate, volume } = this.data.voice.speech.speakers[line.who];
-    const utterance = this.utter(line.words);
+    const utterance = this.utter(spoken(line.words));
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.pitch = pitch;

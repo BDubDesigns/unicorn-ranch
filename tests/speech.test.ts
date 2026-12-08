@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pickVoice, Speech, type Synth } from '../src/audio/speech';
+import { pickVoice, Speech, spoken, type Synth } from '../src/audio/speech';
 import { VoicePlayer } from '../src/audio/voice';
 import {
   loadGameData,
@@ -284,5 +284,13 @@ describe('how a line sounds', () => {
     audio.voices.play(line('narrator'));
     fail('synthesis-failed');
     expect(audio.notes()).toBe(data.voice.placeholders.narrator.notes.length);
+  });
+});
+
+describe('the words said aloud', () => {
+  it('leave out notes in brackets, which are for whoever records the line', () => {
+    expect(spoken('Hee-hee! (a happy whinny)')).toBe('Hee-hee!');
+    expect(spoken('(softly) Good job!')).toBe('Good job!');
+    expect(spoken('Yum, hay!')).toBe('Yum, hay!');
   });
 });
