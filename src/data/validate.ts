@@ -192,6 +192,12 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (grow.apart < apple) {
     issue(['scene', 'tree', 'grow', 'apart'], 'Apples this close together would overlap');
   }
+  // A whole forkful fits on the hay in the manger, `hay.inside` in from its edges.
+  const [mangerLength, , mangerWidth] = data.ranch.spots.feed.size;
+  const reach = data.hay.inside + data.scene.hay.forkful.size / 2;
+  if (Math.min(mangerLength, mangerWidth) / 2 <= reach) {
+    issue(['hay', 'inside'], 'A forkful this far in from its edges would not fit in the manger');
+  }
   // Drinking shares its bend between the neck's bones: one share for each, adding up to all of it.
   const { share } = data.unicorn.drink;
   if (share.length !== data.unicorn.nuzzle.bones.length) {

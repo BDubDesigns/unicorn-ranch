@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
 import { thoughtAt, thoughts, type Thought } from '../core/mood';
-import { inManger, mangerPoint, pilePoint } from '../core/hay';
+import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
@@ -329,6 +329,8 @@ export class RanchView {
     if (!traits) throw new Error(`No unicorn ${look} in the herd`);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.info.autoReset = false;
+    // Clipping planes cut a forkful's shadow where it falls across the manger's edge (see HayView).
+    renderer.localClippingEnabled = true;
     const materials = new Materials(data.palette, data.scene);
     renderer.setClearColor(materials.colour(data.scene.sky));
     host.appendChild(renderer.domElement);
@@ -779,31 +781,33 @@ export class RanchView {
   }
 
   /**
-   * She lets go at the manger: a forkful she's carrying drops straight down from her tines, into
-   * the manger (onto the hay) if it's over its opening, else onto the grass. The rules hear where
-   * it lands when it gets there (see #haying): what you see is what counts.
+   * She lets go at the manger: a forkful she's carrying drops from her tines into the manger (onto
+   * the hay) if it counts as in, else straight down onto the grass. The rules hear where it lands
+   * when it gets there (see #haying): what you see is what counts.
    */
   #dropForkful(): void {
     if (!this.#loaded || !this.#state) return;
     this.#loaded = false;
-    const { from, floor, into } = this.#forkfulLanding(this.#state);
-    this.#hay.drop(from, floor, into);
+    const { from, to, into } = this.#forkfulLanding();
+    this.#hay.drop(from, to, into);
   }
 
   /**
-   * Where the forkful on her fork is, and where it would land, straight down: on the hay in the
-   * manger (`into`), on the pile, or on the grass.
+   * Where the forkful on her fork is, how high the grass (or the pile) is under it, and where it
+   * would land: on the hay in the manger (`into`: see mangerLanding), or straight down.
    */
-  #forkfulLanding(state: GameState): { from: THREE.Vector3; floor: number; into: boolean } {
+  #forkfulLanding(): { from: THREE.Vector3; ground: number; to: THREE.Vector3; into: boolean } {
     const { length } = this.#data.camera.hay.fork;
     this.#hay.forkGroup.updateMatrixWorld();
     const from = this.#hay.forkGroup.localToWorld(new THREE.Vector3(0, length * 0.9, 0.04));
-    const into = inManger([from.x, from.z], this.#data);
     const { pile } = this.#data.ranch.spots.feed;
     const [px, pz] = pilePoint(this.#data);
     const onPile = Math.hypot(from.x - px, from.z - pz) <= pile.radius * 0.8;
-    const floor = into ? this.#hay.top(state.manger) : onPile ? pile.height * 0.85 : 0;
-    return { from, floor, into };
+    const ground = onPile ? pile.height * 0.85 : 0;
+    const landing = mangerLanding([from.x, from.z], this.#data);
+    if (!landing) return { from, ground, to: from.clone().setY(ground), into: false };
+    const to = new THREE.Vector3(landing[0], 0, landing[1]);
+    return { from, ground, to: to.setY(this.#hay.hayTopAt(to)), into: true };
   }
 
   /**
@@ -821,12 +825,12 @@ export class RanchView {
     }
     const holding = this.#finger !== null;
     this.#hay.hold(holding ? this.#forkAt : null, this.#loaded, dtS);
-    // Carrying a forkful: its shadow where it would land, and the rim glowing over the manger.
+    // Carrying a forkful: its shadow where it would land, and the rim glowing while it'd go in.
     if (this.#loaded && this.#hay.inHand && this.#state) {
-      const { from, floor, into } = this.#forkfulLanding(this.#state);
+      const { from, ground, to, into } = this.#forkfulLanding();
       // No glow once it's full: another forkful can't go in (the shadow still shows where it'd land).
-      this.#hay.aim(new THREE.Vector3(from.x, floor, from.z), into && this.#state.manger < 1, dtS);
-    } else this.#hay.aim(null, false, dtS);
+      this.#hay.aim(from, ground, into ? to : null, into && this.#state.manger < 1, dtS);
+    } else this.#hay.aim(null, 0, null, false, dtS);
     const tags = document.body.dataset;
     const where = this.#hay.inHand ? 'hand' : 'pile';
     if (tags['fork'] !== where) tags['fork'] = where;

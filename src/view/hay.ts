@@ -10,18 +10,24 @@ import { blobShadow } from './shadow';
 interface Falling {
   mesh: THREE.Mesh;
   speed: number;
-  /** The height it lands at (the heap's top, or the grass), and whether that's in the manger. */
-  floor: number;
+  /** Where it fell from and where it lands (on the hay, or the grass), and if that's in the manger. */
+  from: THREE.Vector3;
+  to: THREE.Vector3;
   into: boolean;
 }
+
+/** How high the heap's lumps stand, for each `heap.lumps` (a share of its height per unit). */
+const lumpDepth = 0.3;
+/** How far over what it lies on a shadow is drawn (m), so it never flickers into it. */
+const shadowLift = 0.008;
 
 /**
  * The manger's moving parts and her pitchfork: the heap of hay in the manger (as high as the state
  * says, squashing and springing back as each forkful lands), the pitchfork (standing in the pile,
  * or in her hand with a forkful on its tines), forkfuls falling from it, and the straw that puffs
  * out where they land or where she scoops one. While she carries a forkful, its shadow shows where
- * it would land, and over the manger (with room in it) the rim glows green. A few draws: the heap, the fork, a
- * forkful or two, the straw, the shadow and the glow.
+ * it would land, and over the manger (with room in it) the rim glows green. A few draws: the heap,
+ * the fork, a forkful or two, the straw, the shadow (in two halves) and the glow.
  */
 export class HayView {
   readonly group = new THREE.Group();
@@ -44,8 +50,14 @@ export class HayView {
   readonly #fallingGeometry: THREE.BufferGeometry;
   readonly #hay: THREE.Material;
   readonly #puffs: Pops;
-  /** Where a carried forkful would land, and the glow round the rim while that's in the manger. */
+  /**
+   * A carried forkful's shadow, in two halves: on the grass round the manger, and on its top (the
+   * rim and the hay, in the manger's frame); and the glow round the rim while it'd go in.
+   */
   readonly #shadow: THREE.Mesh;
+  readonly #topShadow: THREE.Mesh;
+  /** Half the shadow's size (m), round. */
+  readonly #shadowHalf: number;
   readonly #glow: RimGlow;
   #glowing = false;
 
@@ -71,7 +83,7 @@ export class HayView {
         const y = p.getY(i);
         // Lumps (looks only, so a fixed pattern rather than the seeded RNG), none at the rim.
         const bump = Math.sin(x * 9.1 + z * 4.3) * Math.cos(z * 7.7 - x * 2.9) * y;
-        p.setY(i, y + (bump * lump) / 0.3);
+        p.setY(i, y + (bump * lump) / lumpDepth);
       }
       dome.computeVertexNormals();
     }
@@ -113,8 +125,40 @@ export class HayView {
 
     this.#puffs = new Pops(this.#config.puffs, 'straw', materials);
 
-    this.#shadow = blobShadow(this.#config.forkful.size, data, materials, this.#config.shadow);
-    this.#shadow.visible = false;
+    // Its shadow, the forkful's size round (what counts as over the manger: see mangerLanding), as
+    // the sun straight above would cast it: the half on the grass cut away over the manger, and
+    // the half on the manger's top cut away beyond it (clipping planes, in the world: no shadow
+    // map). Under the manger, the grass's half would be hidden, so it reads as falling across its
+    // edge.
+    const shadow = (): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> => {
+      const mesh = blobShadow(size, data, materials, this.#config.shadow, true);
+      mesh.visible = false;
+      return mesh;
+    };
+    const ground = shadow();
+    const top = shadow();
+    this.#shadowHalf = ground.geometry.parameters.width / 2;
+    this.group.updateMatrixWorld();
+    const [outerLength, outerWidth] = this.#shape.outer;
+    const sides: [THREE.Vector3, number][] = [
+      [new THREE.Vector3(1, 0, 0), outerLength / 2],
+      [new THREE.Vector3(-1, 0, 0), outerLength / 2],
+      [new THREE.Vector3(0, 0, 1), outerWidth / 2],
+      [new THREE.Vector3(0, 0, -1), outerWidth / 2],
+    ];
+    // Facing out of each side (kept beyond any one of them), and in (kept inside all four).
+    const out = sides.map(([normal, half]) =>
+      new THREE.Plane().setFromNormalAndCoplanarPoint(
+        normal.clone().transformDirection(this.group.matrixWorld),
+        this.group.localToWorld(normal.clone().multiplyScalar(half)),
+      ),
+    );
+    ground.material.clippingPlanes = out;
+    ground.material.clipIntersection = true;
+    top.material.clippingPlanes = out.map((plane) => plane.clone().negate());
+    this.#shadow = ground;
+    this.#topShadow = top;
+    this.group.add(top);
     // The glow round the manger's rim, while a forkful's over it with room to go in.
     const [outer, , across] = spot.size;
     this.#glow = new RimGlow(
@@ -126,14 +170,62 @@ export class HayView {
   }
 
   /**
-   * While she carries a forkful: where it would land (`at`, on whatever's under it, null when
-   * she isn't carrying one), and whether that's in the manger (the rim glows, pulsing).
+   * While she carries a forkful (`over`, where it is in the world; null when she isn't carrying
+   * one): its shadow, on the grass or the pile (`ground` m up) round the manger, and on the
+   * manger's rim and hay over it. Where it counts as going in, the shadow on the manger's top is
+   * where it'll land instead (`into`, on the hay). `glow`: the rim glows, pulsing.
    */
-  aim(at: THREE.Vector3 | null, into: boolean, dtS: number): void {
-    this.#shadow.visible = at !== null;
-    if (at) this.#shadow.position.set(at.x, at.y + 0.008, at.z);
-    this.#glow.show(at !== null && into, dtS);
-    this.#glowing = at !== null && into;
+  aim(
+    over: THREE.Vector3 | null,
+    ground: number,
+    into: THREE.Vector3 | null,
+    glow: boolean,
+    dtS: number,
+  ): void {
+    const half = this.#shadowHalf;
+    const [outerLength, outerWidth] = this.#shape.outer;
+    // Where each half would be, in the manger's frame: on the grass, unless it's all over the
+    // manger; on the manger's top, if any of it is.
+    const local = (p: THREE.Vector3): THREE.Vector3 => this.group.worldToLocal(p.clone());
+    const under = over && local(over);
+    this.#shadow.visible =
+      under !== null &&
+      (Math.abs(under.x) > outerLength / 2 - half || Math.abs(under.z) > outerWidth / 2 - half);
+    if (over) this.#shadow.position.set(over.x, ground + shadowLift, over.z);
+    const onTop = into ? local(into) : under;
+    this.#topShadow.visible =
+      onTop !== null &&
+      Math.abs(onTop.x) < outerLength / 2 + half &&
+      Math.abs(onTop.z) < outerWidth / 2 + half;
+    if (onTop) this.#topShadow.position.set(onTop.x, this.#shadowTop(onTop), onTop.z);
+    this.#glow.show(over !== null && glow, dtS);
+    this.#glowing = over !== null && glow;
+  }
+
+  /**
+   * How high the shadow on the manger's top lies, over a point in its frame: on the rim, or on the
+   * hay where that stands higher, at its highest under the shadow (so none of it sinks into it).
+   */
+  #shadowTop(at: THREE.Vector3): number {
+    const off = Math.hypot(at.x, at.z);
+    const inward = off > this.#shadowHalf ? (off - this.#shadowHalf) / off : 0;
+    return Math.max(this.#shape.rim, this.#hayTop(at.x * inward, at.z * inward)) + shadowLift;
+  }
+
+  /** How high the hay's top is (m) over a point in the manger's frame: the floor where there's none. */
+  #hayTop(x: number, z: number): number {
+    const { floor } = this.#shape;
+    if (!this.#heap.visible) return floor;
+    const { x: across, y: height, z: deep } = this.#heap.scale;
+    const dome = 1 - (x / across) ** 2 - (z / deep) ** 2;
+    if (dome <= 0) return floor;
+    return floor + Math.sqrt(dome) * height * (1 + this.#config.heap.lumps / lumpDepth);
+  }
+
+  /** How high the hay's top is (m, in the world) over a point in the world, as drawn now. */
+  hayTopAt(at: THREE.Vector3): number {
+    const { x, z } = this.group.worldToLocal(at.clone());
+    return this.#hayTop(x, z);
   }
 
   /** What's added to the scene: the manger's heap, the fork, and the straw. */
@@ -217,18 +309,19 @@ export class HayView {
   putAway(): void {
     this.forkGroup.visible = false;
     this.#held = 0;
-    this.aim(null, false, 0);
+    this.aim(null, 0, null, false, 0);
   }
 
   /**
-   * A forkful drops from `from` (her tines, in the world), straight down: into the manger (`into`)
-   * onto the heap's top at `floor`, or onto the grass. `landed` is called when it gets there.
+   * A forkful drops from `from` (her tines, in the world) to `to`: into the manger (`into`) onto
+   * the hay, drifting in over it as it falls if she let go over the rim, or straight down onto the
+   * grass. Update hands it back when it gets there.
    */
-  drop(from: THREE.Vector3, floor: number, into: boolean): void {
+  drop(from: THREE.Vector3, to: THREE.Vector3, into: boolean): void {
     const mesh = new THREE.Mesh(this.#fallingGeometry, this.#hay);
     mesh.position.copy(from);
     this.group.parent?.add(mesh);
-    this.#falling.push({ mesh, speed: 0, floor, into });
+    this.#falling.push({ mesh, speed: 0, from: from.clone(), to: to.clone(), into });
   }
 
   /** Straw puffs out of the pile as she scoops a forkful (at her tines). */
@@ -243,9 +336,15 @@ export class HayView {
       const f = this.#falling[i];
       if (!f) continue;
       f.speed += this.#config.forkful.fall * dtS;
-      f.mesh.position.y -= f.speed * dtS;
-      if (f.mesh.position.y > f.floor) continue;
-      f.mesh.position.y = f.floor;
+      const y = f.mesh.position.y - f.speed * dtS;
+      if (y > f.to.y) {
+        // Across as far as it's fallen, so it comes down on where it lands.
+        const drop = f.from.y - f.to.y;
+        const t = drop > 0 ? (f.from.y - y) / drop : 1;
+        f.mesh.position.lerpVectors(f.from, f.to, t).setY(y);
+        continue;
+      }
+      f.mesh.position.copy(f.to);
       f.mesh.removeFromParent();
       this.#falling.splice(i, 1);
       this.#puffs.burst(f.mesh.position, f.into ? 1 : 0.7);

@@ -70,6 +70,13 @@ describe('game data', () => {
     expect(() => parseGameData(bad)).toThrow(/ranch\.spots\.stable\.colours\.roof/);
   });
 
+  it('fits a whole forkful in the manger, and counts one in only once some of it is over it', () => {
+    const tooFar = { ...rawGameData, hay: { ...rawGameData.hay, inside: 0.3 } };
+    expect(() => parseGameData(tooFar)).toThrow(/would not fit in the manger/);
+    const always = { ...rawGameData, hay: { ...rawGameData.hay, catch: 0 } };
+    expect(() => parseGameData(always)).toThrow(/hay\.catch/);
+  });
+
   it('has one puff size per mane bone', () => {
     const mane = { ...rawGameData.unicorn.mane, radius: [0.2] };
     const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, mane } };
