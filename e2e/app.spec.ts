@@ -1,6 +1,7 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { checkHits, nextFrames, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
+import { scene } from '../src/data/scene';
 import { hay, walk } from '../src/data/walk';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
@@ -545,6 +546,23 @@ test('a forkful from the pile into the manger fills it; dropped on the grass, it
     (window as unknown as { setManger: (level: number) => void }).setManger(1);
   });
   await forkful(page, await forkAt(page, 0, 0));
+  expect(errors).toEqual([]);
+});
+
+test('a forkful let go with its middle in front of the front wall, some of it over the rim, goes in', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await goHay(page);
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-manger', '0');
+  // Brandon's playtest: its shadow half under the front wall missed. With twice as much of it over
+  // the rim as counts, its middle still over the grass in front, the rim glows while she aims and
+  // it lands in the hay.
+  const [, , width] = ranch.spots.feed.size;
+  const z = width / 2 + scene.hay.forkful.size * (0.5 - 2 * hay.catch);
+  await forkful(page, await forkAt(page, 0, z), true);
+  await expect(body).toHaveAttribute('data-manger', String(Math.round(hay.forkful * 100)));
   expect(errors).toEqual([]);
 });
 

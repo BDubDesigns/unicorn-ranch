@@ -142,10 +142,13 @@ export function school(b: Building): Parts {
   return parts.place(b.at, b.yaw);
 }
 
+/** How thick an open box's walls are (m), centred on its edges (its `size`). */
+const boxWall = 0.08;
+
 /** An open box (a bottom and four sides) for a trough or a bin, with feet. */
 function openBox(parts: Parts, f: Fixture, wood: string, feet: string): void {
   const [length, height, width] = f.size;
-  const wall = 0.08;
+  const wall = boxWall;
   const lift = 0.1;
   parts.add(box(length, wall, width, 0.03), wood, [0, lift + wall / 2, 0]);
   for (const side of [-1, 1]) {
@@ -376,17 +379,27 @@ export function plots(ranch: Ranch): Parts {
 /** The manger by the stable, where hay goes, and the hay pile beside it. */
 type Manger = Ranch['spots']['feed'];
 
-/** Where the manger's hay goes, in its own frame (m): its floor, the top of its walls, and inside. */
+/**
+ * Where the manger's hay goes, in its own frame (m): its floor, the top of its walls, and inside;
+ * and its whole top, to the outsides of its walls (`outer`, length then width).
+ */
 export interface MangerShape {
   floor: number;
   rim: number;
   length: number;
   width: number;
+  outer: [number, number];
 }
 
 export function mangerShape(f: Manger): MangerShape {
   const [length, height, width] = f.size;
-  return { floor: 0.18, rim: 0.1 + height, length: length - 0.16, width: width - 0.16 };
+  return {
+    floor: 0.18,
+    rim: 0.1 + height,
+    length: length - 0.16,
+    width: width - 0.16,
+    outer: [length + boxWall, width + boxWall],
+  };
 }
 
 /**

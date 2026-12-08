@@ -39,8 +39,9 @@ export const scene = {
     heap: { over: 0.16, lumps: 0.03 },
     bounce: { kick: 4.5, stiffness: 150, damping: 7, spread: 0.6 },
     puffs: { count: 9, size: 0.16, rise: 0.35, seconds: 0.7, colour: 'hayDark' },
+    // 20 cm across: also its footprint, and its shadow's size (see hay.catch).
     forkful: { size: 0.2, fall: 9 },
-    // Where it'll land: its shadow (and the shared glow round the rim while it's over it).
+    // Where it'll land: its shadow (and the shared glow round the rim while it'd go in).
     shadow: 0.5,
   },
   // The apple tree: its apples on the front of its canopy, a basket at its foot.

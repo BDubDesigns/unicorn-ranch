@@ -619,10 +619,11 @@ export const sceneSchema = z.object({
    * `heap.lumps` m. A forkful landing kicks it into a squash (`bounce.kick`, in shares of its
    * height a second) that springs back past where it was and settles (`stiffness`, `damping`),
    * spreading `spread` as wide as it squashes. Loose strands puff out where a forkful lands and
-   * where she scoops one (`puffs`, colour `straw`). A forkful is `forkful.size` m across and falls
-   * at `forkful.fall` m/s². While she carries one, a soft shadow (`shadow` as dark as the others
-   * are `blobShadow.opacity`) shows where it would land, and over the manger (with room in it)
-   * its rim glows (the shared `glow`).
+   * where she scoops one (`puffs`, colour `straw`). A forkful is `forkful.size` m across (its
+   * footprint, which goes in the manger by `hay.catch`) and falls at `forkful.fall` m/s². While
+   * she carries one, a soft round shadow that size (`shadow` as dark as the others are
+   * `blobShadow.opacity`) shows where it would land, on the grass and on the manger's top, and
+   * while it'd go in (with room in the manger) its rim glows (the shared `glow`).
    */
   hay: z.object({
     heap: z.object({ over: z.number().min(0), lumps: z.number().min(0) }),
@@ -879,8 +880,10 @@ export const careSchema = z.object({
  */
 /**
  * Hay, the everyday food: the manger starts `start.level` full and the first unicorn
- * `start.hunger` hungry. Each forkful she drops in fills it `forkful`, landing at least `inside` m
- * in from its outside edges. Hunger builds `hunger.perS` a second; at `hunger.hungry` it goes to
+ * `start.hunger` hungry. Each forkful she drops in fills it `forkful`. It goes in once `catch` of
+ * its footprint (a square `scene.hay.forkful.size` across, under it) is over the manger's top,
+ * inside its rim, and lands on the hay with all of it at least `inside` m in from the manger's
+ * outside edges (moved in from where she let go, if it has to be). Hunger builds `hunger.perS` a second; at `hunger.hungry` it goes to
  * eat (or waits by an empty manger), standing `eat.gap` m behind it, eating `eat.perS` of hunger a
  * second (each takes `mangerPerHunger` of the manger) till it's full. A meal of `worth` or more
  * gives `hearts`.
@@ -889,6 +892,7 @@ export const haySchema = z.object({
   start: z.object({ level: share, hunger: share }),
   forkful: positive,
   inside: z.number().min(0),
+  catch: z.number().gt(0).max(1),
   hunger: z.object({ perS: positive, hungry: share }),
   eat: z.object({
     gap: z.number().min(0),
