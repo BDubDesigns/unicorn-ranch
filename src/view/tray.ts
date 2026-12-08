@@ -1,0 +1,264 @@
+import type { GameState } from '../core/state';
+import type { GameData } from '../data';
+
+/** What the tool tray hands back: what she takes into her hand, and a finger carrying an apple. */
+export interface TrayInput {
+  /** Her bare hand (to pet). */
+  hand: () => void;
+  /** An apple of this colour (a name in the apples), lifted from her basket. */
+  apple: (apple: string) => void;
+  /**
+   * A finger dragged an apple out of the row: it's on her finger from here (see RanchView.grab),
+   * till `release`.
+   */
+  grab: (clientX: number, clientY: number) => void;
+  drag: (clientX: number, clientY: number) => void;
+  /** It lets go: `feed` unless the press was cancelled (then it only goes back in her basket). */
+  release: (feed: boolean) => void;
+}
+
+/**
+ * A tool on the tray: its button, and which it is (her hand, or the basket, whose apples come in
+ * kinds; the brush next, carrots later).
+ */
+interface Slot {
+  button: HTMLButtonElement;
+  kind: 'hand' | 'basket';
+}
+
+/** A press on an apple in the row: where it started, and whether it's been dragged out yet. */
+interface Press {
+  pointer: number;
+  apple: string;
+  x: number;
+  y: number;
+  out: boolean;
+}
+
+/**
+ * The care view's tool tray, along the bottom (the ✓ stays bottom right): big round buttons. Her
+ * hand is always there; the apple basket once she has apples, hidden again when they're all gone. A
+ * tap on the basket slides her hand away and opens a row of the apple colours she has, with their
+ * counts, centred along the bottom; a tap on it again closes the row and brings her hand back. A tap
+ * on an apple lifts it with a bounce (drag me!) and never feeds; dragged up out of the row, it's on
+ * her finger, to carry to the unicorn's mouth. The tool in use grows and glows. More tools (the
+ * brush next) are more slots beside her hand, sliding away with it; kinds of a thing (carrots) a
+ * row like the basket's.
+ *
+ * Plain DOM over the canvas, drawn from the data's palette: it shows the state and hands taps back,
+ * never changing the state itself. Test hooks: each apple in the row has data-count, the tray
+ * data-row while the row's open, and the apple lifted has data-lifted.
+ */
+export class Tray {
+  readonly #root: HTMLElement;
+  readonly #row: HTMLElement;
+  readonly #slots: Slot[];
+  readonly #basketButton: HTMLButtonElement;
+  readonly #basketCount: HTMLElement;
+  readonly #chips = new Map<string, { button: HTMLButtonElement; count: HTMLElement }>();
+  readonly #data: GameData;
+  #shown = '';
+  #open = false;
+  /** The finger pressed on an apple in the row, till it lifts. */
+  #press: Press | null = null;
+
+  constructor(host: HTMLElement, data: GameData, input: TrayInput) {
+    this.#data = data;
+    const { tray } = data.scene;
+    const css = (key: string): string => hex(data.palette[key] ?? 0);
+    const root = document.createElement('div');
+    root.id = 'tray';
+    root.hidden = true;
+    const vars: Record<string, string> = {
+      '--tray-button': `${String(tray.button)}px`,
+      '--tray-gap': `${String(tray.gap)}px`,
+      '--tray-edge': `${String(tray.edge)}px`,
+      '--tray-clear': `${String(tray.clear)}px`,
+      '--tray-held': String(tray.held),
+      '--tray-chip': `${String(tray.row.chip)}px`,
+      '--tray-least': `${String(tray.row.least)}px`,
+      '--tray-row-gap': `${String(tray.row.gap)}px`,
+      '--tray-slide': `${String(tray.row.slideS)}s`,
+      '--tray-lift': `${String(tray.row.liftPx)}px`,
+      '--tray-bounce': `${String(tray.row.bounceS)}s`,
+      '--tray-face': css(tray.colours.face),
+      '--tray-ring': css(tray.colours.ring),
+      '--tray-glow': css(tray.colours.glow),
+      '--tray-count': css(tray.colours.count),
+    };
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+
+    // Her hand: a mitten in her skin with the rainbow cuff, as it looks in the view.
+    const hand = button('tool hand', 'Hand');
+    hand.innerHTML = mitten(css('skin'), data.hero.doll.rainbow.arcs.map(css));
+    hand.addEventListener('click', () => {
+      input.hand();
+    });
+
+    // The basket: a tap opens its row of apples (her hand slides away), and again closes it.
+    this.#basketButton = button('tool basket', 'Apples');
+    this.#basketButton.innerHTML = basket(css(tray.colours.basket), css(tray.colours.weave));
+    this.#basketCount = document.createElement('span');
+    this.#basketCount.className = 'count';
+    this.#basketButton.append(this.#basketCount);
+    this.#basketButton.addEventListener('click', () => {
+      if (this.#open) {
+        this.#close();
+        input.hand();
+      } else this.#show(true);
+    });
+
+    this.#row = document.createElement('div');
+    this.#row.className = 'row';
+    const { stem, leaf } = data.scene.treat;
+    for (const [name, look] of Object.entries(data.apples)) {
+      const chip = button('chip', `${name} apple`);
+      chip.dataset['apple'] = name;
+      chip.innerHTML = appleIcon(css(look.colour), css(stem), css(leaf));
+      const count = document.createElement('span');
+      count.className = 'count';
+      chip.append(count);
+      this.#chips.set(name, { button: chip, count });
+      this.#row.append(chip);
+      // A press on an apple lifts it into her hand (with a bounce: drag me!); dragged far enough,
+      // it comes out of the row on her finger.
+      chip.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        input.apple(name);
+        bounce(chip);
+        this.#press = {
+          pointer: event.pointerId,
+          apple: name,
+          x: event.clientX,
+          y: event.clientY,
+          out: false,
+        };
+      });
+    }
+    // Followed wherever the finger goes (over the canvas, or back over the tray) till it lifts.
+    window.addEventListener('pointermove', (event) => {
+      const press = this.#press;
+      if (event.pointerId !== press?.pointer) return;
+      if (!press.out) {
+        const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+        if (moved <= tray.dragPx) return;
+        press.out = true;
+        this.#chips.get(press.apple)?.button.classList.add('out');
+        input.grab(event.clientX, event.clientY);
+      }
+      input.drag(event.clientX, event.clientY);
+    });
+    const lift = (event: PointerEvent, feed: boolean): void => {
+      const press = this.#press;
+      if (event.pointerId !== press?.pointer) return;
+      this.#press = null;
+      this.#chips.get(press.apple)?.button.classList.remove('out');
+      // A tap only lifts it: only an apple she carried out can be fed.
+      if (press.out) input.release(feed);
+    };
+    window.addEventListener('pointerup', (event) => {
+      lift(event, true);
+    });
+    window.addEventListener('pointercancel', (event) => {
+      lift(event, false);
+    });
+
+    root.append(hand, this.#basketButton, this.#row);
+    host.append(root);
+    this.#root = root;
+    this.#slots = [
+      { button: hand, kind: 'hand' },
+      { button: this.#basketButton, kind: 'basket' },
+    ];
+  }
+
+  /**
+   * Shows the tray as the state says: there in the care view, the basket while she has apples (the
+   * colours she has in its row, with their counts), the tool in use grown and glowing, and the
+   * apple in her hand lifted.
+   */
+  show(state: GameState): void {
+    const caring = state.caring !== null;
+    const counts = Object.keys(this.#data.apples).map((name) => state.basket[name] ?? 0);
+    const held = state.held.kind === 'apple' ? state.held.apple : 'hand';
+    const now = [caring, held, this.#open, ...counts].join(' ');
+    if (now === this.#shown) return;
+    this.#shown = now;
+    this.#root.hidden = !caring;
+    const total = counts.reduce((sum, n) => sum + n, 0);
+    this.#basketButton.hidden = total === 0;
+    if (!caring || total === 0) this.#close();
+    this.#basketCount.textContent = String(total);
+    for (const [name, chip] of this.#chips) {
+      const count = state.basket[name] ?? 0;
+      chip.button.hidden = count === 0;
+      chip.count.textContent = String(count);
+      chip.button.dataset['count'] = String(count);
+      const lifted = name === held;
+      chip.button.classList.toggle('lifted', lifted);
+      if (lifted) chip.button.dataset['lifted'] = '';
+      else delete chip.button.dataset['lifted'];
+    }
+    // The tool in use: her hand, or (the row open) the basket.
+    for (const slot of this.#slots) {
+      const on = slot.kind === 'hand' ? !this.#open : this.#open;
+      slot.button.classList.toggle('held', on);
+      slot.button.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  #show(open: boolean): void {
+    this.#open = open;
+    this.#root.classList.toggle('open', open);
+    if (open) this.#root.dataset['row'] = '';
+    else delete this.#root.dataset['row'];
+    this.#shown = '';
+  }
+
+  #close(): void {
+    if (this.#open) this.#show(false);
+  }
+}
+
+function button(className: string, label: string): HTMLButtonElement {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = className;
+  el.setAttribute('aria-label', label);
+  return el;
+}
+
+/** Bounces an apple in the row (again from the start, if it was bouncing already). */
+function bounce(chip: HTMLElement): void {
+  chip.classList.remove('bounce');
+  // Asking for its size lays it out without the animation, so adding it back starts it over.
+  chip.getBoundingClientRect();
+  chip.classList.add('bounce');
+}
+
+/** A palette colour (0xRRGGBB) as CSS. */
+function hex(colour: number): string {
+  return `#${colour.toString(16).padStart(6, '0')}`;
+}
+
+/** Her mitten, fingers up, its thumb out to the side, in a cuff of rainbow rings. */
+function mitten(skin: string, rainbow: string[]): string {
+  const ring = 13 / Math.max(1, rainbow.length);
+  const cuff = rainbow
+    .map(
+      (colour, i) =>
+        `<rect x="19" y="${(41 + i * ring).toFixed(1)}" width="26" height="${(ring + 0.4).toFixed(1)}" rx="2" fill="${colour}"/>`,
+    )
+    .join('');
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="16" cy="33" rx="6" ry="8.5" transform="rotate(-30 16 33)" fill="${skin}"/><ellipse cx="32" cy="26" rx="14" ry="17" fill="${skin}"/>${cuff}</svg>`;
+}
+
+/** A round apple with a stem, a leaf and a shine. */
+function appleIcon(colour: string, stem: string, leaf: string): string {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="30" y="8" width="4" height="12" rx="2" fill="${stem}" transform="rotate(12 32 14)"/><ellipse cx="42" cy="13" rx="9" ry="4.5" transform="rotate(-25 42 13)" fill="${leaf}"/><circle cx="24" cy="38" r="18" fill="${colour}"/><circle cx="40" cy="38" r="18" fill="${colour}"/><ellipse cx="22" cy="30" rx="5" ry="7" transform="rotate(25 22 30)" fill="#fff" opacity="0.45"/></svg>`;
+}
+
+/** A woven basket: wider at its rim, with a handle and a weave. */
+function basket(wood: string, weave: string): string {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 30 C16 8 48 8 48 30" fill="none" stroke="${weave}" stroke-width="4"/><path d="M8 30 H56 L50 54 Q49 57 46 57 H18 Q15 57 14 54 Z" fill="${wood}"/><path d="M11 38 H53 M13 46 H51" stroke="${weave}" stroke-width="2.5"/><path d="M24 30 V57 M32 30 V57 M40 30 V57" stroke="${weave}" stroke-width="2" opacity="0.6"/><rect x="6" y="27" width="52" height="6" rx="3" fill="${weave}"/></svg>`;
+}

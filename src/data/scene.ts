@@ -79,6 +79,32 @@ export const scene = {
   },
   splash: { count: 3, size: 0.06, rise: 0.18, seconds: 0.5, colour: 'water' },
   sparkles: { count: 4, size: 0.07, rise: 0.35, seconds: 0.8, everyS: 0.35 },
+  // An apple in her hand up close: a little smaller than the tree's (her mitten is 0.13 m), so it
+  // reads as held; fed, a quick gulp.
+  // Carried, it rides 12% of the screen's height above her fingertip (Brandon's Dec 8 playtest:
+  // her finger hid it and the mouth), rising there over the first half of that as she drags.
+  treat: { apple: 0.11, stem: 'bark', leaf: 'leaf', aboveUp: 0.12, riseShare: 0.5, gulpS: 0.22 },
+  // The tool tray along the bottom: as big as the map button, clear of the ✓ (84 px across, and a
+  // gap). The basket's apples open in a row beside it, 68 px across while they fit (one or two
+  // colours on any phone; all three shrink to about 50 px on a 360 px wide one); 40 px of drag takes
+  // one out (more than a wobbly tap, less than a small hand's swipe up).
+  tray: {
+    button: 72,
+    gap: 12,
+    edge: 16,
+    clear: 96,
+    held: 1.15,
+    dragPx: 40,
+    row: { chip: 68, least: 46, gap: 6, slideS: 0.2, liftPx: 14, bounceS: 0.5 },
+    colours: {
+      face: 'trayFace',
+      ring: 'trim',
+      glow: 'glow',
+      count: 'trayCount',
+      basket: 'wood',
+      weave: 'woodDark',
+    },
+  },
   // Brandon's timing: 3 s showing, 8 s gone. Sizes are a first guess, tuned from screenshots.
   thought: {
     showS: 3,

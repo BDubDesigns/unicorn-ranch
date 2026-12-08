@@ -13,6 +13,7 @@ import {
 } from '../src/core/state';
 import { moments, newVoice, pickLine, recordingUrl } from '../src/core/voice';
 import { troughPoint } from '../src/core/water';
+import { feedApple, holdApple } from '../src/core/treats';
 import { loadGameData, parseGameData, rawGameData, type VoiceTrigger } from '../src/data';
 
 const data = loadGameData();
@@ -93,6 +94,15 @@ describe('the moments a line plays on', () => {
     expect(moments(two, three, data)).toEqual(['petHeart', 'fullOfLove', 'jobDone']);
     // Stroking on (full of love) gives nothing to say.
     expect(moments(three, stroke(three, 5, data), data)).toEqual([]);
+  });
+
+  it('an apple fed from her hand is a treat (not a petHeart), once', () => {
+    const start = { ...caring(), basket: { red: 1 } };
+    const holding = holdApple(start, 'red');
+    expect(moments(start, holding, data)).toEqual([]);
+    const fed = feedApple(holding, data);
+    expect(moments(holding, fed, data)).toEqual(['treat']);
+    expect(moments(fed, fed, data)).toEqual([]);
   });
 
   it('starting to care for a unicorn says nothing, even if it was drinking', () => {
