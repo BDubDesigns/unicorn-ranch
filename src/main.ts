@@ -294,11 +294,11 @@ if (params.has('test')) {
     // Where to put a finger to aim the hose at a point in the trough's own frame (m).
     aimAt: (x: number, y: number, z: number) => {
       const [sx, sy] = view.troughPointOnScreen(x, y, z);
-      return [sx, sy + data.camera.hand.aimPx];
+      return [sx, sy + view.aimPx];
     },
     troughAt: () => {
       const [x, y] = view.troughOnScreen();
-      return [x, y + data.camera.hand.aimPx];
+      return [x, y + view.aimPx];
     },
   });
 }

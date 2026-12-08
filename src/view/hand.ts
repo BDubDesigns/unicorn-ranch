@@ -17,8 +17,6 @@ export class CareHand {
   readonly #materials: Materials;
   readonly #sleeve: THREE.Mesh;
   readonly #mitten: THREE.Mesh;
-  /** The hose's nozzle, held in her hand at the trough. */
-  readonly #nozzle: THREE.Mesh;
   readonly #to = new THREE.Vector3();
   readonly #turnTo = new THREE.Quaternion();
   /** How much it's pressing on the coat (0 to 1, eased): the mitten squashes a little. */
@@ -66,31 +64,20 @@ export class CareHand {
       .set(0, cuff - (rainbow.length - 0.5) * ring, 0)
       .addScaledVector(down, length / 2);
     this.group.add(this.#sleeve);
-    // The nozzle: sticking out the top of her mitten, along her fingers.
-    this.#nozzle = new THREE.Mesh(
-      new THREE.CylinderGeometry(size * 0.16, size * 0.22, config.nozzle, 12).translate(
-        0,
-        size * 0.45 + config.nozzle / 2,
-        size * 0.1,
-      ),
-      materials.get(config.nozzleColour),
-    );
-    this.#nozzle.visible = false;
-    this.group.add(this.#nozzle);
     this.group.visible = false;
   }
 
-  /** Holds the hose's nozzle (at the trough), or not. */
-  holdNozzle(holding: boolean): void {
-    this.#nozzle.visible = holding;
-  }
-
-  /** Where the nozzle's tip and its middle are, in the world (the hose runs to it, water from it). */
-  nozzle(tip: THREE.Vector3, middle: THREE.Vector3): void {
-    const { size, nozzle } = this.#config;
+  /**
+   * Where the hose's nozzle sits when she holds it, in the world: in her fist, pointing along her
+   * fingers (the nozzle's own frame, +y along it, from where the hose joins it).
+   */
+  grip(target: THREE.Matrix4): THREE.Matrix4 {
+    const { size } = this.#config;
     this.group.updateMatrixWorld();
-    this.group.localToWorld(tip.set(0, size * 0.45 + nozzle, size * 0.1));
-    this.group.localToWorld(middle.set(0, size * 0.2, size * 0.1));
+    return target.multiplyMatrices(
+      this.group.matrixWorld,
+      new THREE.Matrix4().makeTranslation(0, size * 0.2, size * 0.1),
+    );
   }
 
   /** Her sleeve is her shirt's colour (a palette name). */

@@ -13,7 +13,7 @@ import { Parts } from './parts';
 import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { ThoughtBubble } from './thought';
-import { TroughView } from './trough';
+import { TroughView, type HoseRest } from './trough';
 import { fence, loadNature, paths, scenery } from './scenery';
 import { Unicorn } from './unicorn';
 
@@ -103,8 +103,10 @@ export class RanchView {
   #portraitWindow: HTMLElement | null = null;
   /** Turning the valve wheel: the finger's last angle round its middle on the screen. */
   #turning: { angle: number } | null = null;
-  /** Where the hose's water lands (it stays there when she lifts her finger). */
+  /** Where she aims the hose's water, while she holds it. */
   readonly #aim = new THREE.Vector3();
+  /** A stand-in for the camera where the water view ends up (for where the hose lies put down). */
+  readonly #restCamera = new THREE.PerspectiveCamera();
   /** Whether it's landing in the trough (it went in through the opening, not under it). */
   #aimIn = false;
   /** The state as last drawn (for input between frames: is the valve at a stop?). */
@@ -274,8 +276,7 @@ export class RanchView {
     this.#finger = null;
     this.#turning = null;
     this.#hand.jump();
-    // At the trough the hose starts out aimed at the grass in front of it: she aims it in.
-    if (mode === 'water') this.#aimAtGrass();
+    this.#aimIn = false;
   }
 
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
@@ -307,6 +308,9 @@ export class RanchView {
       if (this.#mode === 'care' || this.#mode === 'water') {
         this.#finger = { x: event.clientX, y: event.clientY };
       }
+      // At the trough her hand only shows while it's on the hose or the wheel: it comes straight
+      // there, not from where it last was.
+      if (this.#mode === 'water') this.#hand.jump();
       // At the trough, a finger landing on the valve wheel (a big target) turns it.
       const wheel = this.#mode === 'water' ? this.#wheelOnScreen() : null;
       const off = wheel ? Math.hypot(event.clientX - wheel.x, event.clientY - wheel.y) : Infinity;
@@ -314,9 +318,6 @@ export class RanchView {
         wheel && off <= this.#data.camera.hand.wheelPx
           ? { angle: Math.atan2(event.clientY - wheel.y, event.clientX - wheel.x) }
           : null;
-      // She puts the hose down to turn the wheel, pointing at the grass: it never fills the trough
-      // by itself, from where it was last aimed.
-      if (this.#turning) this.#aimAtGrass();
     });
     canvas.addEventListener('pointermove', (event) => {
       const finger = this.#finger;
@@ -339,10 +340,13 @@ export class RanchView {
       }
       this.#finger = { x: event.clientX, y: event.clientY };
     });
+    // Letting go, she puts the hose down on the grass (see #watering): it never fills the trough
+    // by itself, from where it was last aimed.
     const lift = (): void => {
       down = undefined;
       this.#finger = null;
       this.#turning = null;
+      this.#aimIn = false;
     };
     canvas.addEventListener('pointercancel', lift);
     canvas.addEventListener('pointerup', (event) => {
@@ -357,11 +361,40 @@ export class RanchView {
     });
   }
 
-  /** Points the hose at the grass in front of the trough. */
-  #aimAtGrass(): void {
-    const [x, z] = troughPoint(0, this.#data.ranch.spots.trough.size[2], this.#data);
-    this.#aim.set(x, 0, z);
-    this.#aimIn = false;
+  /** How far above her finger (CSS px) the hose's water lands: a share of the screen's height. */
+  get aimPx(): number {
+    return this.#data.camera.hand.aimUp * this.canvas.getBoundingClientRect().height;
+  }
+
+  /**
+   * Where the hose lies put down: at set spots on the screen, as seen from the water view (where
+   * the camera ends up, so it doesn't slide as the camera swoops in), on the grass.
+   */
+  #hoseRest(): HoseRest {
+    const { lies, sprays } = this.#data.camera.water.hose;
+    const view = this.#restCamera;
+    view.fov = this.#camera.fov;
+    view.aspect = this.#camera.aspect;
+    view.updateProjectionMatrix();
+    const look = new THREE.Vector3();
+    this.#waterView(view.position, look);
+    view.lookAt(look);
+    view.updateMatrixWorld();
+    const grass = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const onGrass = ([x, y]: readonly [number, number]): THREE.Vector3 => {
+      this.#raycaster.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), view);
+      return this.#raycaster.ray.intersectPlane(grass, new THREE.Vector3()) ?? look.clone().setY(0);
+    };
+    return { at: onGrass(lies), sprays: onGrass(sprays) };
+  }
+
+  /** The water view's eye and where it looks, in the world. */
+  #waterView(eye: THREE.Vector3, look: THREE.Vector3): void {
+    const { eye: e, look: l } = this.#data.camera.water;
+    const [ex, ez] = troughPoint(e[0], e[2], this.#data);
+    const [lx, lz] = troughPoint(l[0], l[2], this.#data);
+    eye.set(ex, e[1], ez);
+    look.set(lx, l[1], lz);
   }
 
   /** The valve wheel's middle on the screen (CSS px). */
@@ -407,7 +440,14 @@ export class RanchView {
    * end-to-end tests.
    */
   landing(): { at: [number, number, number]; into: boolean } {
-    return { at: [this.#aim.x, this.#aim.y, this.#aim.z], into: this.#aimIn };
+    // In her hand, where she aims (honestly, as she picks it up); put down, where it lands now.
+    const at = this.#holding ? this.#aim : this.#trough.lands;
+    return { at: [at.x, at.y, at.z], into: this.#holding && this.#aimIn };
+  }
+
+  /** Whether she's holding the hose now (her finger's down at the trough, not on the wheel). */
+  get #holding(): boolean {
+    return this.#mode === 'water' && this.#finger !== null && !this.#turning;
   }
 
   /** The valve wheel's middle on the screen (CSS px), for the end-to-end tests. */
@@ -438,7 +478,6 @@ export class RanchView {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const finger = this.#finger;
     this.#onUnicorn = false;
-    this.#hand.holdNozzle(this.#mode === 'water' && !this.#turning);
     if (this.#mode === 'water') {
       this.#aimWater(state, finger, up);
       return;
@@ -467,10 +506,10 @@ export class RanchView {
   }
 
   /**
-   * At the trough. Turning the wheel, her hand grips its rim where the finger is. Otherwise she
-   * holds the hose low in her view, pointing it where the water lands: where the finger points (a
-   * little above it): into the trough where it points into its opening (the water's under that), or
-   * on the grass; it stays there when she lets go.
+   * At the trough. Turning the wheel, her hand grips its rim where the finger is. Otherwise, with
+   * her finger down, she holds the hose low in her view, pointing it where the water lands: where
+   * the finger points (well above it): into the trough where it points into its opening (the
+   * water's under that), or on the grass. Letting go, she puts it down (her hand's hidden then).
    */
   #aimWater(state: GameState, finger: { x: number; y: number } | null, up: THREE.Vector3): void {
     const camera = this.#camera;
@@ -487,46 +526,42 @@ export class RanchView {
       this.#hand.place(at, toHer(at), up, true);
       return;
     }
-    if (finger) {
-      // What you see is what counts: the water goes where she points, `aimPx` above her finger (a
-      // finger's width or so, so her finger never hides where it's going). The first thing the
-      // line from her eye through that point meets is where it lands: into the
-      // trough's opening (its floor or the inside of its walls), in the trough; on its walls, rim,
-      // post or hose, it splashes there; past it all, on the grass.
-      const ray = this.#handRay(finger.x, finger.y, this.#data.camera.hand.aimPx);
-      const hit = this.#troughSpot
-        ? this.#raycaster.intersectObject(this.#troughSpot, true)[0]
-        : undefined;
-      const onGround = ray.intersectPlane(
-        new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
-        new THREE.Vector3(),
-      );
-      if (hit) {
-        const p: Point = [hit.point.x, hit.point.z];
-        // Inside it is between its floor and its rim, within its walls (its feet are below).
-        const { rim, floor } = this.#trough;
-        if (hit.point.y < rim - 0.01 && hit.point.y > floor - 0.01 && inTrough(p, this.#data, 0)) {
-          // In: where the line meets the water if it does in there, else below where it went in.
-          const onWater = ray.intersectPlane(
-            new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.#trough.surface(state.trough)),
-            new THREE.Vector3(),
-          );
-          const water: Point | null = onWater ? [onWater.x, onWater.z] : null;
-          const [x, z] = intoTrough(
-            water && inTrough(water, this.#data, 0) ? water : p,
-            this.#data,
-          );
-          this.#aim.set(x, 0, z);
-          this.#aimIn = true;
-        } else {
-          this.#aim.copy(hit.point);
-          this.#aimIn = false;
-        }
-      } else if (onGround) {
-        // On the grass (even the grass under the trough, through the gap below it: not in it).
-        this.#aim.copy(onGround);
+    if (!finger) return;
+    // What you see is what counts: the water goes where she points, `aimUp` of the screen above
+    // her finger (as a real hose's lands well ahead of the hand). The first thing the
+    // line from her eye through that point meets is where it lands: into the
+    // trough's opening (its floor or the inside of its walls), in the trough; on its walls, rim,
+    // post or hose, it splashes there; past it all, on the grass.
+    const ray = this.#handRay(finger.x, finger.y, this.aimPx);
+    const hit = this.#troughSpot
+      ? this.#raycaster.intersectObject(this.#troughSpot, true)[0]
+      : undefined;
+    const onGround = ray.intersectPlane(
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+      new THREE.Vector3(),
+    );
+    if (hit) {
+      const p: Point = [hit.point.x, hit.point.z];
+      // Inside it is between its floor and its rim, within its walls (its feet are below).
+      const { rim, floor } = this.#trough;
+      if (hit.point.y < rim - 0.01 && hit.point.y > floor - 0.01 && inTrough(p, this.#data, 0)) {
+        // In: where the line meets the water if it does in there, else below where it went in.
+        const onWater = ray.intersectPlane(
+          new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.#trough.surface(state.trough)),
+          new THREE.Vector3(),
+        );
+        const water: Point | null = onWater ? [onWater.x, onWater.z] : null;
+        const [x, z] = intoTrough(water && inTrough(water, this.#data, 0) ? water : p, this.#data);
+        this.#aim.set(x, 0, z);
+        this.#aimIn = true;
+      } else {
+        this.#aim.copy(hit.point);
         this.#aimIn = false;
       }
+    } else if (onGround) {
+      // On the grass (even the grass under the trough, through the gap below it: not in it).
+      this.#aim.copy(onGround);
+      this.#aimIn = false;
     }
     // Landing in the trough, it lands on the water, as high as it is now.
     if (this.#aimIn) {
@@ -538,21 +573,28 @@ export class RanchView {
   }
 
   /**
-   * At the trough, the hose's water: from the nozzle in her hand to where it lands, while the valve
-   * is open, handed to the rules (which fill the trough when it lands in it). Elsewhere, put away.
+   * At the trough, the hose: in her hand while her finger's down (not on the wheel), put down on
+   * the grass otherwise, its water going where it points while the valve is open, handed to the
+   * rules (which fill the trough when it lands in it). Elsewhere, put away.
    */
   #watering(state: GameState, dtS: number): void {
-    if (this.#mode !== 'water' || this.#turning) {
-      this.#trough.hold(null, dtS, this.#camera);
+    if (this.#mode !== 'water') {
+      this.#trough.hose(null, dtS, this.#camera);
       return;
     }
-    const tip = new THREE.Vector3();
-    const nozzle = new THREE.Vector3();
-    this.#hand.nozzle(tip, nozzle);
-    const lands = this.#aim.clone();
-    this.#trough.hold({ nozzle, tip, lands, flow: state.valve }, dtS, this.#camera);
-    // Only water that went in through the opening can fill it (the rules check it's in there).
-    if (state.valve > 0) this.#input?.pour(this.#aimIn ? [lands.x, lands.z] : null, dtS);
+    const grip = this.#holding ? this.#hand.grip(new THREE.Matrix4()) : null;
+    this.#trough.hose(
+      { grip, rest: this.#hoseRest(), aim: this.#aim, flow: state.valve },
+      dtS,
+      this.#camera,
+    );
+    const where = this.#trough.inHand ? 'hand' : 'grass';
+    if (document.body.dataset['hose'] !== where) document.body.dataset['hose'] = where;
+    // Only water that went in through the opening, from the hose all the way up in her hand, can
+    // fill it (the rules check it's in there).
+    const lands = this.#trough.lands;
+    const into = this.#holding && this.#aimIn && this.#trough.inHand;
+    if (state.valve > 0) this.#input?.pour(into ? [lands.x, lands.z] : null, dtS);
   }
 
   /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
@@ -611,7 +653,8 @@ export class RanchView {
     const up = this.#mode === 'care' || this.#mode === 'water';
     this.#hero.root.visible =
       !up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM;
-    this.#hand.group.visible = up;
+    // At the trough, only while her finger's down (on the hose or the wheel).
+    this.#hand.group.visible = up && (this.#mode !== 'water' || this.#finger !== null);
     this.#aimHand(state);
     this.#hand.update(dtS);
     this.#stroking(state, dtS);
@@ -729,11 +772,7 @@ export class RanchView {
       look.set(...scene.target);
     } else if (this.#mode === 'water') {
       // About her eyes, a step back from the trough, the valve and the water both in view.
-      const { eye: e, look: l } = camera.water;
-      const [ex, ez] = troughPoint(e[0], e[2], this.#data);
-      const [lx, lz] = troughPoint(l[0], l[2], this.#data);
-      eye.set(ex, e[1], ez);
-      look.set(lx, l[1], lz);
+      this.#waterView(eye, look);
       this.#closeEye.copy(eye);
     } else if (this.#mode === 'care' && unicorn) {
       // About her eyes, a step back from her, on her side of it: looking at its face.
