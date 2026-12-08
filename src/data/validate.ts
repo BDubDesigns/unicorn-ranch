@@ -208,6 +208,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
   }
 
+  // Every voice line has its own id (it's also its recording's file name).
+  const ids = new Set<string>();
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (ids.has(line.id)) issue(['voice', 'lines', index, 'id'], `Two lines called "${line.id}"`);
+    ids.add(line.id);
+  }
+
   // The horn roots on the forehead, behind where the face's line is measured to.
   const { horn } = data.unicorn;
   if (horn.face <= horn.at) {

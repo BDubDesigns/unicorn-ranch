@@ -931,6 +931,76 @@ export const waterSchema = z.object({
 });
 
 /**
+ * Who says a line: Dad (the narrator: Lara's name in her dad's voice is part of the gift), the owl
+ * (the school's teacher), or a unicorn (its happy sounds). Brandon records them all, and the voice
+ * changer makes the characters.
+ */
+export const speakers = ['narrator', 'owl', 'unicorn'] as const;
+export type Speaker = (typeof speakers)[number];
+
+/**
+ * The game moments a line can play on (src/core/voice.ts says exactly when each happens):
+ * - petHeart: a stroke gives the unicorn she's caring for a heart
+ * - treat: she feeds the unicorn she's caring for an apple from her hand
+ * - fullOfLove: a unicorn becomes full of love
+ * - unicornDrinks / unicornEats: a unicorn starts drinking from the trough / eating from the manger
+ * - jobDone: the close-up job she's doing is done, the ✓ starting to pulse (`jobDone`'s rule)
+ * - orchard: Lara gets to the orchard, at the end of the lane
+ */
+export const voiceTriggers = [
+  'petHeart',
+  'treat',
+  'fullOfLove',
+  'unicornDrinks',
+  'unicornEats',
+  'jobDone',
+  'orchard',
+] as const;
+export type VoiceTrigger = (typeof voiceTriggers)[number];
+
+/**
+ * A speaker's placeholder, for a line with no recording yet: a short soft run of `notes` (Hz) in a
+ * `wave`, one every `noteS`, each swelling in over `attackS`, sliding to `bend` times its pitch
+ * over its first `noteS` and fading away over `ringS`, at `volume` (0 to 1).
+ */
+const placeholderSchema = z.object({
+  wave: z.enum(['sine', 'triangle']),
+  notes: z.array(positive).min(1),
+  noteS: positive,
+  attackS: positive,
+  ringS: positive,
+  bend: positive,
+  volume: share,
+});
+
+/**
+ * One voice line: its `id` (also its recording's file name, so lower case, digits and dashes), who
+ * says it, its `words` (what Brandon reads when recording, and the caption), the moment it plays
+ * `on`, and how long (s of play) before it can play again (so petting doesn't chatter).
+ */
+const lineSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
+  who: z.enum(speakers),
+  words: z.string().trim().min(1),
+  on: z.enum(voiceTriggers),
+  cooldownS: z.number().min(0),
+});
+
+/**
+ * The voice: every line the game says, and how. Each line's recording loads from
+ * `<recordings.base>/<id>.<recordings.ext>`; with no base (or no file there) it plays its speaker's
+ * placeholder instead, so a line never waits on recording. When moments come together, the line
+ * earlier in the list wins; no line starts within `gapS` (s) of the last, so they never talk over
+ * each other (one that would is left out, not queued).
+ */
+export const voiceSchema = z.object({
+  recordings: z.object({ base: z.string(), ext: z.string().regex(/^[a-z0-9]+$/) }),
+  gapS: z.number().min(0),
+  placeholders: z.record(z.enum(speakers), placeholderSchema),
+  lines: z.array(lineSchema).min(1),
+});
+
+/**
  * The save on this device: its key in the browser's storage, and how often (s) it's written while
  * playing (it's also written whenever hearts change and when the game goes to the background).
  */
@@ -1067,6 +1137,7 @@ export const gameDataShape = z.object({
   treats: treatsSchema,
   orchard: orchardSchema,
   attention: attentionSchema,
+  voice: voiceSchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,
@@ -1088,6 +1159,8 @@ export type Traits = GameData['herd'][string];
 export type Frame = GameData['frames'][string];
 export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
+export type Voice = GameData['voice'];
+export type VoiceLine = Voice['lines'][number];
 /** The ranch's spots, by name. */
 export type SpotName = keyof Ranch['spots'];
 export const spotNames = [

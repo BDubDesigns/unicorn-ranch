@@ -207,6 +207,30 @@ test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('petting the unicorn says its lines: a happy sound for a heart, then that it loves her', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await goCare(page);
+  await expect(body).not.toHaveAttribute('data-said');
+  await strokeUntil(page, async () => (await body.getAttribute('data-said')) !== null);
+  await expect(body).toHaveAttribute('data-said', 'pet-heart');
+  await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
+  await expect(body).toHaveAttribute('data-said', 'full-of-love');
+  // Said once each (petting doesn't chatter), as placeholder chimes: no recordings yet, and the
+  // tap on the unicorn started the sound.
+  const said = await page.evaluate(() =>
+    (window as unknown as { said: () => { id: string; sound: string }[] }).said(),
+  );
+  expect(said).toEqual([
+    expect.objectContaining({ id: 'pet-heart', sound: 'placeholder' }),
+    expect.objectContaining({ id: 'full-of-love', sound: 'placeholder' }),
+  ]);
+  expect(errors).toEqual([]);
+});
+
 /**
  * Turns the valve wheel round with a finger: clockwise on the screen (`way` 1) or anticlockwise
  * (-1), a quarter of a turn a move (each move waits a frame, slow on CI's software drawing: at an
@@ -728,13 +752,20 @@ test('shaking the apple tree sways it, and each good shake drops an apple into t
   let x = tx - width * 0.2;
   await page.mouse.move(x, y);
   await page.mouse.down();
+  // It sways while she shakes it, so that's when to look: it springs back even with her finger
+  // held still, and by the time the last apple's down it may have settled (on CI it had, 0.9 s
+  // after the last good shake).
+  let swayed = false;
   for (let i = 0; i < 40; i++) {
-    if (i % 2 === 0 && (await body.getAttribute('data-apples')) === '0') break;
+    if (i % 2 === 0) {
+      swayed ||= (await body.getAttribute('data-sway')) !== null;
+      if ((await body.getAttribute('data-apples')) === '0') break;
+    }
     x += (Math.floor(i / 2) % 2 === 0 ? 1 : -1) * step;
     await page.mouse.move(x, y);
     await page.waitForTimeout(30);
   }
-  await expect(body).toHaveAttribute('data-sway', '');
+  expect(swayed).toBe(true);
   await page.mouse.up();
   await expect(body).toHaveAttribute('data-apples', '0');
   await expect(body).toHaveAttribute('data-basket', '3');
@@ -859,8 +890,9 @@ test('its favourite apple dragged from the basket to its mouth is eaten: 3 heart
   // Over its mouth, the ring round it glows: let go and it's eaten.
   await expect(body).toHaveAttribute('data-glow', 'mouth');
   await page.mouse.up();
-  await expect(body).toHaveAttribute('data-hearts', '3');
+  // The wiggle checked while it's happening (it lasts a second or so), before anything else.
   await expect(body).toHaveAttribute('data-wiggle', '');
+  await expect(body).toHaveAttribute('data-hearts', '3');
   await expect(body).toHaveAttribute('data-held', 'hand');
   await expect(body).toHaveAttribute('data-basket', '1');
   await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-count', '1');

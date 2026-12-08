@@ -1,3 +1,4 @@
+import { Voice } from './audio/voice';
 import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
 import { mood, needs, type Mood } from './core/mood';
@@ -97,6 +98,9 @@ if (basketLink !== null) {
   state = filled.state;
   if (filled.unknown.length > 0) console.warn(`No such apples: ${filled.unknown.join(', ')}`);
 }
+
+// The voice: says a line at the moments in its list (placeholder chimes till the recordings land).
+const voice = new Voice(data, state);
 
 const view = await RanchView.create(host, data, state.unicorns[0]?.look ?? data.unicorn.start);
 window.addEventListener('resize', () => {
@@ -390,6 +394,8 @@ window.addEventListener('pagehide', save);
 // finger to stroke its side in the care view (her hand is drawn a little above the finger).
 if (params.has('test')) {
   Object.assign(window, {
+    // Every voice line said so far: its id, when (s of play) and how it sounded.
+    said: () => voice.said,
     unicornOnScreen: () => (state.unicorns[0] ? view.screenOf(state.unicorns[0].at) : null),
     strokeAt: () => {
       const unicorn = state.unicorns[0];
@@ -526,6 +532,7 @@ function frame(now: number): void {
   showHearts();
   showCaring();
   tray.show(state);
+  voice.hear(state);
   showCard();
   showFrame();
   if (state.elapsedS - savedAtS >= data.save.everyS) {
