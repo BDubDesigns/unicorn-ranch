@@ -353,9 +353,9 @@ interface Shape {
   heaps: Float32Array;
 }
 
-/** Whether two numbers draw the same (to a hair). */
+/** Whether two numbers draw the same (to a thousandth: a millimetre of a heap, or less). */
 function near(a: number, b: number): boolean {
-  return Math.abs(a - b) < 1e-4;
+  return Math.abs(a - b) < 1e-3;
 }
 
 /** Whether a shape draws the same as the one last drawn. */
@@ -374,7 +374,10 @@ function smooth(from: number, to: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** An angle wrapped into −π to π. */
+/** An angle wrapped into −π to π (by arithmetic: it's done for thousands of corners a frame). */
 function wrap(angle: number): number {
-  return Math.atan2(Math.sin(angle), Math.cos(angle));
+  return angle - TURN * Math.round(angle / TURN);
 }
+
+/** A whole turn (radians). */
+const TURN = Math.PI * 2;

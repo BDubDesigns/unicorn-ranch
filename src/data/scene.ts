@@ -75,7 +75,7 @@ export const scene = {
   },
   // A seed plot as she plants it, redone after Brandon's Dec 9 playtest ("the hole doesn't look
   // like a hole... the dirt pile should be scattered around the hole like on Empty Your
-  // Warchest"): the plot's soil is one bent grid (64 squares a side), as Warchest's is, its tilled
+  // Warchest"): the plot's soil is one bent grid (48 squares a side), as Warchest's is, its tilled
   // ridges smoothing out round the work. A pit 56 cm across and 17 cm deep dug all the way (a dent
   // 40% of that at the first stroke), darker the deeper; its dirt in heaps round the rim up to 12 cm
   // high, each about a third of the hole's radius across; three clods fly off the blade onto them
@@ -91,7 +91,7 @@ export const scene = {
   // screenshots.
   plot: {
     soil: {
-      segments: 64,
+      segments: 48,
       top: 0.03,
       tilth: 0.004,
       lumps: 0.6,

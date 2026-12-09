@@ -331,8 +331,12 @@ export class PlotView {
       drawn.heaps[i] = at + (to - at) * k;
     }
     // Settled to a hair: exactly there (so the soil stops redrawing).
-    if (Math.abs(drawn.dug - dug) < 1e-4) drawn.dug = dug;
-    if (Math.abs(drawn.open - open) < 1e-4) drawn.open = open;
+    if (Math.abs(drawn.dug - dug) < 1e-3) drawn.dug = dug;
+    if (Math.abs(drawn.open - open) < 1e-3) drawn.open = open;
+    for (let i = 0; i < sectors; i++) {
+      const to = planted ? 0 : (heaps?.[i] ?? 1);
+      if (Math.abs((drawn.heaps[i] ?? 0) - to) < 1e-3) drawn.heaps[i] = to;
+    }
     this.#soil.update(drawn);
   }
 
