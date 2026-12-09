@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brushedFull, brushZone } from '../core/brush';
+import { brushThrows, tuftColour, type BrushPart } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
@@ -102,8 +102,8 @@ export interface Input {
   shake: () => void;
   /** Up close: she let go of the apple in her hand at the unicorn's mouth, to feed it. */
   feed: () => void;
-  /** Up close, with the brush: it travelled `metres` over this zone of it (in `brush.zones`). */
-  brush: (zone: number, metres: number) => void;
+  /** Up close, with the brush: it travelled `metres` over the unicorn, anywhere on it. */
+  brush: (metres: number) => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -213,8 +213,10 @@ export class RanchView {
   #finger: { x: number; y: number } | null = null;
   /** Where her hand last touched the unicorn. */
   readonly #touched = new THREE.Vector3();
-  /** Which of its zones her hand is on (in `brush.zones`), or null: none, or off it. */
-  #touchedZone: number | null = null;
+  /** Which part of it her hand is on, and how far along its run of colours (see tuftColour). */
+  #touchedHair: { part: BrushPart; share: number } = { part: 'coat', share: 0 };
+  /** The colour of the last wisps of hair brushing threw (for the tests). */
+  #tuftColour: string | null = null;
   /**
    * Brushing: where her brush touched it last frame, and where her finger was (null when it wasn't
    * on it).
@@ -223,12 +225,16 @@ export class RanchView {
   #brushFinger: { x: number; y: number } | null = null;
   /** Brushing: how long since its last sparkles (s). */
   #brushS = 0;
-  /** Whether the unicorn she's with was brushed full, as last drawn. */
-  #brushedSeen = false;
+  /** The unicorn she's with and how tangled it was, as last drawn (null with none). */
+  #tanglesSeen: { index: number; tangles: number } | null = null;
   /** Brushed full: its shimmer sweeping through it, how far (s), and how many points it's lit. */
   #sweep: { s: number; lit: number } | null = null;
-  /** How many bursts of sparkles brushing has thrown, and shimmers swept (for the tests). */
+  /**
+   * How many bursts of sparkles and of tufts brushing has thrown, and shimmers swept (for the
+   * tests).
+   */
   #brushBursts = 0;
+  #tuftBursts = 0;
   #shimmers = 0;
   /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
   #heartsSeen: number[] | undefined;
@@ -702,31 +708,30 @@ export class RanchView {
   }
 
   /**
-   * For the tests: where to put a finger (CSS px) for her hand to be on each of the unicorn she's
-   * with's brushing zones (in `brush.zones`' order; null for a zone it can't reach), between `top`
-   * and `bottom` px down the screen (clear of the buttons). Found the honest way, by aiming her
-   * hand all over the screen at what's drawn: for each zone, the spot with the most of it round
-   * it.
+   * For the tests: where to put a finger (CSS px) for her hand to be well inside the coat and the
+   * mane of the unicorn she's with (null for one it can't reach), between `top` and `bottom` px
+   * down the screen (clear of the buttons). Found the honest way, by aiming her hand all over the
+   * screen at what's drawn: for each part, the spot with the most of it round it.
    */
-  brushZonesOnScreen(top: number, bottom: number): ([number, number] | null)[] {
+  brushSpotsOnScreen(
+    top: number,
+    bottom: number,
+  ): { coat: [number, number] | null; mane: [number, number] | null } {
     const near = this.#near(this.#state);
-    const zones = this.#data.brush.zones.map(() => [] as [number, number][]);
+    const parts: Record<BrushPart, [number, number][]> = { coat: [], mane: [] };
     const rect = this.canvas.getBoundingClientRect();
-    if (!near) return zones.map(() => null);
+    if (!near) return { coat: null, mane: null };
     const step = 12;
     for (let y = Math.max(rect.top, top); y <= Math.min(rect.bottom, bottom); y += step) {
       for (let x = rect.left + step / 2; x < rect.right; x += step) {
         this.#handRay(x, y);
         const hit = this.#raycaster.intersectObject(near.model.root, true)[0];
         if (!hit) continue;
-        const along = near.model.root.worldToLocal(hit.point.clone()).z;
-        const part = hit.object.userData['hair'] === true ? 'mane' : 'coat';
-        const zone = brushZone(part, along, this.#data);
-        if (zone !== null) zones[zone]?.push([x, y]);
+        parts[hit.object.userData['hair'] === true ? 'mane' : 'coat'].push([x, y]);
       }
     }
-    // The spot with the most of its zone round it: well inside it, so a stroke there stays on it.
-    return zones.map((spots) => {
+    // The spot with the most of its part round it: well inside it, so a stroke there stays on it.
+    const middle = (spots: [number, number][]): [number, number] | null => {
       const round = ([x, y]: [number, number]): number =>
         spots.filter(([sx, sy]) => Math.hypot(sx - x, sy - y) <= step * 3).length;
       const counted = spots.map((spot) => ({ spot, round: round(spot) }));
@@ -736,7 +741,8 @@ export class RanchView {
           null,
         )?.spot ?? null
       );
-    });
+    };
+    return { coat: middle(parts.coat), mane: middle(parts.mane) };
   }
 
   /** How far above her finger (CSS px) the hose's water lands: a share of the screen's height. */
@@ -1042,7 +1048,6 @@ export class RanchView {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const finger = this.#finger;
     this.#onUnicorn = false;
-    this.#touchedZone = null;
     const at = this.#hoseTap;
     if (at) {
       this.#aimWater(state, at, finger, up);
@@ -1078,10 +1083,11 @@ export class RanchView {
       this.#hand.place(at, ray.direction.clone().negate(), up, false);
       return;
     }
-    // Which of its zones that is, for brushing: its mane or its coat, and how far along it.
-    const along = near.model.root.worldToLocal(hit.point.clone()).z;
+    // For brushing's wisps of hair: its mane or its coat, and how far along its run of colours
+    // (its own forelock is its forehead's).
     const part = hit.object.userData['hair'] === true ? 'mane' : 'coat';
-    this.#touchedZone = brushZone(part, along, this.#data);
+    const share: unknown = hit.object.userData['hairShare'];
+    this.#touchedHair = { part, share: typeof share === 'number' ? share : 0 };
     // The face's normal, in the world, turned toward her (and partway more, so the back of her
     // hand shows).
     const out = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -1488,10 +1494,18 @@ export class RanchView {
       figures.some((figure) => figure.shown && figure.model.declining),
     );
     flag('carry', this.#carrying);
-    // Test hooks: data-brush-sparkles is how many bursts of sparkles brushing has thrown, and
-    // data-shimmers how many shimmers have swept through a unicorn she's brushed full.
+    // Test hooks: data-brush-sparkles and data-brush-tufts are how many bursts of sparkles and of
+    // tufts brushing has thrown, and data-shimmers how many shimmers have swept through a unicorn
+    // she's brushed full.
     if (tags['brushSparkles'] !== String(this.#brushBursts)) {
       tags['brushSparkles'] = String(this.#brushBursts);
+    }
+    if (tags['brushTufts'] !== String(this.#tuftBursts)) {
+      tags['brushTufts'] = String(this.#tuftBursts);
+    }
+    // data-tuft-colour: the palette colour of the last wisps of hair it threw.
+    if (this.#tuftColour !== null && tags['tuftColour'] !== this.#tuftColour) {
+      tags['tuftColour'] = this.#tuftColour;
     }
     if (tags['shimmers'] !== String(this.#shimmers)) tags['shimmers'] = String(this.#shimmers);
     flag('hop', (state.wild?.hopS ?? -1) >= 0);
@@ -1500,6 +1514,7 @@ export class RanchView {
     for (const figure of figures) {
       figure.sparkles.update(dtS, this.#camera);
       figure.brushed.update(dtS, this.#camera);
+      figure.tufts.update(dtS, this.#camera);
     }
     this.#think(state, dtS);
     this.#draw(state, dtS);
@@ -1849,9 +1864,10 @@ export class RanchView {
   }
 
   /**
-   * Her brush moving on the unicorn is brushing: how far it went over which zone of it is handed to
-   * the rules (which fill the zones, smooth its tangles and give the hearts), and its sparkles fly
-   * off where it touches, every `brush.sparkles.everyS`, whether it needs it or not (it's fun). It
+   * Her brush moving on the unicorn is brushing: how far it went over it, anywhere on it, is handed to
+   * the rules (which smooth its tangles and give the hearts), and where it touches
+   * wisps of hair flick off while it's tangled (every `brush.tufts.everyS`), its sparkles once
+   * it's smooth (every `brush.sparkles.everyS`: brushing it is fun even then). It
    * leans into it, eyes happily shut. Only where she sees it touching counts, and a frame counts
    * at most `brush.jumpM` (a hand that jumped didn't stroke the coat between). Brushing is how far it went
    * from one frame to the next, however long that frame took (on a slow phone, or drawn in
@@ -1869,17 +1885,38 @@ export class RanchView {
     if (!on || !was || (on.x === was.x && on.y === was.y)) return;
     const near = this.#near(state);
     near?.model.content();
-    const { sparkles } = this.#data.scene.brush;
+    const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
+    const { sparkles, tufts } = this.#data.scene.brush;
+    const tangled = unicorn !== undefined && brushThrows(unicorn) === 'tufts';
     this.#brushS += dtS;
-    if (this.#brushS >= sparkles.everyS) {
+    if (this.#brushS >= (tangled ? tufts.everyS : sparkles.everyS)) {
       this.#brushS = 0;
-      near?.brushed.burst(this.#touched);
-      this.#brushBursts++;
+      if (tangled) {
+        // From under the brush (Brandon: "below the brush on the z index"): just off the coat,
+        // behind the brush and her hand, at its head's far edge from her hand, so they fly out from
+        // under it (from the middle of it, they fell unseen behind her hand and sleeve). They fly
+        // on that way, fanned either side and tipped a little out from the coat (not into it).
+        const { length } = this.#data.scene.brush;
+        const { back, fingers } = this.#hand;
+        const root = this.#touched
+          .clone()
+          .addScaledVector(back, tufts.toward)
+          .addScaledVector(fingers, length / 2 + tufts.edge);
+        const ahead = fingers.clone().addScaledVector(back, tufts.fly.out).normalize();
+        const side = new THREE.Vector3().crossVectors(back, fingers).normalize();
+        const { part, share } = this.#touchedHair;
+        const colour = tuftColour(unicorn.look, part, share, this.#data);
+        near?.tufts.burst(root, 1, tufts.count, 1, colour, { ahead, side, fan: tufts.fly.fan });
+        this.#tuftColour = colour;
+        this.#tuftBursts++;
+      } else {
+        near?.brushed.burst(this.#touched);
+        this.#brushBursts++;
+      }
     }
-    const zone = this.#touchedZone;
-    if (!from || zone === null) return;
+    if (!from) return;
     const metres = from.distanceTo(this.#touched);
-    this.#input?.brush(zone, Math.min(metres, this.#data.brush.jumpM));
+    this.#input?.brush(Math.min(metres, this.#data.brush.jumpM));
   }
 
   /**
@@ -1889,12 +1926,15 @@ export class RanchView {
    */
   #shimmer(state: GameState, dtS: number): void {
     const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
-    const full = unicorn !== undefined && brushedFull(unicorn);
-    if (full && !this.#brushedSeen) {
+    // Brushed smooth just now, while she's with it (not one that was smooth as she came up).
+    const seen = this.#tanglesSeen;
+    const now =
+      state.caring === null || !unicorn ? null : { index: state.caring, tangles: unicorn.tangles };
+    if (now && seen?.index === now.index && seen.tangles > 0 && now.tangles <= 0) {
       this.#sweep = { s: 0, lit: 0 };
       this.#shimmers++;
     }
-    this.#brushedSeen = full;
+    this.#tanglesSeen = now;
     const sweep = this.#sweep;
     const near = this.#near(state);
     if (!sweep) return;
@@ -1968,7 +2008,7 @@ export class RanchView {
       const before = seen[index] ?? hearts;
       if (hearts <= before) continue;
       if (fed && state.caring === index) gulped(fed, hearts - before);
-      // Stroked or brushed, from her hand (a burst for each heart: brushed full gives three);
+      // Stroked or brushed, from her hand (a burst for each heart);
       // otherwise (a good drink) from over its head.
       else if (state.caring === index) {
         this.#hearts.burst(this.#touched, care, count * (hearts - before));

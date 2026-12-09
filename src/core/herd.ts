@@ -1,5 +1,4 @@
 import type { GameData } from '../data';
-import { unbrushed } from './brush';
 import type { UnicornState } from './state';
 import type { Point } from './walk';
 
@@ -40,7 +39,6 @@ export function newUnicorn(
     loneliness: needs.loneliness,
     treatUntilS: 0,
     tangles: needs.tangles,
-    brushed: unbrushed(data),
     combed: 0,
   };
 }
