@@ -1245,15 +1245,33 @@ const askingSchema = z.object({
 });
 
 /**
- * The voice: every line the game says, and how. Each line's recording loads from
- * `<recordings.base>/<id>.<recordings.ext>`; with no base (or no file there) it plays a stand-in
- * instead (its words in text-to-speech, `speech`, or with no speech on the device its speaker's
- * placeholder chime), so a line never waits on recording. When moments come together, the line
- * earlier in the list wins; no line starts within `gapS` (s) of the last, so they never talk over
- * each other (one that would is left out, not queued).
+ * Where the recordings are: each line's is `public/<dir>/<id>.<ext>`, shipped with the game, and a
+ * line with the hero's name is that (said without the name) and the name in its speaker's voice,
+ * `public/<dir>/<names>/<speaker>-<name>.<ext>` (the name in lower case, dashes for anything but
+ * letters and digits), played `nameGapS` (s) apart. Only the last `keepDecoded` files said stay
+ * decoded (ready to play); the rest are kept as their small files.
+ */
+const recordingsSchema = z.object({
+  dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
+  names: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
+  ext: z.string().regex(/^[a-z0-9]+$/),
+  nameGapS: z.number().min(0),
+  keepDecoded: z.int().min(1),
+});
+
+/**
+ * The voice: every line the game says, and how. A line with a recorded file plays it (see
+ * `recordings`); one without plays a stand-in instead (its words in text-to-speech, `speech`, or
+ * with no speech on the device its speaker's placeholder chime), so a line never waits on
+ * recording. When moments come together, the line earlier in the list wins; no line starts within
+ * `gapS` (s) of the last, so they never talk over each other (one that would is left out, not
+ * queued). `cast` names who says each speaker's lines and `moments` says when each moment comes,
+ * in words, for the recording list (npm run voice:list).
  */
 export const voiceSchema = z.object({
-  recordings: z.object({ base: z.string(), ext: z.string().regex(/^[a-z0-9]+$/) }),
+  recordings: recordingsSchema,
+  cast: z.record(z.enum(speakers), z.string().trim().min(1)),
+  moments: z.record(z.enum(voiceTriggers), z.string().trim().min(1)),
   gapS: z.number().min(0),
   placeholders: z.record(z.enum(speakers), placeholderSchema),
   speech: speechSchema,
