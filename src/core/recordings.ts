@@ -14,9 +14,24 @@ export function namePlace(line: VoiceLine): 'first' | 'last' | null {
   return null;
 }
 
-/** A line's recording (said without the hero's name, if it has it): `<id>.<ext>`. */
-export function lineFile(line: VoiceLine, data: GameData): string {
-  return `${line.id}.${data.voice.recordings.ext}`;
+/** Whether a line says a number of apples (a story sum's: one take per number, `<id>-<n>`). */
+export function counted(line: VoiceLine): boolean {
+  return line.words.includes('{n}');
+}
+
+/** The numbers a story sum's line can say: 1 to the most apples any sum puts on her desk. */
+export function countsOf(data: GameData): number[] {
+  const most = Math.max(...data.school.maths.ladder.map((rung) => rung.most));
+  return Array.from({ length: most }, (_, i) => i + 1);
+}
+
+/**
+ * A line's recording (said without the hero's name, if it has it): `<id>.<ext>`; a story sum's
+ * line, a take for each number of apples it says: `<id>-<n>.<ext>`.
+ */
+export function lineFile(line: VoiceLine, data: GameData, n?: number): string {
+  const take = counted(line) && n !== undefined ? `-${String(n)}` : '';
+  return `${line.id}${take}.${data.voice.recordings.ext}`;
 }
 
 /**
@@ -36,15 +51,17 @@ export function nameFile(who: Speaker, name: string, data: GameData): string {
 
 /**
  * The recorded files a line plays, one after another: its own, with the hero's name in its
- * speaker's voice before or after it if the line has her name. Null when any of them isn't in
- * `files` (then its stand-in plays, and nothing is fetched).
+ * speaker's voice before or after it if the line has her name; a story sum's line, its take for
+ * `n` apples. Null when any of them isn't in `files` (then its stand-in plays, and nothing is
+ * fetched).
  */
 export function recordingOf(
   line: VoiceLine,
   files: ReadonlySet<string>,
   data: GameData,
+  n?: number,
 ): string[] | null {
-  const own = lineFile(line, data);
+  const own = lineFile(line, data, n);
   const place = namePlace(line);
   const parts =
     place === null
@@ -59,7 +76,8 @@ export function recordingOf(
 export function wantedFiles(data: GameData): Set<string> {
   const wanted = new Set<string>();
   for (const line of data.voice.lines) {
-    wanted.add(lineFile(line, data));
+    if (counted(line)) for (const n of countsOf(data)) wanted.add(lineFile(line, data, n));
+    else wanted.add(lineFile(line, data));
     if (namePlace(line) !== null) wanted.add(nameFile(line.who, data.hero.name, data));
   }
   return wanted;
@@ -74,6 +92,11 @@ export function strayFiles(files: Iterable<string>, data: GameData): string[] {
 /** A line's words to record: the hero's name left out, marked where it goes. */
 function wordsToRecord(line: VoiceLine): string {
   return line.words.replace('{name}', '(name)');
+}
+
+/** A story sum's line's words for `n` apples ("one apple" in its own words). */
+function countedWords(line: VoiceLine, n: number): string {
+  return n === 1 && line.one !== undefined ? line.one : line.words.replace('{n}', String(n));
 }
 
 /**
@@ -100,6 +123,17 @@ export function recordingList(data: GameData, files: ReadonlySet<string>): strin
     out.push('| File | Who | Words | When it plays | Recorded |');
     out.push('| --- | --- | --- | --- | --- |');
     for (const line of lines) {
+      if (counted(line)) {
+        // A take for each number of apples it can say.
+        for (const n of countsOf(data)) {
+          const file = lineFile(line, data, n);
+          const when = `${voice.moments[line.on]} (${String(n)})`;
+          out.push(
+            `| \`${file}\` | ${voice.cast[who]} | ${countedWords(line, n)} | ${when} | ${done(file)} |`,
+          );
+        }
+        continue;
+      }
       const file = lineFile(line, data);
       const likes = line.likes === undefined ? '' : ` (a unicorn whose favourite is ${line.likes})`;
       const when = `${voice.moments[line.on]}${likes}`;

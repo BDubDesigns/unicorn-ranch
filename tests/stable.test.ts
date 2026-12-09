@@ -135,6 +135,17 @@ describe('the stable', () => {
     expect(loaded.state.stable).toBeNull();
   });
 
+  it('saved inside (she went in by the doors, so she is in the doorway), loads back out at them', () => {
+    let s = sendToSpot(newGame(data), 'stable', data);
+    for (let i = 0; i < 30 * 30 && s.stable?.way !== 'inside'; i++) s = step(s, frame, data);
+    expect(s.stable?.way).toBe('inside');
+    const loaded = fromSave(toSave(s), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    const door = standPoint('stable', data);
+    expect(loaded.state.hero.at[0]).toBeCloseTo(door[0], 6);
+    expect(loaded.state.hero.at[1]).toBeCloseTo(door[1], 6);
+  });
+
   it('leaves the stable when she is sent off somewhere else', () => {
     expect(sendToSpot(inStable(), 'trough', data).stable).toBeNull();
   });

@@ -9,7 +9,7 @@ import {
   wordsOf,
   type VoiceState,
 } from '../core/voice';
-import { recordingOf } from '../core/recordings';
+import { counted, countsOf, recordingOf } from '../core/recordings';
 import type { GameState } from '../core/state';
 import type { GameData, VoiceLine, VoiceTrigger } from '../data';
 import { Speech } from './speech';
@@ -23,7 +23,7 @@ export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 /** A placeholder sound: a short run of notes (see the voice's placeholders). */
 type Chime = GameData['voice']['placeholders']['narrator'];
 /** A stand-in sound made on the spot: a wobbling, filtered tone (a door's creak, its bump). */
-export type Creak = GameData['stable']['sounds']['open'];
+export type Creak = GameData['stable']['door']['sounds']['open'];
 
 /**
  * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a
@@ -108,13 +108,17 @@ export class VoicePlayer {
   /** Starts loading every recorded file a line plays, so none waits on the network when it's said. */
   private loadAll(): void {
     for (const line of this.data.voice.lines) {
-      for (const file of recordingOf(line, this.files, this.data) ?? []) void this.bytes(file);
+      // A story sum's line: its take for each number of apples.
+      const takes = counted(line) ? countsOf(this.data) : [undefined];
+      for (const n of takes) {
+        for (const file of recordingOf(line, this.files, this.data, n) ?? []) void this.bytes(file);
+      }
     }
   }
 
   /** The files a line plays, recorded; null if it has none (its stand-in plays). */
-  filesOf(line: VoiceLine): string[] | null {
-    return recordingOf(line, this.files, this.data);
+  filesOf(line: VoiceLine, n?: number): string[] | null {
+    return recordingOf(line, this.files, this.data, n);
   }
 
   /** A recorded file's bytes, fetched once (null if it can't be). */
@@ -170,19 +174,24 @@ export class VoicePlayer {
 
   /**
    * Plays a line now (cutting off any line still playing), said by a unicorn in the herd (`by`) if
-   * it's a unicorn's line; how it sounds. A recording starts once its files are decoded (a moment,
-   * the first time each is said), and `heard` is told when it does, or which stand-in played
-   * instead if they couldn't load.
+   * it's a unicorn's line, with a story sum's number (`n`) in it; how it sounds. A recording
+   * starts once its files are decoded (a moment, the first time each is said), and `heard` is told
+   * when it does, or which stand-in played instead if they couldn't load.
    */
-  play(line: VoiceLine, by: string | null = null, heard: (sound: Sound) => void = () => {}): Sound {
+  play(
+    line: VoiceLine,
+    by: string | null = null,
+    heard: (sound: Sound) => void = () => {},
+    n?: number,
+  ): Sound {
     const context = this.context;
     if (!context || context.state !== 'running') return 'silent';
     this.hush();
     this.turn += 1;
-    const files = this.filesOf(line);
-    if (!files) return this.standIn(context, line, by);
+    const files = this.filesOf(line, n);
+    if (!files) return this.standIn(context, line, by, n);
     void this.playFiles(context, files, this.turn).then((started) => {
-      if (started !== null) heard(started ? 'recording' : this.standIn(context, line, by));
+      if (started !== null) heard(started ? 'recording' : this.standIn(context, line, by, n));
     });
     return 'recording';
   }
@@ -214,10 +223,15 @@ export class VoicePlayer {
   }
 
   /** A line's stand-in: its words in text-to-speech, or its speaker's chime. */
-  private standIn(context: AudioContext, line: VoiceLine, by: string | null): Sound {
-    const spoken = this.speech.say(line, by, () => {
-      this.chime(context, line, by);
-    });
+  private standIn(context: AudioContext, line: VoiceLine, by: string | null, n?: number): Sound {
+    const spoken = this.speech.say(
+      line,
+      by,
+      () => {
+        this.chime(context, line, by);
+      },
+      n,
+    );
     if (spoken) return 'speech';
     this.chime(context, line, by);
     return 'placeholder';
@@ -338,10 +352,10 @@ export class Voice {
     if (this.player.on) said.push(...asks(state, this.rules, now, seen, this.data));
     // Going up a level: its chime rings with its whinny.
     if (said.some((m) => m.on === 'levelUp')) this.player.ring(this.data.levels.celebration.chime);
-    const { line, by, voice } = pickLine(this.rules, said, now, this.data);
+    const { line, by, n, voice } = pickLine(this.rules, said, now, this.data);
     this.rules = voice;
     if (!line) return;
-    this.#play(line, by, now);
+    this.#play(line, by, now, n);
   }
 
   /** Whether it can make sound yet (it's had its first tap). */
@@ -360,8 +374,9 @@ export class Voice {
     this.#play(line, null, atS);
   }
 
-  #play(line: VoiceLine, by: string | null, atS: number): void {
-    const words = wordsOf(line, this.data);
+  /** Plays a line (`n`: a story sum's number of apples, for its words and its spliced number). */
+  #play(line: VoiceLine, by: string | null, atS: number, n?: number): void {
+    const words = wordsOf(line, this.data, n);
     const entry: Said = {
       id: line.id,
       on: line.on,
@@ -372,13 +387,18 @@ export class Voice {
       files: [],
       started: true,
     };
-    entry.sound = this.player.play(line, by, (sound) => {
-      entry.sound = sound;
-      entry.started = true;
-      if (sound !== 'recording') entry.files = [];
-    });
+    entry.sound = this.player.play(
+      line,
+      by,
+      (sound) => {
+        entry.sound = sound;
+        entry.started = true;
+        if (sound !== 'recording') entry.files = [];
+      },
+      n,
+    );
     if (entry.sound === 'recording') {
-      entry.files = this.player.filesOf(line) ?? [];
+      entry.files = this.player.filesOf(line, n) ?? [];
       entry.started = false;
     }
     this.said.push(entry);

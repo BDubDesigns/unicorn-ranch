@@ -72,6 +72,15 @@ export class Unicorn {
   /** How far (radians) it bends its neck to get its muzzle in the water, worked out as it drinks. */
   #reach = 0;
   #lapS = 0;
+  /** The apple it's eating (in the world), or null; drinking's reach takes its muzzle down to it. */
+  #eatAt: THREE.Vector3 | null = null;
+  /**
+   * Eating, how far (radians) it turns its head toward the apple, and how far (m) it leans its
+   * weight forward (back, less than 0), worked out as it eats so its muzzle lands on it.
+   */
+  #eatTurn = 0;
+  #shift = 0;
+  readonly #eatData: UnicornData['eat'];
   /** The tip of its muzzle, riding on its head. */
   readonly #nose = new THREE.Object3D();
   readonly #drinkData: UnicornData['drink'];
@@ -116,6 +125,7 @@ export class Unicorn {
     this.#eyesData = config.eyes;
     this.#droopData = config.droop;
     this.#drinkData = config.drink;
+    this.#eatData = config.eat;
     this.#hopData = config.hop;
     this.#rearData = config.rear;
     this.#height = config.height;
@@ -302,6 +312,23 @@ export class Unicorn {
    */
   drink(surface: number | null): void {
     this.#drinkTo = surface;
+    this.#eatAt = null;
+    // At water, straight down to it (not turned or leant as it last ate).
+    if (surface !== null) {
+      this.#eatTurn = 0;
+      this.#shift = 0;
+    }
+  }
+
+  /**
+   * Eats an apple at `at` (in the world): its head down and turned toward it, as it drinks, its
+   * neck reaching (and its weight leaning) till its muzzle's on it, bobbing as it munches. Null
+   * lifts its head again.
+   */
+  eat(at: THREE.Vector3 | null): void {
+    this.#drinkTo = at ? at.y + this.#drinkData.sink : null;
+    if (at) (this.#eatAt ??= new THREE.Vector3()).copy(at);
+    else this.#eatAt = null;
   }
 
   /** Where the tip of its muzzle is, in the world. */
@@ -472,7 +499,7 @@ export class Unicorn {
     this.#stride = this.#walking
       ? Math.min(1, this.#stride + stride)
       : Math.max(0, this.#stride - stride);
-    const dip = dtS / this.#drinkData.easeS;
+    const dip = dtS / (this.#eatAt ? this.#eatData.easeS : this.#drinkData.easeS);
     const drinking = this.#drinkTo !== null;
     this.#drink = drinking ? Math.min(1, this.#drink + dip) : Math.max(0, this.#drink - dip);
     this.#lapS += dtS;
@@ -544,6 +571,8 @@ export class Unicorn {
         : Math.min(1, Math.max(0, (this.#rearS - rearing.delayS) / rearing.seconds));
     const rear = -THREE.MathUtils.degToRad(rearing.liftDeg) * Math.sin(Math.PI * into) ** 2;
     const pitch = hopPitch + rear;
+    // Eating off her desk: its weight leant forward or back, as its head is down.
+    const eaten = this.#drink * this.#drink * (3 - 2 * this.#drink);
     this.#rocker.rotation.set(
       pitch,
       THREE.MathUtils.degToRad(turnDeg) * sway,
@@ -553,7 +582,7 @@ export class Unicorn {
     this.#rocker.position.set(
       0,
       Math.abs(Math.sin(phase)) * hop * fade - hind * Math.sin(rear),
-      -hind + hind * Math.cos(rear),
+      -hind + hind * Math.cos(rear) + this.#shift * eaten,
     );
   }
 
@@ -608,7 +637,8 @@ export class Unicorn {
     // leaning to her, which all but cancelled the turn).
     const turn =
       THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle * (1 - away) -
-      Math.sign(herWay || 1) * THREE.MathUtils.degToRad(this.#decline.turnDeg) * away;
+      Math.sign(herWay || 1) * THREE.MathUtils.degToRad(this.#decline.turnDeg) * away +
+      this.#eatTurn * drink;
     const dip =
       THREE.MathUtils.degToRad(this.#decline.sniffDeg) * sniff +
       THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle +
@@ -645,13 +675,30 @@ export class Unicorn {
   #aimDrink(dtS: number): void {
     if (this.#drinkTo === null || this.#drink < 1) return;
     const { sink, aim, reachDeg } = this.#drinkData;
-    const off = this.#nose.getWorldPosition(new THREE.Vector3()).y - (this.#drinkTo - sink);
+    const nose = this.#nose.getWorldPosition(new THREE.Vector3());
+    const off = nose.y - (this.#drinkTo - sink);
     const most = THREE.MathUtils.degToRad(reachDeg);
     this.#reach = THREE.MathUtils.clamp(
       this.#reach + THREE.MathUtils.degToRad(aim) * off * dtS,
       0,
       most,
     );
+    // Eating an apple: its head turned toward it, and its weight leant, till its muzzle's on it
+    // across (its turn) and along (its lean) as well as down.
+    const at = this.#eatAt;
+    if (!at) return;
+    const { turnAim, turnDeg, shiftAim, shiftM } = this.#eatData;
+    const heading = this.root.rotation.y;
+    const toward = at.clone().sub(nose);
+    const across = toward.x * Math.cos(heading) - toward.z * Math.sin(heading);
+    const along = toward.x * Math.sin(heading) + toward.z * Math.cos(heading);
+    const widest = THREE.MathUtils.degToRad(turnDeg);
+    this.#eatTurn = THREE.MathUtils.clamp(
+      this.#eatTurn + THREE.MathUtils.degToRad(turnAim) * across * dtS,
+      -widest,
+      widest,
+    );
+    this.#shift = THREE.MathUtils.clamp(this.#shift + shiftAim * along * dtS, -shiftM, shiftM);
   }
 
   /**

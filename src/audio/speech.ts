@@ -120,16 +120,17 @@ export class Speech {
   }
 
   /**
-   * Says a line's words (the hero's name filled in) in its speaker's voice, or for a unicorn's line
-   * said by one in the herd (`by`), in that one's own; false if it can't (and nothing happens). If
-   * the browser fails at it after starting, `failed` is called (so its chime can play instead).
+   * Says a line's words (the hero's name filled in, and a story sum's number, `n`) in its
+   * speaker's voice, or for a unicorn's line said by one in the herd (`by`), in that one's own;
+   * false if it can't (and nothing happens). If the browser fails at it after starting, `failed` is
+   * called (so its chime can play instead).
    */
-  say(line: VoiceLine, by: string | null, failed: () => void): boolean {
+  say(line: VoiceLine, by: string | null, failed: () => void, n?: number): boolean {
     if (!this.synth || !this.data.voice.speech.enabled) return false;
     const { pitch, rate, volume, voices } = voiceOf(line, by, this.data);
     const voice = this.voiceFor(line.who === 'unicorn' && by !== null ? by : line.who, voices);
     if (!voice) return false;
-    const utterance = this.utter(spoken(wordsOf(line, this.data)));
+    const utterance = this.utter(spoken(wordsOf(line, this.data, n)));
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.pitch = pitch;

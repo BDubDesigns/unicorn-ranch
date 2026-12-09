@@ -1,21 +1,30 @@
 import { Voice } from './audio/voice';
 import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
+import { buildings } from './core/door';
+import { asking, choicesFor } from './core/lesson';
+import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
 import { areaAt, standPoint } from './core/walk';
 import {
+  anotherLesson,
   crossing,
+  doorOf,
+  doorSoundsOf,
   dress,
   isFull,
   jobDone,
   leave,
+  leaveSchool,
   newGame,
   pause,
   resume,
   sendToGround,
   sendToSpot,
+  startLesson,
   step,
+  tapAnswer,
   pour,
   salt,
   stroke,
@@ -42,7 +51,6 @@ import {
 } from './core/naming';
 import {
   chooseAtMirror,
-  doorSounds,
   insideStable,
   isInside,
   stepOut,
@@ -182,8 +190,9 @@ view.listen({
   tap: (tap: Tap) => {
     // A wild unicorn's introduction: taps do nothing till it's over. Crossing between the ranch
     // and the orchard she walks the whole way: a tap does nothing till she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
-    // Nor while she's naming one (the card's over everything).
-    if (state.intro || state.naming || crossing(state)) return;
+    // Nor while she's naming one (the card's over everything). In the schoolhouse, the big number
+    // buttons and the door are what she taps.
+    if (state.intro || state.naming || crossing(state) || state.lesson) return;
     // Inside the stable: a tap on the mirror, or on the unicorn at it (it stands in front of it),
     // goes up to the mirror; a tap on another unicorn brings it there.
     const inStable = state.stable;
@@ -732,6 +741,111 @@ function showIntro(): void {
   else document.body.setAttribute('data-intro', now);
 }
 
+/**
+ * The schoolhouse (in and out by its door, as the barn's: the view swings it and fades through), and
+ * in class the owl's three big number buttons (up while he asks: a tap answers; a wrong one
+ * wobbles, the right one glows), the gold star at the end of the lesson, then two big picture
+ * buttons (she can't read yet): 🔁 another lesson, and 🚪 out of the door (it pulses). The corner
+ * buttons step aside, the corner door the way out till then. Test hooks: <body>'s data-lesson is
+ * where the lesson is (its phase) and data-question which sum (from 0), data-wobble how many wrong
+ * taps this sum has had, data-stars her gold stars and data-rung where she is on the maths ladder,
+ * each from the frame it changes (and the view's data-school, while the camera's in class).
+ */
+const schoolRoot = document.getElementById('school');
+const answerRow = document.getElementById('answers');
+const starCard = document.getElementById('star');
+const leaveButton = document.getElementById('leave');
+const afterRow = document.getElementById('after');
+const anotherButton = document.getElementById('another');
+const outButton = document.getElementById('out');
+if (!schoolRoot || !answerRow || !starCard || !leaveButton || !afterRow) {
+  throw new Error('Missing #school, #answers, #star, #leave or #after');
+}
+const answerButtons = Array.from({ length: data.school.maths.choices }, () => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'answer';
+  button.addEventListener('click', () => {
+    const n = Number(button.dataset['n']);
+    if (Number.isInteger(n)) state = tapAnswer(state, n, data);
+  });
+  return button;
+});
+answerRow.replaceChildren(...answerButtons);
+for (const button of [leaveButton, outButton]) {
+  button?.addEventListener('click', () => {
+    state = leaveSchool(state, data);
+  });
+}
+anotherButton?.addEventListener('click', () => {
+  state = anotherLesson(state, data);
+});
+let lessonShown = '';
+let wobbled = 0;
+function showLesson(): void {
+  if (!schoolRoot || !answerRow || !starCard || !leaveButton || !afterRow) return;
+  const lesson = state.lesson;
+  const inside = view.inClass;
+  const tags = document.body.dataset;
+  const rung = String(state.school.progress.maths.rung);
+  if (tags['rung'] !== rung) tags['rung'] = rung;
+  const stars = String(state.school.stars);
+  if (tags['stars'] !== stars) {
+    // A gold star is saved the moment she's given it.
+    if (tags['stars'] !== undefined) save();
+    tags['stars'] = stars;
+  }
+  const now = [
+    inside,
+    lesson?.phase,
+    lesson?.question,
+    lesson?.wrong,
+    lesson?.tapped,
+    lesson?.sum.choices.join(','),
+  ].join(' ');
+  if (now === lessonShown) return;
+  lessonShown = now;
+  schoolRoot.hidden = !inside;
+  const tag = (name: string, value: string | null): void => {
+    if (value === null) document.body.removeAttribute(`data-${name}`);
+    else document.body.setAttribute(`data-${name}`, value);
+  };
+  tag('lesson', lesson?.phase ?? null);
+  tag('question', lesson ? String(lesson.question) : null);
+  tag('wobble', lesson ? String(lesson.wrong) : null);
+  answerRow.hidden = !(asking(lesson) || lesson?.phase === 'right');
+  const right = lesson?.phase === 'right';
+  for (const [index, button] of answerButtons.entries()) {
+    const n = lesson?.sum.choices[index];
+    button.dataset['n'] = n === undefined ? '' : String(n);
+    button.textContent = n === undefined ? '' : String(n);
+    button.setAttribute('aria-label', n === undefined ? '' : String(n));
+    const tapped = n !== undefined && n === lesson?.tapped;
+    button.classList.toggle('right', right && tapped);
+    button.classList.toggle('dim', right && !tapped);
+    button.disabled = !asking(lesson);
+  }
+  // A wrong tap: its button wobbles (again, at each one).
+  const wrong = lesson?.wrong ?? 0;
+  if (lesson && wrong > wobbled) {
+    const index = lesson.sum.choices.indexOf(lesson.tapped ?? NaN);
+    const button = answerButtons[index];
+    if (button) {
+      // Off and on again, with a layout between, so its animation starts over.
+      button.classList.remove('wobble');
+      button.getBoundingClientRect();
+      button.classList.add('wobble');
+    }
+  }
+  if (!lesson || wrong === 0) for (const button of answerButtons) button.classList.remove('wobble');
+  wobbled = wrong;
+  const done = lesson?.phase === 'done';
+  starCard.hidden = !(lesson?.phase === 'star' || done);
+  // The gold star given: another lesson, or out (the big door's the way out now).
+  afterRow.hidden = !done;
+  leaveButton.hidden = done;
+}
+
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
 let heartsShown = -1;
 function showHearts(): void {
@@ -806,6 +920,31 @@ if (params.has('test')) {
       const [x, , z] = data.ranch.hero.position;
       state = { ...leave(state, data), hero: { ...state.hero, at: [x, z], goal: null } };
     },
+    // Straight into the schoolhouse for a lesson, from its door (so a test needn't walk there).
+    atSchool: () => {
+      const hero = { ...state.hero, at: standPoint('school', data), goal: null };
+      state = startLesson({ ...leave(state, data), hero }, data);
+    },
+    // A take-away of these numbers for the lesson's sum now (so a test of the eating needn't wait
+    // for the ladder to pick one with plenty eaten).
+    takeSum: (have: number, change: number) => {
+      const lesson = state.lesson;
+      if (!lesson) return;
+      const answer = have - change;
+      const choices = choicesFor(answer, new Rng(state.rng), data);
+      state = {
+        ...state,
+        lesson: { ...lesson, sum: { kind: 'take', have, change, answer, choices } },
+      };
+    },
+    // The lesson as it is (its sum, its phase), and her school (where she is, her stars).
+    lesson: () => state.lesson,
+    school: () => state.school,
+    // Her place on the maths ladder (a rung's index), so a test can start on take-aways.
+    setRung: (rung: number) => {
+      const progress = { ...state.school.progress, maths: { rung, streak: 0 } };
+      state = { ...state, school: { ...state.school, progress } };
+    },
     // The wild one comes to the fence now, with no introduction (as if it had come a while ago).
     callWild: () => {
       state = comeToFence(state, data);
@@ -833,6 +972,10 @@ if (params.has('test')) {
     mirrorOnScreen: () => view.mirrorOnScreen(),
     // How far round (radians) the barn's left door has swung in, as drawn.
     doorAngle: () => view.doorAngle,
+    // How far the schoolhouse's door has swung in (radians), as last drawn.
+    schoolDoorAngle: () => view.schoolDoorAngle,
+    // In class, the apple her unicorn's eating and how far its muzzle is from it (m), or null.
+    muzzleGap: () => view.muzzleGap,
     // Where a level-up's card frames the new thing: the part, where its middle lands in the window
     // (0, 0 is centred) and how far out its farthest corner does (the round window is 1).
     levelFraming: () => view.levelFraming(state),
@@ -992,8 +1135,11 @@ function frame(now: number): void {
   const going = state.hero.goal;
   const before = state;
   state = step(state, dtS, data);
-  // The barn's doors creak as they swing, and bump as they meet.
-  for (const sound of doorSounds(before, state, data)) voice.sound(data.stable.sounds[sound]);
+  // The barn's and the schoolhouse's doors creak as they swing, and bump as they meet.
+  for (const building of buildings) {
+    const { sounds } = doorOf(building, data);
+    for (const sound of doorSoundsOf(before, state, building, data)) voice.sound(sounds[sound]);
+  }
   // Test hook: data-arrived names the spot she got to (or the kind of place), the frame she does.
   if (going && !state.hero.goal) {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
@@ -1007,6 +1153,7 @@ function frame(now: number): void {
   showIntro();
   showHearts();
   showCaring();
+  showLesson();
   tray.show(state);
   // Paused, the unicorns say nothing.
   if (!state.paused) voice.hear(state, view.onScreen(state));

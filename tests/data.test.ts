@@ -94,6 +94,19 @@ describe('game data', () => {
     expect(() => parseGameData(bad)).toThrow(/1 puff sizes for 5 bones/);
   });
 
+  it('keeps each door swinging clear inside its doorway, and her step in ending in it', () => {
+    const { school } = rawGameData;
+    const wide = { ...rawGameData, school: { ...school, door: { ...school.door, stepM: 3 } } };
+    expect(() => parseGameData(wide)).toThrow(/school\.door\.stepM/);
+    const { spots } = rawGameData.ranch;
+    const shallow = { ...spots.school, doorway: { ...spots.school.doorway, depth: 0.3 } };
+    const bad = {
+      ...rawGameData,
+      ranch: { ...rawGameData.ranch, spots: { ...spots, school: shallow } },
+    };
+    expect(() => parseGameData(bad)).toThrow(/school\.door\.openRad/);
+  });
+
   it('keeps the stable ladder clear of the stall partitions, and its mirror under the beams', () => {
     const { stable } = rawGameData;
     // Where the ladder first stood, cutting through a partition (Brandon, Dec 9).

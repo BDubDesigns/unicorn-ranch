@@ -6,12 +6,15 @@ import shipped from 'virtual:voice-files';
 import { Speech, type Synth } from '../src/audio/speech';
 import { VoicePlayer, type Sound } from '../src/audio/voice';
 import {
+  counted,
+  countsOf,
   lineFile,
   nameFile,
   namePlace,
   recordingList,
   recordingOf,
   strayFiles,
+  wantedFiles,
 } from '../src/core/recordings';
 import { loadGameData, type VoiceLine } from '../src/data';
 import { filesIn } from '../vite.config';
@@ -93,7 +96,12 @@ describe('the recording list', () => {
     const list = recordingList(data, new Set(['good-job.mp3']));
     const rows = list.split('\n').filter((row) => row.startsWith('| `'));
     const named = new Set(data.voice.lines.filter((l) => namePlace(l) !== null).map((l) => l.who));
-    expect(rows).toHaveLength(data.voice.lines.length + named.size);
+    // A story sum's line has a take for each number of apples it says.
+    const takes = data.voice.lines.reduce(
+      (n, l) => n + (counted(l) ? countsOf(data).length : 1),
+      0,
+    );
+    expect(rows).toHaveLength(takes + named.size);
     const headings = list.split('\n').filter((row) => row.startsWith('## '));
     expect(headings[0]).toBe(`## ${data.voice.cast.narrator}`);
     expect(headings.at(-1)).toBe('## Names');
@@ -101,6 +109,22 @@ describe('the recording list', () => {
       `| \`good-job.mp3\` | Dad | Good job! | ${data.voice.moments.jobDone} | ✓ |`,
     );
     expect(list).toContain('| (name), I’m thirsty! |');
+    expect(list).toContain('| `owl-you-have-3.mp3` | John Owliver, the owl | You have 3 apples. |');
+    expect(list).toContain(
+      '| `owl-you-have-1.mp3` | John Owliver, the owl | You have one apple. |',
+    );
+  });
+
+  it('plays a story sum’s take for its number, and its stand-in without one', () => {
+    const line = data.voice.lines.find((l) => l.id === 'owl-you-have');
+    if (!line) throw new Error('No line');
+    expect(lineFile(line, data, 4)).toBe('owl-you-have-4.mp3');
+    expect(recordingOf(line, new Set(['owl-you-have-4.mp3']), data, 4)).toEqual([
+      'owl-you-have-4.mp3',
+    ]);
+    expect(recordingOf(line, new Set(['owl-you-have-4.mp3']), data, 5)).toBeNull();
+    expect(wantedFiles(data).has('owl-you-have-10.mp3')).toBe(true);
+    expect(wantedFiles(data).has('owl-you-have.mp3')).toBe(false);
   });
 });
 

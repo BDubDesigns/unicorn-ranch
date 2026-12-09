@@ -13,7 +13,7 @@ export const voice = {
   // said, and only the last `keepDecoded` are kept decoded (a budget phone's memory).
   recordings: { dir: 'voice', names: 'names', ext: 'mp3', nameGapS: 0.05, keepDecoded: 6 },
   // Who says each speaker's lines, for the recording list (npm run voice:list).
-  cast: { narrator: 'Dad', owl: 'The owl', unicorn: 'A unicorn' },
+  cast: { narrator: 'Dad', owl: 'John Owliver, the owl', unicorn: 'A unicorn' },
   // When each moment comes, in a few words, for the recording list.
   moments: {
     levelUp: 'A unicorn goes up a level (with a chime)',
@@ -34,6 +34,18 @@ export const voice = {
     lonely: 'A unicorn wants petting (as it starts, then now and then)',
     messy: 'A unicorn wants brushing (as it starts, then now and then)',
     wantsApple: 'A wild unicorn at the fence asks for its favourite apple',
+    lessonHello: 'In class, she sits down at her desk',
+    sumHave: 'A story sum starts: her apples pop onto her desk',
+    sumMore: 'Adding: more apples pop up beside hers',
+    sumHungry: 'Taking away: before her unicorn eats some',
+    sumMunch: 'Her unicorn in class eats the apples',
+    askAdd: 'The owl asks how many (adding)',
+    askTake: 'The owl asks how many are left (taking away)',
+    sumRight: 'She taps the right number',
+    tryAgain: 'She taps a wrong number',
+    goldStar: 'The gold star at the end of a lesson',
+    anotherAsk: 'After the gold star, the owl asks if she wants another lesson',
+    lessonBye: 'She taps the door to leave class',
   },
   gapS: 1.5,
   // A first guess at each speaker's chime, distinct enough to tell apart with eyes shut.
@@ -121,6 +133,172 @@ export const voice = {
   // In priority order: when two moments come at once (the last heart that fills it with love), the
   // line higher up wins.
   lines: [
+    // The owl's lessons (queue item 18): John Owliver, a warm British owl teacher with no sarcasm
+    // and no backhanded praise (Brandon, Dec 9). Written plain, for Brandon to read in a British
+    // accent; text-to-speech stand-ins till then. Said in the lesson's order (src/core/lesson.ts),
+    // never held back by `gapS`; where a moment has several, they take turns. {n} is the number of
+    // apples a line's about, and `one` its words for a single apple.
+    {
+      id: 'owl-hello',
+      who: 'owl',
+      words: 'Hoo-hoo! Welcome to class, {name}!',
+      on: 'lessonHello',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-hello-again',
+      who: 'owl',
+      words: '{name}, how lovely to see you! Shall we count some apples?',
+      on: 'lessonHello',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-hello-ready',
+      who: 'owl',
+      words: 'Hello, hello! Are you ready to count, {name}?',
+      on: 'lessonHello',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-you-have',
+      who: 'owl',
+      words: 'You have {n} apples.',
+      one: 'You have one apple.',
+      on: 'sumHave',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-here-are',
+      who: 'owl',
+      words: 'Here are {n} apples.',
+      one: 'Here is one apple.',
+      on: 'sumHave',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-more',
+      who: 'owl',
+      words: 'And you get {n} more!',
+      one: 'And you get one more!',
+      on: 'sumMore',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-more-come',
+      who: 'owl',
+      words: 'Look, here come {n} more!',
+      one: 'Look, here comes one more!',
+      on: 'sumMore',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-hungry',
+      who: 'owl',
+      words: 'Oh! Your unicorn is hungry. It eats {n}.',
+      one: 'Oh! Your unicorn is hungry. It eats one.',
+      on: 'sumHungry',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-hungry-tummy',
+      who: 'owl',
+      words: 'Your unicorn’s tummy is rumbling. It eats {n}!',
+      one: 'Your unicorn’s tummy is rumbling. It eats one!',
+      on: 'sumHungry',
+      cooldownS: 0,
+    },
+    // Her unicorn in class, eating the apples one at a time.
+    { id: 'munch', who: 'unicorn', words: 'Munch, munch!', on: 'sumMunch', cooldownS: 0 },
+    {
+      id: 'owl-how-many',
+      who: 'owl',
+      words: 'How many apples is that altogether?',
+      on: 'askAdd',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-how-many-now',
+      who: 'owl',
+      words: 'Now, how many apples are there?',
+      on: 'askAdd',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-how-many-left',
+      who: 'owl',
+      words: 'How many apples are left?',
+      on: 'askTake',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-left-now',
+      who: 'owl',
+      words: 'Let’s count. How many are left now?',
+      on: 'askTake',
+      cooldownS: 0,
+    },
+    { id: 'owl-well-done', who: 'owl', words: 'Well done!', on: 'sumRight', cooldownS: 0 },
+    {
+      id: 'owl-brilliant',
+      who: 'owl',
+      words: 'Brilliant counting!',
+      on: 'sumRight',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-thats-it',
+      who: 'owl',
+      words: 'Yes, that’s it! Lovely.',
+      on: 'sumRight',
+      cooldownS: 0,
+    },
+    { id: 'owl-hooray', who: 'owl', words: 'Hoo-ray! Super!', on: 'sumRight', cooldownS: 0 },
+    // A wrong tap: gentle, never a fail (Brandon's words, Dec 6).
+    { id: 'owl-try-again', who: 'owl', words: 'Hoo, try again!', on: 'tryAgain', cooldownS: 0 },
+    {
+      id: 'owl-gold-star',
+      who: 'owl',
+      words: 'A gold star for you, {name}!',
+      on: 'goldStar',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-star-work',
+      who: 'owl',
+      words: 'Wonderful work today. Here’s your gold star!',
+      on: 'goldStar',
+      cooldownS: 0,
+    },
+    // After the gold star: another lesson (🔁) or out of the door (🚪)? She can't read yet, so
+    // the owl asks out loud (Brandon, Dec 9).
+    {
+      id: 'owl-another',
+      who: 'owl',
+      words: 'Another lesson?',
+      on: 'anotherAsk',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-one-more',
+      who: 'owl',
+      words: 'Hoo! Shall we do one more?',
+      on: 'anotherAsk',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-goodbye',
+      who: 'owl',
+      words: 'Goodbye for now, {name}!',
+      on: 'lessonBye',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-cheerio',
+      who: 'owl',
+      words: 'Cheerio! See you next time.',
+      on: 'lessonBye',
+      cooldownS: 0,
+    },
     // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
     // with the reward on it, Dad asks if she wants it, naming it, as a yes or no for ✓ and ✗ (each
     // rung's `ask` in levels.ts; Brandon, Dec 8: "Do you like it?" confused a kid).
