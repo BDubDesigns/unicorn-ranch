@@ -296,13 +296,3 @@ export function voiceOf(
     voices: own?.voices ?? base.voices,
   };
 }
-
-/**
- * Where a line's recording loads from (`<base>/<id>.<ext>`), or null while there's no base (every
- * line plays its placeholder).
- */
-export function recordingUrl(line: VoiceLine, data: GameData): string | null {
-  const { base, ext } = data.voice.recordings;
-  const trimmed = base.replace(/\/+$/, '');
-  return trimmed === '' ? null : `${trimmed}/${line.id}.${ext}`;
-}

@@ -16,7 +16,6 @@ import {
   moments,
   newVoice,
   pickLine,
-  recordingUrl,
   voiceOf,
   wordsOf,
   type Moment,
@@ -116,15 +115,6 @@ describe('the voice lines as data', () => {
     );
     const bad = { ...rawGameData, voice: { ...rawGameData.voice, placeholders } };
     expect(() => parseGameData(bad)).toThrow(/voice\.placeholders\.owl/);
-  });
-
-  it('loads recordings from the one base setting, and none while it is empty', () => {
-    const first = data.voice.lines[0];
-    if (!first) throw new Error('No lines');
-    expect(recordingUrl(first, data)).toBeNull();
-    const recordings = { base: 'https://voices.example/lara/', ext: 'mp3' };
-    const set = parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, recordings } });
-    expect(recordingUrl(first, set)).toBe(`https://voices.example/lara/${first.id}.mp3`);
   });
 });
 

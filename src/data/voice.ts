@@ -1,12 +1,49 @@
 import type { GameDataInput } from './schema';
 
 // The voice: every line the game says. The words are placeholders (Brandon writes the real ones),
-// and so are the sounds until his recordings land: till then the browser reads each line's words
-// out in its speaker's voice (or, with no text-to-speech on the device, plays its soft chime).
+// and so are the sounds until his recordings land: a line with no recorded file has the browser
+// read its words out in its speaker's voice (or, with no text-to-speech on the device, its chime).
 export const voice = {
-  // Where the recordings load from: one voice set per copy of the game (an R2 bucket, all rights
-  // reserved, decided Dec 7). Empty: no recordings yet, so every line plays its placeholder.
-  recordings: { base: '', ext: 'mp3' },
+  // The recordings ship inside the game (Brandon, Dec 9: not a bucket): a line's is the file
+  // public/voice/<line id>.mp3, there or not (a list made as the game builds says which are, so a
+  // missing one is never even asked for). mp3: it plays everywhere, the browsers Playwright tests
+  // in too (m4a's AAC doesn't). A line with the hero's name is two files said one after the other:
+  // the line without the name, and her name in the speaker's voice, public/voice/names/<speaker>-
+  // <name>.mp3, `nameGapS` apart. The files load after the first tap; each is decoded as it's first
+  // said, and only the last `keepDecoded` are kept decoded (a budget phone's memory).
+  recordings: { dir: 'voice', names: 'names', ext: 'mp3', nameGapS: 0.05, keepDecoded: 6 },
+  // Who says each speaker's lines, for the recording list (npm run voice:list).
+  cast: { narrator: 'Dad', owl: 'John Owliver, the owl', unicorn: 'A unicorn' },
+  // When each moment comes, in a few words, for the recording list.
+  moments: {
+    levelUp: 'A unicorn goes up a level (with a chime)',
+    offer: 'After a level-up, Dad offers its reward (yes or no)',
+    petHeart: 'A stroke gives the unicorn a heart',
+    treat: 'She feeds a unicorn an apple from her hand',
+    fullOfLove: 'A unicorn becomes full of love',
+    unicornDrinks: 'A unicorn starts drinking at the trough',
+    unicornEats: 'A unicorn starts eating at the manger',
+    jobDone: 'A job up close is done (the ✓ pulses)',
+    orchard: 'She gets to the orchard',
+    joins: 'A wild unicorn hops the fence and joins her',
+    wildArrives: 'A wild unicorn arrives at the fence',
+    thirsty: 'A unicorn is thirsty (as it starts, then now and then)',
+    hungry: 'A unicorn is hungry (as it starts, then now and then)',
+    lonely: 'A unicorn wants petting (as it starts, then now and then)',
+    messy: 'A unicorn wants brushing (as it starts, then now and then)',
+    wantsApple: 'A wild unicorn at the fence asks for its favourite apple',
+    lessonHello: 'In class, she sits down at her desk',
+    sumHave: 'A story sum starts: her apples pop onto her desk',
+    sumMore: 'Adding: more apples pop up beside hers',
+    sumHungry: 'Taking away: before her unicorn eats some',
+    sumMunch: 'Her unicorn in class eats the apples',
+    askAdd: 'The owl asks how many (adding)',
+    askTake: 'The owl asks how many are left (taking away)',
+    sumRight: 'She taps the right number',
+    tryAgain: 'She taps a wrong number',
+    goldStar: 'The gold star at the end of a lesson',
+    lessonBye: 'She taps the door to leave class',
+  },
   gapS: 1.5,
   // A first guess at each speaker's chime, distinct enough to tell apart with eyes shut.
   placeholders: {

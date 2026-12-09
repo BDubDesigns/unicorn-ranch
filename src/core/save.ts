@@ -2,7 +2,6 @@ import { z } from 'zod';
 import type { GameData } from '../data';
 import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
-import { unbrushed } from './brush';
 import { bareHand } from './treats';
 import { onGround, spotAt } from './walk';
 import { join, wildFacing, wildStand } from './wild';
@@ -75,8 +74,9 @@ const savedSchema = z.object({
 });
 
 /**
- * The state as a save. Where anyone was walking to isn't kept, nor the care view (nor how much of
- * a unicorn she's brushed this visit), nor a lesson: they start standing, on the ranch.
+ * The state as a save. Where anyone was walking to isn't kept, nor the care view (nor
+ * what she's brushed toward a unicorn's next heart), nor a lesson: they start standing, on the
+ * ranch.
  */
 export function toSave(state: GameState): string {
   const still = { goal: null, stuckS: 0, slide: 0 };
@@ -91,12 +91,11 @@ export function toSave(state: GameState): string {
       basket: state.basket,
       hero: { ...state.hero, ...still },
       frame: state.frame,
-      // (Left undefined, how much she's brushed it this visit isn't written.)
+      // (Left undefined, what she's brushed toward its next heart isn't written.)
       unicorns: state.unicorns.map((unicorn) => ({
         ...unicorn,
         ...still,
         strokeS: 0,
-        brushed: undefined,
         combed: undefined,
       })),
       wildDue: state.wildDue,
@@ -200,7 +199,6 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       drunk: 0,
       eating: false,
       eaten: 0,
-      brushed: unbrushed(data),
       combed: 0,
     })),
     // It waits where its apples brought it; saved part way over the fence, it's landed.
