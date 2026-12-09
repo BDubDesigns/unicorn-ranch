@@ -4,7 +4,9 @@ import type { Ranch } from '../data';
 import { canopyPuffs } from './canopy';
 import { Parts } from './parts';
 
-type Building = Ranch['spots']['stable'];
+type Building = Ranch['spots']['house'];
+type Barn = Ranch['spots']['stable'];
+type Vent = Pick<Barn['vent'], 'radius' | 'tube' | 'gap'>;
 type Fixture = Ranch['spots']['trough'];
 
 // The ranch's buildings, trough and feed bin, as chunky toys from rounded shapes (like Lara and the
@@ -73,33 +75,181 @@ function shell(b: Building, front: boolean): Parts {
   return parts;
 }
 
-/** The stable: a barn with its gable to the front, a wide dark opening and stall half-doors. */
-export function stable(b: Building): Parts {
-  const [width, height, depth] = b.size;
-  const parts = shell(b, true);
-  const front = depth / 2;
-  const opening = [width * 0.56, height * 0.78] as const;
-  parts.add(box(opening[0], opening[1], 0.1, 0.12), b.colours['opening'] ?? 'opening', [
-    0,
-    opening[1] / 2,
-    front,
-  ]);
-  // Two stall half-doors across the bottom of the opening, with white frames.
+/**
+ * A horseshoe vent facing +z with its middle at (x, y, z): a ring open at the top (a horseshoe,
+ * open end up) with a little heel at each tip, round a round opening in `hole` (or none, for one
+ * drawn apart: the daylight in it, from inside).
+ */
+export function horseshoe(
+  parts: Parts,
+  vent: Vent,
+  ring: string,
+  hole: string | null,
+  at: readonly [number, number, number],
+): void {
+  const [x, y, z] = at;
+  const { radius, tube, gap } = vent;
+  if (hole !== null) parts.add(new THREE.CircleGeometry(radius, 24), hole, [x, y, z]);
+  // The torus starts at +x and runs anticlockwise; turned so its gap is centred at the top.
+  const arc = new THREE.TorusGeometry(radius, tube, 8, 28, Math.PI * 2 - gap);
+  parts.add(arc, ring, [x, y, z + 0.01], [0, 0, Math.PI / 2 + gap / 2]);
   for (const side of [-1, 1]) {
-    const x = (side * opening[0]) / 4;
-    parts.add(box(opening[0] / 2 - 0.08, height * 0.36, 0.08, 0.05), b.colours['door'] ?? 'door', [
-      x,
-      height * 0.18,
-      front + 0.06,
-    ]);
-    parts.add(box(opening[0] / 2 - 0.08, 0.07, 0.1, 0.03), b.colours['trim'] ?? 'trim', [
-      x,
-      height * 0.36 - 0.02,
-      front + 0.08,
+    const angle = Math.PI / 2 - (side * gap) / 2;
+    parts.add(
+      box(tube * 2.8, tube * 1.8, tube * 2, tube * 0.6),
+      ring,
+      [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, z + 0.01],
+      [0, 0, angle - Math.PI / 2],
+    );
+  }
+}
+
+/**
+ * The stable: a red barn with its gable to the front (Brandon, Dec 9). White trim on its corners
+ * and edges, a deep dark doorway (its doors, which swing, are built apart: `stableDoors`), a
+ * darker roof of two slabs over a red gable, and a horseshoe vent high in the gable.
+ */
+export function stable(b: Barn): Parts {
+  const [width, height, depth] = b.size;
+  const c = (part: string): string => b.colours[part] ?? 'trim';
+  const parts = new Parts();
+  const front = depth / 2;
+  const [ow, oh] = b.doorway.size;
+  const deep = b.doorway.depth;
+  const t = b.trim;
+  // The walls: the barn behind the doorway, then either side of it and over it, as deep as it.
+  parts.add(box(width, height, depth - deep, 0.14), c('wall'), [0, height / 2, -deep / 2]);
+  const side = (width - ow) / 2;
+  for (const s of [-1, 1]) {
+    parts.add(box(side, height, deep + 0.1, 0.05), c('wall'), [
+      s * (ow / 2 + side / 2),
+      height / 2,
+      front - deep / 2 - 0.05,
     ]);
   }
-  roundWindow(parts, b, height + b.roofHeight * 0.36, front + 0.3, 0.32);
+  parts.add(box(ow + 0.1, height - oh, deep + 0.1, 0.05), c('wall'), [
+    0,
+    oh + (height - oh) / 2,
+    front - deep / 2 - 0.05,
+  ]);
+  // Inside the doorway, dark: its back, sides, top and floor (open to the front, so the doors
+  // can be seen swinging in).
+  const dark = c('doorway');
+  parts.add(box(ow + 0.02, oh, 0.04, 0.01), dark, [0, oh / 2, front - deep + 0.02]);
+  for (const s of [-1, 1]) {
+    parts.add(box(0.03, oh, deep, 0.01), dark, [s * (ow / 2 - 0.015), oh / 2, front - deep / 2]);
+  }
+  parts.add(box(ow, 0.03, deep, 0.01), dark, [0, oh - 0.015, front - deep / 2]);
+  parts.add(box(ow, 0.02, deep, 0.005), dark, [0, 0.01, front - deep / 2]);
+  // The gable, red, and the roof's two slabs over it, overhanging, with a cap on the ridge.
+  const rise = b.roofHeight;
+  const gable = new THREE.Shape();
+  gable.moveTo(-width / 2, 0);
+  gable.lineTo(width / 2, 0);
+  gable.lineTo(0, rise);
+  gable.closePath();
+  const prism = new THREE.ExtrudeGeometry(gable, { depth, bevelEnabled: false });
+  prism.translate(0, 0, -depth / 2);
+  parts.add(prism, c('wall'), [0, height - 0.01, 0]);
+  const half = width / 2;
+  const slope = Math.hypot(half, rise);
+  const tilt = Math.atan2(rise, half);
+  const overhang = 0.25;
+  const thick = 0.14;
+  for (const s of [-1, 1]) {
+    // Along the slope from the ridge, out past the eaves, lying on top of the gable.
+    const along = (slope + overhang) / 2 - 0.04;
+    const [dx, dy] = [s * Math.cos(tilt), -Math.sin(tilt)];
+    const [nx, ny] = [s * Math.sin(tilt), Math.cos(tilt)];
+    parts.add(
+      box(slope + overhang, thick, depth + overhang * 2, 0.05),
+      c('roof'),
+      [dx * along + (nx * thick) / 2, height + rise + dy * along + (ny * thick) / 2, 0],
+      [0, 0, -s * tilt],
+    );
+    // White trim down the front gable's edge, under the roof's.
+    parts.add(
+      box(slope, t, 0.06, 0.02),
+      c('trim'),
+      [
+        (dx * slope) / 2 - (nx * t) / 2,
+        height + rise + (dy * slope) / 2 - (ny * t) / 2,
+        front + 0.03,
+      ],
+      [0, 0, -s * tilt],
+    );
+  }
+  parts.add(box(0.22, 0.12, depth + overhang * 2, 0.04), c('roof'), [0, height + rise + 0.1, 0]);
+  // White trim: up each corner, across the top of the front wall, and round the doorway.
+  for (const [x, z] of [
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+    [1, 1],
+  ] as const) {
+    parts.add(box(t, height, t, 0.03), c('trim'), [
+      x * (half - t / 2 + 0.03),
+      height / 2,
+      z * (front - t / 2 + 0.03),
+    ]);
+  }
+  parts.add(box(width + 0.06, t, 0.06, 0.02), c('trim'), [0, height - t / 2, front + 0.03]);
+  for (const s of [-1, 1]) {
+    parts.add(box(t, oh + t, 0.08, 0.02), c('trim'), [s * (ow / 2 + t / 2), (oh + t) / 2, front]);
+  }
+  parts.add(box(ow + t * 2, t, 0.08, 0.02), c('trim'), [0, oh + t / 2, front]);
+  // The horseshoe vent, upstairs.
+  horseshoe(parts, b.vent, c('trim'), dark, [0, height + rise * b.vent.rise, front + 0.01]);
   return parts.place(b.at, b.yaw);
+}
+
+/**
+ * The barn's two doors, each built in its hinge's own frame (the hinge on the y axis, the door
+ * reaching across the doorway from it, its face to +z), to be set at `hinge` (x, z in the barn's
+ * frame, from its middle) and swung: brown planks, with rails across the top and bottom and an X
+ * brace between. `side` is which side its hinge is on (-1 left, 1 right).
+ */
+export function stableDoors(
+  b: Barn,
+): { side: -1 | 1; hinge: readonly [number, number]; parts: Parts }[] {
+  const [ow, oh] = b.doorway.size;
+  const front = b.size[2] / 2;
+  const width = ow / 2 - 0.02;
+  const height = oh - 0.03;
+  const planks = 4;
+  const gap = 0.018;
+  const plank = (width - gap * (planks - 1)) / planks;
+  const door = b.colours['door'] ?? 'door';
+  const brace = b.colours['brace'] ?? 'trim';
+  return ([-1, 1] as const).map((side) => {
+    // The door reaches across from its hinge, toward the doorway's middle.
+    const dir = -side;
+    const parts = new Parts();
+    for (let i = 0; i < planks; i++) {
+      parts.add(box(plank, height, 0.06, 0.02), door, [
+        dir * (plank / 2 + i * (plank + gap)),
+        height / 2 + 0.015,
+        0,
+      ]);
+    }
+    const rail = 0.12;
+    for (const y of [rail / 2 + 0.06, height - rail / 2 - 0.03]) {
+      parts.add(box(width, rail, 0.04, 0.015), brace, [(dir * width) / 2, y, 0.045]);
+    }
+    const spanX = width - rail;
+    const spanY = height - rail * 2 - 0.12;
+    const length = Math.hypot(spanX, spanY);
+    const angle = Math.atan2(spanY, spanX);
+    for (const a of [angle, -angle]) {
+      parts.add(
+        box(length, rail * 0.8, 0.035, 0.012),
+        brace,
+        [(dir * width) / 2, height / 2 + 0.015, 0.05],
+        [0, 0, a],
+      );
+    }
+    return { side, hinge: [side * (ow / 2), front - 0.06] as const, parts };
+  });
 }
 
 /** Lara's house: a cottage with its gable to the front, a door, a window and a chimney. */

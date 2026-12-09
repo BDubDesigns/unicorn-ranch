@@ -5,6 +5,7 @@ import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { rewardOf } from '../core/levels';
+import { doorsOpen } from '../core/stable';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
@@ -20,6 +21,7 @@ import {
   school,
   signpost,
   stable,
+  stableDoors,
   tap,
   trough,
   valveShape,
@@ -169,6 +171,14 @@ export class RanchView {
    * side (the camera cuts there at the fade's darkest), or null.
    */
   #door: { s: number; to: CameraMode; cut: boolean } | null = null;
+  /** The barn's two doors, each turning on its hinge (its outer edge), and which side it's on. */
+  readonly #doors: { pivot: THREE.Group; side: -1 | 1 }[] = [];
+  /** How far round (radians) the doors have swung in, as last drawn. */
+  #doorAngle = 0;
+  /** The sky-and-ground light, warmer from below while the camera's inside the stable. */
+  readonly #hemi: THREE.HemisphereLight;
+  /** Whether the light and background are the stable's (inside) or the ranch's, as last set. */
+  #litInside = false;
   readonly #fade: HTMLElement | null = document.getElementById('fade');
   /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
   #levelSeen: string | null = null;
@@ -282,6 +292,7 @@ export class RanchView {
     sun.position.set(...scene.sun.from);
     this.#scene.add(hemi, sun);
     this.#lights = [hemi, sun];
+    this.#hemi = hemi;
 
     this.#ground = new THREE.Mesh(
       new THREE.CircleGeometry(scene.groundRadius, 48),
@@ -305,6 +316,20 @@ export class RanchView {
     }
     for (const mesh of rest.merge(materials)) this.#scene.add(mesh);
     this.#scene.add(pathStones(data.ranch, materials));
+    // The barn's doors, apart from the rest of it so they can swing (a tap on them is the barn).
+    const barn = data.ranch.spots.stable;
+    const barnSpot = this.#spots.find((g) => g.userData['spot'] === 'stable');
+    for (const { side, hinge, parts } of stableDoors(barn)) {
+      const pivot = new THREE.Group();
+      const [hx, hz] = hinge;
+      const cos = Math.cos(barn.yaw);
+      const sin = Math.sin(barn.yaw);
+      pivot.position.set(barn.at[0] + hx * cos + hz * sin, 0, barn.at[1] - hx * sin + hz * cos);
+      pivot.rotation.y = barn.yaw;
+      for (const mesh of parts.merge(materials)) pivot.add(mesh);
+      barnSpot?.add(pivot);
+      this.#doors.push({ pivot, side });
+    }
     this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
     this.#tapSpot = this.#spots.find((g) => g.userData['spot'] === 'tap');
 
@@ -1270,6 +1295,46 @@ export class RanchView {
     if (door.s >= fadeS * 2) this.#door = null;
   }
 
+  /**
+   * Swings the barn's doors in on their outer hinges as far as the rules say they're open, easing
+   * out as a heavy door does. Test hooks: doorAngle, and <body>'s data-doors ("opening", "open",
+   * "shutting") while they're not shut.
+   */
+  #swingDoors(state: GameState): void {
+    const open = doorsOpen(state, this.#data);
+    const eased = 1 - (1 - open) * (1 - open);
+    this.#doorAngle = eased * this.#data.stable.door.openRad;
+    const yaw = this.#data.ranch.spots.stable.yaw;
+    for (const { pivot, side } of this.#doors) pivot.rotation.y = yaw - side * this.#doorAngle;
+    const way = state.stable?.way;
+    const tag = open <= 0 ? null : open >= 1 ? 'open' : way === 'out' ? 'shutting' : 'opening';
+    const tags = document.body.dataset;
+    if (tag === null) delete tags['doors'];
+    else if (tags['doors'] !== tag) tags['doors'] = tag;
+  }
+
+  /** How far round (radians) the barn's doors have swung in, as last drawn (for tests). */
+  get doorAngle(): number {
+    return this.#doorAngle;
+  }
+
+  /**
+   * Inside the stable, a warm dark brown behind everything instead of the sky, and the light from
+   * below warm (off its floor) instead of the grass's green; back to the ranch's outside.
+   */
+  #lightInside(): void {
+    const inside = this.#inside;
+    if (inside === this.#litInside) return;
+    this.#litInside = inside;
+    const { scene, stable } = this.#data;
+    this.#renderer.setClearColor(
+      this.#materials.colour(inside ? stable.colours.background : scene.sky),
+    );
+    this.#hemi.groundColor.set(
+      inside ? this.#materials.colour(stable.colours.bounce) : scene.hemi.ground,
+    );
+  }
+
   /** Puts on whatever the state says is worn, moves everything on by `dtS` and draws a frame. */
   render(state: GameState, dtS: number): void {
     // The care or water view whenever the state says she's caring or watering, and back to her
@@ -1287,13 +1352,13 @@ export class RanchView {
                 ? 'tree'
                 : null;
     // Inside the stable: in through its door (a fade), then round the room and up to its mirror.
-    const inside: CameraMode | null = state.stable
-      ? state.stable.mirror
-        ? 'mirror'
-        : 'stable'
-      : null;
+    // (On her way in or out, the doors swing on the ranch and she steps through them.)
+    const inside: CameraMode | null =
+      state.stable?.way === 'inside' ? (state.stable.mirror ? 'mirror' : 'stable') : null;
     const doorway = this.#door !== null || (inside !== null) !== this.#inside;
     this.#goThroughDoor(inside, dtS);
+    this.#swingDoors(state);
+    this.#lightInside();
     if (doorway) {
       // Going through the door: the fade sees to the camera.
     } else if (inside !== null) {

@@ -110,6 +110,46 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   ) {
     issue(['stable', 'mirror', 'at'], 'The mirror is outside the room');
   }
+  // The camera stands inside the room (Brandon, Dec 9: no sky above or below), so the floor, walls
+  // and roof run past it every way it looks; and the room's furniture is in the room.
+  const inRoom = (x: number, y: number, z: number): boolean =>
+    Math.abs(x) < roomWidth / 2 &&
+    y > 0 &&
+    y < roomHeight + stable.roofRise * (1 - Math.abs(x) / (roomWidth / 2)) &&
+    z > -roomDepth / 2 &&
+    z < stable.front;
+  for (const [view, { eye }] of Object.entries(stable.camera)) {
+    if (!inRoom(...eye)) issue(['stable', 'camera', view, 'eye'], 'The camera is outside the room');
+  }
+  if (!inRoom(...stable.lantern.at)) issue(['stable', 'lantern', 'at'], 'Outside the room');
+  if (!inRoom(stable.beam.to[0], 0.01, stable.beam.to[1])) {
+    issue(['stable', 'beam', 'to'], 'The beam lands outside the room');
+  }
+  if (!inRoom(stable.bale.at[0], 0.01, stable.bale.at[1])) {
+    issue(['stable', 'bale', 'at'], 'Outside the room');
+  }
+  if (Math.abs(stable.loft.to) >= roomWidth / 2) issue(['stable', 'loft', 'to'], 'Past the wall');
+  if (stable.loft.height >= roomHeight) {
+    issue(['stable', 'loft', 'height'], 'The loft is under the eaves');
+  }
+  if (stable.vent.y - stable.vent.radius <= roomHeight) {
+    issue(['stable', 'vent', 'y'], 'The vent is up in the gable, over the eaves');
+  }
+  // The barn's doors fit its front, and swing into its doorway without poking out of it.
+  const barn = data.ranch.spots.stable;
+  const [doorWidth, doorHeight] = barn.doorway.size;
+  if (doorWidth >= barn.size[0] - barn.trim * 2 || doorHeight >= barn.size[1]) {
+    issue(['ranch', 'spots', 'stable', 'doorway', 'size'], 'The doorway is bigger than the barn');
+  }
+  if (barn.doorway.depth >= barn.size[2]) {
+    issue(['ranch', 'spots', 'stable', 'doorway', 'depth'], 'Deeper than the barn');
+  }
+  if ((doorWidth / 2) * Math.sin(stable.door.openRad) > barn.doorway.depth) {
+    issue(['stable', 'door', 'openRad'], 'An open door pokes out the back of the doorway');
+  }
+  if (stable.door.stepM <= data.walk.standGap) {
+    issue(['stable', 'door', 'stepM'], 'Her step in reaches the doorway (past the stand gap)');
+  }
   const { rear } = data.unicorn;
   if (rear.delayS + rear.seconds > swapS) {
     issue(['unicorn', 'rear'], 'Its rear-up is over before the swap');

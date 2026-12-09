@@ -29,7 +29,15 @@ import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { brush, holdBrush } from './core/brush';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
-import { chooseAtMirror, enterStable, stepOut, touchMirror, wearAtMirror } from './core/stable';
+import {
+  chooseAtMirror,
+  doorSounds,
+  insideStable,
+  isInside,
+  stepOut,
+  touchMirror,
+  wearAtMirror,
+} from './core/stable';
 import { loadGameData } from './data';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
@@ -520,6 +528,7 @@ function showCaring(): void {
     state.befriending,
     state.stable?.mirror,
     state.stable?.who,
+    state.stable?.way,
   ].join(' ');
   if (now === shown) return;
   shown = now;
@@ -530,17 +539,18 @@ function showCaring(): void {
     state.hosing ||
     state.haying ||
     state.picking ||
-    state.stable !== null;
+    isInside(state);
   if (doneButton) {
     doneButton.hidden = !close;
     doneButton.classList.toggle('done', done);
     // In the stable, a door out (at the mirror, ✓ back to the room).
-    const door = state.stable !== null && !state.stable.mirror;
+    const door = isInside(state) && state.stable?.mirror === false;
     doneButton.classList.toggle('door', door);
     doneButton.textContent = door ? '🚪' : '✓';
     doneButton.setAttribute('aria-label', door ? 'Go out' : 'Done');
   }
-  if (mapButton) mapButton.hidden = close;
+  // Going in or out of the stable's doors, neither (she's on her way).
+  if (mapButton) mapButton.hidden = close || state.stable !== null;
   const tag = (name: string, value: string | null): void => {
     if (value === null) document.body.removeAttribute(`data-${name}`);
     else document.body.setAttribute(`data-${name}`, value);
@@ -568,7 +578,9 @@ function showCaring(): void {
   tag('eaters', String(eaters));
   tag('wild', wild);
   tag('befriending', state.befriending ? '' : null);
-  tag('stable', state.stable ? (state.stable.mirror ? 'mirror' : 'room') : null);
+  // "in" and "out" while she's going through its doors, "room" or "mirror" inside.
+  const way = state.stable?.way;
+  tag('stable', way === 'inside' ? (state.stable?.mirror ? 'mirror' : 'room') : (way ?? null));
   tag('at-mirror', state.stable ? String(state.stable.who) : null);
 }
 
@@ -696,6 +708,8 @@ if (params.has('test')) {
     // Where one of her unicorns is on the screen inside the stable (its middle), and the mirror.
     unicornInside: (index = 0) => view.insideOnScreen(index),
     mirrorOnScreen: () => view.mirrorOnScreen(),
+    // How far round (radians) the barn's left door has swung in, as drawn.
+    doorAngle: () => view.doorAngle,
     // Where a level-up's card frames the new thing: the part, where its middle lands in the window
     // (0, 0 is centred) and how far out its farthest corner does (the round window is 1).
     levelFraming: () => view.levelFraming(state),
@@ -763,7 +777,7 @@ if (params.has('test')) {
         ...leave(state, data),
         hero: { ...state.hero, at: standPoint('stable', data), goal: null },
       };
-      state = enterStable(state);
+      state = insideStable(state);
     },
     // Straight to the apple tree, in the tree view.
     atTree: () => {
@@ -853,7 +867,10 @@ function frame(now: number): void {
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
   last = now;
   const going = state.hero.goal;
+  const before = state;
   state = step(state, dtS, data);
+  // The barn's doors creak as they swing, and bump as they meet.
+  for (const sound of doorSounds(before, state, data)) voice.sound(data.stable.sounds[sound]);
   // Test hook: data-arrived names the spot she got to (or the kind of place), the frame she does.
   if (going && !state.hero.goal) {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';

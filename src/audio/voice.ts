@@ -20,6 +20,8 @@ export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 
 /** A placeholder sound: a short run of notes (see the voice's placeholders). */
 type Chime = GameData['voice']['placeholders']['narrator'];
+/** A stand-in sound made on the spot: a wobbling, filtered tone (a door's creak, its bump). */
+export type Creak = GameData['stable']['sounds']['open'];
 
 /**
  * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a
@@ -141,6 +143,42 @@ export class VoicePlayer {
     if (context?.state === 'running') this.notes(context, sound, 1);
   }
 
+  /**
+   * A creak (or a bump): one tone sliding from `hz` to `bend` times it, its pitch wobbling, through
+   * a resonant low-pass filter, swelling in and dying away over `lengthS`.
+   */
+  creak(sound: Creak): void {
+    const context = this.context;
+    if (context?.state !== 'running') return;
+    const { wave, hz, bend, wobbleHz, wobble, filterHz, q, attackS, lengthS, volume } = sound;
+    const start = context.currentTime;
+    const end = start + lengthS;
+    const tone = context.createOscillator();
+    tone.type = wave;
+    tone.frequency.setValueAtTime(hz, start);
+    tone.frequency.exponentialRampToValueAtTime(hz * bend, end);
+    // The wobble: a slow wave moving its pitch up and down.
+    const wobbler = context.createOscillator();
+    wobbler.frequency.value = wobbleHz;
+    const depth = context.createGain();
+    depth.gain.value = hz * wobble;
+    wobbler.connect(depth).connect(tone.frequency);
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = filterHz;
+    filter.Q.value = q;
+    const quiet = 0.0001;
+    const swell = context.createGain();
+    swell.gain.setValueAtTime(quiet, start);
+    swell.gain.exponentialRampToValueAtTime(volume, start + attackS);
+    swell.gain.exponentialRampToValueAtTime(quiet, end);
+    tone.connect(filter).connect(swell).connect(context.destination);
+    tone.start(start);
+    wobbler.start(start);
+    tone.stop(end);
+    wobbler.stop(end);
+  }
+
   /** A run of notes one after another (moved by `shift`), each swelling in and ringing away. */
   private notes(context: AudioContext, sound: Chime, shift: number): void {
     const { wave, notes, noteS, attackS, ringS, bend, volume } = sound;
@@ -183,6 +221,11 @@ export class Voice {
   ) {
     this.player = new VoicePlayer(data, Speech.browser(data));
     this.player.listen(window);
+  }
+
+  /** A sound of the game's own (a door's creak), alongside whatever line is playing. */
+  sound(sound: Creak): void {
+    this.player.creak(sound);
   }
 
   /**

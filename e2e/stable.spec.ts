@@ -74,7 +74,7 @@ test('a tap on the barn walks her to its door and in; the door button brings her
   const [x, y] = ((await body.getAttribute('data-map-stable')) ?? '').split(',').map(Number);
   await page.mouse.click(x ?? 0, y ?? 0);
   await expect(body).toHaveAttribute('data-goal', 'stable');
-  // She walks to the door; through a fade, the camera's inside, with her unicorn.
+  // She walks to the doors; through a fade, the camera's inside, with her unicorn.
   await expect(body).toHaveAttribute('data-room', 'stable', { timeout: 20_000 });
   await expect(body).toHaveAttribute('data-stable', 'room');
   await expect(body).toHaveAttribute('data-at-mirror', '0');
@@ -82,6 +82,71 @@ test('a tap on the barn walks her to its door and in; the door button brings her
   await expect(body).not.toHaveAttribute('data-stable');
   await expect(body).not.toHaveAttribute('data-room');
   await expect(body).toHaveAttribute('data-camera', 'follow');
+  expect(errors).toEqual([]);
+});
+
+/** How far round (radians) the barn's doors have swung in, as drawn. */
+async function doorAngle(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { doorAngle: () => number }).doorAngle());
+}
+
+/**
+ * Records, in the page, each change of <body>'s data-doors: its value, the camera then and how
+ * far round the doors are drawn (each state lasts well under a second: too quick to poll for).
+ */
+async function watchDoors(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { doorsSeen: string[] }).doorsSeen = seen;
+    const watch = new MutationObserver(() => {
+      const tags = document.body.dataset;
+      const now = tags['doors'] ?? 'shut';
+      if (seen.at(-1)?.split(' ')[0] === now) return;
+      const angle = (window as unknown as { doorAngle?: () => number }).doorAngle?.() ?? 0;
+      seen.push(`${now} ${tags['camera'] ?? ''} ${angle.toFixed(2)}`);
+    });
+    document.addEventListener('DOMContentLoaded', () => {
+      watch.observe(document.body, { attributes: true, attributeFilter: ['data-doors'] });
+    });
+  });
+}
+
+/** What the doors did, in order (see watchDoors). */
+async function doorsSeen(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { doorsSeen: string[] }).doorsSeen);
+}
+
+test('the barn doors swing open as she goes in, and shut behind her as she comes out', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await watchDoors(page);
+  await page.goto('/?new&test');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  expect(await doorAngle(page)).toBe(0);
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-map-ready', '');
+  const [x, y] = ((await body.getAttribute('data-map-stable')) ?? '').split(',').map(Number);
+  await page.mouse.click(x ?? 0, y ?? 0);
+  await expect(body).toHaveAttribute('data-room', 'stable', { timeout: 20_000 });
+  // At the doors they swung in (drawn turning on their hinges) while the camera was still on the
+  // ranch following her, and were all the way open before she went in.
+  const open = (await doorsSeen(page)).map((seen) => seen.split(' '));
+  expect(open.map(([doors, camera]) => `${doors ?? ''} ${camera ?? ''}`)).toEqual([
+    'opening follow',
+    'open follow',
+  ]);
+  const [opening, wide] = open.map(([, , angle]) => Number(angle));
+  expect(opening).toBeGreaterThan(0);
+  expect(opening).toBeLessThan(wide ?? 0);
+  expect(wide).toBeGreaterThan(1.4);
+  // Out: she steps out and the doors swing shut behind her, back on the ranch.
+  await page.getByRole('button', { name: 'Go out' }).click();
+  await expect(body).not.toHaveAttribute('data-stable');
+  const out = (await doorsSeen(page)).slice(2).map((seen) => seen.split(' ').slice(0, 2).join(' '));
+  expect(out).toEqual(['shutting follow', 'shut follow']);
+  expect(await doorAngle(page)).toBe(0);
   expect(errors).toEqual([]);
 });
 

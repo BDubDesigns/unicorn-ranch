@@ -5,7 +5,7 @@ import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import { stepLevels, type LevelUp } from './levels';
-import { enterStable, stopStable, type StableState } from './stable';
+import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
@@ -274,6 +274,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   // The wild one that's due arrives, introduced, now she's on the ranch and free (she stops where
   // she is, so she doesn't walk into a chore mid-introduction).
   if (arrivesNow(next, data)) return arrive(next, data);
+  // Going in or out of the stable: the doors swing and she steps through them.
+  if (state.stable) return stepStable(next, dt, data);
   if (going?.spot === 'trough' && !hero.goal) {
     // At the trough: the water view.
     return { ...next, watering: true, valve: 0 };
@@ -287,7 +289,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     return { ...next, haying: true };
   }
   if (going?.spot === 'stable' && !hero.goal) {
-    // At the stable's door: she goes in.
+    // At the stable's doors: they swing open and she goes in.
     return enterStable(next);
   }
   if (going?.spot === 'tree' && !hero.goal) {

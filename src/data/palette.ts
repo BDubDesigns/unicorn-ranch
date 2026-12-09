@@ -44,8 +44,12 @@ export const palette = {
   door: 0xd29c78,
   window: 0xc4e8ff,
   opening: 0x9c7f72,
-  stableWall: 0xfdeef4,
-  stableRoof: 0xc9a8e8,
+  // The stable (Brandon, Dec 9): a soft, warm barn red (not fire-engine red, so it sits with the
+  // pastel ranch), white trim, a darker red-brown roof, brown plank doors and a dark doorway.
+  stableWall: 0xd9705f,
+  stableRoof: 0x94503f,
+  barnDoor: 0xb07a52,
+  doorway: 0x4a3026,
   houseWall: 0xfff4e2,
   houseRoof: 0xf6a5c0,
   chimney: 0xe6b8a2,
@@ -99,6 +103,18 @@ export const palette = {
   frameShine: 0xffffff,
   // The stable's mirror: pale, silvery sky.
   mirrorGlass: 0xdcecfa,
+  // Inside the stable: warm wooden planks, darker seams between them and on the rafters, boards
+  // underfoot, the warm dark brown behind everything, and the light: the lantern's glow, the
+  // daylight through the vent, and the warm bounce off the floor that lights things from below.
+  barnPlank: 0xe0a978,
+  barnPlankDark: 0xcf9767,
+  barnSeam: 0x8a5a3c,
+  barnFloor: 0xd19a6a,
+  barnFloorDark: 0xc08a5c,
+  barnDark: 0x3a2519,
+  barnBounce: 0xe8b98a,
+  lantern: 0xffd98a,
+  daylight: 0xfff4d6,
   // The care view's tool tray: soft lilac buttons (like the map button) with white rings, and the
   // counts on its apples in a deep plum, easy to read.
   trayFace: 0xc9a8e8,
