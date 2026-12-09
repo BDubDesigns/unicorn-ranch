@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { fromSave, toSave } from '../src/core/save';
-import { dress, newGame, step } from '../src/core/state';
+import { dress, newGame, pause, resume, step } from '../src/core/state';
 import { loadGameData } from '../src/data';
 
 const data = loadGameData();
 
 describe('game state', () => {
+  it('paused, holds still (no time passes, no need ticks), and plays on exactly where it was', () => {
+    const playing = step(newGame(data), 0.05, data);
+    const paused = pause(playing);
+    let later = paused;
+    for (let i = 0; i < 100; i++) later = step(later, 0.1, data);
+    expect(later).toBe(paused);
+    expect(resume(later)).toEqual(playing);
+    expect(step(resume(later), 0.05, data).elapsedS).toBeGreaterThan(playing.elapsedS);
+    // Never saved paused: a game opens playing.
+    const loaded = fromSave(toSave(paused), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.paused).toBe(false);
+  });
+
   it('starts her in her starting clothes, with one unicorn in the starting horn', () => {
     const state = newGame(data);
     expect(state.hero).toMatchObject({ hair: data.hero.hair, shirt: data.hero.shirt });

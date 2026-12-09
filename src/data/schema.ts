@@ -561,6 +561,11 @@ export const sceneSchema = z.object({
    * whatever the screen's shape: a phone held upright runs out of width first, a Chromebook's wide
    * screen out of height, and the view widens until both fit.
    */
+  /**
+   * Paused (the phone's back gesture or button): the game dimmed behind its ▶ by `dim` (a palette
+   * colour) at `dimShare`.
+   */
+  pause: z.object({ dim: paletteKey, dimShare: share }),
   fit: z.object({
     verticalDeg: z.number().min(10).max(120),
     horizontalDeg: z.number().min(10).max(120),

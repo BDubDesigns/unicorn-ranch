@@ -7,6 +7,8 @@ export const scene = {
   shadow: 'shadow',
   groundRadius: 55,
   fog: { near: 30, far: 62 },
+  // Paused, the game shows dimmed behind the ▶ (as behind a level-up's card, a little darker).
+  pause: { dim: 'cardInk', dimShare: 0.55 },
   fit: { verticalDeg: 54, horizontalDeg: 34 },
   maxPixelRatio: 2,
   hemi: { sky: 0xffffff, ground: 0xb7d99a, strength: 1.4 },

@@ -226,6 +226,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   colour(data.scene.splash.colour, ['scene', 'splash', 'colour']);
   colour(data.scene.hay.puffs.colour, ['scene', 'hay', 'puffs', 'colour']);
   colour(data.scene.glow.colour, ['scene', 'glow', 'colour']);
+  colour(data.scene.pause.dim, ['scene', 'pause', 'dim']);
   colour(data.scene.tree.thirsty.colour, ['scene', 'tree', 'thirsty', 'colour']);
   // The apple in her hand, and the tool tray.
   colour(data.scene.treat.stem, ['scene', 'treat', 'stem']);

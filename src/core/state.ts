@@ -145,6 +145,11 @@ export interface GameState {
   trough: number;
   /** The seeded random numbers' state: every random choice comes from here, so runs replay. */
   rng: number;
+  /**
+   * Paused (the phone's back gesture or button, see `pause`): nothing moves on, needs don't tick,
+   * till she plays on. Never saved: a game opens playing.
+   */
+  paused: boolean;
 }
 
 /** A fresh game: the hero in her starting clothes, and her first unicorn, both in the yard. */
@@ -199,11 +204,29 @@ export function newGame(data: GameData): GameState {
     valve: 0,
     trough: data.water.start.level,
     rng: new Rng(data.walk.seed).state,
+    paused: false,
   };
 }
 
-/** Advances the rules by one frame. The step is clamped so a long hitch can't jump the game. */
+/**
+ * Pauses the game: game time stops (`step` does nothing), so no need ticks and nothing walks on,
+ * and it carries on exactly where it was with `resume`.
+ */
+export function pause(state: GameState): GameState {
+  return state.paused ? state : { ...state, paused: true };
+}
+
+/** Plays on from a pause, exactly where it stopped. */
+export function resume(state: GameState): GameState {
+  return state.paused ? { ...state, paused: false } : state;
+}
+
+/**
+ * Advances the rules by one frame. The step is clamped so a long hitch can't jump the game; paused, it
+ * holds still.
+ */
 export function step(state: GameState, dtS: number, data: GameData): GameState {
+  if (state.paused) return state;
   const dt = Math.min(Math.max(dtS, 0), data.timing.maxStepS);
   const { walk } = data;
   const rng = new Rng(state.rng);
