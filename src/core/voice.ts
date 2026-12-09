@@ -1,5 +1,6 @@
 import {
   askTriggers,
+  lessonTriggers,
   type AskTrigger,
   type GameData,
   type VoiceLine,
@@ -8,6 +9,7 @@ import {
 import { thoughts, wildThoughts, type Thought } from './mood';
 import { crossing, isFull, jobDone, type GameState, type UnicornState } from './state';
 import { offering } from './levels';
+import { lessonMoments } from './lesson';
 import { applesInBasket } from './treats';
 import { areaAt, type Point } from './walk';
 
@@ -35,12 +37,14 @@ export function newVoice(): VoiceState {
 /**
  * Something to say: the moment, and the unicorn it's about (its name in the herd), who says it if
  * it's a unicorn's line; null when it's no unicorn's in particular. `line`: the one line it's said
- * with, when it has its own (an offer's names its reward).
+ * with, when it has its own (an offer's names its reward). `n`: the number of apples a story sum's
+ * line is about.
  */
 export interface Moment {
   on: VoiceTrigger;
   by: string | null;
   line?: string;
+  n?: number;
 }
 
 /** Which line a unicorn asks with for what its bubble shows. A new need is one more line here. */
@@ -54,6 +58,8 @@ const askFor: Record<Thought, AskTrigger> = {
 
 /** Whether a moment is a unicorn asking for something. */
 const isAsk = (on: VoiceTrigger): on is AskTrigger => askTriggers.some((a) => a === on);
+/** Whether a moment is part of the owl's lesson (its script: never held back by the gap). */
+const isScripted = (on: VoiceTrigger): boolean => lessonTriggers.some((l) => l === on);
 
 /** The close-up job she's at (the unicorn she's caring for, by index), or null walking round. */
 function job(state: GameState): string | null {
@@ -90,8 +96,17 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
  * - wildArrives: a wild unicorn has just arrived at the fence, its introduction beginning
  * - levelUp: one of her unicorns has just started going up a level (its celebration beginning)
  * - offer: a level-up's celebration has just ended, its reward offered (with its level's `ask`)
+ * In the schoolhouse, only the lesson's moments (`lessonMoments`; her unicorn in class munches).
  */
 export function moments(before: GameState, after: GameState, data: GameData): Moment[] {
+  if (after.lesson) {
+    const classmate = after.lesson.classmate;
+    return lessonMoments(before.lesson, after.lesson).map(({ on, n }) => ({
+      on,
+      by: on === 'sumMunch' ? classmate : null,
+      ...(n !== undefined && { n }),
+    }));
+  }
   const found = new Map<VoiceTrigger, Moment>();
   const add = (on: VoiceTrigger, by: string | null = null, line?: string): void => {
     if (!found.has(on)) found.set(on, line === undefined ? { on, by } : { on, by, line });
@@ -148,8 +163,8 @@ function inEarshot(
  * need its bubble shows (`thoughts`; for a wild one at the fence, its favourite apple), as the
  * need starts and again every `asking.againS` while it lasts, never sooner. Nothing from one that
  * asked for anything in the last `asking.quietS`, nor from one she wouldn't hear (far from her and
- * off the screen: `seen` names those on it), nor while a wild one's being introduced or she's
- * naming one (the card's up).
+ * off the screen: `seen` names those on it), nor while a wild one's being introduced, she's
+ * naming one (the card's up) or she's in class.
  */
 export function asks(
   state: GameState,
@@ -158,7 +173,7 @@ export function asks(
   seen: ReadonlySet<string>,
   data: GameData,
 ): Moment[] {
-  if (state.intro || state.naming) return [];
+  if (state.intro || state.naming || state.lesson) return [];
   const { againS, quietS } = data.voice.asking;
   const who = state.unicorns.map((unicorn, index) => ({
     look: unicorn.look,
@@ -208,26 +223,30 @@ function suits(line: VoiceLine, moment: Moment, data: GameData): boolean {
  * the one said longest ago (never said first; on a tie, the higher), so a moment with several
  * lines takes them in turn. Nothing starts within `gapS` of the last line, but a moment that's just
  * happened may cut off a unicorn asking (asking can wait; "Midnight is your friend now!" can't).
+ * The owl's lesson is never held back by the gap: its next line always plays, cutting off the last.
+ * `n` is the number the line's about (a story sum's), from its moment.
  */
 export function pickLine(
   voice: VoiceState,
   said: readonly Moment[],
   nowS: number,
   data: GameData,
-): { line: VoiceLine | null; by: string | null; voice: VoiceState } {
+): { line: VoiceLine | null; by: string | null; n?: number; voice: VoiceState } {
   const none = { line: null, by: null, voice };
   if (said.length === 0) return none;
   const soon = voice.lastS !== null && nowS - voice.lastS < data.voice.gapS;
-  if (soon && !voice.lastAsked) return none;
+  const scripted = said.some((m) => isScripted(m.on));
+  if (soon && !voice.lastAsked && !scripted) return none;
   const candidates = data.voice.lines.flatMap((line) => {
-    if (!ready(voice, line, nowS) || (soon && isAsk(line.on))) return [];
+    if (!ready(voice, line, nowS)) return [];
+    if (soon && !isScripted(line.on) && (isAsk(line.on) || !voice.lastAsked)) return [];
     const moment = said.find((m) => m.on === line.on && suits(line, m, data));
-    return moment ? [{ line, by: moment.by }] : [];
+    return moment ? [{ line, by: moment.by, n: moment.n }] : [];
   });
   const first = candidates[0];
   if (!first) return none;
   const playedS = (line: VoiceLine): number => voice.playedS[line.id] ?? -Infinity;
-  const { line, by } = candidates
+  const { line, by, n } = candidates
     .filter((c) => c.line.on === first.line.on && c.by === first.by)
     .reduce((best, c) => (playedS(c.line) < playedS(best.line) ? c : best));
   const on = line.on;
@@ -240,6 +259,7 @@ export function pickLine(
   return {
     line,
     by,
+    ...(n !== undefined && { n }),
     voice: {
       playedS: { ...voice.playedS, [line.id]: nowS },
       lastS: nowS,
@@ -262,9 +282,13 @@ export function sayNow(voice: VoiceState, line: VoiceLine, nowS: number): VoiceS
   };
 }
 
-/** A line's words as said: the hero's name (from the data) filled in. */
-export function wordsOf(line: VoiceLine, data: GameData): string {
-  return line.words.replace('{name}', data.hero.name);
+/**
+ * A line's words as said: the hero's name (from the data) filled in, and a story sum's number of
+ * apples, `n` (its words for one apple, when it's one).
+ */
+export function wordsOf(line: VoiceLine, data: GameData, n?: number): string {
+  const words = n === 1 && line.one !== undefined ? line.one : line.words;
+  return words.replace('{name}', data.hero.name).replace('{n}', n === undefined ? '' : String(n));
 }
 
 /**

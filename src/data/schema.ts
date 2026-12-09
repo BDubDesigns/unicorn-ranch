@@ -219,6 +219,15 @@ const barnSchema = buildingSchema.extend({
   vent: ventSchema.extend({ rise: share }),
 });
 
+/**
+ * The schoolhouse: a building with its roof's slope to the front, and a door that swings in on
+ * its left-hand hinge, in a doorway `doorway.size` (width, height, m) and `doorway.depth` m deep,
+ * dark inside.
+ */
+const schoolHouseSchema = buildingSchema.extend({
+  doorway: z.object({ size: vec2, depth: positive }),
+});
+
 /** A thing on its spot (a trough, a feed bin): its size (m) and a palette name for each part. */
 const fixtureSchema = z.object({
   at: vec2,
@@ -247,7 +256,7 @@ export const ranchSchema = z.object({
   spots: z.object({
     stable: barnSchema,
     house: buildingSchema,
-    school: buildingSchema,
+    school: schoolHouseSchema,
     trough: fixtureSchema,
     /**
      * The manger by the stable door, where hay goes, with the hay pile beside it: `pile.at` along
@@ -449,6 +458,21 @@ export const unicornSchema = z.object({
     bobDeg: z.number().min(0),
     hz: positive,
     easeS: positive,
+  }),
+  /**
+   * Eating an apple off her desk in class (Brandon, Dec 9: "aim its head at the apples it's
+   * eating"): as drinking, its neck bends down (easing over `easeS`) aimed by `drink.aim` till its
+   * muzzle's at the apple's height, and also turns its head toward it, `turnAim` degrees a second
+   * more for every metre the muzzle's off to the side (up to `turnDeg` either way), and leans its
+   * weight forward or back `shiftAim` m a second for every metre it's short or past (up to
+   * `shiftM` either way), so its muzzle lands on the apple, whichever one it is.
+   */
+  eat: z.object({
+    easeS: positive,
+    turnAim: positive,
+    turnDeg: z.number().min(0).max(80),
+    shiftAim: positive,
+    shiftM: z.number().min(0).max(0.4),
   }),
   /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
   toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
@@ -1282,6 +1306,12 @@ export type Speaker = (typeof speakers)[number];
  * - nameAsk / name: the naming card has come up (said as soon as there's sound) / she taps a name
  *   on it (each name's own line, `naming.names`). The card says these straight away, cutting off
  *   any line still speaking, never waiting their turn.
+ * And the owl's lesson (`lessonTriggers`), in its script's order: lessonHello (she's sat down in
+ * class), sumHave (the first apples of a story sum come), sumMore (more come, in an adding sum),
+ * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
+ * askAdd / askTake (the owl asks how many), sumRight (she tapped the right number), tryAgain (a
+ * wrong one), goldStar (the lesson's gold star), anotherAsk (the owl asks if she'd like another
+ * lesson) and lessonBye (she's going out of the door).
  * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
 export const voiceTriggers = [
@@ -1296,6 +1326,18 @@ export const voiceTriggers = [
   'orchard',
   'joins',
   'wildArrives',
+  'lessonHello',
+  'sumHave',
+  'sumMore',
+  'sumHungry',
+  'sumMunch',
+  'askAdd',
+  'askTake',
+  'sumRight',
+  'tryAgain',
+  'goldStar',
+  'anotherAsk',
+  'lessonBye',
   'nameAsk',
   'name',
   'thirsty',
@@ -1320,6 +1362,28 @@ export const askTriggers = [
   'wantsApple',
 ] as const satisfies readonly VoiceTrigger[];
 export type AskTrigger = (typeof askTriggers)[number];
+
+/**
+ * The owl's lesson, said in its script's order as the lesson goes (src/core/lesson.ts): never held
+ * back by the gap between lines (a scripted line always plays, cutting off whatever's playing), and
+ * all by the owl but `sumMunch`, which her unicorn in class says. A sum's lines can fill in `{n}`,
+ * the number of apples that line is about (`one` is the line's words for just one apple).
+ */
+export const lessonTriggers = [
+  'lessonHello',
+  'sumHave',
+  'sumMore',
+  'sumHungry',
+  'sumMunch',
+  'askAdd',
+  'askTake',
+  'sumRight',
+  'tryAgain',
+  'goldStar',
+  'anotherAsk',
+  'lessonBye',
+] as const satisfies readonly VoiceTrigger[];
+export type LessonTrigger = (typeof lessonTriggers)[number];
 
 /**
  * A speaker's placeholder, for a line with no recording yet: a short soft run of `notes` (Hz) in a
@@ -1380,12 +1444,15 @@ const speechSchema = z.object({
  * `on`, and how long (s of play) before it can play again (so petting doesn't chatter). `{name}`
  * in the words is the hero's name, filled in as it's said, and only ever first or last, set off by
  * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
- * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?").
+ * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"). A story sum's
+ * line (`lessonTriggers`) may have `{n}` in its words instead, the number of apples it's about, and
+ * its words for just one apple in `one` ("You have one apple.").
  */
 const lineSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
   who: z.enum(speakers),
   words: z.string().trim().min(1),
+  one: z.string().trim().min(1).optional(),
   on: z.enum(voiceTriggers),
   cooldownS: z.number().min(0),
   likes: z.string().min(1).optional(),
@@ -1436,6 +1503,184 @@ export const voiceSchema = z.object({
   speech: speechSchema,
   asking: askingSchema,
   lines: z.array(lineSchema).min(1),
+});
+
+/** The kinds of story sum: adding (more apples come) and taking away (her unicorn eats some). */
+export const sumKinds = ['add', 'take'] as const;
+export type SumKind = (typeof sumKinds)[number];
+
+/** The school's subjects, each with its own ladder and its own step on it (saved per subject). */
+export const subjects = ['maths'] as const;
+export type Subject = (typeof subjects)[number];
+
+/**
+ * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
+ * times that, its pitch wobbling `wobble` (a share of it) `wobbleHz` times a second, through a
+ * low-pass filter at `filterHz` with resonance `q`; swelling in over `attackS` and dying away by
+ * `lengthS`, at `volume`.
+ */
+export const creakSchema = z.object({
+  wave: z.enum(['sine', 'triangle', 'sawtooth', 'square']),
+  hz: positive,
+  bend: positive,
+  wobbleHz: positive,
+  wobble: share,
+  filterHz: positive,
+  q: positive,
+  attackS: positive,
+  lengthS: positive,
+  volume: share,
+});
+
+/**
+ * Going in and out of a building by its door (the stable's barn doors, the schoolhouse's door:
+ * Brandon, Dec 9, "the door opening and fade we reuse"). At the door it swings in over `swingS`
+ * (each leaf `openRad` round on its hinge) with a creak (`sounds.open`), she steps `stepM` in
+ * over `stepS` (from where she stands at the door into its dark doorway), and through a quick fade
+ * (`fadeS` out and `fadeS` back in) the camera's inside. Going out, it fades back to the ranch, she
+ * steps back out from the fade's darkest, and the door swings shut behind her (`sounds.shut`,
+ * then `sounds.bump` as it meets its frame).
+ */
+export const doorSchema = z.object({
+  fadeS: positive,
+  swingS: positive,
+  openRad: z
+    .number()
+    .min(0.2)
+    .max(Math.PI * 0.75),
+  stepM: positive,
+  stepS: positive,
+  sounds: z.object({ open: creakSchema, shut: creakSchema, bump: creakSchema }),
+});
+
+/**
+ * One step of the maths ladder: story sums of these `kinds` (one picked at random each time, from
+ * the seeded random numbers), never more than `most` apples on the desk at once (an adding sum's
+ * total, a take-away's apples to start with).
+ */
+const mathsRungSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
+  kinds: z.array(z.enum(sumKinds)).min(1),
+  most: z.int().min(2),
+});
+
+/**
+ * The maths: its `ladder`, easiest first. Every sum starts with at least `fewest` apples and adds
+ * or takes at least `fewest`, and a take-away leaves at least `fewestLeft`. She answers by tapping
+ * one of `choices` big number buttons, in order, the others never more than `near` from the
+ * answer, never below 0 or above `highest`, and never the same twice.
+ */
+const mathsSchema = z.object({
+  ladder: z.array(mathsRungSchema).min(1),
+  fewest: z.int().min(1),
+  fewestLeft: z.int().min(0),
+  choices: z.int().min(2),
+  near: z.int().min(1),
+  highest: z.int().min(2),
+});
+
+/**
+ * How a lesson's paced (s of play, so a pause stops it): the owl's hello; in a story sum, each
+ * apple comes `appleS` after the last, the first `firstS` into its line, with `afterS` once the
+ * last is there; a take-away's hungry line takes `hungryS`, then her unicorn eats them one at a
+ * time (Brandon, Dec 9: "aim its head at the apples it's eating"): for each, its muzzle reaches
+ * down to it (`munch.reachS`), it munches (`munch.chewS`) and the apple shrinks into its mouth
+ * (`munch.gulpS`), then the next (`afterS` after the last); a right answer is cheered for
+ * `rightS`, and the gold star shows for `starS` before the owl asks if she wants another.
+ */
+const paceSchema = z.object({
+  helloS: positive,
+  firstS: z.number().min(0),
+  appleS: positive,
+  afterS: z.number().min(0),
+  hungryS: positive,
+  munch: z.object({ reachS: positive, chewS: positive, gulpS: positive }),
+  rightS: positive,
+  starS: positive,
+});
+
+/**
+ * The classroom, built far off the ranch at `at` (x, z: past the camera's reach, so from inside
+ * nothing of the ranch is drawn), its floor at the ground's height. In its own frame (m: x across,
+ * z toward her seat at the back, the owl at the front): `size` is its width, height and depth.
+ * The camera is at her eyes in her seat (`eye`, looking at `look`), seeing at least `fit` (degrees
+ * up and down, and across: wider than the ranch's, so a phone held upright sees her unicorn whole
+ * beside her desk). Her `desk` (its middle on the floor, its width, height and depth); the `board`
+ * on the front wall (its middle, width and height); the teacher's `perch`, a stool the owl stands
+ * on (its middle, height and radius); the `windows` down each side wall (how many, their width and
+ * height, and how high their middles are). Her unicorn in class stands at `unicorn.at` facing
+ * `unicorn.heading` (radians, 0 toward her), at the far end of her desk, so its muzzle reaches
+ * down to the apples it eats. The apples on her desk: each `size` across, `apart` between middles,
+ * in rows of `perRow[kind]` going back from `front[kind]` (z, on the desk top: a take-away's
+ * nearer her unicorn, the ones it eats nearest of all), an adding sum's two lots
+ * `gap` apart either side of the desk's middle; a new one pops up over `popS`, an eaten one shrinks
+ * away over `popS`. `background` is behind everything (instead of the sky), and `bounce` the light
+ * up from its floor.
+ */
+const roomSchema = z.object({
+  at: vec2,
+  size: vec3,
+  eye: vec3,
+  look: vec3,
+  fit: z.object({
+    verticalDeg: z.number().min(10).max(120),
+    horizontalDeg: z.number().min(10).max(120),
+  }),
+  desk: z.object({ at: vec2, size: vec3 }),
+  board: z.object({ at: vec3, size: vec2 }),
+  perch: z.object({ at: vec2, height: positive, radius: positive }),
+  windows: z.object({ count: z.int().min(0), size: vec2, at: positive }),
+  unicorn: z.object({ at: vec2, heading: z.number() }),
+  apples: z.object({
+    size: positive,
+    apart: positive,
+    gap: z.number().min(0),
+    front: z.record(z.enum(sumKinds), z.number()),
+    perRow: z.record(z.enum(sumKinds), z.int().min(1)),
+    popS: positive,
+  }),
+  colours: coloursSchema,
+  background: paletteKey,
+  bounce: paletteKey,
+});
+
+/**
+ * John Owliver, the teacher, from round shapes: his body `radius` (m; everything else is in
+ * proportion to it), bobbing `bob` m `bobHz` times a second as he stands; talking, his head nods
+ * `nod` radians `nodHz` times a second; at a wrong answer his head tilts `tilt` radians, kindly;
+ * at a right one or the gold star he flaps his wings `flap` radians `flapHz` times a second, for
+ * `flapS`; he talks (nodding) for the first `talkS` of each of his lines. A palette name for
+ * each part (`body`, `belly`, `face`, `eye`, `pupil`, `beak`, `glasses`, `tie`, `feet`).
+ */
+const owlSchema = z.object({
+  radius: positive,
+  bob: z.number().min(0),
+  bobHz: positive,
+  nod: z.number().min(0),
+  nodHz: positive,
+  tilt: z.number().min(0),
+  flap: z.number().min(0),
+  flapHz: positive,
+  flapS: positive,
+  talkS: positive,
+  colours: coloursSchema,
+});
+
+/**
+ * The owl's school: in through the schoolhouse door (`door`, as the stable's: see `doorSchema`), a
+ * lesson is `questions` story sums. Quietly adaptive: `upAfter` right in a row
+ * (each first time) steps up the subject's ladder, a miss steps down one. Her unicorn in class, as
+ * she comes back out, stands at `waits` on the ranch (x, z), beside the schoolhouse door.
+ */
+export const schoolSchema = z.object({
+  door: doorSchema,
+  questions: z.int().min(1),
+  upAfter: z.int().min(1),
+  maths: mathsSchema,
+  pace: paceSchema,
+  room: roomSchema,
+  owl: owlSchema,
+  waits: vec2,
 });
 
 /**
@@ -1793,32 +2038,10 @@ export const namingSchema = z.object({
 const roomSpotSchema = z.object({ at: vec2, yaw: z.number() });
 
 /**
- * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
- * times that, its pitch wobbling `wobble` (a share of it) `wobbleHz` times a second, through a
- * low-pass filter at `filterHz` with resonance `q`; swelling in over `attackS` and dying away by
- * `lengthS`, at `volume`.
- */
-export const creakSchema = z.object({
-  wave: z.enum(['sine', 'triangle', 'sawtooth', 'square']),
-  hz: positive,
-  bend: positive,
-  wobbleHz: positive,
-  wobble: share,
-  filterHz: positive,
-  q: positive,
-  attackS: positive,
-  lengthS: positive,
-  volume: share,
-});
-
-/**
  * Inside the stable (Brandon, Dec 8: "Yes to all"; Dec 9: "Great love all those"): tap the barn and
- * she walks to its doors; they swing in (`door.swingS`, each `door.openRad` round on its outer
- * hinge) with a creak (`sounds.open`), she steps `door.stepM` into the dark doorway over
- * `door.stepS`, and through a quick fade (`fadeS` out and in) the camera's inside, fixed
- * (`camera.inside`: `eye` and `look` in the room's frame), with the stalls and the big mirror, and
- * a big door button back out. Going out, she steps back out from the fade's darkest and the doors
- * swing shut behind her (`sounds.shut`, then `sounds.bump` as they meet).
+ * she walks to its doors, and goes in through them (`door`: they swing in on their outer hinges,
+ * see `doorSchema`); the camera's inside, fixed (`camera.inside`: `eye` and `look` in the room's
+ * frame), with the stalls and the big mirror, and a big door button back out through them.
  *
  * The room is built `at` (x, y, z) in the world, under the ranch where the ground hides it: `size`
  * (width, height to the eaves, depth, m: the back wall is `depth / 2` behind its middle), its
@@ -1850,7 +2073,6 @@ export const creakSchema = z.object({
  */
 export const stableSchema = z.object({
   at: vec3,
-  fadeS: positive,
   size: vec3,
   front: positive,
   roofRise: positive,
@@ -1919,16 +2141,7 @@ export const stableSchema = z.object({
     inside: z.object({ eye: vec3, look: vec3 }),
     mirror: z.object({ eye: vec3, look: vec3 }),
   }),
-  door: z.object({
-    swingS: positive,
-    openRad: z
-      .number()
-      .min(0.2)
-      .max(Math.PI * 0.75),
-    stepM: positive,
-    stepS: positive,
-  }),
-  sounds: z.object({ open: creakSchema, shut: creakSchema, bump: creakSchema }),
+  door: doorSchema,
 });
 
 export const gameDataShape = z.object({
@@ -1958,6 +2171,7 @@ export const gameDataShape = z.object({
   brush: brushSchema,
   wild: wildSchema,
   voice: voiceSchema,
+  school: schoolSchema,
   naming: namingSchema,
   save: saveSchema,
   camera: cameraSchema,
@@ -1986,6 +2200,9 @@ export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
 export type Voice = GameData['voice'];
 export type VoiceLine = Voice['lines'][number];
+export type School = GameData['school'];
+export type Door = School['door'];
+export type MathsRung = School['maths']['ladder'][number];
 export type Naming = GameData['naming'];
 export type NameChoice = Naming['names'][number];
 /** The ranch's spots, by name. */

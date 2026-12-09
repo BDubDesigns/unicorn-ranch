@@ -3,8 +3,9 @@ import type { GameData } from '../data';
 import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bareHand } from './treats';
+import { buildings, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
-import { onGround, spotAt } from './walk';
+import { onGround, spotAt, standPoint, type Point } from './walk';
 import { join, wildFacing, wildStand } from './wild';
 
 /**
@@ -12,8 +13,8 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 14: the orchard's seed plots and her seeds (planting). (13 is the naming one, #39.)
-const version = 14;
+// 15: the orchard's seed plots and her seeds (planting). (14 is the school's, #40.)
+const version = 15;
 
 const point = z.tuple([z.number(), z.number()]);
 const treeSchema = z.object({
@@ -88,12 +89,22 @@ const savedSchema = z.object({
     wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
     // Who's due at the fence (she's picked apples; it comes when she's next on the ranch).
     wildDue: z.string().nullable(),
+    // Her school: where she is on each subject's ladder (saved per subject, Dec 6), and her gold
+    // stars; and the unicorn she last cared for (it comes to class with her).
+    school: z.object({
+      progress: z.object({
+        maths: z.object({ rung: z.int().min(0), streak: z.int().min(0) }),
+      }),
+      stars: z.int().min(0),
+    }),
+    lastCared: z.string(),
   }),
 });
 
 /**
  * The state as a save. Where anyone was walking to isn't kept, nor the care view (nor
- * what she's brushed toward a unicorn's next heart): they start standing, on the ranch.
+ * what she's brushed toward a unicorn's next heart), nor a lesson: they start standing, on the
+ * ranch.
  */
 export function toSave(state: GameState): string {
   const still = { goal: null, stuckS: 0, slide: 0 };
@@ -118,6 +129,8 @@ export function toSave(state: GameState): string {
         combed: undefined,
       })),
       wildDue: state.wildDue,
+      school: state.school,
+      lastCared: state.lastCared,
       wild: state.wild && {
         look: state.wild.look,
         fed: state.wild.fed,
@@ -186,11 +199,24 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       return { problem: `no name ${name}` };
     }
   }
+  // Saved going through a door, or inside (the stable, a lesson: neither's saved), she's back out
+  // at the door, not in its doorway.
+  const door = buildings.find((b) => inDoorway(saved.hero.at, b, data));
+  if (door) {
+    const [x, z] = standPoint(door, data);
+    saved.hero.at = [x, z];
+  }
   for (const who of [saved.hero, ...saved.unicorns]) {
     const [x, z] = who.at;
     if (!onGround(who.at, data)) return { problem: `(${x}, ${z}) is off the ground` };
     if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
   }
+  const { maths } = saved.school.progress;
+  if (maths.rung >= data.school.maths.ladder.length) {
+    return { problem: `maths rung ${String(maths.rung)} isn't on the ladder` };
+  }
+  if (maths.streak >= data.school.upAfter)
+    return { problem: `${String(maths.streak)} right in a row` };
   const still = { goal: null, stuckS: 0, slide: 0 };
   for (const unicorn of saved.unicorns) {
     if (unicorn.given >= data.care.pet.fill) return { problem: `${unicorn.given} hearts given` };
@@ -249,7 +275,24 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     naming: null,
     stable: null,
     befriending: false,
+    // Saved mid-lesson, she's back outside the schoolhouse (as anywhere else up close).
+    lesson: null,
+    school: saved.school,
+    // One that's not out on the ranch any more: her first goes to class instead.
+    lastCared: saved.lastCared,
     paused: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };
+}
+
+/** Whether `at` is on her way through a building's door: between where she stands at it and its doorway. */
+function inDoorway(at: Point, building: (typeof buildings)[number], data: GameData): boolean {
+  const door = building === 'stable' ? data.stable.door : data.school.door;
+  const [ox, oz] = standPoint(building, data);
+  const [ix, iz] = doorwayPoint(building, door, data);
+  const [dx, dz] = [ix - ox, iz - oz];
+  const length = Math.hypot(dx, dz);
+  const along = ((at[0] - ox) * dx + (at[1] - oz) * dz) / length;
+  const across = Math.abs((at[0] - ox) * dz - (at[1] - oz) * dx) / length;
+  return along > 0 && along <= length + 1e-6 && across < 1e-3;
 }

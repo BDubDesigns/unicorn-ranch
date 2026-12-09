@@ -1,7 +1,15 @@
 import type { GameData } from '../data';
 import { earned } from './levels';
 import type { GameState } from './state';
-import { headingTo, spotPoint, standPoint, type Point } from './walk';
+import {
+  doorOpen,
+  doorSoundsBetween,
+  outS,
+  passagePlace,
+  stepPassage,
+  type DoorSound,
+  type Passage,
+} from './door';
 
 /**
  * Inside the stable (Brandon, Dec 8: "Yes to all"): she walks to the barn's doors and goes in, a
@@ -11,17 +19,16 @@ import { headingTo, spotPoint, standPoint, type Point } from './walk';
  *
  * Going in and out (Brandon, Dec 9): at the doors they swing in, she steps into the dark doorway,
  * and then she's inside (the view fades through). Out, she steps back out of the doorway and the
- * doors swing shut behind her; only then is she out of the stable.
+ * doors swing shut behind her; only then is she out of the stable. The way through is the door
+ * every building shares (door.ts).
  */
-export interface StableState {
+export interface StableState extends Passage {
   /** Which of her unicorns is at the mirror (its index). */
   who: number;
   /** Whether she's up at the mirror (its buttons out), or looking round the room. */
   mirror: boolean;
-  /** Going in (the doors opening, then her step in), inside, or going out (her step out, the doors shutting). */
-  way: 'in' | 'inside' | 'out';
-  /** How long (s) since she began going that way (0 inside). */
-  s: number;
+  // And going in (the doors opening, then her step in), inside, or going out (her step out, the
+  // doors shutting): its `way`, and how long (s) since she began going that way (0 inside).
 }
 
 /** Something to put on at the mirror: a horn it's earned, or its sparkles or shimmer on or off. */
@@ -99,45 +106,12 @@ export function stopStable(state: GameState): GameState {
   return state.stable ? { ...state, stable: null } : state;
 }
 
-/** When, going out, she starts her step out: from the fade's darkest, as the ranch comes back. */
-function outStepAtS(data: GameData): number {
-  return data.stable.fadeS;
-}
-
-/** How long going out takes in all: the fade's first half, her step out, then the doors shutting. */
-function outS(data: GameData): number {
-  const { stepS, swingS } = data.stable.door;
-  return outStepAtS(data) + stepS + swingS;
-}
-
-/** A share of the way through `lengthS` at `s` (0 to 1). */
-function through(s: number, lengthS: number): number {
-  return Math.min(1, Math.max(0, s / lengthS));
-}
-
 /**
  * How far open the barn's doors are (0 shut, 1 swung all the way in): opening as she goes in,
- * open while she's inside and stepping out, shutting behind her.
+ * open while she's inside and stepping out, shutting behind her (see door.ts).
  */
 export function doorsOpen(state: GameState, data: GameData): number {
-  const stable = state.stable;
-  if (!stable) return 0;
-  const { swingS, stepS } = data.stable.door;
-  if (stable.way === 'in') return through(stable.s, swingS);
-  if (stable.way === 'inside') return 1;
-  return 1 - through(stable.s - outStepAtS(data) - stepS, swingS);
-}
-
-/** Where she stands in the doorway, `stepM` in from the doors' stand point. */
-function doorway(data: GameData): Point {
-  const spot = data.ranch.spots.stable;
-  const [, , depth] = spot.size;
-  return spotPoint(spot, 0, depth / 2 + data.walk.standGap - data.stable.door.stepM);
-}
-
-/** Smooth in and out (0 to 1). */
-function ease(t: number): number {
-  return t * t * (3 - 2 * t);
+  return doorOpen(state.stable, data.stable.door);
 }
 
 /**
@@ -148,38 +122,14 @@ function ease(t: number): number {
 export function stepStable(state: GameState, dt: number, data: GameData): GameState {
   const stable = state.stable;
   if (!stable || stable.way === 'inside') return state;
-  const s = stable.s + dt;
-  const { swingS, stepS } = data.stable.door;
-  const outside = standPoint('stable', data);
-  const inside = doorway(data);
-  // How far into the doorway she is (0 at the doors, 1 all the way in).
-  const into =
-    stable.way === 'in'
-      ? ease(through(s - swingS, stepS))
-      : 1 - ease(through(s - outStepAtS(data), stepS));
-  const at: Point = [
-    outside[0] + (inside[0] - outside[0]) * into,
-    outside[1] + (inside[1] - outside[1]) * into,
-  ];
-  const heading = stable.way === 'in' ? headingTo(outside, inside) : headingTo(inside, outside);
-  const hero = { ...state.hero, at, heading, goal: null };
-  if (stable.way === 'in' && s >= swingS + stepS) {
-    return { ...state, hero, stable: { ...stable, way: 'inside', s: 0 } };
-  }
-  if (stable.way === 'out' && s >= outS(data)) return { ...state, hero, stable: null };
-  return { ...state, hero, stable: { ...stable, s } };
+  const { door } = data.stable;
+  const passage = stepPassage(stable, dt, door);
+  const place = passagePlace(passage ?? { way: 'out', s: outS(door) }, 'stable', door, data);
+  const hero = { ...state.hero, ...place, goal: null };
+  return { ...state, hero, stable: passage ? { ...stable, ...passage } : null };
 }
-
-/** A sound the barn's doors make: a creak as they open, a softer one as they shut, and a bump. */
-export type DoorSound = 'open' | 'shut' | 'bump';
 
 /** The sounds the barn's doors make from one state to the next (as they start to open or shut, and as they meet). */
 export function doorSounds(before: GameState, after: GameState, data: GameData): DoorSound[] {
-  const was = doorsOpen(before, data);
-  const now = doorsOpen(after, data);
-  const sounds: DoorSound[] = [];
-  if (was === 0 && now > 0) sounds.push('open');
-  if (was === 1 && now < 1) sounds.push('shut');
-  if (was > 0 && now === 0) sounds.push('bump');
-  return sounds;
+  return doorSoundsBetween(doorsOpen(before, data), doorsOpen(after, data));
 }
