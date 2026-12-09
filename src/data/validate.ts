@@ -322,10 +322,28 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
   });
   const { plot } = data.scene;
-  colour(plot.hole.colour, ['scene', 'plot', 'hole', 'colour']);
+  for (const [part, key] of Object.entries(plot.soil.colours)) {
+    colour(key, ['scene', 'plot', 'soil', 'colours', part]);
+  }
   colour(plot.sprout.colour, ['scene', 'plot', 'sprout', 'colour']);
   for (const [part, key] of Object.entries(plot.shovel.colours)) {
     colour(key, ['scene', 'plot', 'shovel', 'colours', part]);
+  }
+  // The hole, its heaps and the mound fit in the plot's bed (inside its edge), and the work
+  // reaches the heaps; the smallest clod's no bigger than the biggest, the quickest no slower.
+  const bed = Math.min(...ranch.plots.size) / 2;
+  const heapsOut = plot.hole.radius * (1 + plot.heaps.width * 2);
+  if (heapsOut > bed) issue(['scene', 'plot', 'heaps'], "The heaps spill past the plot's edge");
+  if (plot.mound.radius > bed) issue(['scene', 'plot', 'mound', 'radius'], 'Past the edge');
+  if (planting.cover.reach < plot.hole.radius * (1 + plot.heaps.width)) {
+    issue(['planting', 'cover', 'reach'], "A push from the heaps wouldn't count");
+  }
+  if (planting.dig.reach < plot.hole.radius) {
+    issue(['planting', 'dig', 'reach'], "Digging in the hole itself wouldn't count");
+  }
+  if (plot.clods.size[0] > plot.clods.size[1]) issue(['scene', 'plot', 'clods', 'size'], 'Order');
+  if (plot.clods.flightS[0] > plot.clods.flightS[1]) {
+    issue(['scene', 'plot', 'clods', 'flightS'], 'Shortest first');
   }
   if (planting.roots > Math.min(...ranch.plots.size) / 2) {
     issue(['planting', 'roots'], "Water landing past the plot's edge would water it");

@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { coveredShare, dugShare, growth } from '../core/farm';
+import { dugShare, growth } from '../core/farm';
 import type { PlotState } from '../core/orchard';
+import { Rng } from '../core/rng';
 import type { Point } from '../core/walk';
 import type { GameData } from '../data';
+import { Clods } from './clods';
 import { RimGlow } from './glow';
 import type { Materials } from './materials';
+import { SoilPatch, type HeapSpot } from './soil';
 import { dropTexture } from './thought';
 
 /** A plot as the view shows it: what the rules say about it now. */
@@ -16,43 +19,55 @@ export interface PlotLook {
   here: boolean;
 }
 
-/** A clod of soil flicked out of the hole: its mesh, its speed (m/s) and how long it's flown (s). */
-interface Clod {
-  mesh: THREE.Mesh;
-  speed: THREE.Vector3;
-  t: number;
-}
+/** A plot material's program key: one program for every plot's soil and clods (see Materials). */
+const plain = (): void => undefined;
 
 /**
- * One of the orchard's seed plots as she plants it (see core/farm), in its own frame (x across, y
- * up, z toward the path): the hole she digs, darker the deeper, the soil she digs out heaped beside
- * it, clods flicking out with each dig; the seed in the hole; the soil pushed back into a mound
- * that darkens as it's watered, with a water drop over it while it's thirsty and a green glow while
- * the hose waters it; then a sprout and a sapling (the tree after them is a TreeView, sized by what
- * `show` says). A bare plot shows a picture of a seed over it while she has one to plant. An
- * unseen pad over it all is what a tap on it hits.
+ * One of the orchard's seed plots as she plants it (see core/farm and core/hole), in its own frame
+ * (x across, y up, z toward the path). Its soil is one bent grid over the bed (see SoilPatch,
+ * ported from Empty Your Warchest): the hole she digs bent down into it, darker the deeper, the
+ * dirt she digs out in heaps all round its rim, growing as she digs, clods flying off her blade onto
+ * them; the seed in the hole; the heaps pushed back in, clods tumbling ahead of her hand, then a
+ * mound that darkens as it's watered, with a water drop over it while it's thirsty and a green
+ * glow while the hose waters it; then a sprout and a sapling (the tree after them is a TreeView,
+ * sized by what `show` says). The soil catches up with the rules smoothly (eased), so a stroke
+ * digs a little at a time, never in jumps. A bare plot shows a picture of a seed over it while she
+ * has one to plant. An unseen pad over it all is what a tap on it hits.
  */
 export class PlotView {
   readonly group = new THREE.Group();
   readonly #config: GameData['scene']['plot'];
   readonly #data: GameData;
   readonly #materials: Materials;
-  readonly #hole: THREE.Mesh;
-  readonly #heap: THREE.Mesh;
+  readonly #soil: SoilPatch;
+  readonly #soilMaterial: THREE.MeshToonMaterial;
+  readonly #clods: Clods;
   readonly #seed: THREE.Mesh;
-  readonly #mound: THREE.Mesh;
-  readonly #dry: THREE.Color;
+  /** The watered soil's tint (its wet colour over its dry one), from white (dry). */
   readonly #wet: THREE.Color;
+  readonly #white = new THREE.Color(0xffffff);
   readonly #sprout = new THREE.Group();
   readonly #sapling = new THREE.Group();
   readonly #drop: THREE.Sprite;
   readonly #marker: THREE.Sprite;
   #markerSeed: string | null = null;
   readonly #glow: RimGlow;
-  readonly #clods: Clod[] = [];
-  readonly #clodGeometry: THREE.SphereGeometry;
-  readonly #clodMaterial: THREE.Material;
   #timeS = 0;
+  /** The soil as drawn: eased toward what the rules say (null till it's first shown). */
+  #drawn: { dug: number; open: number; rise: number; heaps: Float32Array } | null = null;
+  /** What the rules said last frame: how dug, and the dirt left round the rim (for the clods). */
+  #dug = 0;
+  #left = 0;
+  /** Dug and pushed since the last clods flew (shares of the hole, and heaps). */
+  #dugSince = 0;
+  #pushedSince = 0;
+  /** Where her shovel's blade or her hand is working, from the plot's middle (m), if it is. */
+  #tool: HeapSpot | null = null;
+  readonly #toolAt: HeapSpot = { x: 0, z: 0 };
+  readonly #spot: HeapSpot = { x: 0, z: 0 };
+  readonly #random: () => number;
+  /** How many times clods have flown, all told (for the tests). */
+  #throws = 0;
   /** What a tap on the plot hits: an unseen pad over the whole of it. */
   readonly pad: THREE.Mesh;
 
@@ -60,37 +75,58 @@ export class PlotView {
     this.#config = data.scene.plot;
     this.#data = data;
     this.#materials = materials;
-    const { hole, heap, seed, mound, sprout, sapling } = this.#config;
+    const { seed, sprout, sapling, soil, hole, heaps, mound, clods } = this.#config;
     this.group.position.set(at[0], 0, at[1]);
-    // Just above the plot's soil (3 cm thick).
-    const top = 0.032;
-
-    this.#hole = new THREE.Mesh(
-      new THREE.CircleGeometry(hole.radius, 28).rotateX(-Math.PI / 2),
-      materials.get(hole.colour, { rim: false }),
+    const rng = new Rng(`plot:${String(index)}`);
+    this.#random = () => rng.next();
+    const { size, furrows } = data.ranch.plots;
+    const colour = (key: string): number => materials.colour(key);
+    this.#soilMaterial = materials.custom(0xffffff, plain);
+    this.#soil = new SoilPatch(
+      {
+        size,
+        segments: soil.segments,
+        top: soil.top,
+        tilth: soil.tilth,
+        lumps: soil.lumps,
+        ridges: { count: furrows, height: soil.ridges },
+        dark: soil.dark,
+        hole,
+        heaps,
+        mound,
+        colours: {
+          dry: colour(soil.colours.dry),
+          ridge: colour(soil.colours.ridge),
+          dug: colour(soil.colours.dug),
+        },
+      },
+      this.#soilMaterial,
+      this.#random,
     );
-    this.#hole.position.y = top + 0.002;
-    // Half a dome of soil, squashed to its height.
-    const dome = (radius: number): THREE.SphereGeometry =>
-      new THREE.SphereGeometry(radius, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-    const soil = data.ranch.spots.tree.colours['soil'] ?? 'soil';
-    this.#heap = new THREE.Mesh(dome(heap.radius), materials.get(soil));
-    this.#heap.position.set(heap.at[0], top, heap.at[2]);
+    this.#soil.mesh.raycast = () => undefined;
+    const dry = new THREE.Color(colour(soil.colours.dry));
+    const wet = new THREE.Color(colour(soil.colours.wet));
+    this.#wet = new THREE.Color(wet.r / dry.r, wet.g / dry.g, wet.b / dry.b);
+    this.#clods = new Clods(
+      {
+        most: clods.most,
+        size: clods.size,
+        lift: clods.lift,
+        flightS: clods.flightS,
+        restS: clods.restS,
+        colours: { dark: colour(soil.colours.wet), light: colour(soil.colours.dug) },
+      },
+      materials.custom(0xffffff, plain),
+      this.#random,
+    );
+    const top = soil.top;
 
     this.#seed = new THREE.Mesh(
       new THREE.SphereGeometry(seed.size / 2, 14, 10),
       new THREE.MeshToonMaterial({ color: 0xffffff }),
     );
     this.#seed.scale.set(0.75, 0.6, 1);
-    this.#seed.position.y = top + seed.size * 0.2;
-
-    this.#dry = new THREE.Color(materials.colour(soil));
-    this.#wet = new THREE.Color(materials.colour(data.ranch.spots.tree.colours['soilWet'] ?? soil));
-    this.#mound = new THREE.Mesh(
-      dome(mound.radius),
-      new THREE.MeshToonMaterial({ color: this.#dry.clone() }),
-    );
-    this.#mound.position.y = top;
+    this.#seed.raycast = () => undefined;
 
     // A sprout: a little stem with two round leaves either side of its tip.
     const leaf = materials.get(sprout.colour);
@@ -106,7 +142,7 @@ export class PlotView {
       blade.rotation.z = side * 0.4;
       this.#sprout.add(blade);
     }
-    this.#sprout.position.y = top;
+    this.#sprout.position.y = top + mound.height * 0.85;
     // A sapling: a thin trunk and one leafy puff.
     const bark = materials.get(data.ranch.spots.tree.colours['bark'] ?? 'bark');
     const trunk = new THREE.Mesh(
@@ -123,7 +159,7 @@ export class PlotView {
     );
     puff.position.y = sapling.height;
     this.#sapling.add(trunk, puff);
-    this.#sapling.position.y = top;
+    this.#sapling.position.y = top + mound.height * 0.85;
 
     // A water drop over it while it's planted and thirsty, as over the red tree.
     const { thirsty } = data.scene.tree;
@@ -148,24 +184,21 @@ export class PlotView {
       { radius: data.planting.roots, top: top + 0.01 },
       materials,
     );
-    this.#clodGeometry = new THREE.SphereGeometry(this.#config.clods.size / 2, 8, 6);
-    this.#clodMaterial = materials.get(soil);
 
-    for (const mesh of [this.#hole, this.#heap, this.#seed, this.#mound]) mesh.visible = false;
+    for (const mesh of [this.#seed]) mesh.visible = false;
     this.#sprout.visible = false;
     this.#sapling.visible = false;
     this.#drop.visible = false;
     this.#marker.visible = false;
-    const [w, d] = data.ranch.plots.size;
+    const [w, d] = size;
     this.pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d).translate(0, 0.15, 0));
     this.pad.visible = false;
     this.pad.userData['plot'] = index;
     this.group.add(
       this.pad,
-      this.#hole,
-      this.#heap,
+      this.#soil.mesh,
+      this.#clods.mesh,
       this.#seed,
-      this.#mound,
       this.#sprout,
       this.#sapling,
       this.#drop,
@@ -175,40 +208,47 @@ export class PlotView {
   }
 
   /**
-   * Shows the plot as the rules say, and moves its clods and bobbing pictures on by `dtS`. Says how
-   * big its tree is now (a share of its full size: 0 with none yet), or null once it's grown.
+   * Where her shovel's blade or her hand is working the plot (m from its middle), or null when
+   * neither is: clods fly from there as she digs, and tumble in from there as she pushes.
+   */
+  tool(at: HeapSpot | null): void {
+    if (!at) this.#tool = null;
+    else {
+      this.#toolAt.x = at.x;
+      this.#toolAt.z = at.z;
+      this.#tool = this.#toolAt;
+    }
+  }
+
+  /**
+   * Shows the plot as the rules say, and moves its soil, clods and bobbing pictures on by `dtS`.
+   * Says how big its tree is now (a share of its full size: 0 with none yet), or null once it's
+   * grown.
    */
   show(look: PlotLook, dtS: number): number | null {
     this.#timeS += dtS;
     const { plot } = look;
     const rules = this.#data.planting;
     const tree = plot.stage === 'tree';
-    // The hole and its heap: as deep and as big as it's dug (filling back in as it's covered).
-    const dug = tree ? 0 : dugShare(plot, rules);
-    this.#hole.visible = dug > 0;
-    this.#hole.scale.setScalar(Math.max(dug, 0.001));
-    this.#heap.visible = dug > 0;
-    const { heap } = this.#config;
-    this.#heap.scale.set(dug, (dug * heap.height) / heap.radius, dug);
-    // The seed in the hole, till it's under the soil pushed back over it.
-    const covered = tree ? 1 : coveredShare(plot, rules);
-    this.#seed.visible = plot.stage === 'sown' && covered < 0.5;
+    this.#shapeSoil(plot, dtS);
+    // The seed down in the hole, till the dirt's pushed back over it.
+    const drawn = this.#drawn;
+    this.#seed.visible = plot.stage === 'sown' && (drawn?.open ?? 0) > 0.3;
     if (plot.stage === 'sown') {
       const colour = this.#data.apples[plot.seed]?.colour;
       if (colour)
         (this.#seed.material as THREE.MeshToonMaterial).color.setHex(
           this.#materials.colour(colour),
         );
+      if (this.#seed.visible) {
+        this.#seed.position.y = this.#soil.heightAt(0, 0) + this.#config.seed.size * 0.2;
+      }
     }
-    // The mound over it, darkening as it's watered.
-    const { mound } = this.#config;
-    const planted = plot.stage === 'planted' || plot.stage === 'grown';
-    this.#mound.visible = !tree && covered > 0;
-    this.#mound.scale.set(covered, (covered * mound.height) / mound.radius, covered);
-    const wet = plot.stage === 'planted' ? plot.water : planted ? 1 : 0;
-    (this.#mound.material as THREE.MeshToonMaterial).color.lerpColors(this.#dry, this.#wet, wet);
+    // Watered, its soil darkens.
+    const wet = plot.stage === 'planted' ? plot.water : tree ? plot.tree.water : 0;
+    this.#soilMaterial.color.lerpColors(this.#white, this.#wet, wet);
     // Growing: a sprout, a sapling, then the tree's crown, growing up.
-    const growing = growth(plot.stage === 'tree' ? { stage: 'bare' } : plot, rules);
+    const growing = growth(tree ? { stage: 'bare' } : plot, rules);
     const stage = growing?.stage ?? null;
     const through = growing?.through ?? 0;
     this.#sprout.visible = stage === 'sprout';
@@ -233,8 +273,106 @@ export class PlotView {
       if (seed !== this.#markerSeed) this.#drawMarker(seed);
       this.#marker.position.y = bob(marker.above, marker.size, marker.bob, marker.hz);
     }
-    this.#updateClods(dtS);
+    this.#clods.update(dtS);
     return size;
+  }
+
+  /**
+   * The soil as the rules say, eased there (a stroke digs it smoothly, never in jumps): the hole as
+   * dug and as open as it is, the dirt round its rim, the mound once it's covered (rising over
+   * `mound.riseS`). Clods fly as it's dug and pushed: off her blade onto the heaps, and in ahead of
+   * her hand.
+   */
+  #shapeSoil(plot: PlotState, dtS: number): void {
+    const rules = this.#data.planting;
+    const { sectors } = rules.cover;
+    const planted = plot.stage === 'planted' || plot.stage === 'grown' || plot.stage === 'tree';
+    const dug = plot.stage === 'bare' ? 0 : plot.stage === 'digging' ? plot.dug : 1;
+    const open = planted ? 0 : plot.stage === 'sown' ? dugShare(plot, rules) : 1;
+    const heaps = plot.stage === 'sown' ? plot.heaps : null;
+    const left = planted ? 0 : heaps ? total(heaps) : sectors;
+    let drawn = this.#drawn;
+    if (!drawn) {
+      // First shown (a new game, or a save loaded): as it is, no easing in.
+      drawn = { dug, open, rise: planted ? 1 : 0, heaps: new Float32Array(sectors) };
+      for (let i = 0; i < sectors; i++) drawn.heaps[i] = planted ? 0 : (heaps?.[i] ?? 1);
+      this.#drawn = drawn;
+      this.#dug = dug;
+      this.#left = left;
+    }
+    // Clods: off her blade onto the heaps as it's dug, and in ahead of her hand as it's pushed.
+    const { clods } = this.#config;
+    this.#dugSince += Math.max(0, dug - this.#dug);
+    this.#pushedSince += Math.max(0, this.#left - left);
+    this.#dug = dug;
+    this.#left = left;
+    const tool = this.#tool;
+    if (tool && plot.stage === 'digging') {
+      while (this.#dugSince >= clods.every) {
+        this.#dugSince -= clods.every;
+        this.#throwOnHeap(tool);
+      }
+    } else this.#dugSince = Math.min(this.#dugSince, clods.every);
+    if (tool && (plot.stage === 'sown' || planted)) {
+      while (this.#pushedSince >= clods.pushEvery) {
+        this.#pushedSince -= clods.pushEvery;
+        this.#throwIn(tool);
+      }
+    } else this.#pushedSince = Math.min(this.#pushedSince, clods.pushEvery);
+    // Eased toward the rules (the mound rises at its own pace).
+    const k = 1 - Math.exp(-this.#config.soil.ease * dtS);
+    drawn.dug += (dug - drawn.dug) * k;
+    drawn.open += (open - drawn.open) * k;
+    const riseBy = dtS / this.#config.mound.riseS;
+    drawn.rise = planted ? Math.min(1, drawn.rise + riseBy) : Math.max(0, drawn.rise - riseBy);
+    for (let i = 0; i < sectors; i++) {
+      const to = planted ? 0 : (heaps?.[i] ?? 1);
+      const at = drawn.heaps[i] ?? 1;
+      drawn.heaps[i] = at + (to - at) * k;
+    }
+    // Settled to a hair: exactly there (so the soil stops redrawing).
+    if (Math.abs(drawn.dug - dug) < 1e-4) drawn.dug = dug;
+    if (Math.abs(drawn.open - open) < 1e-4) drawn.open = open;
+    this.#soil.update(drawn);
+  }
+
+  /** A few clods off her blade (at `from`), up and over onto a heap round the rim. */
+  #throwOnHeap(from: HeapSpot): void {
+    const { clods } = this.#config;
+    const soil = this.#soil;
+    const sectors = this.#data.planting.cover.sectors;
+    const heap = Math.floor(this.#random() * sectors) % sectors;
+    const to = soil.heapSpot(heap, this.#spot);
+    const fy = soil.heightAt(from.x, from.z) + 0.02;
+    const ty = soil.heightAt(to.x, to.z);
+    const spread = Math.max(soil.holeRadius * this.#config.heaps.width * 0.6, 0.03);
+    this.#clods.throw(from.x, fy, from.z, to.x, ty, to.z, clods.count, spread);
+    this.#throws += 1;
+  }
+
+  /** A couple of clods tumbling in ahead of her hand (at `from`), toward the hole's middle. */
+  #throwIn(from: HeapSpot): void {
+    const { clods } = this.#config;
+    const soil = this.#soil;
+    const r = Math.hypot(from.x, from.z);
+    // Ahead of her hand, a hand's width on toward the middle.
+    const ahead = r > 1e-3 ? Math.max(0, r - 0.08) / r : 0;
+    const fx = from.x * ahead;
+    const fz = from.z * ahead;
+    const fy = soil.heightAt(fx, fz) + 0.03;
+    const ty = soil.heightAt(fx * 0.25, fz * 0.25);
+    this.#clods.throw(fx, fy, fz, fx * 0.25, ty, fz * 0.25, clods.pushCount, 0.04);
+    this.#throws += 1;
+  }
+
+  /** The soil's top at (x, z) from the plot's middle (m above the grass). */
+  soilAt(x: number, z: number): number {
+    return this.#soil.heightAt(x, z);
+  }
+
+  /** Where heap `index` round the hole is now (m from the plot's middle), into `target`. */
+  heapSpot(index: number, target: HeapSpot): HeapSpot {
+    return this.#soil.heapSpot(index, target);
   }
 
   /** Whether its seed picture is showing (for the tests). */
@@ -251,62 +389,20 @@ export class PlotView {
     return this.#glow.group.visible;
   }
 
-  /** Where the hole is, in the world. */
+  /** Where the hole is (its bottom's middle), in the world. */
   holeAt(target: THREE.Vector3): THREE.Vector3 {
     this.group.updateMatrixWorld();
-    return this.group.localToWorld(target.set(0, 0.04, 0));
+    return this.group.localToWorld(target.set(0, this.#soil.heightAt(0, 0), 0));
   }
 
-  /**
-   * A dig (or a stroke pushing the soil back): clods of soil flick out of the hole, up and away
-   * (or, `into` it, a few tumble in from the heap).
-   */
-  flick(into = false): void {
-    const { count, speed, up } = this.#config.clods;
-    const { heap } = this.#config;
-    for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(this.#clodGeometry, this.#clodMaterial);
-      // Spread round evenly, leaning toward the heap (the way a shovel throws it).
-      const angle = Math.atan2(heap.at[2], heap.at[0]) + (i / count - 0.5) * 1.6;
-      const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-      const from = into
-        ? new THREE.Vector3(heap.at[0], heap.height, heap.at[2])
-        : new THREE.Vector3(0, 0.05, 0);
-      mesh.position.copy(from);
-      const toward = into ? out.clone().negate() : out;
-      const lift = into ? up * 0.4 : up * (0.8 + (0.4 * ((i * 7) % 5)) / 5);
-      this.#clods.push({
-        mesh,
-        speed: toward.multiplyScalar(speed * (into ? 0.6 : 1)).setY(lift),
-        t: 0,
-      });
-      this.group.add(mesh);
-    }
-  }
-
-  /** How many clods are flying now (for the tests: soil's flicking out). */
+  /** How many clods are out now (for the tests: soil's flying). */
   get flying(): number {
-    return this.#clods.length;
+    return this.#clods.flying;
   }
 
-  #updateClods(dtS: number): void {
-    const { fall, seconds, size } = this.#config.clods;
-    for (let i = this.#clods.length - 1; i >= 0; i--) {
-      const clod = this.#clods[i];
-      if (!clod) continue;
-      clod.t += dtS;
-      clod.speed.y -= fall * dtS;
-      clod.mesh.position.addScaledVector(clod.speed, dtS);
-      // They land on the soil and stay a moment.
-      if (clod.mesh.position.y < size / 2 + 0.03) {
-        clod.mesh.position.y = size / 2 + 0.03;
-        clod.speed.set(0, 0, 0);
-      }
-      if (clod.t >= seconds) {
-        clod.mesh.removeFromParent();
-        this.#clods.splice(i, 1);
-      }
-    }
+  /** How many times clods have flown, all told (for the tests). */
+  get throws(): number {
+    return this.#throws;
   }
 
   /** The seed picture: a seed in its apple's colour on a soft white round, to read from afar. */
@@ -362,34 +458,9 @@ export class PlotView {
   }
 }
 
-/**
- * Her little shovel: a rounded blade on a wooden handle with a grip, along +y from the blade's tip
- * (in its own frame), for her hand to hold at the top.
- */
-export function shovel(
-  config: GameData['scene']['plot']['shovel'],
-  materials: Materials,
-): THREE.Group {
-  const group = new THREE.Group();
-  const [width, length] = config.blade;
-  const c = (part: string): string => config.colours[part] ?? 'wood';
-  const blade = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 10), materials.get(c('blade')));
-  blade.scale.set(width, length, width * 0.22);
-  blade.position.y = length / 2;
-  const handle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.013, 0.013, config.handle, 8).translate(0, config.handle / 2, 0),
-    materials.get(c('handle')),
-  );
-  handle.position.y = length * 0.8;
-  const grip = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.02, width * 0.6, 4, 8).rotateZ(Math.PI / 2),
-    materials.get(c('grip')),
-  );
-  grip.position.y = length * 0.8 + config.handle;
-  group.add(blade, handle, grip);
-  // Not a target for taps.
-  group.traverse((o) => {
-    o.raycast = () => undefined;
-  });
-  return group;
+/** All the dirt left round a hole (in heaps): added up without making anything (every frame). */
+export function total(heaps: readonly number[]): number {
+  let sum = 0;
+  for (const heap of heaps) sum += heap;
+  return sum;
 }

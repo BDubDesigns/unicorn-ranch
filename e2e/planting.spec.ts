@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { orchard } from '../src/data/walk';
 import { planting } from '../src/data/planting';
 
@@ -31,31 +31,106 @@ async function call(page: Page, name: string, value: number): Promise<void> {
   );
 }
 
-/**
- * Swipes over the plot at a finger's pace (a move every 30 ms) till its stage is `until`: down the
- * screen to dig, or across and back to cover. Each swipe is a fifth of the screen.
- */
-async function swipe(page: Page, way: 'down' | 'across', until: string): Promise<void> {
-  const body = page.locator('body');
-  const [x, y] = await at(page, 'plotAt');
-  const box = await page.locator('#app canvas').boundingBox();
-  const reach = (box?.width ?? 360) * 0.2;
-  for (let round = 0; round < 12; round++) {
-    if ((await body.getAttribute('data-plot-0')) === until) return;
-    const from: [number, number] = way === 'down' ? [x, y - reach / 2] : [x - reach / 2, y];
-    await page.mouse.move(...from);
-    await page.mouse.down();
-    for (let i = 1; i <= 8; i++) {
-      // Down (and lift), or across and back.
-      const t = way === 'down' ? i / 8 : i <= 4 ? i / 4 : (8 - i) / 4;
-      const p: [number, number] =
-        way === 'down' ? [x, from[1] + reach * t] : [from[0] + reach * t, y];
-      await page.mouse.move(...p);
-      await page.waitForTimeout(30);
-    }
-    await page.mouse.up();
+/** Where to put a finger for her shovel's tip (or her hand) on the first plot at (x, z) m. */
+async function workAt(page: Page, x: number, z: number): Promise<[number, number]> {
+  return page.evaluate(
+    ([px, pz]) =>
+      (
+        window as unknown as { workAt: (i: number, x: number, z: number) => [number, number] }
+      ).workAt(0, px, pz),
+    [x, z] as const,
+  );
+}
+
+/** Where heap `heap` round the first plot's hole is now (m from the plot's middle). */
+async function heapSpot(page: Page, heap: number): Promise<[number, number]> {
+  return page.evaluate(
+    (k) =>
+      (window as unknown as { heapSpot: (i: number, k: number) => [number, number] }).heapSpot(
+        0,
+        k,
+      ),
+    heap,
+  );
+}
+
+/** A finger's touch drag from one screen point to another, a move every 30 ms (a finger's pace). */
+async function drag(
+  cdp: CDPSession,
+  page: Page,
+  from: [number, number],
+  to: [number, number],
+  moves = 10,
+): Promise<void> {
+  const point = (t: number): { x: number; y: number } => ({
+    x: from[0] + (to[0] - from[0]) * t,
+    y: from[1] + (to[1] - from[1]) * t,
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(0)] });
+  for (let i = 1; i <= moves; i++) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [point(i / moves)],
+    });
+    await page.waitForTimeout(30);
   }
-  await expect(body).toHaveAttribute('data-plot-0', until);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+/**
+ * Digs the first plot with the shovel: strokes down the screen through the hole (a quarter of the
+ * screen each, the second a little to the side) till it's dug, the hole deeper after each.
+ */
+async function dig(page: Page): Promise<void> {
+  const body = page.locator('body');
+  const cdp = await page.context().newCDPSession(page);
+  const height = page.viewportSize()?.height ?? 640;
+  let dug = Number((await body.getAttribute('data-dug')) ?? 0);
+  for (let stroke = 0; stroke < 12; stroke++) {
+    if ((await body.getAttribute('data-plot-0')) === 'dug') return;
+    const [x, y] = await workAt(page, stroke % 2 ? 0.08 : -0.04, -0.25);
+    await drag(cdp, page, [x, y], [x, y + height * 0.25]);
+    if ((await body.getAttribute('data-plot-0')) === 'dug') break;
+    // Deeper with each stroke (it's dug as far as the blade went, not by a count of swipes).
+    const now = Number((await body.getAttribute('data-dug')) ?? 0);
+    expect(now).toBeGreaterThan(dug);
+    dug = now;
+  }
+  await expect(body).toHaveAttribute('data-plot-0', 'dug');
+}
+
+/** Covers the seed: her finger drags in from each heap round the rim toward the middle, till done. */
+async function cover(page: Page): Promise<void> {
+  const body = page.locator('body');
+  const cdp = await page.context().newCDPSession(page);
+  let heaps = Number((await body.getAttribute('data-heaps')) ?? 0);
+  for (const k of [0, 4, 2, 6, 1, 5, 3, 7, 0, 4]) {
+    if ((await body.getAttribute('data-plot-0')) === 'planted') return;
+    const [x, z] = await heapSpot(page, k);
+    const r = Math.hypot(x, z);
+    const out = (r + 0.1) / r;
+    await drag(
+      cdp,
+      page,
+      await workAt(page, x * out, z * out),
+      await workAt(page, x * 0.1, z * 0.1),
+    );
+    if ((await body.getAttribute('data-plot-0')) === 'planted') break;
+    // Each stroke in pushes some of the dirt round the rim back in.
+    const now = Number((await body.getAttribute('data-heaps')) ?? 0);
+    expect(now).toBeLessThan(heaps);
+    heaps = now;
+  }
+  await expect(body).toHaveAttribute('data-plot-0', 'planted');
+}
+
+/** Takes the shovel from the tray (its hand and shovel, no brush or basket while digging). */
+async function takeShovel(page: Page): Promise<void> {
+  const shovel = page.getByRole('button', { name: 'Shovel' });
+  await expect(shovel).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Brush' })).toBeHidden();
+  await shovel.click();
+  await expect(shovel).toHaveAttribute('aria-pressed', 'true');
 }
 
 /**
@@ -76,7 +151,7 @@ async function tapPlot(page: Page): Promise<void> {
 
 /** A new game in the orchard with a green seed, walking round (by the red tree, ✓ back). */
 async function inOrchardWithSeed(page: Page): Promise<void> {
-  await page.goto('/?new&test&seed=green');
+  await page.goto('/?named&new&test&seed=green');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await expect(body).toHaveAttribute('data-seeds', '1');
@@ -106,9 +181,14 @@ test('she plants a green seed (dig, seed, cover), waters it, and it grows to app
   await expect(body).toHaveAttribute('data-plant-ready', '');
   await expect(body).not.toHaveAttribute('data-done');
 
-  // Dig: swipes down with the shovel, soil flicking out with each dig.
-  await swipe(page, 'down', 'dug');
-  await expect(body).toHaveAttribute('data-flicks', String(planting.digs));
+  // Dig: she takes the shovel, and her strokes down the plot dig the hole deeper and deeper, clods
+  // flying off the blade onto the heaps round it.
+  await expect(body).toHaveAttribute('data-dug', '0.00');
+  await takeShovel(page);
+  await dig(page);
+  await expect(body).toHaveAttribute('data-dug', '1.00');
+  await expect(body).toHaveAttribute('data-heaps', planting.cover.sectors.toFixed(2));
+  expect(Number(await body.getAttribute('data-flicks'))).toBeGreaterThan(0);
 
   // Seed: the basket opens with her seed; dragged over the plot, it drops into the hole.
   const seed = page.locator('#tray [data-seed="green"]');
@@ -128,9 +208,10 @@ test('she plants a green seed (dig, seed, cover), waters it, and it grows to app
   await expect(body).toHaveAttribute('data-plot-0', 'sown');
   await expect(body).toHaveAttribute('data-seeds', '0');
 
-  // Cover: swipes across and back push the soil over it; then ✓ pulses (time to water it).
-  await swipe(page, 'across', 'planted');
-  await expect(body).toHaveAttribute('data-flicks', String(planting.digs + planting.covers));
+  // Cover: her finger drags the dirt in from round the rim; then ✓ pulses (time to water it).
+  const flicks = Number(await body.getAttribute('data-flicks'));
+  await cover(page);
+  expect(Number(await body.getAttribute('data-flicks'))).toBeGreaterThan(flicks);
   await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
   await page.getByRole('button', { name: 'Done' }).click({ force: true });
   await expect(body).not.toHaveAttribute('data-planting');
@@ -206,7 +287,8 @@ test('mid-dig, the back button pauses her planting and ▶ carries on where she 
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(body).not.toHaveAttribute('data-paused');
   await expect(body).toHaveAttribute('data-planting', '0');
-  await swipe(page, 'down', 'dug');
+  await takeShovel(page);
+  await dig(page);
   expect(errors).toEqual([]);
 });
 
@@ -216,13 +298,14 @@ test('a saved half-planted plot loads as it was', async ({ page }) => {
   const body = page.locator('body');
   await call(page, 'atPlot', 0);
   await expect(body).toHaveAttribute('data-plant-ready', '');
-  await swipe(page, 'down', 'dug');
+  await takeShovel(page);
+  await dig(page);
   await page.getByRole('button', { name: 'Done' }).click({ force: true });
   // Saved as she goes (every few seconds, and when the page goes): it loads dug, seed in hand.
   await page.evaluate(() => {
     window.dispatchEvent(new Event('pagehide'));
   });
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await expect(body).toHaveAttribute('data-plot-0', 'dug');
   await expect(body).toHaveAttribute('data-seeds', '1');

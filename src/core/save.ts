@@ -25,9 +25,13 @@ const treeSchema = z.object({
 /** A seed plot, step by step (see core/farm), or the tree grown in it. */
 const plotSchema = z.discriminatedUnion('stage', [
   z.object({ stage: z.literal('bare') }),
-  z.object({ stage: z.literal('digging'), dug: z.int().min(0) }),
+  z.object({ stage: z.literal('digging'), dug: z.number().min(0).max(1) }),
   z.object({ stage: z.literal('dug') }),
-  z.object({ stage: z.literal('sown'), seed: z.string(), covered: z.int().min(0) }),
+  z.object({
+    stage: z.literal('sown'),
+    seed: z.string(),
+    heaps: z.array(z.number().min(0).max(1)),
+  }),
   z.object({
     stage: z.literal('planted'),
     seed: z.string(),
@@ -153,8 +157,13 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   for (const seed of Object.keys(saved.seeds)) {
     if (!seeds.includes(seed)) return { problem: `no seed ${seed}` };
   }
+  const { sectors } = data.planting.cover;
   for (const plot of saved.plots) {
     if ('seed' in plot && !seeds.includes(plot.seed)) return { problem: `no seed ${plot.seed}` };
+    // The dug dirt round a sown seed's hole, in as many heaps as the data has.
+    if (plot.stage === 'sown' && plot.heaps.length !== sectors) {
+      return { problem: `${String(plot.heaps.length)} heaps round a hole (${String(sectors)})` };
+    }
   }
   if (saved.unicorns.length > data.wild.most) {
     return {

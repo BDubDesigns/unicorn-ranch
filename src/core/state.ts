@@ -8,6 +8,7 @@ import type { Naming } from './naming';
 import { stepLevels, type LevelUp } from './levels';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { barePlot, cover, dig, sow } from './farm';
+import type { PlotPoint } from './hole';
 import {
   growPlot,
   growTree,
@@ -1107,7 +1108,7 @@ export function atPlot(state: GameState, index: number): GameState {
   if (!plot) return state;
   if (plot.stage === 'tree') return { ...state, picking: true, plot: index };
   if (!plotWelcomes(state, index)) return state;
-  return { ...state, planting: true, plot: index };
+  return { ...state, planting: true, plot: index, held: bareHand };
 }
 
 /** The plot she's planting now, if she is. */
@@ -1122,31 +1123,65 @@ function withPlot(state: GameState, plot: PlotState): GameState {
   return { ...state, plots: state.plots.map((p, i) => (i === index ? plot : p)) };
 }
 
-/** One dig of her shovel in the plot she's planting (a bare one only with a seed to plant). */
-export function digPlot(state: GameState, data: GameData): GameState {
+/**
+ * She takes the shovel from the tray, at a plot she's digging (a bare one only with a seed to
+ * plant): her swipes down the plot dig with it from now on.
+ */
+export function holdShovel(state: GameState): GameState {
   const plot = plantingPlot(state);
-  if (!plot || plot.stage === 'tree' || (plot.stage === 'bare' && !hasSeed(state))) return state;
-  return withPlot(state, dig(plot, data.planting));
+  if (state.held.kind === 'shovel' || !diggable(state, plot)) return state;
+  return { ...state, held: { kind: 'shovel' } };
+}
+
+/** Whether a plot is one to dig: bare (with a seed to plant) or dug part way. */
+function diggable(state: GameState, plot: PlotState | undefined): boolean {
+  return plot?.stage === 'digging' || (plot?.stage === 'bare' && hasSeed(state));
+}
+
+/**
+ * Her shovel's blade moved from `from` to `to` over the plot she's planting (m from its middle: x
+ * across, z toward the path; see core/hole): dragged toward her, it digs. Dug all the way, she puts
+ * the shovel down (the tray's basket opens with her seeds).
+ */
+export function digPlot(
+  state: GameState,
+  from: PlotPoint,
+  to: PlotPoint,
+  data: GameData,
+): GameState {
+  const plot = plantingPlot(state);
+  if (state.held.kind !== 'shovel' || !plot || plot.stage === 'tree') return state;
+  if (!diggable(state, plot)) return state;
+  const dug = withPlot(state, dig(plot, from, to, data.planting));
+  return dug.plots[state.plot ?? 0]?.stage === 'dug' ? { ...dug, held: bareHand } : dug;
 }
 
 /** She drops a seed of this colour from her basket into the hole she's dug. */
-export function sowSeed(state: GameState, seed: string): GameState {
+export function sowSeed(state: GameState, seed: string, data: GameData): GameState {
   const plot = plantingPlot(state);
   if (!plot || plot.stage !== 'dug' || (state.seeds[seed] ?? 0) <= 0) return state;
-  const sown = withPlot(state, sow(plot, seed));
+  const sown = withPlot(state, sow(plot, seed, data.planting));
   return { ...sown, seeds: { ...state.seeds, [seed]: (state.seeds[seed] ?? 0) - 1 } };
 }
 
-/** One stroke of soil pushed back over the seed in the plot she's planting. */
-export function coverPlot(state: GameState, data: GameData): GameState {
+/**
+ * Her hand moved from `from` to `to` over the plot she's planting (as `digPlot`'s): inward over the
+ * dirt round the hole, it pushes it back in over the seed.
+ */
+export function coverPlot(
+  state: GameState,
+  from: PlotPoint,
+  to: PlotPoint,
+  data: GameData,
+): GameState {
   const plot = plantingPlot(state);
   if (!plot || plot.stage === 'tree') return state;
-  return withPlot(state, cover(plot, data.planting));
+  return withPlot(state, cover(plot, from, to, data.planting));
 }
 
-/** Done at the plot: back to walking round the orchard (how far she got stays). */
+/** Done at the plot: back to walking round the orchard (how far she got stays; the shovel's put down). */
 export function stopPlanting(state: GameState): GameState {
-  return state.planting ? { ...state, planting: false } : state;
+  return state.planting ? { ...state, planting: false, held: bareHand } : state;
 }
 
 /** Done at the fence: back to the ranch (an apple in her hand goes back in the basket). */

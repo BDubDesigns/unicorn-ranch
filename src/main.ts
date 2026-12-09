@@ -17,6 +17,7 @@ import {
   plotStand,
   sendToPlot,
   sowSeed,
+  holdShovel,
   isFull,
   jobDone,
   leave,
@@ -257,15 +258,16 @@ view.listen({
   brush: (metres: number) => {
     state = brush(state, metres, data);
   },
-  // At a seed plot: a dig, a seed let go over the hole, a stroke covering it.
-  dig: () => {
-    state = digPlot(state, data);
+  // At a seed plot: the shovel's blade through the soil, a seed let go over the hole, her hand
+  // pushing the dug dirt back in.
+  dig: (from, to) => {
+    state = digPlot(state, from, to, data);
   },
   sow: (seed: string) => {
-    state = sowSeed(state, seed);
+    state = sowSeed(state, seed, data);
   },
-  cover: () => {
-    state = coverPlot(state, data);
+  cover: (from, to) => {
+    state = coverPlot(state, from, to, data);
   },
 });
 
@@ -276,6 +278,9 @@ const tray = new Tray(document.body, data, {
   },
   brush: () => {
     state = holdBrush(state);
+  },
+  shovel: () => {
+    state = holdShovel(state);
   },
   apple: (apple: string) => {
     state = holdApple(state, apple);
@@ -973,6 +978,10 @@ if (params.has('test')) {
     },
     // Where a seed plot's middle is on the screen (to tap it, or swipe over it).
     plotAt: (index: number) => view.plotOnScreen(index),
+    // Where to put a finger for her shovel's tip (or her hand) to be on a plot's soil at (x, z) m
+    // from its middle (its hole's middle by default), and where a heap round its hole is (m).
+    workAt: (index: number, x?: number, z?: number) => view.workFinger(index, x, z),
+    heapSpot: (index: number, heap: number) => view.heapSpot(index, heap),
     // Where to put a finger carrying a seed for it to be over a plot's hole.
     holeAt: (index: number) => view.holeFinger(index),
     // Where to put a finger to aim the orchard's hose at a seed plot's soil.

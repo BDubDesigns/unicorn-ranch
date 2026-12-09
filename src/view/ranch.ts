@@ -7,7 +7,8 @@ import { onPlot, onRoots, plotThirsty, seedPlots, treeStage, treeThirsty } from 
 import { rewardOf } from '../core/levels';
 import { doorsOpen } from '../core/stable';
 import { growth } from '../core/farm';
-import { digMove, digStart, shakeMove, shakeStart, type Dig, type Shake } from '../core/shake';
+import type { PlotPoint } from '../core/hole';
+import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import {
   atStop,
   isFull,
@@ -38,7 +39,7 @@ import {
 import { CareHand } from './hand';
 import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
-import { PlotView, shovel } from './plot';
+import { PlotView, total } from './plot';
 import { TreeView } from './tree';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
@@ -125,12 +126,15 @@ export interface Input {
   feed: () => void;
   /** Up close, with the brush: it travelled `metres` over the unicorn, anywhere on it. */
   brush: (metres: number) => void;
-  /** At a seed plot: a dig of her shovel (a swipe down). */
-  dig: () => void;
+  /**
+   * At a seed plot, with the shovel: its blade moved from `from` to `to` (m from the plot's middle:
+   * x across, z toward the path), through the soil.
+   */
+  dig: (from: PlotPoint, to: PlotPoint) => void;
   /** At a seed plot: she let go of a seed of this colour over it, into the hole. */
   sow: (seed: string) => void;
-  /** At a seed plot: a stroke pushing the soil back over the seed (a swipe across and back). */
-  cover: () => void;
+  /** At a seed plot: her hand moved from `from` to `to` over its soil (as `dig`'s), pushing dirt. */
+  cover: (from: PlotPoint, to: PlotPoint) => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -170,20 +174,27 @@ export class RanchView {
   readonly #plots: PlotView[] = [];
   /** The tree grown in each seed plot (in its seed's colour), once one's planted there. */
   readonly #plotTrees: (TreeView | null)[] = [];
-  /** Her shovel, at a seed plot. */
-  readonly #shovel: THREE.Group;
-  /** Her finger digging (swiping down) or covering (swiping across), at a seed plot. */
-  #dig: Dig | null = null;
-  #cover: { shake: Shake } | null = null;
-  /** How long since her last dig (s): the shovel dips in, then comes up. */
-  #dipS = Infinity;
-  /** Each seed plot's digs and covers so far, as last drawn: soil flicks when they go up. */
-  #plotSteps: { dug: number; covered: number }[] = [];
+  /**
+   * At a seed plot, where her shovel's blade (or her hand) is working, from the plot's middle (m),
+   * as last moved: null with no finger down. `dragS` is how long since it last dug (moved toward
+   * her through the soil), and `digging` how far her blade is down in the soil (0 to 1, eased).
+   */
+  #work: { x: number; z: number } | null = null;
+  #dragS = Infinity;
+  #digging = 0;
+  /** This frame's step (s), for what's eased as her hand's aimed. */
+  #frameS = 0;
+  /** Scratch for aiming her hand at a seed plot (it's done every frame: nothing made each time). */
+  readonly #soilPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  readonly #workPoint = new THREE.Vector3();
+  readonly #aimAt = new THREE.Vector3();
+  readonly #aimOut = new THREE.Vector3();
+  readonly #aimFingers = new THREE.Vector3();
+  readonly #worldUp = new THREE.Vector3(0, 1, 0);
+  readonly #aimShoulder = new THREE.Vector3();
   /** The seed she's carrying from the tray to the hole (a name in the apples), and its mesh. */
   #seedHeld: string | null = null;
   readonly #seedMesh: THREE.Mesh;
-  /** How many times soil has flicked out of a hole or back into it (for the tests). */
-  #flicks = 0;
   /** Which seed plot's soil glows (the hose watering it), if any. */
   #plotGlowing: number | null = null;
   /** The apple she just tapped (which one drops into the basket), till it's drawn. */
@@ -351,12 +362,18 @@ export class RanchView {
     this.#lights = [hemi, sun];
     this.#hemi = hemi;
 
-    this.#ground = new THREE.Mesh(
-      new THREE.CircleGeometry(scene.groundRadius, 48),
+    // The grass: what's drawn has a gap at each seed plot, where the plot's own soil is (its hole
+    // goes down past the grass). What taps hit is the whole of it, unseen.
+    this.#ground = new THREE.Mesh(new THREE.CircleGeometry(scene.groundRadius, 48));
+    this.#ground.rotation.x = -Math.PI / 2;
+    this.#ground.visible = false;
+    const grass = new THREE.Mesh(
+      groundShape(scene.groundRadius, seedPlots(data), data.ranch.plots.size),
       materials.get(scene.ground, { rim: false }),
     );
-    this.#ground.rotation.x = -Math.PI / 2;
-    this.#scene.add(this.#ground);
+    grass.rotation.x = -Math.PI / 2;
+    grass.raycast = () => undefined;
+    this.#scene.add(this.#ground, grass);
     // The edge of the world fades into the sky instead of ending.
     this.#scene.fog = new THREE.Fog(materials.colour(scene.sky), scene.fog.near, scene.fog.far);
 
@@ -437,9 +454,6 @@ export class RanchView {
       this.#plotTrees.push(null);
       this.#scene.add(plot.group);
     }
-    this.#shovel = shovel(data.scene.plot.shovel, materials);
-    this.#shovel.visible = false;
-    this.#scene.add(this.#shovel);
     this.#seedMesh = new THREE.Mesh(
       new THREE.SphereGeometry(data.scene.plot.seed.size / 2, 14, 10),
       new THREE.MeshToonMaterial({ color: 0xffffff }),
@@ -454,6 +468,7 @@ export class RanchView {
       data.camera.hand,
       data.hero.doll.rainbow.arcs,
       data.scene.brush,
+      data.scene.plot.shovel,
       materials,
     );
     this.#scene.add(this.#hand.group);
@@ -567,8 +582,7 @@ export class RanchView {
     this.#carry = null;
     this.#turning = null;
     this.#shake = null;
-    this.#dig = null;
-    this.#cover = null;
+    this.#work = null;
     this.#seedHeld = null;
     this.#hand.jump();
     this.#aimIn = false;
@@ -613,14 +627,10 @@ export class RanchView {
         const at = this.#screenShare(event.clientX, event.clientY);
         this.#shake = { shake: shakeStart(at, event.timeStamp / 1000), last: at };
       }
-      // At a seed plot: swipes down dig it, swipes across cover the seed (whichever it's ready for).
+      // At a seed plot: her shovel's blade (or her hand) goes where she points, on the soil.
       if (this.#mode === 'plant') {
-        const at = this.#screenShare(event.clientX, event.clientY);
-        const stage = this.#plantingPlot()?.stage;
-        this.#hand.jump();
-        if (stage === 'bare' || stage === 'digging')
-          this.#dig = digStart(at, event.timeStamp / 1000);
-        if (stage === 'sown') this.#cover = { shake: shakeStart(at, event.timeStamp / 1000) };
+        this.#work = this.#workAt(event.clientX, event.clientY);
+        this.#dragS = Infinity;
       }
       // At a tap her hand only shows while it's on the hose or the wheel: it comes straight
       // there, not from where it last was.
@@ -664,24 +674,7 @@ export class RanchView {
           input.shake();
         }
       }
-      if (this.#dig || this.#cover) {
-        const at = this.#screenShare(event.clientX, event.clientY);
-        const tS = event.timeStamp / 1000;
-        const { planting } = this.#data;
-        if (this.#dig) {
-          const moved = digMove(this.#dig, at, tS, planting.dig);
-          this.#dig = moved.dig;
-          if (moved.good) {
-            this.#dipS = 0;
-            input.dig();
-          }
-        }
-        if (this.#cover) {
-          const moved = shakeMove(this.#cover.shake, at, tS, planting.cover);
-          this.#cover = { shake: moved.shake };
-          if (moved.good) input.cover();
-        }
-      }
+      if (this.#mode === 'plant' && this.#work) this.#working(event.clientX, event.clientY, input);
       if (!this.#close) return;
       if (!finger) return;
       if (event.clientX !== finger.x || event.clientY !== finger.y) {
@@ -698,8 +691,7 @@ export class RanchView {
       this.#finger = null;
       this.#turning = null;
       this.#shake = null;
-      this.#dig = null;
-      this.#cover = null;
+      this.#work = null;
       this.#aimIn = false;
     };
     canvas.addEventListener('pointercancel', lift);
@@ -1069,6 +1061,24 @@ export class RanchView {
     return [sx, sy + this.#abovePx];
   }
 
+  /**
+   * Where to put a finger for her shovel's tip (or her hand) to be on a seed plot's soil at (x, z)
+   * from its middle (m), for the tests: the hole's middle by default.
+   */
+  workFinger(index: number, x = 0, z = 0): [number, number] {
+    const [px, pz] = seedPlots(this.#data)[index] ?? [0, 0];
+    const top = this.#data.scene.plot.soil.top;
+    const [sx, sy] = this.#screenOfPoint(new THREE.Vector3(px + x, top, pz + z));
+    const lift = this.#data.scene.plot.shovel.aimUp * this.canvas.getBoundingClientRect().height;
+    return [sx, sy + lift];
+  }
+
+  /** Where heap `heap` round a seed plot's hole is now (m from the plot's middle), for the tests. */
+  heapSpot(index: number, heap: number): [number, number] {
+    const spot = this.#plots[index]?.heapSpot(heap, { x: 0, z: 0 });
+    return spot ? [spot.x, spot.z] : [0, 0];
+  }
+
   /** Where to put a finger to aim the orchard's hose at a seed plot's soil (CSS px), for tests. */
   plotWaterFinger(index: number): [number, number] {
     const [x, z] = seedPlots(this.#data)[index] ?? [0, 0];
@@ -1261,10 +1271,7 @@ export class RanchView {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const finger = this.#finger;
     this.#onUnicorn = false;
-    if (this.#mode !== 'plant') {
-      this.#shovel.visible = false;
-      this.#seedMesh.visible = false;
-    }
+    if (this.#mode !== 'plant') this.#seedMesh.visible = false;
     const at = this.#hoseTap;
     if (at) {
       this.#aimWater(state, at, finger, up);
@@ -1468,48 +1475,31 @@ export class RanchView {
   }
 
   /**
-   * The seed plots as the rules say: each plot's hole, seed, mound and growing (its tree, once
-   * one's sown there, sized to how far it's grown); soil flicks out with each dig and tumbles back
-   * with each stroke covering the seed. The tree she's picking hears which apple she tapped or
-   * shook loose. Test hooks: <body>'s data-plot-<n> is each seed plot's stage ("bare", "digging",
-   * "dug", "sown", "planted", or a grown "tree"), data-plot-<n>-look how it looks growing
-   * ("sprout", "sapling", "tree"), data-marked the plots showing a seed picture, data-clods how
-   * many clods of soil are flying, and data-flicks how many times soil has flicked (a dig, or a
-   * stroke covering the seed).
+   * The seed plots as the rules say: each plot's soil (its hole, the dirt round it, the mound),
+   * seed and growing (its tree, once one's sown there, sized to how far it's grown); clods fly off
+   * her blade as she digs and tumble in ahead of her hand as she pushes. The tree she's picking
+   * hears which apple she tapped or shook loose. Test hooks: <body>'s data-plot-<n> is each seed
+   * plot's stage ("bare", "digging", "dug", "sown", "planted", or a grown "tree"), data-plot-<n>-look
+   * how it looks growing ("sprout", "sapling", "tree"), data-marked the plots showing a seed
+   * picture; and for the plot she's planting, data-dug how far its hole's dug and data-heaps how
+   * much dirt is round it (in heaps), each to two places, data-clods how many clods are out and
+   * data-flicks how many times clods have flown.
    */
   #showPlots(state: GameState, dtS: number): void {
     const seed = Object.keys(state.seeds).find((s) => (state.seeds[s] ?? 0) > 0) ?? null;
     const tags = document.body.dataset;
-    const { digs } = this.#data.planting;
     const marked: number[] = [];
     let clods = 0;
+    let flicks = 0;
     for (const [index, view] of this.#plots.entries()) {
       const plot = state.plots[index];
       if (!plot) continue;
       const here = state.planting && state.plot === index;
+      view.tool(here ? this.#work : null);
       const size = view.show({ plot, seed, here }, dtS);
       if (view.marked) marked.push(index);
       clods += view.flying;
-      // Soil flicks: out of the hole with a dig, back in with a stroke covering it.
-      const steps = {
-        dug: plot.stage === 'digging' ? plot.dug : plot.stage === 'bare' ? 0 : digs,
-        covered:
-          plot.stage === 'sown'
-            ? plot.covered
-            : plot.stage === 'bare' || plot.stage === 'digging' || plot.stage === 'dug'
-              ? 0
-              : this.#data.planting.covers,
-      };
-      const seen = this.#plotSteps[index];
-      if (seen && steps.dug > seen.dug) {
-        view.flick();
-        this.#flicks += 1;
-      }
-      if (seen && steps.covered > seen.covered) {
-        view.flick(true);
-        this.#flicks += 1;
-      }
-      this.#plotSteps[index] = steps;
+      flicks += view.throws;
       // Its tree, once a seed's in: growing up, then grown, picked like the red one.
       const planted = 'seed' in plot && plot.stage !== 'sown' ? plot.seed : null;
       const tree = planted === null ? this.#plotTrees[index] : this.#plotTree(index, planted);
@@ -1536,33 +1526,98 @@ export class RanchView {
     for (const [index, plot] of state.plots.entries()) {
       tag(`data-plot-${String(index)}`, plot.stage);
     }
+    const plot = state.planting && state.plot !== null ? state.plots[state.plot] : undefined;
+    const dug = !plot
+      ? null
+      : plot.stage === 'bare'
+        ? 0
+        : plot.stage === 'digging'
+          ? plot.dug
+          : plot.stage === 'tree'
+            ? null
+            : 1;
+    const heaps =
+      !plot || plot.stage === 'bare'
+        ? null
+        : plot.stage === 'digging'
+          ? plot.dug * this.#data.planting.cover.sectors
+          : plot.stage === 'dug'
+            ? this.#data.planting.cover.sectors
+            : plot.stage === 'sown'
+              ? total(plot.heaps)
+              : 0;
+    tag('data-dug', dug === null ? null : dug.toFixed(2));
+    tag('data-heaps', heaps === null ? null : heaps.toFixed(2));
     const marks = marked.join(' ');
     if (tags['marked'] !== marks) tags['marked'] = marks;
     if (tags['clods'] !== String(clods)) tags['clods'] = String(clods);
-    if (tags['flicks'] !== String(this.#flicks)) tags['flicks'] = String(this.#flicks);
+    if (tags['flicks'] !== String(flicks)) tags['flicks'] = String(flicks);
     if (state.picking && tags['pickingColour'] !== pickingColour(state, this.#data)) {
       tags['pickingColour'] = pickingColour(state, this.#data);
     }
   }
 
   /**
-   * At a seed plot, her hand: digging (bare, or a hole on its way), it holds her shovel, its blade
-   * in the hole (wherever on the screen she swipes: digging is never aiming), pushing down into it
-   * as her finger swipes down and dipping in with each dig; with no finger down the shovel stands
-   * in the soil by the plot. Covering the seed, her hand lies flat on the soil across the hole,
-   * sliding from side to side with her finger, pushing it back. Carrying a seed from the tray, she
-   * holds it in her fingertips, above her finger.
+   * At a seed plot, where she's pointing on its soil (m from its middle), the shovel's tip (or her
+   * hand) `shovel.aimUp` of the screen above her finger so her finger never hides it; null off the
+   * soil's plane (pointing at the sky).
+   */
+  #workAt(clientX: number, clientY: number): { x: number; z: number } | null {
+    const middle = seedPlots(this.#data)[this.#state?.plot ?? 0];
+    if (!middle) return null;
+    const lift = this.#data.scene.plot.shovel.aimUp * this.canvas.getBoundingClientRect().height;
+    const ray = this.#handRay(clientX, clientY, lift);
+    this.#soilPlane.constant = -this.#data.scene.plot.soil.top;
+    const at = ray.intersectPlane(this.#soilPlane, this.#workPoint);
+    return at ? { x: at.x - middle[0], z: at.z - middle[1] } : null;
+  }
+
+  /**
+   * At a seed plot, her finger moved: where she's working moves with it, and the rules hear it
+   * (with the shovel, the blade through the soil digs; over a sown seed, her hand pushes dirt).
+   */
+  #working(clientX: number, clientY: number, input: Input): void {
+    const from = this.#work;
+    const to = this.#workAt(clientX, clientY);
+    if (!from || !to) {
+      this.#work = to;
+      return;
+    }
+    const state = this.#state;
+    const plot = this.#plantingPlot();
+    const shovel = state?.held.kind === 'shovel';
+    if (shovel && (plot?.stage === 'bare' || plot?.stage === 'digging')) {
+      input.dig(from, to);
+      // Toward her (down the screen) within reach of the hole: her blade's in the soil, digging.
+      const { reach } = this.#data.planting.dig;
+      if (to.z > from.z && Math.hypot(to.x, to.z) <= reach) this.#dragS = 0;
+    }
+    if (plot?.stage === 'sown') input.cover(from, to);
+    this.#work = to;
+  }
+
+  /**
+   * At a seed plot, her hand, reaching from her shoulder (just below and to the right of her eyes,
+   * the camera) so her arm comes in from the bottom of the screen and bends toward her hand
+   * wherever it is (Brandon's Dec 9 playtest: it was stuck sideways in one track). With the shovel
+   * (from the tray), she holds it in her fist as she holds the brush, straight on from her arm, its
+   * blade's tip where she points (a little above her finger), following it anywhere over the plot
+   * every frame: dragged toward her through the soil it bites in and tips down, digging, and lifts
+   * out as she stops; with no finger down she holds it ready over the front of the plot. Over a sown
+   * seed, her bare hand lies flat on the soil where she points, her arm back to her shoulder,
+   * pulling the dirt in. Carrying a seed from the tray, she holds it in her fingertips, above her
+   * finger. Her hand goes exactly where she points (not eased after it: that read as slow).
    */
   #aimPlanting(state: GameState, finger: { x: number; y: number } | null, up: THREE.Vector3): void {
     const camera = this.#camera;
     const plot = state.plot === null ? undefined : state.plots[state.plot];
+    const view = state.plot === null ? undefined : this.#plots[state.plot];
     const middle = seedPlots(this.#data)[state.plot ?? 0] ?? [0, 0];
     const config = this.#data.scene.plot.shovel;
-    const digging = plot?.stage === 'bare' || plot?.stage === 'digging';
-    this.#shovel.visible = digging;
     this.#seedMesh.visible = false;
-    const soil = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.03);
     if (this.#seedHeld !== null && finger && this.#carry) {
+      this.#hand.hold(null);
+      this.#hand.tilt(this.#data.camera.hand.tilt);
       const at = this.#seedAt(finger, this.#seedMesh.position);
       const colour = this.#data.apples[this.#seedHeld]?.colour;
       if (colour) {
@@ -1570,82 +1625,62 @@ export class RanchView {
         material.color.setHex(this.#materials.colour(colour));
       }
       this.#seedMesh.visible = at !== null;
-      const toHer = camera.position.clone().sub(this.#seedMesh.position).normalize();
-      const hand = this.#seedMesh.position
-        .clone()
+      const toHer = this.#aimOut.copy(camera.position).sub(this.#seedMesh.position).normalize();
+      const hand = this.#aimAt
+        .copy(this.#seedMesh.position)
         .addScaledVector(up, -this.#data.camera.hand.size * 1.1);
       this.#hand.jump();
       this.#hand.place(hand, toHer, up, false);
       return;
     }
-    if (!finger) {
-      // Standing in the soil at the plot's corner nearest her, leaning back a little.
-      const [w, d] = this.#data.ranch.plots.size;
-      this.#shovel.position.set(middle[0] - w * 0.3, 0.0, middle[1] + d * 0.25);
-      this.#shovel.quaternion.setFromEuler(new THREE.Euler(0.25, 0, 0.15));
-      return;
-    }
-    const ray = this.#handRay(
-      finger.x,
-      finger.y,
-      config.aimUp * this.canvas.getBoundingClientRect().height,
-    );
-    const at = ray.intersectPlane(soil, new THREE.Vector3());
-    if (!at) return;
-    const hole = new THREE.Vector3(middle[0], 0.03, middle[1]);
-    if (digging) {
-      // How far down this swipe is toward its dig (0 at its top, 1 at a dig).
-      const down = this.#dig
-        ? Math.min(
-            1,
-            Math.max(
-              0,
-              (this.#screenShare(finger.x, finger.y)[1] - this.#dig.top) /
-                this.#data.planting.dig.travel,
-            ),
-          )
-        : 0;
-      at.copy(hole).setY(hole.y + config.dip * 1.5 * (1 - down));
-      // Its blade's tip where she points, dipping in after a dig; its handle leaning up and out to
-      // the right (as her right hand holds it: seen from above, a handle leaning toward her would
-      // point at the camera and vanish behind her hand), its blade's face to her.
-      const dip = Math.sin(Math.PI * Math.min(1, this.#dipS / 0.25)) * config.dip;
-      const tip = at.clone().setY(at.y - dip);
-      const toHer = camera.position.clone().sub(tip).setY(0).normalize();
-      const right = new THREE.Vector3(1, 0, 0)
-        .applyQuaternion(camera.quaternion)
-        .setY(0)
-        .normalize();
-      const along = new THREE.Vector3(0, 1, 0)
-        .addScaledVector(right, 0.75)
-        .addScaledVector(toHer, 0.15)
-        .normalize();
-      const face = camera.position.clone().sub(tip);
-      face.addScaledVector(along, -face.dot(along)).normalize();
-      const side = new THREE.Vector3().crossVectors(along, face);
-      this.#shovel.position.copy(tip);
-      this.#shovel.quaternion.setFromRotationMatrix(
-        new THREE.Matrix4().makeBasis(side, along, face),
+    const digging = plot?.stage === 'bare' || plot?.stage === 'digging';
+    const shovel = digging && state.held.kind === 'shovel';
+    this.#hand.hold(shovel ? 'shovel' : null);
+    const work = finger ? this.#work : null;
+    if (!view || (!shovel && !work)) return;
+    const shoulder = camera.localToWorld(this.#aimShoulder.set(...config.shoulder));
+    if (shovel) {
+      // Its blade bites in while she drags it, and lifts out when she stops.
+      const biting = work && this.#dragS < 0.12 ? 1 : 0;
+      this.#digging += (biting - this.#digging) * (1 - Math.exp(-this.#frameS * 18));
+      // With no finger down, held ready over the front of the plot, to the right of the hole.
+      const { hole } = this.#data.scene.plot;
+      const x = work ? work.x : hole.radius * 1.3;
+      const z = work ? work.z : hole.radius * 0.5;
+      const ground = view.soilAt(x, z);
+      const tip = this.#aimAt.set(
+        middle[0] + x,
+        ground + 0.015 - config.bite * this.#digging,
+        middle[1] + z,
       );
-      const handAt = tip.clone().addScaledVector(along, config.blade[1] * 0.8 + config.handle);
-      const out = camera.position.clone().sub(handAt);
-      out.addScaledVector(along, -out.dot(along)).normalize();
-      this.#hand.place(handAt, out, along, false);
+      // Pointing on from her shoulder (seen from above), tipped down into the soil a little, more as
+      // it digs: held low, so its handle and her hand show beside the blade, not behind it (from
+      // her eyes, a shovel pointing down from her shoulder hid behind her own hand). The back of
+      // her hand up, her sleeve rising back toward her shoulder.
+      const [rest, dig] = config.pitchDeg;
+      const pitch = THREE.MathUtils.degToRad(rest + (dig - rest) * this.#digging);
+      const fingers = this.#aimFingers.copy(tip).sub(shoulder).setY(0).normalize();
+      fingers.multiplyScalar(Math.cos(pitch)).addScaledVector(this.#worldUp, -Math.sin(pitch));
+      const out = this.#aimOut.copy(this.#worldUp).addScaledVector(fingers, -fingers.y).normalize();
+      this.#hand.tilt(config.sleeveTilt);
+      this.#hand.jump();
+      this.#hand.place(tip, out, fingers, false);
       return;
     }
-    // Covering: her hand flat on the soil across the hole, fingers pointing away from her, sliding
-    // along with her finger.
-    const reach = this.#data.scene.plot.hole.radius * 2;
-    const x = Math.max(hole.x - reach, Math.min(hole.x + reach, at.x));
-    const away = hole.clone().sub(camera.position).setY(0).normalize();
-    const flat = new THREE.Vector3(x, 0.07, hole.z);
-    // The back of her hand up, tipped toward her a little, so it reads as a hand, not a cuff.
-    const back = camera.position
-      .clone()
-      .sub(flat)
-      .normalize()
-      .lerp(new THREE.Vector3(0, 1, 0), 0.5);
-    this.#hand.place(flat, back.normalize(), away, true);
+    if (!work) return;
+    // Her open hand flat on the soil, her arm back up to her shoulder: pulling the dirt in over a
+    // sown seed, or just there (before she's taken the shovel, nothing happens).
+    const flat = this.#aimAt.set(
+      middle[0] + work.x,
+      view.soilAt(work.x, work.z) + 0.01,
+      middle[1] + work.z,
+    );
+    const fingers = this.#aimFingers.copy(flat).sub(shoulder).setY(0);
+    const across = fingers.length();
+    fingers.normalize();
+    this.#hand.tilt(across > 1e-3 ? (shoulder.y - flat.y) / across : 1);
+    this.#hand.jump();
+    this.#hand.place(flat, this.#worldUp, fingers, plot?.stage === 'sown');
   }
 
   /**
@@ -1838,7 +1873,6 @@ export class RanchView {
     this.#state = state;
     this.#dress(state);
     this.#timeS += dtS;
-    this.#dipS += dtS;
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
     this.#hero.walk(walked, dtS);
     this.#placeUnicorns(state, dtS);
@@ -1877,17 +1911,25 @@ export class RanchView {
     // Inside the stable she's the camera, as up close.
     this.#hero.root.visible =
       !this.#inside && (!up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM);
-    // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork).
-    // At the apple tree she taps apples and shakes it: no hand.
+    // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork);
+    // at a seed plot too, or while she holds her shovel (ready over the plot). At the apple tree
+    // she taps apples and shakes it: no hand.
     const tool = this.#hoseTap !== null || this.#mode === 'hay' || this.#mode === 'plant';
+    const ready = this.#mode === 'plant' && state.held.kind === 'shovel';
     // At the fence (a wild one isn't for petting) only while she's carrying an apple.
     const fence = state.befriending && !this.#carrying;
     this.#hand.group.visible =
-      up && this.#mode !== 'tree' && !fence && (!tool || this.#finger !== null);
+      up && this.#mode !== 'tree' && !fence && (!tool || ready || this.#finger !== null);
     const held = this.#mode === 'care' && state.held.kind === 'apple' ? state.held.apple : null;
     if (held !== this.#heldApple) this.#hand.jump();
     this.#heldApple = held;
-    this.#hand.holdBrush(this.#mode === 'care' && state.held.kind === 'brush');
+    // (At a seed plot, what's in her hand is the planting's: see #aimPlanting.)
+    if (this.#mode !== 'plant') {
+      this.#hand.hold(this.#mode === 'care' && state.held.kind === 'brush' ? 'brush' : null);
+      this.#hand.tilt(this.#data.camera.hand.tilt);
+    }
+    this.#frameS = dtS;
+    this.#dragS += dtS;
     this.#aimHand(state);
     this.#hand.update(dtS);
     this.#feeding(dtS);
@@ -2714,4 +2756,29 @@ function tag(attribute: string, value: string | null): void {
 /** How a planted, watered seed looks growing now ("sprout", "sapling" or "tree"). */
 function growthLook(plot: GameState['plots'][number], data: GameData): string | null {
   return plot.stage === 'planted' ? (growth(plot, data.planting)?.stage ?? null) : null;
+}
+
+/**
+ * The grass, flat (in the xy plane: laid down, y is -z): a disc of `radius`, with a gap the size of
+ * a plot (`size`, across and front to back) at each of the `plots`' middles (x, z on the ground).
+ */
+function groundShape(
+  radius: number,
+  plots: readonly Point[],
+  size: readonly [number, number],
+): THREE.ShapeGeometry {
+  const shape = new THREE.Shape();
+  shape.absarc(0, 0, radius, 0, Math.PI * 2, false);
+  const [w, d] = size;
+  for (const [x, z] of plots) {
+    const gap = new THREE.Path();
+    const y = -z;
+    gap.moveTo(x - w / 2, y - d / 2);
+    gap.lineTo(x - w / 2, y + d / 2);
+    gap.lineTo(x + w / 2, y + d / 2);
+    gap.lineTo(x + w / 2, y - d / 2);
+    gap.closePath();
+    shape.holes.push(gap);
+  }
+  return new THREE.ShapeGeometry(shape, 48);
 }

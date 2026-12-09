@@ -6,13 +6,16 @@ import type { GameDataInput } from './schema';
 export const planting = {
   // One tree of each (Dec 7): green, then golden, both sticker-book row prizes.
   seeds: ['green', 'golden'],
-  // A few downward swipes dig the hole, each at least a tenth of the screen (a small hand's
-  // scrub; any speed counts); a few side-to-side swipes push the soil back, each a tenth of the
-  // screen at a slow pace or quicker (anything but a creep counts).
-  digs: 4,
-  covers: 4,
-  dig: { travel: 0.1, gapS: 0.6 },
-  cover: { travel: 0.1, speed: 0.15, wobble: 0.025, gapS: 0.6 },
+  // Digging with the shovel (Brandon's Dec 9 playtest: "she selects the shovel and then swipes
+  // down in the dirt to dig"): the blade dragged toward her through the soil anywhere within 0.6 m
+  // of the hole's middle (most of the plot) digs it, 0.7 of the hole a metre, so about 1.4 m of
+  // strokes dig it all the way: four or five swipes down the screen.
+  dig: { perMetre: 0.7, reach: 0.6 },
+  // Covering it by hand, as Empty Your Warchest does (Brandon: "drag from the side with your
+  // finger to pull the dirt in"): its dirt round the rim in 8 heaps; a stroke inward starting
+  // within 0.65 m of the middle pushes 4 heaps' worth a metre of the heap it's over in, and a third
+  // of that from each heap beside it; covered with 85% of it in (three or four strokes).
+  cover: { sectors: 8, pushPerMetre: 4, spread: 0.35, need: 0.85, reach: 0.65 },
   // Watered like the red tree: four seconds of the hose all the way open on it, anywhere within
   // 0.6 m of the plot's middle (its soil; the plot is 1.6 m across).
   fillPerS: 0.25,

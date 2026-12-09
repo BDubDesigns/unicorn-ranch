@@ -59,36 +59,3 @@ export function shakeMove(
   const good = reach >= travel && reach / tookS >= speed;
   return { shake: { from: shake.far, fromS: shake.farS, far: at, farS: tS, lastS: tS }, good };
 }
-
-/**
- * Her finger digging, swiping down the screen: the highest it's been since its last dig (y, in
- * shares of the screen's shorter side, down is +), and when it last moved.
- */
-export interface Dig {
-  top: number;
-  lastS: number;
-}
-
-/** A finger comes down at `at` at `tS`, ready to dig. */
-export function digStart(at: Point, tS: number): Dig {
-  return { top: at[1], lastS: tS };
-}
-
-/**
- * The finger moves to `at` at `tS`. Going down at least `travel` from the highest it's been since
- * the last dig is a dig (`good`), and the next one is measured from there; going back up just
- * raises where the next one starts. Any speed counts, and scrubbing up and down digs as well as
- * lifting the finger each time: there's no wrong way to dig. A finger still for longer than
- * `gapS` starts over.
- */
-export function digMove(
-  dig: Dig,
-  at: Point,
-  tS: number,
-  rules: Pick<StrokeRules, 'travel' | 'gapS'>,
-): { dig: Dig; good: boolean } {
-  if (tS - dig.lastS > rules.gapS) return { dig: digStart(at, tS), good: false };
-  const y = at[1];
-  if (y - dig.top >= rules.travel) return { dig: { top: y, lastS: tS }, good: true };
-  return { dig: { top: Math.min(dig.top, y), lastS: tS }, good: false };
-}

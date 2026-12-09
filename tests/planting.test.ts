@@ -14,10 +14,11 @@ import {
   type PlantingRules,
 } from '../src/core/farm';
 import { growPlot, plotThirsty, seedPlots, treeStage } from '../src/core/orchard';
+import { fullHeaps, heapAngle, type PlotPoint } from '../src/core/hole';
 import { fromSave, toSave } from '../src/core/save';
-import { digMove, digStart } from '../src/core/shake';
 import {
   atPlot,
+  holdShovel,
   coverPlot,
   digPlot,
   giveSeed,
@@ -38,15 +39,59 @@ import { loadGameData } from '../src/data';
 
 const data = loadGameData();
 const rules: PlantingRules = data.planting;
-const { digs, covers, growS } = rules;
+const { growS } = rules;
+
+/** A finger's moves (2 cm each) from `from` to `to`, on the plot (m from its middle). */
+function moves(from: PlotPoint, to: PlotPoint): [PlotPoint, PlotPoint][] {
+  const steps = Math.max(1, Math.round(Math.hypot(to.x - from.x, to.z - from.z) / 0.02));
+  const at = (i: number): PlotPoint => ({
+    x: from.x + ((to.x - from.x) * i) / steps,
+    z: from.z + ((to.z - from.z) * i) / steps,
+  });
+  return Array.from({ length: steps }, (_, i) => [at(i), at(i + 1)]);
+}
+
+/** A stroke down the screen (toward her) through the hole, 40 cm long. */
+const down = moves({ x: 0, z: -0.2 }, { x: 0, z: 0.2 });
+
+/** A stroke in from heap `k` round the rim to the hole's middle. */
+function inFrom(k: number): [PlotPoint, PlotPoint][] {
+  const angle = heapAngle(k, rules.cover.sectors);
+  const r = rules.cover.reach - 0.05;
+  return moves({ x: Math.cos(angle) * r, z: Math.sin(angle) * r }, { x: 0, z: 0 });
+}
+
+/** Strokes in from round the rim, opposite sides first: as many as it takes. */
+const round = [0, 4, 2, 6, 1, 5, 3, 7].flatMap(inFrom);
+
+/** A plot dug by strokes down till it's dug (one stroke at a time; each step of each, `then`). */
+function digDown(plot: Plot, then: (p: Plot) => void = () => undefined): Plot {
+  let p = plot;
+  for (let n = 0; n < 20 && p.stage !== 'dug'; n++) {
+    for (const [from, to] of down) {
+      p = dig(p, from, to, rules);
+      then(p);
+    }
+  }
+  return p;
+}
+
+/** A sown plot covered by strokes in from round the rim. */
+function coverIn(plot: Plot, then: (p: Plot) => void = () => undefined): Plot {
+  let p = plot;
+  for (const [from, to] of round) {
+    p = cover(p, from, to, rules);
+    then(p);
+  }
+  return p;
+}
 
 /** Every step a plot can be at, from bare to grown. */
 function everyStep(): Plot[] {
   const steps: Plot[] = [barePlot];
-  let plot: Plot = barePlot;
-  for (let i = 0; i < digs; i++) steps.push((plot = dig(plot, rules)));
-  steps.push((plot = sow(plot, 'green')));
-  for (let i = 0; i < covers; i++) steps.push((plot = cover(plot, rules)));
+  let plot: Plot = digDown(barePlot, (p) => steps.push(p));
+  steps.push((plot = sow(plot, 'green', rules)));
+  plot = coverIn(plot, (p) => steps.push(p));
   steps.push((plot = water(plot, 1)));
   steps.push((plot = grow(plot, growS / 2, rules)));
   steps.push(grow(plot, growS, rules));
@@ -56,38 +101,67 @@ function everyStep(): Plot[] {
 const order = ['bare', 'digging', 'dug', 'sown', 'planted', 'grown'];
 
 describe('planting a seed (core/farm)', () => {
-  it(`digs the hole in ${String(digs)} digs, deeper with each`, () => {
+  it('digs the hole a little at a time as the shovel goes down the screen: a few strokes', () => {
     let plot: Plot = barePlot;
     const deeper: number[] = [dugShare(plot, rules)];
-    for (let i = 0; i < digs; i++) {
-      plot = dig(plot, rules);
-      deeper.push(dugShare(plot, rules));
+    let strokes = 0;
+    while (plot.stage !== 'dug' && strokes < 20) {
+      for (const [from, to] of down) {
+        plot = dig(plot, from, to, rules);
+        deeper.push(dugShare(plot, rules));
+      }
+      strokes++;
     }
     expect(plot.stage).toBe('dug');
+    // Smooth (no step digs more than a few percent), and a few strokes for a small hand.
     expect(deeper[0]).toBe(0);
     expect(deeper.at(-1)).toBe(1);
     for (let i = 1; i < deeper.length; i++) {
-      expect(deeper[i]).toBeGreaterThan(deeper[i - 1] ?? 0);
+      expect(deeper[i]).toBeGreaterThanOrEqual(deeper[i - 1] ?? 0);
+      expect((deeper[i] ?? 0) - (deeper[i - 1] ?? 0)).toBeLessThan(0.05);
     }
+    expect(strokes).toBeGreaterThanOrEqual(3);
+    expect(strokes).toBeLessThanOrEqual(6);
+    // Up the screen digs nothing.
+    const up = moves({ x: 0, z: 0.2 }, { x: 0, z: -0.2 });
+    expect(up.reduce<Plot>((p, [from, to]) => dig(p, from, to, rules), barePlot)).toBe(barePlot);
   });
 
-  it('takes a seed only into a dug hole, and covers it in a few strokes, then it is planted', () => {
-    expect(sow(barePlot, 'green')).toBe(barePlot);
-    let plot = sow({ stage: 'dug' }, 'green');
-    expect(plot).toEqual({ stage: 'sown', seed: 'green', covered: 0 });
-    for (let i = 0; i < covers - 1; i++) plot = cover(plot, rules);
+  it('takes a seed only into a dug hole, its dirt in heaps round the rim, pushed in by hand', () => {
+    expect(sow(barePlot, 'green', rules)).toBe(barePlot);
+    let plot = sow({ stage: 'dug' }, 'green', rules);
+    expect(plot).toEqual({ stage: 'sown', seed: 'green', heaps: fullHeaps(rules.cover) });
+    // One stroke in from one side: part covered, that side's heap the most pushed in.
+    for (const [from, to] of inFrom(2)) plot = cover(plot, from, to, rules);
     expect(plot.stage).toBe('sown');
-    expect(coveredShare(plot, rules)).toBeCloseTo((covers - 1) / covers);
-    plot = cover(plot, rules);
+    if (plot.stage !== 'sown') return;
+    expect(coveredShare(plot, rules)).toBeGreaterThan(0.1);
+    expect(coveredShare(plot, rules)).toBeLessThan(1);
+    expect(Math.min(...plot.heaps)).toBe(plot.heaps[2]);
+    plot = coverIn(plot);
     expect(plot).toEqual({ stage: 'planted', seed: 'green', water: 0, grownS: 0 });
     expect(thirsty(plot)).toBe(true);
   });
 
   it('can never fail: every gesture at every step moves it forward or does nothing', () => {
+    const [
+      [from, to] = [
+        { x: 0, z: 0 },
+        { x: 0, z: 0 },
+      ],
+    ] = down;
+    const [
+      [pFrom, pTo] = [
+        { x: 0, z: 0 },
+        { x: 0, z: 0 },
+      ],
+    ] = inFrom(0);
     const gestures = [
-      (p: Plot) => dig(p, rules),
-      (p: Plot) => sow(p, 'golden'),
-      (p: Plot) => cover(p, rules),
+      (p: Plot) => dig(p, from, to, rules),
+      (p: Plot) => dig(p, to, from, rules),
+      (p: Plot) => sow(p, 'golden', rules),
+      (p: Plot) => cover(p, pFrom, pTo, rules),
+      (p: Plot) => cover(p, pTo, pFrom, rules),
       (p: Plot) => water(p, 0.3),
       (p: Plot) => water(p, 1000),
       (p: Plot) => grow(p, 10, rules),
@@ -144,38 +218,6 @@ describe('planting a seed (core/farm)', () => {
   });
 });
 
-describe('digging swipes', () => {
-  const rulesOf = data.planting.dig;
-  it('counts a dig for each swipe down far enough, at any speed, and scrubbing up and down', () => {
-    let swipe = digStart([0.5, 0.2], 0);
-    let digsDone = 0;
-    // Down, up, down, up, down: each down is a dig.
-    const ys = [0.2, 0.35, 0.2, 0.35, 0.2, 0.35];
-    for (const [i, y] of ys.entries()) {
-      for (let k = 1; k <= 5; k++) {
-        const from = ys[i - 1] ?? 0.2;
-        const moved = digMove(swipe, [0.5, from + ((y - from) * k) / 5], i + k * 0.05, rulesOf);
-        swipe = moved.dig;
-        if (moved.good) digsDone += 1;
-      }
-    }
-    expect(digsDone).toBe(3);
-  });
-
-  it('does not count a swipe up, or a wobble', () => {
-    let swipe = digStart([0.5, 0.5], 0);
-    let good = false;
-    for (let k = 1; k <= 10; k++) {
-      const moved = digMove(swipe, [0.5, 0.5 - k * 0.03], k * 0.03, rulesOf);
-      swipe = moved.dig;
-      good ||= moved.good;
-      const wobble = digMove(swipe, [0.5, swipe.top + rulesOf.travel * 0.5], k * 0.03, rulesOf);
-      good ||= wobble.good;
-    }
-    expect(good).toBe(false);
-  });
-});
-
 /** In the orchard at the first seed plot, with a green seed. */
 function atFirstPlot(): GameState {
   const s = giveSeed(newGame(data), 'green', data);
@@ -184,13 +226,23 @@ function atFirstPlot(): GameState {
   return atPlot({ ...s, hero: { ...s.hero, at } }, 0);
 }
 
+/** Strokes of her shovel down through the first plot till it's dug (or 20 of them). */
+function digIt(state: GameState): GameState {
+  let s = state;
+  for (let n = 0; n < 20 && s.plots[0]?.stage !== 'dug'; n++) {
+    for (const [from, to] of down) s = digPlot(s, from, to, data);
+  }
+  return s;
+}
+
+/** Her hand's strokes in from round the rim of the first plot's hole. */
+function coverIt(state: GameState): GameState {
+  return round.reduce((s, [from, to]) => coverPlot(s, from, to, data), state);
+}
+
 /** Planted in the first seed plot, start to finish, by her gestures. */
 function planted(): GameState {
-  let s = atFirstPlot();
-  for (let i = 0; i < digs; i++) s = digPlot(s, data);
-  s = sowSeed(s, 'green');
-  for (let i = 0; i < covers; i++) s = coverPlot(s, data);
-  return s;
+  return coverIt(sowSeed(digIt(holdShovel(atFirstPlot())), 'green', data));
 }
 
 describe('planting in the orchard', () => {
@@ -233,20 +285,26 @@ describe('planting in the orchard', () => {
     expect(walking.plot).toBe(0);
   });
 
-  it('plants by her gestures: dig, seed, cover; then ✓ pulses (time to water it)', () => {
+  it('plants by her gestures: shovel, dig, seed, cover; then ✓ pulses (time to water it)', () => {
     let s = atFirstPlot();
     expect(s.planting).toBe(true);
     expect(jobDone(s)).toBe(false);
+    // Without the shovel in her hand, her finger down the plot digs nothing.
+    expect(digIt(s)).toBe(s);
+    s = holdShovel(s);
+    expect(s.held).toEqual({ kind: 'shovel' });
     // A seed can't go in before the hole's dug.
-    expect(sowSeed(s, 'green')).toBe(s);
-    for (let i = 0; i < digs; i++) s = digPlot(s, data);
+    expect(sowSeed(s, 'green', data)).toBe(s);
+    s = digIt(s);
     expect(s.plots[0]?.stage).toBe('dug');
+    // Dug, she puts the shovel down (the basket opens with her seeds).
+    expect(s.held).toEqual({ kind: 'hand' });
     // Only a seed she has.
-    expect(sowSeed(s, 'golden')).toBe(s);
-    s = sowSeed(s, 'green');
+    expect(sowSeed(s, 'golden', data)).toBe(s);
+    s = sowSeed(s, 'green', data);
     expect(s.plots[0]?.stage).toBe('sown');
     expect(s.seeds['green']).toBe(0);
-    for (let i = 0; i < covers; i++) s = coverPlot(s, data);
+    s = coverIt(s);
     expect(s.plots[0]?.stage).toBe('planted');
     expect(jobDone(s)).toBe(true);
     // Leaving keeps how far she got.
@@ -254,13 +312,20 @@ describe('planting in the orchard', () => {
   });
 
   it('keeps a half-dug plot as it was when she leaves and comes back', () => {
-    let s = digPlot(atFirstPlot(), data);
+    const once = (state: GameState): GameState =>
+      down.reduce((s, [from, to]) => digPlot(s, from, to, data), state);
+    let s = once(holdShovel(atFirstPlot()));
+    const plot = s.plots[0];
+    expect(plot?.stage).toBe('digging');
+    const dug = plot?.stage === 'digging' ? plot.dug : 0;
     s = leave(s, data);
     expect(s.planting).toBe(false);
-    expect(s.plots[0]).toEqual({ stage: 'digging', dug: 1 });
+    expect(s.held).toEqual({ kind: 'hand' });
+    expect(s.plots[0]).toEqual({ stage: 'digging', dug });
     s = atPlot(s, 0);
     expect(s.planting).toBe(true);
-    expect(digPlot(s, data).plots[0]).toEqual({ stage: 'digging', dug: 2 });
+    const again = once(holdShovel(s)).plots[0];
+    expect(again?.stage === 'digging' && again.dug).toBeCloseTo(dug * 2);
   });
 
   it('is thirsty once planted: at the tap ✓ waits for it, and the hose on its soil waters it', () => {
@@ -311,14 +376,14 @@ describe('planting in the orchard', () => {
   });
 
   it('saves the plots and seeds, and loads them as they were', () => {
-    const s = leave(digPlot(atFirstPlot(), data), data);
+    const s = leave(sowSeed(digIt(holdShovel(atFirstPlot())), 'green', data), data);
     const loaded = fromSave(toSave(s), data);
     expect('state' in loaded && loaded.state.plots).toEqual(s.plots);
     expect('state' in loaded && loaded.state.seeds).toEqual(s.seeds);
   });
 
   it('throws away a save with a seed or plot that is not in the data', () => {
-    const s = leave(digPlot(atFirstPlot(), data), data);
+    const s = leave(digIt(holdShovel(atFirstPlot())), data);
     const saved = JSON.parse(toSave(s)) as { state: Record<string, unknown> };
     const bad = (state: Record<string, unknown>): string =>
       JSON.stringify({ ...saved, state: { ...saved.state, ...state } });
@@ -326,7 +391,10 @@ describe('planting in the orchard', () => {
     expect('problem' in fromSave(bad({ plots: [barePlot] }), data)).toBe(true);
     expect(
       'problem' in
-        fromSave(bad({ plots: [{ stage: 'sown', seed: 'purple', covered: 0 }, barePlot] }), data),
+        fromSave(bad({ plots: [{ stage: 'sown', seed: 'purple', heaps: [1] }, barePlot] }), data),
     ).toBe(true);
+    // Its dirt in heaps the data doesn't have.
+    const heaps = [{ stage: 'sown', seed: 'green', heaps: [1, 1, 1] }, barePlot];
+    expect('problem' in fromSave(bad({ plots: heaps }), data)).toBe(true);
   });
 });

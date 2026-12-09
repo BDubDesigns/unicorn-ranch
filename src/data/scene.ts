@@ -73,28 +73,61 @@ export const scene = {
     // A shaken-loose apple drops to the grass, bounces twice, and hops into the basket.
     knock: { fall: 9.8, bounce: 0.35, bounces: 2, hop: 0.35, hopS: 0.45 },
   },
-  // A seed plot as she plants it: a hole 40 cm across dug all the way, its soil heaped beside it
-  // (on the side away from the path's camera, so it never hides the hole), a few clods flicking out
-  // with each dig. A seed an apple's pip, big (8 cm) so she sees it go in; a little mound once it's
-  // covered. Over a bare plot while she has a seed, a seed picture bobbing like the tree's water
-  // drop. Growing: a 30 cm sprout, a 90 cm sapling, then the tree's own crown, from 55% of its
-  // size. A child's shovel: a pink blade on a wooden handle. First guesses, from screenshots.
+  // A seed plot as she plants it, redone after Brandon's Dec 9 playtest ("the hole doesn't look
+  // like a hole... the dirt pile should be scattered around the hole like on Empty Your
+  // Warchest"): the plot's soil is one bent grid (64 squares a side), as Warchest's is, its tilled
+  // ridges smoothing out round the work. A pit 56 cm across and 17 cm deep dug all the way (a dent
+  // 40% of that at the first stroke), darker the deeper; its dirt in heaps round the rim up to 12 cm
+  // high, each about a third of the hole's radius across; three clods fly off the blade onto them
+  // for every 4% of the hole dug, two tumble in ahead of her hand for every eighth of a heap pushed.
+  // The drawn soil catches up with the rules quickly (eased, so a stroke digs smoothly, never in
+  // jumps). A seed an apple's pip, big (8 cm) so she sees it go in; a 10 cm mound once it's
+  // covered, rising over 0.6 s. Over a bare plot while she has a seed, a seed picture bobbing like
+  // the tree's water drop. Growing: a 30 cm sprout, a 90 cm sapling, then the tree's own crown,
+  // from 55% of its size. A child's shovel in her fist, held as the brush is: a pink blade past her
+  // fingertips on a short wooden handle, its tip 9% of the screen above her finger, pointing on
+  // from her shoulder (just right of and below her eyes) and held low, tipped down 12° (28° as it
+  // digs, biting 4 cm in), her sleeve rising back toward her shoulder. First guesses, from
+  // screenshots.
   plot: {
-    hole: { radius: 0.2, colour: 'soilWet' },
-    heap: { at: [0.34, 0, -0.18], radius: 0.17, height: 0.13 },
-    clods: { count: 5, size: 0.035, speed: 0.9, up: 1.6, fall: 9.8, seconds: 0.8 },
+    soil: {
+      segments: 64,
+      top: 0.03,
+      tilth: 0.004,
+      lumps: 0.6,
+      ridges: 0.02,
+      dark: 0.55,
+      ease: 12,
+      colours: { dry: 'soil', ridge: 'furrow', dug: 'soilDug', wet: 'soilWet' },
+    },
+    hole: { radius: 0.28, depth: 0.17, from: 0.4 },
+    heaps: { height: 0.12, width: 0.36 },
+    clods: {
+      most: 64,
+      every: 0.04,
+      count: 3,
+      size: [0.02, 0.045],
+      lift: 0.16,
+      flightS: [0.28, 0.42],
+      restS: 0.6,
+      pushEvery: 0.12,
+      pushCount: 2,
+    },
     seed: { size: 0.08 },
-    mound: { radius: 0.24, height: 0.09 },
+    mound: { radius: 0.3, height: 0.1, riseS: 0.6 },
     marker: { size: 0.6, above: 0.45, bob: 0.06, hz: 0.7 },
     sprout: { height: 0.3, leaf: 0.13, colour: 'leaf' },
     sapling: { height: 0.9, puff: 0.42 },
     tree: { from: 0.55 },
     shovel: {
-      blade: [0.16, 0.2],
-      handle: 0.5,
-      colours: { blade: 'valve', handle: 'wood', grip: 'woodDark' },
-      aimUp: 0.12,
-      dip: 0.08,
+      blade: [0.11, 0.13],
+      handle: 0.2,
+      colours: { blade: 'valve', handle: 'wood' },
+      aimUp: 0.09,
+      bite: 0.04,
+      pitchDeg: [12, 28],
+      shoulder: [0.3, -0.5, -0.1],
+      sleeveTilt: 0.3,
     },
   },
   // An aiming target's glow (the manger's and the trough's rims) while her aim is good and there's
