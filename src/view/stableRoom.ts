@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
-import type { GameData } from '../data';
-import { box, horseshoe } from './buildings';
+import { stallPartitions, type GameData } from '../data';
+import { box, horseshoe, horseshoeShapes } from './buildings';
 import type { Materials } from './materials';
 import { Parts } from './parts';
 
@@ -141,7 +141,7 @@ export class StableRoom {
     }
 
     // The hayloft: a ledge along the back over the stalls, its edge beam and a post under its
-    // end, bales on it, and a ladder leaning up to it.
+    // end, bales on it, and a ladder up beside its end, leaning on the back wall.
     const { loft } = stable;
     const loftWidth = loft.to + half;
     const loftX = (loft.to - half) / 2;
@@ -166,7 +166,7 @@ export class StableRoom {
     }
     const { ladder } = loft;
     const climb = loft.height + 0.45;
-    const lean = edge + 0.06 - ladder.foot;
+    const lean = ladder.top - ladder.foot;
     const rail = Math.hypot(climb, lean);
     const leanAngle = Math.atan2(lean, climb);
     for (const side of [-1, 1]) {
@@ -174,7 +174,7 @@ export class StableRoom {
         box(0.07, rail, 0.07, 0.02),
         colours.stall,
         [ladder.x + (side * ladder.width) / 2, climb / 2, ladder.foot + lean / 2],
-        [-leanAngle, 0, 0],
+        [leanAngle, 0, 0],
       );
     }
     for (let i = 0; i < ladder.rungs; i++) {
@@ -189,13 +189,7 @@ export class StableRoom {
     // The stalls: a low partition either side of each, along the back wall, with hay at the back.
     const [length, tall, partitionThick] = stable.stalls.partition;
     const xs = [...stable.stalls.at].sort((a, b) => a - b);
-    const apart = xs.length > 1 ? (xs[1] ?? 0) - (xs[0] ?? 0) : 1.4;
-    const edges = new Set<number>();
-    for (const x of xs) {
-      edges.add(Number((x - apart / 2).toFixed(3)));
-      edges.add(Number((x + apart / 2).toFixed(3)));
-    }
-    for (const x of edges) {
+    for (const x of stallPartitions(stable.stalls)) {
       parts.add(box(partitionThick, tall, length, 0.03), colours.stall, [
         x,
         tall / 2,
@@ -262,10 +256,14 @@ export class StableRoom {
 
     // The horseshoe vent high in the back gable, with the daylight in it, and its beam.
     const { vent } = stable;
-    horseshoe(parts, vent, colours.vent, null, [0, vent.y, back + 0.05]);
+    horseshoe(parts, vent, { band: colours.vent, nails: colours.nails, hole: null }, [
+      0,
+      vent.y,
+      back + 0.05,
+    ]);
     const daylight = materials.colour(colours.daylight);
     const hole = new THREE.Mesh(
-      new THREE.CircleGeometry(vent.radius - vent.tube / 2, 24),
+      new THREE.ShapeGeometry(horseshoeShapes(vent).hole, 12),
       new THREE.MeshBasicMaterial({ color: daylight, fog: false }),
     );
     hole.position.set(0, vent.y, back + 0.045);
@@ -304,8 +302,16 @@ export class StableRoom {
       step(-0.04),
       facing,
     );
-    const arch = new THREE.TorusGeometry(glassWidth / 2 + f / 2, f / 2, 8, 24, Math.PI);
-    parts.add(arch, mirror.frameColour, step(-0.02, my + glassHeight / 2), facing);
+    // The arch: an arc from one top corner to the other, as flat as `arch` says.
+    const span = (glassWidth + f) / 2;
+    const archRadius = span / Math.sin(mirror.arch / 2);
+    const arch = new THREE.TorusGeometry(archRadius, f / 2, 8, 24, mirror.arch);
+    parts.add(
+      arch,
+      mirror.frameColour,
+      step(-0.02, my + glassHeight / 2 + f / 2 - archRadius * Math.cos(mirror.arch / 2)),
+      [0, mirror.yaw, Math.PI / 2 - mirror.arch / 2],
+    );
     for (const mesh of parts.merge(materials)) this.group.add(mesh);
 
     // The glass, just in front of the frame, facing into the room.
@@ -441,7 +447,7 @@ function lightBeam(stable: Stable, daylight: number, z: number): THREE.Group {
   const from = new THREE.Vector3(0, vent.y, z);
   const to = new THREE.Vector3(beam.to[0], 0.02, beam.to[1]);
   const length = from.distanceTo(to);
-  const shaft = new THREE.CylinderGeometry(vent.radius * 0.9, beam.spread / 2, length, 16, 8, true);
+  const shaft = new THREE.CylinderGeometry(vent.width * 0.3, beam.spread / 2, length, 16, 8, true);
   const bright = new THREE.Color(daylight).multiplyScalar(beam.strength);
   const position = shaft.getAttribute('position');
   const colours = new Float32Array(position.count * 3);

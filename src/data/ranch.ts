@@ -29,7 +29,7 @@ export const ranch = {
       },
       doorway: { size: [2.1, 1.75], depth: 1.12 },
       trim: 0.1,
-      vent: { rise: 0.42, radius: 0.27, tube: 0.06, gap: 1.1 },
+      vent: { rise: 0.4, width: 0.56, height: 0.62, band: 0.18, flare: 0.035, nails: 6 },
     },
     house: {
       at: [-5.1, -2.55],

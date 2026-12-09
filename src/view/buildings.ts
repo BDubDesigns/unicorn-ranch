@@ -6,7 +6,7 @@ import { Parts } from './parts';
 
 type Building = Ranch['spots']['house'];
 type Barn = Ranch['spots']['stable'];
-type Vent = Pick<Barn['vent'], 'radius' | 'tube' | 'gap'>;
+type Vent = Omit<Barn['vent'], 'rise'>;
 type Fixture = Ranch['spots']['trough'];
 
 // The ranch's buildings, trough and feed bin, as chunky toys from rounded shapes (like Lara and the
@@ -76,31 +76,91 @@ function shell(b: Building, front: boolean): Parts {
 }
 
 /**
- * A horseshoe vent facing +z with its middle at (x, y, z): a ring open at the top (a horseshoe,
- * open end up) with a little heel at each tip, round a round opening in `hole` (or none, for one
- * drawn apart: the daylight in it, from inside).
+ * A horseshoe's outlines, its middle on the origin (Brandon, Dec 9: "a true horse shoe shape"):
+ * the band (a U, round at the bottom, its arms straight up, each tip flaring out in a little heel),
+ * the opening inside it (up to the tips, so it's clearly open at the top), and where its nail holes
+ * go along the band.
+ */
+export function horseshoeShapes(vent: Vent): {
+  band: THREE.Shape;
+  hole: THREE.Shape;
+  nails: [number, number][];
+} {
+  const { width, height, band, flare } = vent;
+  const outer = width / 2;
+  const inner = outer - band;
+  const heel = band * 0.55;
+  // Laid out round the bottom half circle's middle, then moved so the whole shoe's on the origin.
+  const top = height - outer - heel;
+  const down = -(top + heel - outer) / 2;
+  const shape = new THREE.Shape();
+  shape.moveTo(-outer, top + down);
+  shape.lineTo(-outer, down);
+  shape.absarc(0, down, outer, Math.PI, Math.PI * 2, false);
+  shape.lineTo(outer, top + down);
+  shape.lineTo(outer + flare, top + heel + down);
+  shape.lineTo(inner, top + heel + down);
+  shape.lineTo(inner, down);
+  shape.absarc(0, down, inner, 0, Math.PI, true);
+  shape.lineTo(-inner, top + heel + down);
+  shape.lineTo(-outer - flare, top + heel + down);
+  shape.closePath();
+  const hole = new THREE.Shape();
+  hole.moveTo(-inner, top + heel + down);
+  hole.lineTo(-inner, down);
+  hole.absarc(0, down, inner, Math.PI, Math.PI * 2, false);
+  hole.lineTo(inner, top + heel + down);
+  hole.closePath();
+  // Nail holes along the band's middle: up each arm and round the bottom, none on the heels.
+  const middle = outer - band / 2;
+  const nails: [number, number][] = [];
+  const count = vent.nails;
+  for (let i = 0; i < count; i++) {
+    // Evenly from one arm's top, round the bottom, to the other's.
+    const t = (i + 0.5) / count;
+    const armLength = top * 0.8;
+    const arc = Math.PI * middle;
+    const along = t * (arc + armLength * 2);
+    if (along < armLength) nails.push([-middle, top * 0.8 - along + down]);
+    else if (along > armLength + arc) nails.push([middle, along - armLength - arc + down]);
+    else {
+      const angle = Math.PI + (along - armLength) / middle;
+      nails.push([Math.cos(angle) * middle, Math.sin(angle) * middle + down]);
+    }
+  }
+  return { band: shape, hole, nails };
+}
+
+/**
+ * A horseshoe vent facing +z with its middle at (x, y, z): the shoe in `colours.band` with its
+ * nail holes in `colours.nails`, round its opening in `colours.hole` (or none, for an opening drawn
+ * apart: the daylight in it, from inside).
  */
 export function horseshoe(
   parts: Parts,
   vent: Vent,
-  ring: string,
-  hole: string | null,
+  colours: { band: string; nails: string; hole: string | null },
   at: readonly [number, number, number],
 ): void {
   const [x, y, z] = at;
-  const { radius, tube, gap } = vent;
-  if (hole !== null) parts.add(new THREE.CircleGeometry(radius, 24), hole, [x, y, z]);
-  // The torus starts at +x and runs anticlockwise; turned so its gap is centred at the top.
-  const arc = new THREE.TorusGeometry(radius, tube, 8, 28, Math.PI * 2 - gap);
-  parts.add(arc, ring, [x, y, z + 0.01], [0, 0, Math.PI / 2 + gap / 2]);
-  for (const side of [-1, 1]) {
-    const angle = Math.PI / 2 - (side * gap) / 2;
-    parts.add(
-      box(tube * 2.8, tube * 1.8, tube * 2, tube * 0.6),
-      ring,
-      [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, z + 0.01],
-      [0, 0, angle - Math.PI / 2],
-    );
+  const { band, hole, nails } = horseshoeShapes(vent);
+  if (colours.hole !== null) parts.add(new THREE.ShapeGeometry(hole, 12), colours.hole, [x, y, z]);
+  const depth = 0.04;
+  const shoe = new THREE.ExtrudeGeometry(band, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.012,
+    bevelSegments: 1,
+    curveSegments: 14,
+  });
+  parts.add(shoe, colours.band, [x, y, z + 0.005]);
+  for (const [nx, ny] of nails) {
+    parts.add(new THREE.CircleGeometry(vent.band * 0.12, 8), colours.nails, [
+      x + nx,
+      y + ny,
+      z + depth + 0.02,
+    ]);
   }
 }
 
@@ -199,7 +259,11 @@ export function stable(b: Barn): Parts {
   }
   parts.add(box(ow + t * 2, t, 0.08, 0.02), c('trim'), [0, oh + t / 2, front]);
   // The horseshoe vent, upstairs.
-  horseshoe(parts, b.vent, c('trim'), dark, [0, height + rise * b.vent.rise, front + 0.01]);
+  horseshoe(parts, b.vent, { band: c('trim'), nails: dark, hole: dark }, [
+    0,
+    height + rise * b.vent.rise,
+    front + 0.01,
+  ]);
   return parts.place(b.at, b.yaw);
 }
 

@@ -150,6 +150,46 @@ test('the barn doors swing open as she goes in, and shut behind her as she comes
   expect(errors).toEqual([]);
 });
 
+test('the phone back pauses the doors mid-way in, and pauses inside; play goes on', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.goto('/?new&test');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-map-ready', '');
+  const [x, y] = ((await body.getAttribute('data-map-stable')) ?? '').split(',').map(Number);
+  await page.mouse.click(x ?? 0, y ?? 0);
+  // On her way in through the doors (well over a second): back pauses, and nothing moves on.
+  await page.waitForFunction(() => document.body.dataset['stable'] === 'in', null, {
+    polling: 'raf',
+    timeout: 20_000,
+  });
+  await page.goBack();
+  await expect(body).toHaveAttribute('data-paused', '');
+  const held = await doorAngle(page);
+  await page.waitForTimeout(1500);
+  expect(await doorAngle(page)).toBe(held);
+  await expect(body).toHaveAttribute('data-stable', 'in');
+  await expect(body).not.toHaveAttribute('data-room');
+  // Play goes on: she goes in.
+  const play = page.getByRole('button', { name: 'Play' });
+  await play.click();
+  await expect(body).not.toHaveAttribute('data-paused');
+  await expect(body).toHaveAttribute('data-room', 'stable');
+  // Inside, back pauses too, and she's still inside after play; the door still takes her out.
+  await page.goBack();
+  await expect(body).toHaveAttribute('data-paused', '');
+  await expect(body).toHaveAttribute('data-room', 'stable');
+  await play.click();
+  await expect(body).not.toHaveAttribute('data-paused');
+  await page.getByRole('button', { name: 'Go out' }).click();
+  await expect(body).not.toHaveAttribute('data-stable');
+  await expect(body).toHaveAttribute('data-camera', 'follow');
+  expect(errors).toEqual([]);
+});
+
 test('the mirror puts on each horn and sparkle it has earned, kept after a reload', async ({
   page,
 }) => {

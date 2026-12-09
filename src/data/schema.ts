@@ -193,13 +193,17 @@ const buildingSchema = z.object({
 });
 
 /**
- * A horseshoe-shaped vent: a ring `radius` m round its middle, `tube` m thick, open at the top by
- * `gap` radians (a horseshoe, open end up), round a round opening.
+ * A horseshoe-shaped vent (Brandon, Dec 9: a true horseshoe, open end up): a U `width` m across and
+ * `height` m tall, its band a constant `band` m wide, round the bottom in a half circle and its arms
+ * straight up, each tip flaring out `flare` m in a little heel; the opening inside it, and `nails`
+ * small nail holes along the band.
  */
 export const ventSchema = z.object({
-  radius: positive,
-  tube: positive,
-  gap: z.number().min(0).max(Math.PI),
+  width: positive,
+  height: positive,
+  band: positive,
+  flare: z.number().min(0),
+  nails: z.int().min(0).max(12),
 });
 
 /**
@@ -1633,7 +1637,7 @@ export const creakSchema = z.object({
  * between. `colours` names each part's palette colour (`background` behind everything, `bounce` the
  * warm light from below while inside). Along the back over the stalls, the hayloft: `loft.height`
  * up, `loft.depth` deep, from the left wall to `loft.to`, with bales (x, and how many stacked) and
- * a ladder (`x`, its foot's z, its `width` and `rungs`). A lantern hangs at `lantern.at`, glowing
+ * a ladder (`x`, the z of its foot and of its top, its `width` and `rungs`). A lantern hangs at `lantern.at`, glowing
  * (`size` m, a soft halo `halo` m across). The horseshoe vent is high in the back gable (`vent.y`)
  * with daylight in it, and its beam falls to the floor at `beam.to` (x, z), `spread` m wide there,
  * `strength` at the vent. Straw is scattered over the floor between `straw.from` and `straw.to`
@@ -1646,7 +1650,8 @@ export const creakSchema = z.object({
  *
  * The mirror stands across the back right-hand corner, facing `mirror.yaw` (radians, 0 toward the
  * camera), its glass `mirror.size` (width, height, m) with its middle at `mirror.at` (x, y, z),
- * tinted `mirror.glass`, in a frame `mirror.frame` m wide of `mirror.frameColour`. It shows the
+ * tinted `mirror.glass`, in a frame `mirror.frame` m wide of `mirror.frameColour`, an arc of
+ * `mirror.arch` radians over its top (π: a half circle; less: flatter). It shows the
  * unicorn at it, seen from `mirror.depth` m behind the glass with a `mirror.fov` camera into a
  * `mirror.px` square picture, flipped as a reflection is. Tapping it swoops the camera to
  * `camera.mirror`, where big buttons put on each horn and sparkle it has earned.
@@ -1670,6 +1675,7 @@ export const stableSchema = z.object({
     background: paletteKey,
     bounce: paletteKey,
     vent: paletteKey,
+    nails: paletteKey,
     daylight: paletteKey,
     lantern: paletteKey,
   }),
@@ -1683,6 +1689,7 @@ export const stableSchema = z.object({
     ladder: z.object({
       x: z.number(),
       foot: z.number(),
+      top: z.number(),
       width: positive,
       rungs: z.int().min(2).max(20),
     }),
@@ -1708,6 +1715,7 @@ export const stableSchema = z.object({
     at: vec3,
     yaw: z.number(),
     size: vec2,
+    arch: z.number().min(0.2).max(Math.PI),
     frame: positive,
     frameColour: paletteKey,
     glass: paletteKey,
@@ -1802,3 +1810,18 @@ export const spotNames = [
 export type Area = keyof Walk['areas'];
 export const areaNames = ['ranch', 'orchard'] as const satisfies readonly Area[];
 export type Scene = GameData['scene'];
+
+/**
+ * Where the stable's stall partitions stand across the room (x, m): one either side of each stall,
+ * halfway to the next (the view builds them here, and the checks keep things clear of them).
+ */
+export function stallPartitions(stalls: GameData['stable']['stalls']): number[] {
+  const xs = [...stalls.at].sort((a, b) => a - b);
+  const apart = xs.length > 1 ? (xs[1] ?? 0) - (xs[0] ?? 0) : 1.4;
+  const edges = new Set<number>();
+  for (const x of xs) {
+    edges.add(Number((x - apart / 2).toFixed(3)));
+    edges.add(Number((x + apart / 2).toFixed(3)));
+  }
+  return [...edges];
+}

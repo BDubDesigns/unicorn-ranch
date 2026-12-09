@@ -28,6 +28,7 @@ export const stable = {
     background: 'barnDark',
     bounce: 'barnBounce',
     vent: 'barnSeam',
+    nails: 'barnPlank',
     daylight: 'daylight',
     lantern: 'lantern',
   },
@@ -37,7 +38,9 @@ export const stable = {
   // spaced so none crosses in front of the vent from where the camera stands.
   rafters: { at: [-2.1, 0, 4.1], size: 0.16 },
   // The hayloft: a ledge along the back wall over the stalls, `height` up, `depth` deep, from the
-  // left wall to `to`; bales on it (x along it, and how many stacked), and a ladder up to it.
+  // left wall to `to`; bales on it (x along it, and how many stacked), and a ladder up beside its
+  // end, against the back wall, clear of the stalls' partitions (Brandon, Dec 9: it was cutting
+  // through one).
   loft: {
     height: 2.05,
     depth: 1.05,
@@ -47,13 +50,13 @@ export const stable = {
       [-1.0, 1],
       [-0.2, 1],
     ],
-    ladder: { x: 0.12, foot: -0.75, width: 0.5, rungs: 6 },
+    ladder: { x: 0.8, foot: -2.05, top: -2.4, width: 0.48, rungs: 6 },
   },
   // A hanging lantern: its glowing middle (no real light, so it costs nothing), with a soft halo.
   lantern: { at: [-0.9, 2.0, 0], size: 0.2, halo: 0.75 },
   // The horseshoe vent high in the back gable, from inside, with daylight in it, and its soft beam
   // falling into the room (additive, `strength` at the vent fading to nothing on the floor at `to`).
-  vent: { y: 3.65, radius: 0.32, tube: 0.09, gap: 1.1 },
+  vent: { y: 3.65, width: 0.66, height: 0.74, band: 0.21, flare: 0.04, nails: 6 },
   beam: { to: [-0.3, -0.1], spread: 0.75, strength: 0.08 },
   // Straw scattered on the floor (a seeded scatter, the same every time), and a bale framing a
   // front corner of the view.
@@ -72,9 +75,12 @@ export const stable = {
   // A tall mirror, gold framed, across the back right-hand corner, facing the front left: from the
   // door it's in plain sight, and the unicorn at it shows its face in it.
   mirror: {
-    at: [1.75, 1.35, -1.65],
+    // Shorter than at first, with a flatter arch (Brandon, Dec 9: a rafter ran into it), still
+    // well over the unicorn's horn.
+    at: [1.75, 1.15, -1.65],
     yaw: -Math.PI / 4,
-    size: [1.4, 2],
+    size: [1.4, 1.65],
+    arch: 1.9,
     frame: 0.14,
     frameColour: 'horn',
     glass: 'mirrorGlass',
