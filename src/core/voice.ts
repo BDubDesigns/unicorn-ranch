@@ -1,23 +1,53 @@
-import type { GameData, VoiceLine, VoiceTrigger } from '../data';
+import {
+  askTriggers,
+  type AskTrigger,
+  type GameData,
+  type VoiceLine,
+  type VoiceTrigger,
+} from '../data';
+import { thoughts, wildThoughts, type Thought } from './mood';
 import { crossing, isFull, jobDone, type GameState, type UnicornState } from './state';
 import { applesInBasket } from './treats';
-import { areaAt } from './walk';
+import { areaAt, type Point } from './walk';
 
 /**
- * The voice's rules: which moments just happened (from one state to the next), and which line
- * they say. Plain data, no sound: the player (src/audio/voice.ts) plays what these pick.
+ * The voice's rules: which moments just happened (from one state to the next), what the unicorns
+ * are asking for, and which line they say. Plain data, no sound: the player (src/audio/voice.ts)
+ * plays what these pick.
  */
 export interface VoiceState {
   /** When (s of play) each line last played, by id. */
   playedS: Record<string, number>;
   /** When (s of play) the last line of any kind started, or null before the first. */
   lastS: number | null;
+  /** When (s of play) each unicorn (by its name in the herd) last asked for each thing it needs. */
+  askedS: Record<string, Partial<Record<AskTrigger, number>>>;
 }
 
 /** No lines said yet. */
 export function newVoice(): VoiceState {
-  return { playedS: {}, lastS: null };
+  return { playedS: {}, lastS: null, askedS: {} };
 }
+
+/**
+ * Something to say: the moment, and the unicorn it's about (its name in the herd), who says it if
+ * it's a unicorn's line; null when it's no unicorn's in particular.
+ */
+export interface Moment {
+  on: VoiceTrigger;
+  by: string | null;
+}
+
+/** Which line a unicorn asks with for what its bubble shows. A new need is one more line here. */
+const askFor: Record<Thought, AskTrigger> = {
+  water: 'thirsty',
+  hay: 'hungry',
+  attention: 'lonely',
+  apple: 'wantsApple',
+};
+
+/** Whether a moment is a unicorn asking for something. */
+const isAsk = (on: VoiceTrigger): on is AskTrigger => askTriggers.some((a) => a === on);
 
 /** The close-up job she's at (the unicorn she's caring for, by index), or null walking round. */
 function job(state: GameState): string | null {
@@ -38,7 +68,8 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
   unicorn?.eating === true && state.manger > 0;
 
 /**
- * The moments that happened between two states (a frame apart), each once:
+ * The moments that happened between two states (a frame apart), each once, with the unicorn each
+ * is about (the first it happened to):
  * - petHeart: the unicorn she was already caring for has more hearts (from her stroking it; not
  *   the hearts a drink or meal it stops for gives as she gets there, nor an apple's)
  * - treat: she fed the unicorn she was already caring for an apple (one fewer in her basket), or
@@ -52,33 +83,89 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
  * - joins: a wild unicorn has just joined her unicorns (one more of them)
  * - wildArrives: a wild unicorn has just arrived at the fence, its introduction beginning
  */
-export function moments(before: GameState, after: GameState, data: GameData): VoiceTrigger[] {
-  const found = new Set<VoiceTrigger>();
+export function moments(before: GameState, after: GameState, data: GameData): Moment[] {
+  const found = new Map<VoiceTrigger, string | null>();
+  const add = (on: VoiceTrigger, by: string | null = null): void => {
+    if (!found.has(on)) found.set(on, by);
+  };
   const index = after.caring;
   if (index !== null && before.caring === index) {
+    const unicorn = after.unicorns[index];
     const was = before.unicorns[index]?.hearts ?? 0;
     const fed = applesInBasket(after) < applesInBasket(before);
-    if (fed) found.add('treat');
-    else if ((after.unicorns[index]?.hearts ?? 0) > was) found.add('petHeart');
+    if (fed) add('treat', unicorn?.look);
+    else if ((unicorn?.hearts ?? 0) > was) add('petHeart', unicorn?.look);
   }
   const fedWild = before.befriending && after.befriending;
-  if (fedWild && applesInBasket(after) < applesInBasket(before)) found.add('treat');
-  if (after.unicorns.length > before.unicorns.length) found.add('joins');
-  if (after.intro && !before.intro) found.add('wildArrives');
+  if (fedWild && applesInBasket(after) < applesInBasket(before)) add('treat', after.wild?.look);
+  if (after.unicorns.length > before.unicorns.length) add('joins', after.unicorns.at(-1)?.look);
+  if (after.intro && !before.intro) add('wildArrives', after.intro.look);
   for (const [i, unicorn] of after.unicorns.entries()) {
     const was = before.unicorns[i];
-    if (isFull(after, i) && !isFull(before, i)) found.add('fullOfLove');
-    if (drinking(unicorn, after) && !drinking(was, before)) found.add('unicornDrinks');
-    if (eating(unicorn, after) && !eating(was, before)) found.add('unicornEats');
+    if (isFull(after, i) && !isFull(before, i)) add('fullOfLove', unicorn.look);
+    if (drinking(unicorn, after) && !drinking(was, before)) add('unicornDrinks', unicorn.look);
+    if (eating(unicorn, after) && !eating(was, before)) add('unicornEats', unicorn.look);
   }
   const doing = job(after);
   if (doing !== null && doing === job(before) && jobDone(after) && !jobDone(before)) {
-    found.add('jobDone');
+    add('jobDone');
   }
   if (crossing(before) && !crossing(after) && areaAt(after.hero.at, data) === 'orchard') {
-    found.add('orchard');
+    add('orchard');
   }
-  return [...found];
+  return [...found].map(([on, by]) => ({ on, by }));
+}
+
+/** Whether she'd hear a unicorn standing here: near her, or on the screen (`seen`, by name). */
+function inEarshot(
+  state: GameState,
+  look: string,
+  at: Point,
+  seen: ReadonlySet<string>,
+  data: GameData,
+): boolean {
+  const [x, z] = state.hero.at;
+  return seen.has(look) || Math.hypot(at[0] - x, at[1] - z) <= data.voice.asking.nearM;
+}
+
+/**
+ * What the unicorns would ask for at `nowS` (s of play), one thing each at most: its most urgent
+ * need its bubble shows (`thoughts`; for a wild one at the fence, its favourite apple), as the
+ * need starts and again every `asking.againS` while it lasts, never sooner. Nothing from one that
+ * asked for anything in the last `asking.quietS`, nor from one she wouldn't hear (far from her and
+ * off the screen: `seen` names those on it), nor while a wild one's being introduced.
+ */
+export function asks(
+  state: GameState,
+  voice: VoiceState,
+  nowS: number,
+  seen: ReadonlySet<string>,
+  data: GameData,
+): Moment[] {
+  if (state.intro) return [];
+  const { againS, quietS } = data.voice.asking;
+  const who = state.unicorns.map((unicorn, index) => ({
+    look: unicorn.look,
+    at: unicorn.at,
+    wants: thoughts(state, index, data),
+  }));
+  if (state.wild) {
+    who.push({ look: state.wild.look, at: state.wild.at, wants: wildThoughts(state) });
+  }
+  const found: Moment[] = [];
+  for (const { look, at, wants } of who) {
+    if (wants.length === 0 || !inEarshot(state, look, at, seen, data)) continue;
+    const asked = voice.askedS[look] ?? {};
+    if (nowS - Math.max(-Infinity, ...Object.values(asked)) < quietS) continue;
+    const due = wants
+      .map((thought) => askFor[thought])
+      .find((on) => {
+        const lastS = asked[on];
+        return lastS === undefined || nowS - lastS >= againS;
+      });
+    if (due) found.push({ on: due, by: look });
+  }
+  return found;
 }
 
 /** Whether a line is past its cooldown at `nowS`. */
@@ -87,34 +174,74 @@ function ready(voice: VoiceState, line: VoiceLine, nowS: number): boolean {
   return last === undefined || nowS - last >= line.cooldownS;
 }
 
+/** Whether a unicorn would say a line: any, but one about a favourite apple only if it's its. */
+function suits(line: VoiceLine, by: string | null, data: GameData): boolean {
+  return line.likes === undefined || (by !== null && data.herd[by]?.favourite === line.likes);
+}
+
 /**
- * The line to say for these moments at `nowS` (s of play), and the voice's state after it, or no
- * line (and the state as it was). A line past its cooldown, for one of the moments; when several
- * moments come together, the moment whose first ready line is higher in the list wins, and of its
- * ready lines the one said longest ago (never said first; on a tie, the higher), so a moment with
- * several lines takes them in turn. Nothing starts within `gapS` of the last line.
+ * The line to say for these moments at `nowS` (s of play), who says it (the unicorn the moment's
+ * about, if any) and the voice's state after it; or no line (and the state as it was). A line past
+ * its cooldown, for one of the moments, that its unicorn would say; when several moments come
+ * together, the moment whose first ready line is higher in the list wins, and of its ready lines
+ * the one said longest ago (never said first; on a tie, the higher), so a moment with several
+ * lines takes them in turn. Nothing starts within `gapS` of the last line.
  */
 export function pickLine(
   voice: VoiceState,
-  triggers: readonly VoiceTrigger[],
+  said: readonly Moment[],
   nowS: number,
   data: GameData,
-): { line: VoiceLine | null; voice: VoiceState } {
-  const none = { line: null, voice };
-  if (triggers.length === 0) return none;
+): { line: VoiceLine | null; by: string | null; voice: VoiceState } {
+  const none = { line: null, by: null, voice };
+  if (said.length === 0) return none;
   if (voice.lastS !== null && nowS - voice.lastS < data.voice.gapS) return none;
-  const candidates = data.voice.lines.filter(
-    (line) => triggers.includes(line.on) && ready(voice, line, nowS),
-  );
+  const candidates = data.voice.lines.flatMap((line) => {
+    if (!ready(voice, line, nowS)) return [];
+    const moment = said.find((m) => m.on === line.on && suits(line, m.by, data));
+    return moment ? [{ line, by: moment.by }] : [];
+  });
   const first = candidates[0];
   if (!first) return none;
   const playedS = (line: VoiceLine): number => voice.playedS[line.id] ?? -Infinity;
-  const line = candidates
-    .filter((l) => l.on === first.on)
-    .reduce((best, l) => (playedS(l) < playedS(best) ? l : best));
+  const { line, by } = candidates
+    .filter((c) => c.line.on === first.line.on && c.by === first.by)
+    .reduce((best, c) => (playedS(c.line) < playedS(best.line) ? c : best));
+  const on = line.on;
+  // A unicorn that asks for something: when, so it waits its turn to ask again.
+  const askedS =
+    isAsk(on) && by !== null
+      ? { ...voice.askedS, [by]: { ...voice.askedS[by], [on]: nowS } }
+      : voice.askedS;
   return {
     line,
-    voice: { playedS: { ...voice.playedS, [line.id]: nowS }, lastS: nowS },
+    by,
+    voice: { playedS: { ...voice.playedS, [line.id]: nowS }, lastS: nowS, askedS },
+  };
+}
+
+/** A line's words as said: the hero's name (from the data) filled in. */
+export function wordsOf(line: VoiceLine, data: GameData): string {
+  return line.words.replace('{name}', data.hero.name);
+}
+
+/**
+ * How a line sounds in text-to-speech: its speaker's voice; a unicorn's line said by one in the
+ * herd (`by`), in the unicorn's voice with that one's own changes.
+ */
+export function voiceOf(
+  line: VoiceLine,
+  by: string | null,
+  data: GameData,
+): { pitch: number; rate: number; volume: number; voices: string[] } {
+  const { speakers, unicorns } = data.voice.speech;
+  const base = speakers[line.who];
+  const own = line.who === 'unicorn' && by !== null ? unicorns[by] : undefined;
+  return {
+    pitch: own?.pitch ?? base.pitch,
+    rate: own?.rate ?? base.rate,
+    volume: own?.volume ?? base.volume,
+    voices: own?.voices ?? base.voices,
   };
 }
 

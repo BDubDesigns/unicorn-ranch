@@ -1498,6 +1498,20 @@ export class RanchView {
   }
 
   /**
+   * The unicorns on the screen (her own, and a wild one at the fence), by name in the herd: their
+   * middles in the camera's view, in front of it (so the voice knows who she'd hear).
+   */
+  onScreen(state: GameState): Set<string> {
+    const seen = new Set<string>();
+    const all = state.wild ? [...state.unicorns, state.wild] : state.unicorns;
+    for (const { look, at } of all) {
+      const p = new THREE.Vector3(at[0], 0.8, at[1]).project(this.#camera);
+      if (Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && Math.abs(p.z) <= 1) seen.add(look);
+    }
+    return seen;
+  }
+
+  /**
    * Points the camera: up close it eases after Lara from a fixed angle (so the ranch never spins
    * round); as a map it shows the whole ranch. Between the two it swoops, easing in and out.
    */

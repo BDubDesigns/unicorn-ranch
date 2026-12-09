@@ -101,7 +101,8 @@ if (basketLink !== null) {
   if (filled.unknown.length > 0) console.warn(`No such apples: ${filled.unknown.join(', ')}`);
 }
 
-// The voice: says a line at the moments in its list (placeholder chimes till the recordings land).
+// The voice: says a line at the moments in its list, and the unicorns ask for what they need
+// (text-to-speech or placeholder chimes till the recordings land).
 const voice = new Voice(data, state);
 
 // Her unicorns, and the wild one that comes to the fence (ready for when it does).
@@ -681,7 +682,7 @@ function frame(now: number): void {
   showHearts();
   showCaring();
   tray.show(state);
-  voice.hear(state);
+  voice.hear(state, view.onScreen(state));
   showCard();
   showFrame();
   if (state.elapsedS - savedAtS >= data.save.everyS) {

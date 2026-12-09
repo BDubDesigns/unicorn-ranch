@@ -11,10 +11,16 @@ import {
   type GameState,
   type UnicornState,
 } from '../src/core/state';
-import { moments, newVoice, pickLine, recordingUrl } from '../src/core/voice';
+import { moments, newVoice, pickLine, recordingUrl, type Moment } from '../src/core/voice';
 import { troughPoint } from '../src/core/water';
 import { feedApple, holdApple } from '../src/core/treats';
-import { loadGameData, parseGameData, rawGameData, type VoiceTrigger } from '../src/data';
+import {
+  askTriggers,
+  loadGameData,
+  parseGameData,
+  rawGameData,
+  type VoiceTrigger,
+} from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 60;
@@ -32,6 +38,13 @@ function withUnicorn(state: GameState, change: Partial<UnicornState>): GameState
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === 0 ? { ...u, ...change } : u)) };
 }
 
+/** The moments between two states, by what they are. */
+const on = (before: GameState, after: GameState, game = data): VoiceTrigger[] =>
+  moments(before, after, game).map((m) => m.on);
+
+/** Moments of these kinds, no unicorn's in particular. */
+const said = (...list: VoiceTrigger[]): Moment[] => list.map((m) => ({ on: m, by: null }));
+
 /** Runs the rules for up to `seconds`, collecting every moment along the way. */
 function hear(
   state: GameState,
@@ -42,16 +55,22 @@ function hear(
   let s = state;
   for (let t = 0; t < seconds; t += frame) {
     const next = step(s, frame, data);
-    heard.push(...moments(s, next, data));
+    heard.push(...on(s, next, data));
     s = next;
     if (until?.(s)) break;
   }
   return heard;
 }
 
-/** The data with these voice lines (and the rest of the voice as shipped). */
+/** The unicorns' lines asking for what they need, as shipped (the data must have some). */
+const askLines = rawGameData.voice.lines.filter((line) =>
+  (askTriggers as readonly string[]).includes(line.on),
+);
+
+/** The data with these voice lines, then the asking lines (and the rest of the voice as shipped). */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines } });
+  const all = [...lines, ...askLines];
+  return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 
 describe('the voice lines as data', () => {
@@ -88,28 +107,28 @@ describe('the moments a line plays on', () => {
   it('a stroke that gives a heart is a petHeart; the third, full of love, its job done', () => {
     const start = caring();
     const one = stroke(start, data.care.pet.everyS, data);
-    expect(moments(start, one, data)).toEqual(['petHeart']);
+    expect(on(start, one, data)).toEqual(['petHeart']);
     const two = stroke(one, data.care.pet.everyS, data);
     const three = stroke(two, data.care.pet.everyS, data);
-    expect(moments(two, three, data)).toEqual(['petHeart', 'fullOfLove', 'jobDone']);
+    expect(on(two, three, data)).toEqual(['petHeart', 'fullOfLove', 'jobDone']);
     // Stroking on (full of love) gives nothing to say.
-    expect(moments(three, stroke(three, 5, data), data)).toEqual([]);
+    expect(on(three, stroke(three, 5, data), data)).toEqual([]);
   });
 
   it('an apple fed from her hand is a treat (not a petHeart), once', () => {
     const start = { ...caring(), basket: { red: 1 } };
     const holding = holdApple(start, 'red');
-    expect(moments(start, holding, data)).toEqual([]);
+    expect(on(start, holding, data)).toEqual([]);
     const fed = feedApple(holding, data);
-    expect(moments(holding, fed, data)).toEqual(['treat']);
-    expect(moments(fed, fed, data)).toEqual([]);
+    expect(on(holding, fed, data)).toEqual(['treat']);
+    expect(on(fed, fed, data)).toEqual([]);
   });
 
   it('starting to care for a unicorn says nothing, even if it was drinking', () => {
     const start = caring();
     const out = leave(start, data);
     const drinking = { ...withUnicorn(out, { drinking: true, drunk: 1 }), trough: 0.5 };
-    expect(moments(drinking, startCare(drinking, 0, data), data)).not.toContain('petHeart');
+    expect(on(drinking, startCare(drinking, 0, data), data)).not.toContain('petHeart');
   });
 
   it('a thirsty unicorn that walks to a trough with water drinks, once', () => {
@@ -121,13 +140,13 @@ describe('the moments a line plays on', () => {
   it('one waiting by an empty trough says nothing till she pours water in', () => {
     const waiting = withUnicorn({ ...newGame(data), trough: 0 }, { drinking: true });
     const next = step(waiting, frame, data);
-    expect(moments(waiting, next, data)).toEqual([]);
-    expect(moments(next, { ...next, trough: 0.1 }, data)).toEqual(['unicornDrinks']);
+    expect(on(waiting, next, data)).toEqual([]);
+    expect(on(next, { ...next, trough: 0.1 }, data)).toEqual(['unicornDrinks']);
   });
 
   it('a unicorn at a manger with hay eats', () => {
     const waiting = withUnicorn({ ...newGame(data), manger: 0 }, { eating: true });
-    expect(moments(waiting, { ...waiting, manger: 0.5 }, data)).toEqual(['unicornEats']);
+    expect(on(waiting, { ...waiting, manger: 0.5 }, data)).toEqual(['unicornEats']);
   });
 
   it('filling the trough to the top is a job done; arriving at a full one is not', () => {
@@ -135,9 +154,9 @@ describe('the moments a line plays on', () => {
     const filling = { ...newGame(data), watering: true, valve: 1, trough: 0.99 };
     const full = pour(filling, at, 1, data);
     expect(full.trough).toBe(1);
-    expect(moments(filling, full, data)).toContain('jobDone');
+    expect(on(filling, full, data)).toContain('jobDone');
     const away = { ...full, watering: false, valve: 0 };
-    expect(moments(away, full, data)).not.toContain('jobDone');
+    expect(on(away, full, data)).not.toContain('jobDone');
   });
 
   it('walking the lane to the orchard is an orchard moment when she gets there, once', () => {
@@ -151,39 +170,43 @@ describe('which line a moment says', () => {
   it('picks the line for the moment, and says it again only after its cooldown', () => {
     const pet = data.voice.lines.find((l) => l.on === 'petHeart');
     if (!pet) throw new Error('No petHeart line');
-    const first = pickLine(newVoice(), ['petHeart'], 10, data);
+    const first = pickLine(newVoice(), said('petHeart'), 10, data);
     expect(first.line?.id).toBe(pet.id);
-    const soon = pickLine(first.voice, ['petHeart'], 10 + pet.cooldownS - 0.1, data);
+    const soon = pickLine(first.voice, said('petHeart'), 10 + pet.cooldownS - 0.1, data);
     expect(soon.line).toBeNull();
     expect(soon.voice).toBe(first.voice);
-    const later = pickLine(first.voice, ['petHeart'], 10 + pet.cooldownS, data);
+    const later = pickLine(first.voice, said('petHeart'), 10 + pet.cooldownS, data);
     expect(later.line?.id).toBe(pet.id);
   });
 
   it('says nothing with no moment, or for a moment with no line', () => {
-    expect(pickLine(newVoice(), [], 0, data).line).toBeNull();
+    expect(pickLine(newVoice(), said(), 0, data).line).toBeNull();
     const onlyPet = withLines([data.voice.lines.find((l) => l.on === 'petHeart')]);
-    expect(pickLine(newVoice(), ['orchard'], 0, onlyPet).line).toBeNull();
+    expect(pickLine(newVoice(), said('orchard'), 0, onlyPet).line).toBeNull();
   });
 
   it('when moments come together, the line higher in the list wins', () => {
-    const { line } = pickLine(newVoice(), ['jobDone', 'petHeart', 'fullOfLove'], 0, data);
+    const { line } = pickLine(newVoice(), said('jobDone', 'petHeart', 'fullOfLove'), 0, data);
     expect(line?.on).toBe('fullOfLove');
-    const flipped = withLines([...data.voice.lines].reverse());
-    expect(pickLine(newVoice(), ['petHeart', 'fullOfLove'], 0, flipped).line?.on).toBe('petHeart');
+    const flipped = withLines(
+      rawGameData.voice.lines.filter((l) => !askLines.includes(l)).reverse(),
+    );
+    expect(pickLine(newVoice(), said('petHeart', 'fullOfLove'), 0, flipped).line?.on).toBe(
+      'petHeart',
+    );
   });
 
   it('a line on cooldown lets the next moment speak', () => {
-    const pet = pickLine(newVoice(), ['petHeart'], 0, data);
-    const both = pickLine(pet.voice, ['petHeart', 'jobDone'], 5, data);
+    const pet = pickLine(newVoice(), said('petHeart'), 0, data);
+    const both = pickLine(pet.voice, said('petHeart', 'jobDone'), 5, data);
     expect(both.line?.on).toBe('jobDone');
   });
 
   it('starts no line within the gap after the last', () => {
     const { gapS } = data.voice;
-    const pet = pickLine(newVoice(), ['petHeart'], 0, data);
-    expect(pickLine(pet.voice, ['orchard'], gapS - 0.01, data).line).toBeNull();
-    expect(pickLine(pet.voice, ['orchard'], gapS, data).line?.on).toBe('orchard');
+    const pet = pickLine(newVoice(), said('petHeart'), 0, data);
+    expect(pickLine(pet.voice, said('orchard'), gapS - 0.01, data).line).toBeNull();
+    expect(pickLine(pet.voice, said('orchard'), gapS, data).line?.on).toBe('orchard');
   });
 
   it("takes a moment's lines in turn", () => {
@@ -193,12 +216,12 @@ describe('which line a moment says', () => {
       { ...line, id: 'well-done', words: 'Well done!' },
     ]);
     let voice = newVoice();
-    const said: string[] = [];
+    const heard: string[] = [];
     for (let t = 0; t < 4; t++) {
-      const picked = pickLine(voice, ['jobDone'], t * 10, set);
+      const picked = pickLine(voice, said('jobDone'), t * 10, set);
       voice = picked.voice;
-      said.push(picked.line?.id ?? '');
+      heard.push(picked.line?.id ?? '');
     }
-    expect(said).toEqual(['yay', 'well-done', 'yay', 'well-done']);
+    expect(heard).toEqual(['yay', 'well-done', 'yay', 'well-done']);
   });
 });
