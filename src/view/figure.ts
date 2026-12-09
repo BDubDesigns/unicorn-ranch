@@ -5,6 +5,7 @@ import type { GameData } from '../data';
 import type { Materials } from './materials';
 import { Pops } from './pops';
 import { Portrait } from './portrait';
+import { Stage } from './stage';
 import { blobShadow } from './shadow';
 import { ThoughtBubble } from './thought';
 import { SparkleTrail } from './trail';
@@ -51,8 +52,8 @@ export class Figure {
   /** The sparkles brushing it throws (its own colour too), and its shimmer brushed full. */
   readonly brushed: Pops;
   readonly portrait: Portrait;
-  /** Its level-up card's view of it: like its portrait, but farther back. */
-  readonly stage: Portrait;
+  /** Its level-up card's view of it, framed on the new thing. */
+  readonly stage: Stage;
   /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
   needS = -1;
   /** What its thought bubble shows now. */
@@ -62,7 +63,7 @@ export class Figure {
 
   /**
    * `layer`: the 3D layer only its portrait's camera sees (one for each figure, so each tab shows
-   * only its own unicorn).
+   * only its own unicorn); `whole`: one more, for its level-up card's camera alone (all of it).
    */
   constructor(
     readonly model: Unicorn,
@@ -72,6 +73,7 @@ export class Figure {
     window: number,
     lights: THREE.Object3D[],
     layer: number,
+    whole: number,
   ) {
     const { scene } = data;
     model.root.add(blobShadow(scene.blobShadow.unicorn, data, materials));
@@ -87,7 +89,6 @@ export class Figure {
       rainbow,
     );
     this.trail = new SparkleTrail(data.levels.sparkles, traits.sparkle, materials);
-    model.gleamColour = materials.colour(data.levels.shimmer.colour);
     // The apple it loves best, for its bubble while it's wild (as the tray draws apples).
     const favourite = data.apples[traits.favourite];
     if (!favourite) throw new Error(`No apple ${traits.favourite}`);
@@ -113,7 +114,7 @@ export class Figure {
       room + shimmer.count * (shimmer.path.length + 2),
     );
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
-    this.stage = new Portrait(data.levels.card.camera, window, model, lights, layer);
+    this.stage = new Stage(window, model, lights, layer, whole);
     // Its sparkles show in its portrait and on its card too.
     this.sparkles.layer(layer);
     this.rainbow.layer(layer);

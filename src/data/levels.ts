@@ -4,22 +4,34 @@ import type { GameDataInput } from './schema';
 // (Unicorns & Foals → Levels; the ladder agreed with Brandon Dec 7, the celebration and the offer
 // Dec 8). Hearts per level are tuning: 5, 12, 22, 35 to start.
 export const levels = {
+  // Each offered with a yes or no question naming it (Brandon, Dec 8: "Do you like it?" confused
+  // a kid; ✓ is yes, ✗ is no): `ask` is its line in voice.ts.
   ladder: [
     // Level 2: sparkles drifting off it all the time, twinkling round its hooves as it walks.
-    { hearts: 5, reward: { kind: 'sparkles' } },
+    { hearts: 5, reward: { kind: 'sparkles' }, ask: 'want-sparkles' },
     // Level 3: the gold horn.
-    { hearts: 12, reward: { kind: 'horn', horn: 'gold' } },
+    { hearts: 12, reward: { kind: 'horn', horn: 'gold' }, ask: 'want-gold-horn' },
     // Level 4: a gleam of colour sweeping through its mane every few seconds.
-    { hearts: 22, reward: { kind: 'shimmer' } },
+    { hearts: 22, reward: { kind: 'shimmer' }, ask: 'want-shiny-mane' },
     // Level 5: the rainbow horn, with a rainbow sparkle burst (its own colour comes back after).
-    { hearts: 35, reward: { kind: 'horn', horn: 'rainbow' }, rainbow: true },
+    {
+      hearts: 35,
+      reward: { kind: 'horn', horn: 'rainbow' },
+      ask: 'want-rainbow-horn',
+      rainbow: true,
+    },
   ],
-  // About two and a half seconds of celebrating (bursts, the rear-up, its number), then the offer.
-  // First guesses, for Brandon's feel test.
+  // About two seconds of celebrating in its old look (bursts, the rear-up, its number), then a poof
+  // and the new thing's on it (Brandon, Dec 8: "show the change happening"), a gleam's time to
+  // see it, then the question. First guesses, for Brandon's feel test.
   celebration: {
-    offerS: 2.6,
+    swapS: 1.9,
+    offerS: 3.4,
     numberAtS: 0.45,
-    burst: { everyS: 0.45, count: 8, scale: 2.4 },
+    // A celebration, not a wall: his care-view screenshot was full of 17 cm gold stars (8 at a
+    // time, 2.4 times their size), so 4 at a time, 1.2 times (8 cm).
+    burst: { everyS: 0.5, count: 4, scale: 1.2 },
+    swap: { count: 10, scale: 1.5 },
     rainbow: [
       'rainbowRed',
       'rainbowOrange',
@@ -44,40 +56,40 @@ export const levels = {
     framePx: 250,
     dim: 'cardInk',
     dimShare: 0.45,
-    // Farther back than the tab's headshot and more from its side, so its rear-up and its new
-    // horn both show.
-    camera: {
-      from: [2.9, 0.1, 1.6],
-      fov: 30,
-      below: 0.9,
-      aim: [0, -0.35, -0.45],
-      followS: 0.5,
-      ride: 0.3,
+    // Its level's star on the frame's top right corner, off the window (it sat on the horn).
+    star: { px: 84, at: [0.88, 0.12] },
+    // Zoomed in on the new thing, centred (Brandon, Dec 8: the unicorn was off to one side and the
+    // horn cut off): a horn, its head with the whole horn; the shimmer, its neck and mane; its
+    // sparkles, all of it. Seen three-quarters from the front and a little above.
+    focus: {
+      horn: { part: 'head', from: [1, 0.3, 0.9], fill: 0.8, fov: 30, followS: 0.15 },
+      shimmer: { part: 'mane', from: [1, 0.35, 0.6], fill: 0.85, fov: 30, followS: 0.3 },
+      sparkles: { part: 'body', from: [1, 0.25, 0.3], fill: 0.95, fov: 30, followS: 0.3 },
     },
   },
-  // Seen from the ranch's camera (about 7 m off): 20 cm sparkles, a new one every 0.06 s, each
-  // lasting 1.5 s, so about two dozen are always in the air round it (14 cm every 0.12 s was easy
-  // to miss in the before/after screenshots).
+  // A few small ones at a time (Brandon, Dec 8: 20 cm, a new one every 0.06 s, was "wayyyyy too
+  // many" up close in the care view): 7.5 cm, one every 0.4 s, each lasting 1.6 s, so about four
+  // in the air; walking, a hoof twinkles every 0.45 s too.
   sparkles: {
-    everyS: 0.06,
-    hoofEveryS: 0.07,
-    size: 0.2,
-    rise: 0.9,
-    seconds: 1.5,
-    spread: 0.55,
+    everyS: 0.4,
+    hoofEveryS: 0.45,
+    size: 0.075,
+    rise: 0.6,
+    seconds: 1.6,
+    spread: 0.5,
     up: 1.05,
-    pool: 40,
+    pool: 12,
   },
-  // A gleam every 3 s, taking most of a second from its forehead to the tip of its tail: each puff
-  // goes vivid, glows and swells 90% bigger as it passes (a white glow alone hardly showed on a
-  // pastel mane from the ranch's camera).
+  // A gleam every 3 s, taking about a second from its forehead to the tip of its tail. Colour can
+  // move, shape can't (Brandon, Dec 8: swelling puffs looked like "a mole burrowing under its
+  // skin"): each puff in the band turns its own hue at its most vivid and glows with it (a pastel
+  // only brightened hardly showed), so the colours pop as it passes, from the ranch camera too.
   shimmer: {
     everyS: 3,
-    sweepS: 1.1,
-    width: 3,
-    vivid: 1,
-    colour: 'gleam',
-    strength: 0.35,
-    swell: 0.9,
+    sweepS: 1.4,
+    width: 4,
+    saturation: 1,
+    lightness: 0.55,
+    glow: 0.8,
   },
 } satisfies GameDataInput['levels'];

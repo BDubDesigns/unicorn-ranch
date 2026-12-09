@@ -78,9 +78,15 @@ const askLines = rawGameData.voice.lines.filter((line) =>
   (askTriggers as readonly string[]).includes(line.on),
 );
 
-/** The data with these voice lines, then the asking lines (and the rest of the voice as shipped). */
+/** The lines offering each level's reward, as shipped (each level names its own). */
+const offerLines = rawGameData.voice.lines.filter((line) => line.on === 'offer');
+
+/**
+ * The data with these voice lines, then the asking and offering lines (and the rest of the voice
+ * as shipped).
+ */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  const all = [...lines, ...askLines];
+  const all = [...lines, ...askLines, ...offerLines];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 
@@ -202,7 +208,7 @@ describe('which line a moment says', () => {
     const { line } = pickLine(newVoice(), said('jobDone', 'petHeart', 'fullOfLove'), 0, data);
     expect(line?.on).toBe('fullOfLove');
     const flipped = withLines(
-      rawGameData.voice.lines.filter((l) => !askLines.includes(l)).reverse(),
+      rawGameData.voice.lines.filter((l) => !askLines.includes(l) && l.on !== 'offer').reverse(),
     );
     expect(pickLine(newVoice(), said('petHeart', 'fullOfLove'), 0, flipped).line?.on).toBe(
       'petHeart',

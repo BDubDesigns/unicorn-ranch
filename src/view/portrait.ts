@@ -25,7 +25,6 @@ export class Portrait {
   /** Where the camera is looking and where it is now (eased), in its body's frame. */
   #looking: THREE.Vector3 | null = null;
   #at: THREE.Vector3 | null = null;
-  readonly #was = new THREE.Color();
 
   constructor(
     config: GameData['scene']['portrait'],
@@ -91,18 +90,34 @@ export class Portrait {
     this.#camera.aspect = rect.width / rect.height;
     this.#camera.updateProjectionMatrix();
     before?.(this.#camera);
-    const size = renderer.getSize(new THREE.Vector2());
-    // WebGL counts the viewport up from the bottom of the canvas.
-    const bottom = size.y - rect.bottom;
-    renderer.getClearColor(this.#was);
-    const alpha = renderer.getClearAlpha();
-    renderer.setScissorTest(true);
-    renderer.setViewport(rect.left, bottom, rect.width, rect.height);
-    renderer.setScissor(rect.left, bottom, rect.width, rect.height);
-    renderer.setClearColor(this.#background);
-    renderer.render(scene, this.#camera);
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, size.x, size.y);
-    renderer.setClearColor(this.#was, alpha);
+    drawInto(renderer, scene, this.#camera, rect, this.#background);
   }
+}
+
+const was = new THREE.Color();
+
+/**
+ * Draws a camera's view into `rect` (CSS px on the canvas) on a `background` of its own, after the
+ * frame itself is drawn, leaving the renderer as it found it.
+ */
+export function drawInto(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  rect: DOMRect,
+  background: THREE.Color,
+): void {
+  const size = renderer.getSize(new THREE.Vector2());
+  // WebGL counts the viewport up from the bottom of the canvas.
+  const bottom = size.y - rect.bottom;
+  renderer.getClearColor(was);
+  const alpha = renderer.getClearAlpha();
+  renderer.setScissorTest(true);
+  renderer.setViewport(rect.left, bottom, rect.width, rect.height);
+  renderer.setScissor(rect.left, bottom, rect.width, rect.height);
+  renderer.setClearColor(background);
+  renderer.render(scene, camera);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, size.x, size.y);
+  renderer.setClearColor(was, alpha);
 }

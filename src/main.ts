@@ -660,6 +660,9 @@ if (params.has('test')) {
         unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, hearts } : u)),
       };
     },
+    // Where a level-up's card frames the new thing: the part, where its middle lands in the window
+    // (0, 0 is centred) and how far out its farthest corner does (the round window is 1).
+    levelFraming: () => view.levelFraming(state),
     // What one of her unicorns has from levels: its level, its horn, its sparkles and shimmer.
     levelOf: (index = 0) => {
       const u = state.unicorns[index];

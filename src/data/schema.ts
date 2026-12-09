@@ -1442,29 +1442,55 @@ export const rewardSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
+ * Which part of a unicorn the level-up card's camera frames: its `head` (with the whole of its
+ * horn), its `mane` (its neck and the whole of its mane, forehead to withers), or its whole `body`.
+ */
+export const focusParts = ['head', 'mane', 'body'] as const;
+
+/**
+ * How the level-up card frames a reward: the `part` of the unicorn it shows, centred in the window
+ * and seen from `from` (a direction in the unicorn's own frame: +x its left, +y up, +z ahead), as
+ * close as puts the farthest of that part `fill` of the way from the window's middle to its edge
+ * (so all of it shows, with room round it), through a lens `fov` degrees across. The camera eases after it over
+ * `followS` (the rear-up moves its head).
+ */
+const focusSchema = z.object({
+  part: z.enum(focusParts),
+  from: vec3,
+  fill: z.number().gt(0).max(1),
+  fov: z.number().min(5).max(90),
+  followS: positive,
+});
+
+/**
  * Levels (Unicorns & Foals → Levels; Brandon, Dec 7 and 8). A unicorn's own hearts fill its meter:
  * it starts at level 1, and each rung of the `ladder` is the next level, reached at that many
- * hearts in all, with its `reward`. A rung with `rainbow` bursts in the `celebration.rainbow`
- * colours instead of its own sparkle colour (the rainbow horn's); its own colour comes back after.
+ * hearts in all, with its `reward`, and `ask`, the voice line that offers it (a yes or no question
+ * naming it, for ✓ and ✗). A rung with `rainbow` bursts in the `celebration.rainbow` colours
+ * instead of its own sparkle colour (the rainbow horn's); its own colour comes back after.
  *
  * Levelling up (wherever she is, even mid-chore) plays a celebration over the game: a card pops in
- * over `card.popS` with the unicorn in a big window (the frame's art, `card.framePx` across, seen
- * by a camera like its tab portrait's, `card.camera`, but farther back), bursts of sparkles
+ * over `card.popS` with the unicorn in a big window (the frame's art, `card.framePx` across),
+ * framed on the new thing (`card.focus`, by the reward's kind), bursts of sparkles
  * (`celebration.burst`: `count` at a time, `scale` times their size, every `everyS`), a rear-up,
- * and its new level's number slamming in over its head at `numberAtS` (no words). At `offerS` the
- * offer comes: it's already wearing the reward; a big ✓ keeps it and a ✗ puts back what it had.
+ * and its new level's number slamming in at `numberAtS` (no words) in a star `card.star.px`
+ * across, its middle at `card.star.at` (shares of the frame across and down: at its edge, never
+ * over the reward). It's still wearing what it had; at `swapS` a poof of sparkles (`swap`: `count`,
+ * `scale` times their size) and the reward's on it (the horn swaps, its sparkles start, a gleam
+ * sweeps its mane). At `offerS` the offer comes: a big ✓ keeps it and a ✗ puts back what it had.
  * The card dims the game behind it (`card.dim`, a palette colour, at `card.dimShare`), and a
  * `chime` (a placeholder sound, like the voice's) rings as it starts, with its whinny.
  *
  * Its `sparkles` (level 2): one drifts up off it every `everyS`, from along its back (`spread` m
  * either side of its middle, `up` m above it), `size` m across, rising `rise` m over `seconds`;
- * walking, one twinkles at a hoof every `hoofEveryS` (at most `pool` at once). Big enough to see
- * from the ranch's camera (Brandon: "it has to be noticeable").
+ * walking (only then), one twinkles at a hoof every `hoofEveryS` (at most `pool` at once). A few
+ * at a time, small: seen from the ranch's camera, and not a blizzard in the care view up close.
  *
  * Its `shimmer` (level 4): every `everyS` a gleam sweeps through its mane, from its forehead to the
- * tip of its tail, over `sweepS`, about `width` puffs at a time: each turns `vivid` of the way to
- * its own colour at its most vivid, glows `strength` of the way toward `colour` and swells `swell`
- * bigger as it passes.
+ * tip of its tail, over `sweepS`, about `width` puffs at a time. Colour only, never shape
+ * (Brandon, Dec 8: a swelling mane looked like "a mole burrowing under its skin"): each puff in
+ * the band turns its own hue at `saturation` and `lightness` (0 to 1, as HSL), and glows `glow` of
+ * that colour from within, so it's brighter in the shade too.
  */
 export const levelsSchema = z.object({
   ladder: z
@@ -1472,14 +1498,17 @@ export const levelsSchema = z.object({
       z.object({
         hearts: z.int().min(1),
         reward: rewardSchema,
+        ask: z.string().min(1),
         rainbow: z.boolean().default(false),
       }),
     )
     .min(1),
   celebration: z.object({
+    swapS: positive,
     offerS: positive,
     numberAtS: z.number().min(0),
     burst: z.object({ everyS: positive, count: z.int().min(1), scale: positive }),
+    swap: z.object({ count: z.int().min(1), scale: positive }),
     rainbow: z.array(paletteKey).min(2),
     chime: z.object({
       wave: z.enum(['sine', 'triangle']),
@@ -1496,7 +1525,8 @@ export const levelsSchema = z.object({
     framePx: positive,
     dim: paletteKey,
     dimShare: share,
-    camera: portraitSchema,
+    star: z.object({ px: positive, at: z.tuple([share, share]) }),
+    focus: z.object({ sparkles: focusSchema, shimmer: focusSchema, horn: focusSchema }),
   }),
   sparkles: z.object({
     everyS: positive,
@@ -1512,10 +1542,9 @@ export const levelsSchema = z.object({
     everyS: positive,
     sweepS: positive,
     width: positive,
-    vivid: share,
-    colour: paletteKey,
-    strength: share,
-    swell: z.number().min(0),
+    saturation: share,
+    lightness: share,
+    glow: share,
   }),
 });
 
@@ -1565,6 +1594,8 @@ export type Traits = GameData['herd'][string];
 export type Frame = GameData['frames'][string];
 export type Levels = GameData['levels'];
 export type Reward = z.output<typeof rewardSchema>;
+export type FocusPart = (typeof focusParts)[number];
+export type Focus = z.output<typeof focusSchema>;
 export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
 export type Voice = GameData['voice'];

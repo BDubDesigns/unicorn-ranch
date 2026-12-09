@@ -34,11 +34,13 @@ export function newVoice(): VoiceState {
 
 /**
  * Something to say: the moment, and the unicorn it's about (its name in the herd), who says it if
- * it's a unicorn's line; null when it's no unicorn's in particular.
+ * it's a unicorn's line; null when it's no unicorn's in particular. `line`: the one line it's said
+ * with, when it has its own (an offer's names its reward).
  */
 export interface Moment {
   on: VoiceTrigger;
   by: string | null;
+  line?: string;
 }
 
 /** Which line a unicorn asks with for what its bubble shows. A new need is one more line here. */
@@ -87,12 +89,12 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
  * - joins: a wild unicorn has just joined her unicorns (one more of them)
  * - wildArrives: a wild unicorn has just arrived at the fence, its introduction beginning
  * - levelUp: one of her unicorns has just started going up a level (its celebration beginning)
- * - offer: a level-up's celebration has just ended, its reward offered
+ * - offer: a level-up's celebration has just ended, its reward offered (with its level's `ask`)
  */
 export function moments(before: GameState, after: GameState, data: GameData): Moment[] {
-  const found = new Map<VoiceTrigger, string | null>();
-  const add = (on: VoiceTrigger, by: string | null = null): void => {
-    if (!found.has(on)) found.set(on, by);
+  const found = new Map<VoiceTrigger, Moment>();
+  const add = (on: VoiceTrigger, by: string | null = null, line?: string): void => {
+    if (!found.has(on)) found.set(on, line === undefined ? { on, by } : { on, by, line });
   };
   const index = after.caring;
   if (index !== null && before.caring === index) {
@@ -110,7 +112,9 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   const was = before.levelUp;
   const upLook = up ? after.unicorns[up.index]?.look : undefined;
   if (up && (!was || was.index !== up.index || was.level !== up.level)) add('levelUp', upLook);
-  if (offering(after, data) && !offering(before, data)) add('offer', upLook);
+  if (up && offering(after, data) && !offering(before, data)) {
+    add('offer', upLook, data.levels.ladder[up.level - 2]?.ask);
+  }
   for (const [i, unicorn] of after.unicorns.entries()) {
     const was = before.unicorns[i];
     if (isFull(after, i) && !isFull(before, i)) add('fullOfLove', unicorn.look);
@@ -124,7 +128,7 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   if (crossing(before) && !crossing(after) && areaAt(after.hero.at, data) === 'orchard') {
     add('orchard');
   }
-  return [...found].map(([on, by]) => ({ on, by }));
+  return [...found.values()];
 }
 
 /** Whether she'd hear a unicorn standing here: near her, or on the screen (`seen`, by name). */
@@ -185,8 +189,13 @@ function ready(voice: VoiceState, line: VoiceLine, nowS: number): boolean {
   return last === undefined || nowS - last >= line.cooldownS;
 }
 
-/** Whether a unicorn would say a line: any, but one about a favourite apple only if it's its. */
-function suits(line: VoiceLine, by: string | null, data: GameData): boolean {
+/**
+ * Whether a line suits a moment: its own line, if it has one; and a unicorn would say any, but one
+ * about a favourite apple only if it's its.
+ */
+function suits(line: VoiceLine, moment: Moment, data: GameData): boolean {
+  if (moment.line !== undefined && moment.line !== line.id) return false;
+  const { by } = moment;
   return line.likes === undefined || (by !== null && data.herd[by]?.favourite === line.likes);
 }
 
@@ -211,7 +220,7 @@ export function pickLine(
   if (soon && !voice.lastAsked) return none;
   const candidates = data.voice.lines.flatMap((line) => {
     if (!ready(voice, line, nowS) || (soon && isAsk(line.on))) return [];
-    const moment = said.find((m) => m.on === line.on && suits(line, m.by, data));
+    const moment = said.find((m) => m.on === line.on && suits(line, m, data));
     return moment ? [{ line, by: moment.by }] : [];
   });
   const first = candidates[0];

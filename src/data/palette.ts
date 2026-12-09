@@ -97,8 +97,6 @@ export const palette = {
   frameWindow: 0xffe6c9,
   frameEdge: 0xffffff,
   frameShine: 0xffffff,
-  // A gleam sweeping through a level 4 unicorn's mane: bright, warm white.
-  gleam: 0xfffbe6,
   // The care view's tool tray: soft lilac buttons (like the map button) with white rings, and the
   // counts on its apples in a deep plum, easy to read.
   trayFace: 0xc9a8e8,

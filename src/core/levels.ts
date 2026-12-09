@@ -4,8 +4,8 @@ import type { GameState, UnicornState } from './state';
 /**
  * Levels (Unicorns & Foals → Levels; Brandon, Dec 7 and 8): a unicorn's own hearts fill its meter,
  * and each rung of the ladder is a level with a reward it can see on itself. Going up a level
- * plays a celebration wherever she is (even mid-chore), then offers the reward, already on it: ✓
- * keeps it, ✗ puts back what it had. Everything it's earned can be swapped later at the stable's
+ * plays a celebration wherever she is (even mid-chore) in its old look, then the reward goes on it
+ * (the swap), then it's offered: ✓ keeps it, ✗ puts back what it had. Everything it's earned can be swapped later at the stable's
  * mirror. Plain rules: the view draws the celebration from how far through it is.
  */
 
@@ -22,7 +22,10 @@ export interface LevelUp {
   index: number;
   /** The level it's reached. */
   level: number;
-  /** How far through it is (s): celebrating till `celebration.offerS`, then offering. */
+  /**
+   * How far through it is (s): celebrating in its old look till `celebration.swapS`, then in the
+   * reward till `offerS`, then offering.
+   */
   s: number;
   /** What it wore before (✗ puts that back). */
   was: Worn;
@@ -101,25 +104,34 @@ export function offering(state: GameState, data: GameData): boolean {
   return state.levelUp !== null && state.levelUp.s >= data.levels.celebration.offerS;
 }
 
+/** Whether a level-up's reward has gone on (its swap's come). */
+export function swapped(state: GameState, data: GameData): boolean {
+  return state.levelUp !== null && state.levelUp.s >= data.levels.celebration.swapS;
+}
+
 /**
- * A level-up moves on; with none playing, the first of her unicorns whose hearts have reached a
- * level it hasn't been given goes up one (one level at a time, each with its own celebration),
- * wearing that level's reward from the start. Not during a wild one's introduction (it waits till
- * that's over).
+ * A level-up moves on, its reward going on at `celebration.swapS`; with none playing, the first of
+ * her unicorns whose hearts have reached a level it hasn't been given goes up one (one level at a
+ * time, each with its own celebration), still in its old look. Not during a wild one's
+ * introduction (it waits till that's over).
  */
 export function stepLevels(state: GameState, dtS: number, data: GameData): GameState {
-  if (state.levelUp) return { ...state, levelUp: { ...state.levelUp, s: state.levelUp.s + dtS } };
+  const was = state.levelUp;
+  if (was) {
+    const levelUp = { ...was, s: was.s + dtS };
+    const { swapS } = data.levels.celebration;
+    const reward = rewardOf(was.level, data);
+    if (was.s >= swapS || levelUp.s < swapS || !reward) return { ...state, levelUp };
+    const unicorns = state.unicorns.map((u, i) => (i === was.index ? wearReward(u, reward) : u));
+    return { ...state, unicorns, levelUp };
+  }
   if (state.intro) return state;
   const index = state.unicorns.findIndex((u) => u.level < levelOf(u.hearts, data));
   const unicorn = state.unicorns[index];
   if (!unicorn) return state;
   const level = unicorn.level + 1;
-  const reward = rewardOf(level, data);
-  const up = { ...unicorn, level };
   const levelUp: LevelUp = { index, level, s: 0, was: worn(unicorn) };
-  const unicorns = state.unicorns.map((u, i) =>
-    i === index ? (reward ? wearReward(up, reward) : up) : u,
-  );
+  const unicorns = state.unicorns.map((u, i) => (i === index ? { ...u, level } : u));
   return { ...state, unicorns, levelUp };
 }
 
