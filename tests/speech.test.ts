@@ -200,25 +200,34 @@ describe('how a line sounds', () => {
     expect(synth.spoken).toEqual([expect.objectContaining({ text: '', volume: 0 })]);
   });
 
-  it('plays its recording first, once one has loaded', async () => {
+  it('plays its recording when the game ships one, and speaks the rest', async () => {
     const recorded = 'pet-heart';
-    vi.stubGlobal('fetch', (url: string) =>
-      Promise.resolve({
-        ok: url.endsWith(`/${recorded}.mp3`),
-        status: url.endsWith(`/${recorded}.mp3`) ? 200 : 404,
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)),
-      }),
-    );
-    vi.spyOn(console, 'info').mockImplementation(() => {});
-    const recordings = { base: 'https://voices.example/lara', ext: 'mp3' };
-    const game = parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, recordings } });
+    const fetched: string[] = [];
+    const audio = fakeContext();
     const synth = new FakeSynth(desktop);
-    const audio = await player(synth, game);
-    expect(audio.voices.play(line('unicorn', recorded))).toBe('recording');
+    const voices = new VoicePlayer(
+      data,
+      new Speech(data, synth, utter),
+      () => audio.context,
+      new Set([`${recorded}.mp3`]),
+      (url) => {
+        fetched.push(url);
+        return Promise.resolve(new ArrayBuffer(1));
+      },
+    );
+    const page = new EventTarget();
+    voices.listen(page);
+    page.dispatchEvent(new Event('pointerdown'));
+    await settle();
+    // Loaded after the tap: only the one there is.
+    expect(fetched).toEqual([`/voice/${recorded}.mp3`]);
+    expect(voices.play(line('unicorn', recorded))).toBe('recording');
+    await settle();
     expect(audio.recordings()).toBe(1);
     expect(synth.said).toEqual([]);
-    // One with no recording is spoken.
-    expect(audio.voices.play(line('unicorn', 'eat'))).toBe('speech');
+    // One with no recording is spoken, and never asked for.
+    expect(voices.play(line('unicorn', 'eat'))).toBe('speech');
+    expect(fetched).toHaveLength(1);
     expect(audio.notes()).toBe(0);
   });
 
