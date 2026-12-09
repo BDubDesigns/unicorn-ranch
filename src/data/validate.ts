@@ -98,6 +98,27 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (numberAtS >= swapS) {
     issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the swap');
   }
+  // Every building with a door (the barn's two, the schoolhouse's one): its doorway fits its front
+  // wall, each leaf swings in clear of the doorway's back, and her step in ends inside the doorway.
+  const doors = [
+    { building: 'stable', door: data.stable.door, leaves: 2, at: ['stable', 'door'] },
+    { building: 'school', door: data.school.door, leaves: 1, at: ['school', 'door'] },
+  ] as const;
+  for (const { building, door, leaves, at } of doors) {
+    const spot = data.ranch.spots[building];
+    const [width, height, depth] = spot.size;
+    const [ow, oh] = spot.doorway.size;
+    const where: Path = ['ranch', 'spots', building, 'doorway'];
+    if (ow >= width || oh >= height) issue([...where, 'size'], 'Wider or taller than its wall');
+    if (spot.doorway.depth >= depth) issue([...where, 'depth'], 'Deeper than the building');
+    if ((ow / leaves) * Math.sin(Math.min(door.openRad, Math.PI / 2)) > spot.doorway.depth) {
+      issue([...at, 'openRad'], 'The door swings into the back of its doorway');
+    }
+    const into = door.stepM - data.walk.standGap;
+    if (into <= 0 || into > spot.doorway.depth) {
+      issue([...at, 'stepM'], 'Her step in ends outside the doorway');
+    }
+  }
   // Inside the stable: its colours, a stall for every unicorn that isn't at the mirror, and the
   // mirror inside the room.
   const { stable } = data;

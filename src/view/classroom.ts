@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applesShown, type LessonState, type Sum } from '../core/lesson';
+import { applesShown, eating, type LessonState, type Sum } from '../core/lesson';
 import type { Point } from '../core/walk';
 import type { GameData } from '../data';
 import { box } from './buildings';
@@ -23,14 +23,15 @@ const spoken = new Set<LessonState['phase']>([
  * of it's drawn, and no sky: warm walls, a ceiling and a board floor all round). Cream walls over a
  * peach dado, windows down each side, a green chalkboard in a wooden frame on the front wall with a
  * few chalk doodles, the owl on his stool in front of it, and her desk in front of her seat, its
- * apples coming and going as the owl tells each sum. Her unicorn in class stands beside her desk
- * (the view puts it there). All sizes from the data (`school.room`).
+ * apples coming and going as the owl tells each sum. Her unicorn in class stands at the far end of
+ * her desk (the view puts it there), and eats the apples off it one at a time. All sizes from the
+ * data (`school.room`).
  */
 export class Classroom {
   readonly group = new THREE.Group();
   readonly owl: Owl;
   readonly #data: GameData;
-  readonly #apples: { mesh: THREE.Group; shown: number; eaten: boolean }[] = [];
+  readonly #apples: { mesh: THREE.Group; shown: number }[] = [];
   /** The sum the apples are laid out for (a new one starts them all gone). */
   #sum: Sum | null = null;
   #phase: string | null = null;
@@ -138,7 +139,7 @@ export class Classroom {
       const mesh = apple(room.apples.size, c('apple'), c('stem'), c('leaf'), materials);
       mesh.visible = false;
       this.group.add(mesh);
-      this.#apples.push({ mesh, shown: 0, eaten: false });
+      this.#apples.push({ mesh, shown: 0 });
     }
     this.group.position.set(room.at[0], 0, room.at[1]);
   }
@@ -156,9 +157,10 @@ export class Classroom {
     return { at: [p.x, p.z], heading };
   }
 
-  /** How low her unicorn dips its muzzle as it munches (m up). */
-  get munchY(): number {
-    return this.#data.school.room.unicorn.munchY;
+  /** Where apple `index` of this sum sits on her desk, in the world. */
+  appleAt(sum: Sum, index: number, target = new THREE.Vector3()): THREE.Vector3 {
+    const [x, y, z] = this.#slot(sum, index);
+    return this.world(x, y, z, target);
   }
 
   /** How many apples are on her desk (as the rules last said). */
@@ -175,7 +177,7 @@ export class Classroom {
     const i = more ? index - sum.have : index;
     const col = i % per;
     const row = Math.floor(i / per);
-    const z = apples.front - row * apples.apart;
+    const z = apples.front[sum.kind] - row * apples.apart;
     if (sum.kind === 'take') {
       const cols = Math.min(per, sum.have);
       return [desk.at[0] + (col - (cols - 1) / 2) * apples.apart, y, z];
@@ -187,9 +189,9 @@ export class Classroom {
   }
 
   /**
-   * Shows the lesson: the apples on her desk as the story's told (popping up as they come;
-   * shrinking away to `mouth`, her unicorn's muzzle, as it eats them), and the owl talking, tilting
-   * his head at a wrong answer and flapping at a right one and the gold star.
+   * Shows the lesson: the apples on her desk as the story's told (popping up as they come; as her
+   * unicorn eats one, once its muzzle's on it, shrinking away into `mouth`, its muzzle), and the owl
+   * talking, tilting his head at a wrong answer and flapping at a right one and the gold star.
    */
   update(lesson: LessonState | null, mouth: THREE.Vector3 | null, dtS: number): void {
     this.owl.update(dtS);
@@ -211,7 +213,6 @@ export class Classroom {
       this.#sum = sum;
       for (const [index, apple] of this.#apples.entries()) {
         apple.shown = 0;
-        apple.eaten = false;
         apple.mesh.visible = false;
         if (sum) apple.mesh.position.set(...this.#slot(sum, index));
       }
@@ -222,30 +223,32 @@ export class Classroom {
     const { popS } = this.#data.school.room.apples;
     const step = dtS / popS;
     const mouthHere = mouth ? this.group.worldToLocal(mouth.clone()) : null;
+    const now = eating(lesson, this.#data);
     for (const [index, apple] of this.#apples.entries()) {
       const more = index >= sum.have;
       const there = more ? index - sum.have < shown.more : index < shown.have;
-      // Her unicorn eats from the last of hers.
-      const eaten = !more && index >= sum.have - shown.eaten;
-      if (eaten && !apple.eaten) apple.eaten = true;
-      const on = there && !eaten;
-      apple.shown = Math.min(1, Math.max(0, apple.shown + (on ? step : -step)));
-      apple.mesh.visible = apple.shown > 0.001;
+      // Her unicorn's eaten it (it's gone), or is gulping it down now.
+      const gone = !more && index >= sum.have - shown.eaten;
+      const gulp = now?.apple === index && now.step === 'gulp' ? now.t : null;
+      apple.shown = gone ? 0 : Math.min(1, Math.max(0, apple.shown + (there ? step : -step)));
+      apple.mesh.visible = apple.shown > 0.001 && (gulp ?? 0) < 1;
       if (!apple.mesh.visible) continue;
-      // Popping up with a little overshoot; eaten, shrinking away toward its mouth.
+      // Popping up with a little overshoot; gulped, shrinking away into its mouth.
       const t = apple.shown;
       const back = 1.7;
       const pop = 1 + (back + 1) * (t - 1) ** 3 + back * (t - 1) ** 2;
-      apple.mesh.scale.setScalar(Math.max(0.001, apple.eaten ? t : pop));
       const home = this.#slot(sum, index);
-      if (apple.eaten && mouthHere) {
-        const k = 1 - t;
+      if (gulp !== null && mouthHere) {
+        apple.mesh.scale.setScalar(Math.max(0.001, 1 - gulp));
         apple.mesh.position.set(
-          home[0] + (mouthHere.x - home[0]) * k,
-          home[1] + (mouthHere.y - home[1]) * k,
-          home[2] + (mouthHere.z - home[2]) * k,
+          home[0] + (mouthHere.x - home[0]) * gulp,
+          home[1] + (mouthHere.y - home[1]) * gulp,
+          home[2] + (mouthHere.z - home[2]) * gulp,
         );
-      } else apple.mesh.position.set(...home);
+      } else {
+        apple.mesh.scale.setScalar(Math.max(0.001, pop));
+        apple.mesh.position.set(...home);
+      }
     }
   }
 }

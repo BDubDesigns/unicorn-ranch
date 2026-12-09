@@ -23,7 +23,7 @@ export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 /** A placeholder sound: a short run of notes (see the voice's placeholders). */
 type Chime = GameData['voice']['placeholders']['narrator'];
 /** A stand-in sound made on the spot: a wobbling, filtered tone (a door's creak, its bump). */
-export type Creak = GameData['stable']['sounds']['open'];
+export type Creak = GameData['stable']['door']['sounds']['open'];
 
 /**
  * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a

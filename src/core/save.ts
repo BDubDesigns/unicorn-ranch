@@ -3,7 +3,8 @@ import type { GameData } from '../data';
 import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bareHand } from './treats';
-import { onGround, spotAt } from './walk';
+import { buildings, doorwayPoint } from './door';
+import { onGround, spotAt, standPoint, type Point } from './walk';
 import { join, wildFacing, wildStand } from './wild';
 
 /**
@@ -155,6 +156,13 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       return { problem: `no name ${name}` };
     }
   }
+  // Saved going through a door, or inside (the stable, a lesson: neither's saved), she's back out
+  // at the door, not in its doorway.
+  const door = buildings.find((b) => inDoorway(saved.hero.at, b, data));
+  if (door) {
+    const [x, z] = standPoint(door, data);
+    saved.hero.at = [x, z];
+  }
   for (const who of [saved.hero, ...saved.unicorns]) {
     const [x, z] = who.at;
     if (!onGround(who.at, data)) return { problem: `(${x}, ${z}) is off the ground` };
@@ -228,4 +236,16 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     paused: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };
+}
+
+/** Whether `at` is on her way through a building's door: between where she stands at it and its doorway. */
+function inDoorway(at: Point, building: (typeof buildings)[number], data: GameData): boolean {
+  const door = building === 'stable' ? data.stable.door : data.school.door;
+  const [ox, oz] = standPoint(building, data);
+  const [ix, iz] = doorwayPoint(building, door, data);
+  const [dx, dz] = [ix - ox, iz - oz];
+  const length = Math.hypot(dx, dz);
+  const along = ((at[0] - ox) * dx + (at[1] - oz) * dz) / length;
+  const across = Math.abs((at[0] - ox) * dz - (at[1] - oz) * dx) / length;
+  return along > 0 && along <= length + 1e-6 && across < 1e-3;
 }

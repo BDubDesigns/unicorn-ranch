@@ -50,6 +50,21 @@ async function call(page: Page, name: string, ...args: number[]): Promise<void> 
  */
 const storyMs = 30_000;
 
+/** How far the schoolhouse's door has swung in (radians), as drawn. */
+async function schoolDoorAngle(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    (window as unknown as { schoolDoorAngle: () => number }).schoolDoorAngle(),
+  );
+}
+
+/** In class, the apple her unicorn's eating, and how far its muzzle is from it (m). */
+interface Gap {
+  apple: number;
+  step: string;
+  t: number;
+  m: number;
+}
+
 /** A number button. */
 const button = (page: Page, n: number) => page.locator(`#answers .answer[data-n="${String(n)}"]`);
 
@@ -67,7 +82,12 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
   const [x, y] = ((await body.getAttribute('data-map-school')) ?? '').split(',').map(Number);
   await page.mouse.click(x ?? 0, y ?? 0);
   await expect(body).toHaveAttribute('data-goal', 'school');
+  // At the door it swings in (as the barn's do), she steps into the doorway, and through the fade
+  // she's in class: no swoop of the camera across.
   await expect(body).toHaveAttribute('data-lesson', 'in', { timeout: storyMs });
+  await expect(body).toHaveAttribute('data-school-door', /opening|open/, { timeout: storyMs });
+  await expect.poll(() => schoolDoorAngle(page)).toBeGreaterThan(0.5);
+  await expect(body).not.toHaveAttribute('data-school');
   await expect(body).toHaveAttribute('data-school', '', { timeout: storyMs });
   await expect(body).toHaveAttribute('data-camera', 'school');
   await expect(page.getByRole('button', { name: 'Map' })).toBeHidden();
@@ -107,8 +127,13 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
   await expect
     .poll(() => said(page))
     .toContainEqual(expect.stringMatching(/^owl-(gold-star|star-work)/));
+  // Then the owl asks if she'd like another, and two big picture buttons: another, or out.
   await expect(body).toHaveAttribute('data-lesson', 'done', { timeout: storyMs });
-  await expect(page.locator('#leave')).toHaveClass(/done/);
+  await expect(page.getByRole('button', { name: 'Another lesson' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Out the door' })).toBeVisible();
+  await expect
+    .poll(() => said(page))
+    .toContainEqual(expect.stringMatching(/^owl-(another|one-more)/));
   const saved = await page.evaluate((key) => {
     const written = JSON.parse(localStorage.getItem(key) ?? '{}') as {
       state?: { school?: { stars?: number } };
@@ -116,18 +141,21 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
     return written.state?.school?.stars;
   }, save.key);
   expect(saved).toBe(1);
-  // Out of the door, back on the ranch.
+  // Out of the door, back on the ranch: the fade, her step out, and the door shuts behind her.
   // (It pulses, so it's never still: a tap lands anyway.)
-  await page.getByRole('button', { name: 'Go out' }).click({ force: true });
+  await page.getByRole('button', { name: 'Out the door' }).click({ force: true });
   await expect(body).toHaveAttribute('data-lesson', 'out');
-  await expect(body).not.toHaveAttribute('data-lesson', { timeout: storyMs });
-  await expect(body).not.toHaveAttribute('data-school');
+  await expect(body).not.toHaveAttribute('data-school', { timeout: storyMs });
   await expect(body).toHaveAttribute('data-camera', 'follow');
+  await expect(body).toHaveAttribute('data-school-door', 'shutting', { timeout: storyMs });
+  await expect(body).not.toHaveAttribute('data-lesson', { timeout: storyMs });
+  await expect(body).not.toHaveAttribute('data-school-door');
+  expect(await schoolDoorAngle(page)).toBe(0);
   await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('a take-away: her unicorn in class munches the apples away one at a time', async ({
+test('a take-away: her unicorn in class eats the apples one at a time, its muzzle on each', async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -135,23 +163,31 @@ test('a take-away: her unicorn in class munches the apples away one at a time', 
   const body = page.locator('body');
   await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
-  // On the take-away rung of the ladder.
-  const take = school.maths.ladder.findIndex((rung) => rung.id === 'take-10');
-  await call(page, 'setRung', take);
+  // Ten apples, and her unicorn eats seven: the whole of the row nearest it, and more.
   await call(page, 'atSchool');
+  await call(page, 'takeSum', 10, 7);
   await expect(body).toHaveAttribute('data-lesson', 'hungry', { timeout: storyMs });
   const now = await sum(page);
-  expect(now.kind).toBe('take');
-  await expect(body).toHaveAttribute('data-desk', String(now.have));
+  expect(now).toMatchObject({ kind: 'take', have: 10, change: 7, answer: 3 });
+  await expect(body).toHaveAttribute('data-desk', '10');
   await expect(body).toHaveAttribute('data-lesson', 'munch', { timeout: storyMs });
   await expect.poll(() => said(page)).toContain('munch');
-  // Every count from all of them down to what's left, one at a time.
+  // Every count from all of them down to what's left, one at a time; and for each apple it eats,
+  // its muzzle gets to it (closer than an apple's width) while it munches it.
   const seen = new Set<number>();
+  const closest = new Map<number, number>();
   await expect
     .poll(
       async () => {
-        seen.add(Number(await body.getAttribute('data-desk')));
-        return seen.has(now.answer);
+        const [desk, gap] = await Promise.all([
+          body.getAttribute('data-desk'),
+          page.evaluate(() => (window as unknown as { muzzleGap: () => Gap | null }).muzzleGap()),
+        ]);
+        seen.add(Number(desk));
+        if (gap && gap.step === 'chew') {
+          closest.set(gap.apple, Math.min(closest.get(gap.apple) ?? Infinity, gap.m));
+        }
+        return seen.has(now.answer) && closest.size === now.change;
       },
       { timeout: storyMs, intervals: [50] },
     )
@@ -160,10 +196,58 @@ test('a take-away: her unicorn in class munches the apples away one at a time', 
     expect(n).toBeGreaterThanOrEqual(now.answer);
     expect(n).toBeLessThanOrEqual(now.have);
   }
+  // The last of hers first, then the one before it, down to those it leaves.
+  expect([...closest.keys()]).toEqual([9, 8, 7, 6, 5, 4, 3]);
+  for (const [apple, m] of closest) {
+    expect(m, `its muzzle on apple ${String(apple)}`).toBeLessThan(school.room.apples.size);
+  }
   await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
   await expect(body).toHaveAttribute('data-desk', String(now.answer));
   await button(page, now.answer).click();
   await expect(body).toHaveAttribute('data-lesson', 'right');
+  expect(errors).toEqual([]);
+});
+
+test('after the gold star, another lesson starts in class, where she is on the ladder', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.goto('/?named&new&test');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'atSchool');
+  for (let question = 0; question < school.questions; question++) {
+    await expect(body).toHaveAttribute('data-question', String(question), { timeout: storyMs });
+    await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
+    await button(page, (await sum(page)).answer).click();
+  }
+  await expect(body).toHaveAttribute('data-lesson', 'done', { timeout: storyMs });
+  // Three right: up a rung.
+  await expect(body).toHaveAttribute('data-rung', '1');
+  await expect(body).toHaveAttribute('data-stars', '1');
+  await expect(page.getByRole('button', { name: 'Go out' })).toBeHidden();
+  await page.getByRole('button', { name: 'Another lesson' }).click();
+  // A fresh lesson, there and then: no door, no fade, the first sum's apples coming.
+  await expect(body).toHaveAttribute('data-lesson', 'have');
+  await expect(body).toHaveAttribute('data-question', '0');
+  await expect(body).toHaveAttribute('data-school', '');
+  await expect(page.locator('#star')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Another lesson' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Go out' })).toBeVisible();
+  await expect(body).toHaveAttribute('data-rung', '1');
+  // From her rung now (add within 10).
+  const now = await sum(page);
+  const rung = school.maths.ladder[1];
+  expect(rung?.kinds).toContain(now.kind);
+  expect(now.answer).toBeLessThanOrEqual(rung?.most ?? 0);
+  // And on to another gold star.
+  for (let question = 0; question < school.questions; question++) {
+    await expect(body).toHaveAttribute('data-question', String(question), { timeout: storyMs });
+    await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
+    await button(page, (await sum(page)).answer).click();
+  }
+  await expect(body).toHaveAttribute('data-stars', '2', { timeout: storyMs });
   expect(errors).toEqual([]);
 });
 

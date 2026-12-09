@@ -44,6 +44,7 @@ export const voice = {
     sumRight: 'She taps the right number',
     tryAgain: 'She taps a wrong number',
     goldStar: 'The gold star at the end of a lesson',
+    anotherAsk: 'After the gold star, the owl asks if she wants another lesson',
     lessonBye: 'She taps the door to leave class',
   },
   gapS: 1.5,
@@ -266,6 +267,22 @@ export const voice = {
       who: 'owl',
       words: 'Wonderful work today. Here’s your gold star!',
       on: 'goldStar',
+      cooldownS: 0,
+    },
+    // After the gold star: another lesson (🔁) or out of the door (🚪)? She can't read yet, so
+    // the owl asks out loud (Brandon, Dec 9).
+    {
+      id: 'owl-another',
+      who: 'owl',
+      words: 'Another lesson?',
+      on: 'anotherAsk',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-one-more',
+      who: 'owl',
+      words: 'Hoo! Shall we do one more?',
+      on: 'anotherAsk',
       cooldownS: 0,
     },
     {

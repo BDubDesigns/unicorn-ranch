@@ -57,7 +57,11 @@ export const ranch = {
         door: 'door',
         window: 'window',
         bell: 'bell',
+        doorway: 'doorway',
+        knob: 'brass',
       },
+      // Its door swings in (Brandon, Dec 9), so the doorway's deep enough for it to.
+      doorway: { size: [0.72, 1.3], depth: 0.75 },
     },
     trough: {
       at: [-3.9, 1.95],

@@ -9,7 +9,6 @@ import type { GameDataInput } from './schema';
 // First guesses for Brandon's feel test.
 export const stable = {
   at: [0, -30, 0],
-  fadeS: 0.35,
   // The room: 5 m across, its walls 2.9 m to the eaves, its back wall 2.5 m behind the middle; the
   // floor, walls and roof run on to 6.4 m in front of it, past the camera. The roof rises 1.5 m.
   size: [5, 2.9, 5],
@@ -97,46 +96,52 @@ export const stable = {
   // Going in and out by the barn's doors (Brandon, Dec 9). In: the doors swing in on their outer
   // hinges over `swingS` (each `openRad` round), then she steps `stepM` in over `stepS`, into the
   // dark doorway, and the fade. Out: from the fade's darkest she steps back out, and the doors
-  // swing shut behind her.
-  door: { swingS: 0.6, openRad: 1.55, stepM: 1.45, stepS: 0.75 },
-  // Stand-in sounds, made on the spot, till Brandon records real ones: a creak as the doors open
-  // (a wobbling, filtered low tone), a softer one as they shut, and a wooden bump as they meet.
-  sounds: {
-    open: {
-      wave: 'sawtooth',
-      hz: 150,
-      bend: 1.35,
-      wobbleHz: 11,
-      wobble: 0.09,
-      filterHz: 950,
-      q: 7,
-      attackS: 0.05,
-      lengthS: 0.5,
-      volume: 0.22,
-    },
-    shut: {
-      wave: 'sawtooth',
-      hz: 135,
-      bend: 0.8,
-      wobbleHz: 9,
-      wobble: 0.07,
-      filterHz: 700,
-      q: 6,
-      attackS: 0.05,
-      lengthS: 0.42,
-      volume: 0.12,
-    },
-    bump: {
-      wave: 'sine',
-      hz: 95,
-      bend: 0.5,
-      wobbleHz: 1,
-      wobble: 0,
-      filterHz: 500,
-      q: 1,
-      attackS: 0.005,
-      lengthS: 0.18,
-      volume: 0.4,
+  // swing shut behind her. Stand-in sounds, made on the spot, till Brandon records real ones: a
+  // creak as the doors open (a wobbling, filtered low tone), a softer one as they shut, and a
+  // wooden bump as they meet.
+  door: {
+    fadeS: 0.35,
+    swingS: 0.6,
+    openRad: 1.55,
+    stepM: 1.45,
+    stepS: 0.75,
+    sounds: {
+      open: {
+        wave: 'sawtooth',
+        hz: 150,
+        bend: 1.35,
+        wobbleHz: 11,
+        wobble: 0.09,
+        filterHz: 950,
+        q: 7,
+        attackS: 0.05,
+        lengthS: 0.5,
+        volume: 0.22,
+      },
+      shut: {
+        wave: 'sawtooth',
+        hz: 135,
+        bend: 0.8,
+        wobbleHz: 9,
+        wobble: 0.07,
+        filterHz: 700,
+        q: 6,
+        attackS: 0.05,
+        lengthS: 0.42,
+        volume: 0.12,
+      },
+      bump: {
+        wave: 'sine',
+        hz: 95,
+        bend: 0.5,
+        wobbleHz: 1,
+        wobble: 0,
+        filterHz: 500,
+        q: 1,
+        attackS: 0.005,
+        lengthS: 0.18,
+        volume: 0.4,
+      },
     },
   },
 } satisfies GameDataInput['stable'];

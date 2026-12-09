@@ -953,7 +953,9 @@
       }
       #school[hidden],
       #answers[hidden],
-      #star[hidden] {
+      #star[hidden],
+      #after[hidden],
+      #leave[hidden] {
         display: none;
       }
       /*
@@ -1099,9 +1101,40 @@
       #leave:active {
         transform: scale(0.92);
       }
-      /* The lesson's done: the door pulses, time to go back out to the ranch. */
-      #leave.done {
+      /*
+       * After the gold star, two big picture buttons along the bottom, under the star (she can't
+       * read yet; the owl asks out loud): 🔁 another lesson, and 🚪 out of the door, pulsing.
+       */
+      #after {
+        position: fixed;
+        left: 50%;
+        bottom: max(calc(26 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(28 * var(--u));
+        translate: -50% 0;
+        animation: answers-in 0.35s ease-out;
+      }
+      #after button {
+        width: calc(104 * var(--u));
+        height: calc(104 * var(--u));
+        padding: 0;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        font-size: calc(52 * var(--u));
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #another {
+        background: #bfe3ff;
+      }
+      #out {
+        background: #ebc39a;
         animation: pulse 1.1s ease-in-out infinite;
+      }
+      #after button:active {
+        transform: scale(0.92);
       }
       /* ?debug: tools for testing (not in her game). */
       #salt {
@@ -1171,6 +1204,10 @@
           />
           <polygon points="0,-74 14,-30 -10,-18 -50,-24" fill="#fff3a8" opacity="0.8" />
         </svg>
+      </div>
+      <div id="after" hidden>
+        <button id="another" type="button" aria-label="Another lesson">🔁</button>
+        <button id="out" type="button" aria-label="Out the door">🚪</button>
       </div>
       <button id="leave" type="button" aria-label="Go out">🚪</button>
     </div>

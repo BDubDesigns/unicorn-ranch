@@ -5,10 +5,19 @@ import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { rewardOf } from '../core/levels';
-import { doorway as schoolDoorway } from '../core/lesson';
-import { doorsOpen } from '../core/stable';
+import { buildings, type Building } from '../core/door';
+import { eating, lessonPassage } from '../core/lesson';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
-import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
+import {
+  atStop,
+  doorOf,
+  doorOpenNow,
+  isFull,
+  isHungry,
+  isThirsty,
+  passageOf,
+  type GameState,
+} from '../core/state';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
 import { inTrough, intoTrough } from '../core/water';
 import { areaAt, spotPoint, type Point } from '../core/walk';
@@ -20,6 +29,7 @@ import {
   house,
   plots,
   school,
+  schoolDoor,
   signpost,
   stable,
   stableDoors,
@@ -28,6 +38,7 @@ import {
   valveShape,
 } from './buildings';
 import { Classroom } from './classroom';
+import { DoorFade, SwingingDoor } from './door';
 import { CareHand } from './hand';
 import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
@@ -184,19 +195,18 @@ export class RanchView {
   /** Inside the stable: its room, and its mirror. */
   readonly #room: StableRoom;
   /**
-   * Going in or out of the stable's door: how far through the fade (s), and the view on the other
-   * side (the camera cuts there at the fade's darkest), or null.
+   * Going in or out of a building's door (the stable's, the schoolhouse's): the fade, and the view
+   * on the other side (the camera cuts there at the fade's darkest).
    */
-  #door: { s: number; to: CameraMode; cut: boolean } | null = null;
-  /** The barn's two doors, each turning on its hinge (its outer edge), and which side it's on. */
-  readonly #doors: { pivot: THREE.Group; side: -1 | 1 }[] = [];
-  /** How far round (radians) the doors have swung in, as last drawn. */
-  #doorAngle = 0;
+  readonly #fade = new DoorFade<CameraMode>(document.getElementById('fade'));
+  /** Each building's door (the barn's two, the schoolhouse's one), swinging on its hinges. */
+  readonly #doors = new Map<Building, SwingingDoor>();
   /** The sky-and-ground light, warmer from below while the camera's inside the stable. */
   readonly #hemi: THREE.HemisphereLight;
   /** Whose light and background are drawn: the stable's, the classroom's or the ranch's (outside). */
   #litInside: 'stable' | 'school' | 'ranch' = 'ranch';
-  readonly #fade: HTMLElement | null = document.getElementById('fade');
+  /** In class, how far its muzzle is from the apple it's eating (see `muzzleGap`). */
+  #muzzleGap: { apple: number; step: string; t: number; m: number } | null = null;
   /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
   #levelSeen: string | null = null;
   #burstS = 0;
@@ -340,19 +350,14 @@ export class RanchView {
     }
     for (const mesh of rest.merge(materials)) this.#scene.add(mesh);
     this.#scene.add(pathStones(data.ranch, materials));
-    // The barn's doors, apart from the rest of it so they can swing (a tap on them is the barn).
-    const barn = data.ranch.spots.stable;
-    const barnSpot = this.#spots.find((g) => g.userData['spot'] === 'stable');
-    for (const { side, hinge, parts } of stableDoors(barn)) {
-      const pivot = new THREE.Group();
-      const [hx, hz] = hinge;
-      const cos = Math.cos(barn.yaw);
-      const sin = Math.sin(barn.yaw);
-      pivot.position.set(barn.at[0] + hx * cos + hz * sin, 0, barn.at[1] - hx * sin + hz * cos);
-      pivot.rotation.y = barn.yaw;
-      for (const mesh of parts.merge(materials)) pivot.add(mesh);
-      barnSpot?.add(pivot);
-      this.#doors.push({ pivot, side });
+    // The barn's doors and the schoolhouse's, apart from the rest of each so they can swing (a tap
+    // on one is its building).
+    const { stable: barn, school: schoolHouse } = data.ranch.spots;
+    const leaves = { stable: stableDoors(barn), school: schoolDoor(schoolHouse) };
+    for (const building of buildings) {
+      const group = this.#spots.find((g) => g.userData['spot'] === building) ?? this.#scene;
+      const spot = data.ranch.spots[building];
+      this.#doors.set(building, new SwingingDoor(spot, leaves[building], materials, group));
     }
     this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
     this.#tapSpot = this.#spots.find((g) => g.userData['spot'] === 'tap');
@@ -513,6 +518,9 @@ export class RanchView {
     delete document.body.dataset['treeReady'];
     delete document.body.dataset['introReady'];
     delete document.body.dataset['room'];
+    // Test hook: <body>'s data-school while the camera's in class (from the frame it goes in).
+    if (mode === 'school') document.body.dataset['school'] = '';
+    else delete document.body.dataset['school'];
     this.#finger = null;
     this.#carry = null;
     this.#turning = null;
@@ -1313,56 +1321,64 @@ export class RanchView {
     return null;
   }
 
-  /**
-   * Going in or out of the stable's door: the screen fades to the sky's colour over `fadeS`, the
-   * camera cuts to the other side, and it fades back in. Test hook: <body>'s data-room is "stable"
-   * or "mirror" once the camera's there (from the frame it arrives), gone outside.
-   */
-  #goThroughDoor(inside: CameraMode | null, dtS: number): void {
-    const fadeS = this.#data.stable.fadeS;
-    if (!this.#door) {
-      if (inside !== null && !this.#inside) this.#door = { s: 0, to: inside, cut: false };
-      else if (inside === null && this.#inside) this.#door = { s: 0, to: 'follow', cut: false };
-    }
-    const door = this.#door;
-    if (!door) {
-      if (this.#fade) this.#fade.style.opacity = '0';
-      return;
-    }
-    door.s += dtS;
-    if (!door.cut && door.s >= fadeS) {
-      door.cut = true;
-      this.setMode(door.to);
-      // Straight there, no swoop (the screen's faded out).
-      this.#placed = false;
-      this.#swoopS = Infinity;
-    }
-    const opacity = door.s < fadeS ? door.s / fadeS : Math.max(0, 2 - door.s / fadeS);
-    if (this.#fade) this.#fade.style.opacity = opacity.toFixed(3);
-    if (door.s >= fadeS * 2) this.#door = null;
+  /** Whether the camera's indoors now: in the stable (its room or its mirror), or in class. */
+  get #indoors(): boolean {
+    return this.#inside || this.#mode === 'school';
+  }
+
+  /** Whether the camera's in class now (in the schoolhouse, at her desk). */
+  get inClass(): boolean {
+    return this.#mode === 'school';
   }
 
   /**
-   * Swings the barn's doors in on their outer hinges as far as the rules say they're open, easing
-   * out as a heavy door does. Test hooks: doorAngle, and <body>'s data-doors ("opening", "open",
-   * "shutting") while they're not shut.
+   * Going in or out of a building's door (the stable's, the schoolhouse's): the screen fades to the
+   * sky's colour over its `door.fadeS`, the camera cuts to the other side, and it fades back in.
+   * Test hooks: <body>'s data-room is "stable" or "mirror" once the camera's there (from the frame
+   * it arrives), gone outside; data-school is there while it's in class.
+   */
+  #goThroughDoor(inside: CameraMode | null, through: Building, dtS: number): void {
+    if (!this.#fade.busy) {
+      const { fadeS } = doorOf(through, this.#data);
+      if (inside !== null && !this.#indoors) this.#fade.start(inside, fadeS);
+      else if (inside === null && this.#indoors) this.#fade.start('follow', fadeS);
+    }
+    const cut = this.#fade.update(dtS);
+    if (!cut) return;
+    this.setMode(cut.to);
+    // Straight there, no swoop (the screen's faded out), at the view's own width (the classroom's
+    // is wider).
+    this.#placed = false;
+    this.#swoopS = Infinity;
+    this.resize();
+  }
+
+  /**
+   * Swings each building's door in on its hinges as far as the rules say it's open. Test hooks:
+   * doorAngle (the barn's) and schoolDoorAngle, and <body>'s data-doors (the barn's) and
+   * data-school-door ("opening", "open", "shutting") while they're not shut.
    */
   #swingDoors(state: GameState): void {
-    const open = doorsOpen(state, this.#data);
-    const eased = 1 - (1 - open) * (1 - open);
-    this.#doorAngle = eased * this.#data.stable.door.openRad;
-    const yaw = this.#data.ranch.spots.stable.yaw;
-    for (const { pivot, side } of this.#doors) pivot.rotation.y = yaw - side * this.#doorAngle;
-    const way = state.stable?.way;
-    const tag = open <= 0 ? null : open >= 1 ? 'open' : way === 'out' ? 'shutting' : 'opening';
-    const tags = document.body.dataset;
-    if (tag === null) delete tags['doors'];
-    else if (tags['doors'] !== tag) tags['doors'] = tag;
+    for (const [building, door] of this.#doors) {
+      const open = doorOpenNow(state, building, this.#data);
+      door.swing(open, doorOf(building, this.#data).openRad);
+      const way = passageOf(state, building)?.way;
+      const tag = open <= 0 ? null : open >= 1 ? 'open' : way === 'out' ? 'shutting' : 'opening';
+      const name = building === 'stable' ? 'data-doors' : 'data-school-door';
+      const body = document.body;
+      if (tag === null) body.removeAttribute(name);
+      else if (body.getAttribute(name) !== tag) body.setAttribute(name, tag);
+    }
   }
 
   /** How far round (radians) the barn's doors have swung in, as last drawn (for tests). */
   get doorAngle(): number {
-    return this.#doorAngle;
+    return this.#doors.get('stable')?.angle ?? 0;
+  }
+
+  /** How far round (radians) the schoolhouse's door has swung in, as last drawn (for tests). */
+  get schoolDoorAngle(): number {
+    return this.#doors.get('school')?.angle ?? 0;
   }
 
   /**
@@ -1412,25 +1428,25 @@ export class RanchView {
               : state.picking
                 ? 'tree'
                 : null;
-    // In through the schoolhouse door: the camera cuts inside at the darkest of the fade, and back
-    // out again (no swoop: the screen's dark).
-    const inClass = schoolDoorway(state.lesson, this.#data).inside;
     // Inside the stable: in through its door (a fade), then round the room and up to its mirror.
-    // (On her way in or out, the doors swing on the ranch and she steps through them.)
+    // In class: in through the schoolhouse door the same way. (On her way in or out, the door
+    // swings on the ranch and she steps through it.)
+    const inClass = lessonPassage(state.lesson)?.way === 'inside';
     const inside: CameraMode | null =
-      state.stable?.way === 'inside' ? (state.stable.mirror ? 'mirror' : 'stable') : null;
-    const doorway = this.#door !== null || (inside !== null) !== this.#inside;
-    this.#goThroughDoor(inside, dtS);
+      state.stable?.way === 'inside'
+        ? state.stable.mirror
+          ? 'mirror'
+          : 'stable'
+        : inClass
+          ? 'school'
+          : null;
+    const doorway = this.#fade.busy || (inside !== null) !== this.#indoors;
+    this.#goThroughDoor(inside, state.lesson ? 'school' : 'stable', dtS);
     this.#swingDoors(state);
-    this.#lightInside();
     if (doorway) {
       // Going through the door: the fade sees to the camera.
     } else if (inside !== null) {
       if (this.#mode !== inside) this.setMode(inside);
-    } else if (inClass !== (this.#mode === 'school')) {
-      this.setMode(inClass ? 'school' : 'follow');
-      this.#placed = false;
-      this.resize();
     }
     // A wild one's introduction: in on it, then back to where the camera was (following her, or
     // the map).
@@ -1568,24 +1584,36 @@ export class RanchView {
   }
 
   /**
-   * In class: the owl and the apples on her desk as the lesson goes, her unicorn's head down to the
-   * desk while it munches, and looking at her while the owl asks. Test hook: <body>'s data-desk
-   * is how many apples are on her desk, from the frame they come (or go).
+   * In class: the owl and the apples on her desk as the lesson goes; in a take-away, her unicorn
+   * eating them one at a time, its head turned and its neck reaching till its muzzle's on each
+   * (Brandon, Dec 9); looking at her while the owl asks. Test hooks: <body>'s data-desk is how many
+   * apples are on her desk, from the frame they come (or go); muzzleGap how far (m) its muzzle is
+   * from the apple it's eating.
    */
   #inClass(state: GameState, dtS: number): void {
     const lesson = this.#mode === 'school' ? state.lesson : null;
     const figure = this.#figure(lesson?.classmate);
-    const munching = lesson?.phase === 'munch';
-    figure?.model.drink(munching ? this.#classroom.munchY : null);
+    const now = eating(lesson, this.#data);
+    const apple = lesson && now ? this.#classroom.appleAt(lesson.sum, now.apple) : null;
+    figure?.model.eat(apple);
     if (figure && lesson && (lesson.phase === 'ask' || lesson.phase === 'right')) {
       figure.model.lean(this.#camera.position);
     }
     const mouth = figure ? figure.model.nosePosition(new THREE.Vector3()) : null;
+    this.#muzzleGap = mouth && apple && now ? { ...now, m: mouth.distanceTo(apple) } : null;
     this.#classroom.update(lesson, mouth, dtS);
     const count = String(this.#classroom.count);
     const tags = document.body.dataset;
     if (!lesson) delete tags['desk'];
     else if (tags['desk'] !== count) tags['desk'] = count;
+  }
+
+  /**
+   * In class, the apple her unicorn's eating (its index among hers), how far into eating it, and
+   * how far (m) its muzzle is from it, as last drawn; null while it isn't eating (for tests).
+   */
+  get muzzleGap(): { apple: number; step: string; t: number; m: number } | null {
+    return this.#muzzleGap;
   }
 
   /** Draws the frame: the ranch, an introduction's card, the tabs' portraits, a level-up's card. */
