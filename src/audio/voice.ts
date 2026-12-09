@@ -1,14 +1,15 @@
+import shipped from 'virtual:voice-files';
 import {
   asks,
   moments,
   newVoice,
   pickLine,
-  recordingUrl,
   sayNow,
   voiceOf,
   wordsOf,
   type VoiceState,
 } from '../core/voice';
+import { recordingOf } from '../core/recordings';
 import type { GameState } from '../core/state';
 import type { GameData, VoiceLine, VoiceTrigger } from '../data';
 import { Speech } from './speech';
@@ -24,7 +25,9 @@ type Chime = GameData['voice']['placeholders']['narrator'];
 
 /**
  * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a
- * unicorn's line), its words as said, when (s of play) and how it sounded.
+ * unicorn's line), its words as said, when (s of play) and how it sounded. A recorded line has the
+ * `files` it plays, and is `started` once they've loaded and begun (any other line, at once); if
+ * they fail to load, its stand-in plays instead, and `sound` says which.
  */
 export interface Said {
   id: string;
@@ -33,23 +36,44 @@ export interface Said {
   words: string;
   atS: number;
   sound: Sound;
+  files: string[];
+  started: boolean;
 }
 
+/** Fetches a file's bytes (the browser's fetch; a stand-in in the unit tests). */
+export type Fetch = (url: string) => Promise<ArrayBuffer>;
+
+const fetchBytes: Fetch = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+  return response.arrayBuffer();
+};
+
 /**
- * Plays voice lines: a line's recording once it's loaded (through the Web Audio API), otherwise
- * its words in the browser's text-to-speech, otherwise (no speech on the device, or switched off
- * in the data) its speaker's placeholder chime, made on the spot. The stand-ins need no files.
- * Phones only let a page make sound after a tap, so nothing plays (and nothing loads) till the
- * first one.
+ * Plays voice lines: a line's recording when the game ships one (`files`, the list made as it
+ * builds), otherwise its words in the browser's text-to-speech, otherwise (no speech on the device,
+ * or switched off in the data) its speaker's placeholder chime, made on the spot. A line with no
+ * file never asks for one, so it never errors or waits. Phones only let a page make sound after a
+ * tap, so nothing plays (and nothing loads) till the first one; then the recorded files load (a few
+ * kB each), and each is decoded (many times bigger) only as it's first said, the last few kept.
  */
 export class VoicePlayer {
   private context: AudioContext | null = null;
-  private readonly recordings = new Map<string, AudioBuffer>();
+  /** Each recorded file's bytes, by its path in the voice folder (null: it failed to load). */
+  private readonly loaded = new Map<string, Promise<ArrayBuffer | null>>();
+  /** The last few files said, decoded, the most recent last. */
+  private readonly decoded = new Map<string, AudioBuffer>();
+  /** The recording playing now, to cut off when the next line starts. */
+  private playing: AudioBufferSourceNode[] = [];
+  /** Counts the lines played, so a recording that loads after a newer line has started stays quiet. */
+  private turn = 0;
 
   constructor(
     private readonly data: GameData,
     private readonly speech: Speech,
     private readonly makeContext: () => AudioContext = () => new AudioContext(),
+    private readonly files: ReadonlySet<string> = new Set(),
+    private readonly fetchFile: Fetch = fetchBytes,
   ) {}
 
   /** Starts the sound on the first tap or key (and again if the phone suspends it). */
@@ -75,26 +99,59 @@ export class VoicePlayer {
     } catch (error) {
       console.info('Sound not started yet:', error);
     }
-    if (first) void this.load(this.context);
+    if (first) this.loadAll();
     return this.context.state === 'running';
   }
 
-  /** Fetches every line's recording (when there's somewhere to load them from). */
-  private async load(context: AudioContext): Promise<void> {
-    await Promise.all(
-      this.data.voice.lines.map(async (line) => {
-        const url = recordingUrl(line, this.data);
-        if (url === null) return;
-        try {
-          const response = await fetch(url);
-          if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
-          const buffer = await context.decodeAudioData(await response.arrayBuffer());
-          this.recordings.set(line.id, buffer);
-        } catch (error) {
-          console.info(`No recording for "${line.id}" at ${url}; its stand-in plays:`, error);
-        }
-      }),
-    );
+  /** Starts loading every recorded file a line plays, so none waits on the network when it's said. */
+  private loadAll(): void {
+    for (const line of this.data.voice.lines) {
+      for (const file of recordingOf(line, this.files, this.data) ?? []) void this.bytes(file);
+    }
+  }
+
+  /** The files a line plays, recorded; null if it has none (its stand-in plays). */
+  filesOf(line: VoiceLine): string[] | null {
+    return recordingOf(line, this.files, this.data);
+  }
+
+  /** A recorded file's bytes, fetched once (null if it can't be). */
+  private bytes(file: string): Promise<ArrayBuffer | null> {
+    let bytes = this.loaded.get(file);
+    if (!bytes) {
+      const url = `${import.meta.env.BASE_URL}${this.data.voice.recordings.dir}/${file}`;
+      bytes = this.fetchFile(url).catch((error: unknown) => {
+        console.info(`Could not load the recording ${url}; its stand-in plays:`, error);
+        return null;
+      });
+      this.loaded.set(file, bytes);
+    }
+    return bytes;
+  }
+
+  /** A recorded file, decoded to play (kept among the last few said), or null if it can't be. */
+  private async decode(context: AudioContext, file: string): Promise<AudioBuffer | null> {
+    const kept = this.decoded.get(file);
+    if (kept) {
+      this.decoded.delete(file);
+      this.decoded.set(file, kept);
+      return kept;
+    }
+    const bytes = await this.bytes(file);
+    if (!bytes) return null;
+    try {
+      // A copy: decoding takes over the bytes it's given.
+      const buffer = await context.decodeAudioData(bytes.slice(0));
+      this.decoded.set(file, buffer);
+      for (const old of this.decoded.keys()) {
+        if (this.decoded.size <= this.data.voice.recordings.keepDecoded) break;
+        this.decoded.delete(old);
+      }
+      return buffer;
+    } catch (error) {
+      console.info(`Could not decode the recording ${file}; its stand-in plays:`, error);
+      return null;
+    }
   }
 
   /** Whether it can make sound yet (it's had its first tap). */
@@ -102,22 +159,60 @@ export class VoicePlayer {
     return this.context?.state === 'running';
   }
 
+  /** Stops whatever line is playing, spoken or recorded. */
+  private hush(): void {
+    this.speech.hush();
+    for (const source of this.playing) source.stop();
+    this.playing = [];
+  }
+
   /**
-   * Plays a line now (cutting off any line still speaking), said by a unicorn in the herd (`by`)
-   * if it's a unicorn's line; how it sounded.
+   * Plays a line now (cutting off any line still playing), said by a unicorn in the herd (`by`) if
+   * it's a unicorn's line; how it sounds. A recording starts once its files are decoded (a moment,
+   * the first time each is said), and `heard` is told when it does, or which stand-in played
+   * instead if they couldn't load.
    */
-  play(line: VoiceLine, by: string | null = null): Sound {
+  play(line: VoiceLine, by: string | null = null, heard: (sound: Sound) => void = () => {}): Sound {
     const context = this.context;
     if (!context || context.state !== 'running') return 'silent';
-    this.speech.hush();
-    const recording = this.recordings.get(line.id);
-    if (recording) {
+    this.hush();
+    this.turn += 1;
+    const files = this.filesOf(line);
+    if (!files) return this.standIn(context, line, by);
+    void this.playFiles(context, files, this.turn).then((started) => {
+      if (started !== null) heard(started ? 'recording' : this.standIn(context, line, by));
+    });
+    return 'recording';
+  }
+
+  /**
+   * Plays recorded files one after another, `nameGapS` apart, once all are decoded: true once they
+   * start, false if any can't load, null if a newer line started meanwhile (they stay quiet).
+   */
+  private async playFiles(
+    context: AudioContext,
+    files: readonly string[],
+    turn: number,
+  ): Promise<boolean | null> {
+    const buffers = await Promise.all(files.map((file) => this.decode(context, file)));
+    if (turn !== this.turn) return null;
+    const sources: AudioBufferSourceNode[] = [];
+    let at = context.currentTime;
+    for (const buffer of buffers) {
+      if (!buffer) return false;
       const source = context.createBufferSource();
-      source.buffer = recording;
+      source.buffer = buffer;
       source.connect(context.destination);
-      source.start();
-      return 'recording';
+      source.start(at);
+      at += buffer.duration + this.data.voice.recordings.nameGapS;
+      sources.push(source);
     }
+    this.playing = sources;
+    return true;
+  }
+
+  /** A line's stand-in: its words in text-to-speech, or its speaker's chime. */
+  private standIn(context: AudioContext, line: VoiceLine, by: string | null): Sound {
     const spoken = this.speech.say(line, by, () => {
       this.chime(context, line, by);
     });
@@ -169,8 +264,9 @@ export class VoicePlayer {
 /**
  * The game's voice: each frame it hears what changed (`moments`) and what the unicorns are asking
  * for (`asks`), picks the line to say (`pickLine`: cooldowns, priority, the gap between lines) and
- * plays it. Test hook: <body>'s data-said is the last line said, from the frame it's said; `said`
- * lists them all.
+ * plays it: its recording if the game ships one (the list of them made as it builds,
+ * 'virtual:voice-files'), its stand-in if not. Test hook: <body>'s data-said is the last line said,
+ * from the frame it's said; `said` lists them all.
  */
 export class Voice {
   private rules: VoiceState = newVoice();
@@ -182,7 +278,7 @@ export class Voice {
     private readonly data: GameData,
     private last: GameState,
   ) {
-    this.player = new VoicePlayer(data, Speech.browser(data));
+    this.player = new VoicePlayer(data, Speech.browser(data), undefined, new Set(shipped));
     this.player.listen(window);
   }
 
@@ -222,9 +318,27 @@ export class Voice {
   }
 
   #play(line: VoiceLine, by: string | null, atS: number): void {
-    const sound = this.player.play(line, by);
     const words = wordsOf(line, this.data);
-    this.said.push({ id: line.id, on: line.on, by, words, atS, sound });
+    const entry: Said = {
+      id: line.id,
+      on: line.on,
+      by,
+      words,
+      atS,
+      sound: 'silent',
+      files: [],
+      started: true,
+    };
+    entry.sound = this.player.play(line, by, (sound) => {
+      entry.sound = sound;
+      entry.started = true;
+      if (sound !== 'recording') entry.files = [];
+    });
+    if (entry.sound === 'recording') {
+      entry.files = this.player.filesOf(line) ?? [];
+      entry.started = false;
+    }
+    this.said.push(entry);
     document.body.dataset['said'] = line.id;
   }
 }

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { nextFrames } from '@qcfailed/kit/hit-map';
 import { hero } from '../src/data/hero';
+import { levels } from '../src/data/levels';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -19,6 +20,8 @@ interface Said {
   by: string | null;
   words: string;
   sound: string;
+  files: string[];
+  started: boolean;
 }
 
 /** Every line said so far. */
@@ -92,5 +95,44 @@ test('a wild unicorn at the fence asks for its favourite apple, in its own name'
   expect(asked).toEqual([
     expect.objectContaining({ by: 'midnight', words: 'Do you have a red apple?' }),
   ]);
+  expect(errors).toEqual([]);
+});
+
+test('a line the game ships a recording of plays its file; the next, with none, is spoken', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  // Every voice file it asks for: only those it has (public/voice/level-up.mp3, a stand-in).
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/voice/')) asked.push(path);
+  });
+  const loaded = page.waitForResponse((r) => r.url().endsWith('/voice/level-up.mp3'));
+  const first = levels.ladder[0]?.hearts ?? NaN;
+  await page.goto(`/?named&test&new&hearts=${String(first - 1)}`);
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  // A tap starts the sound (and loads the recordings), while it needs nothing.
+  await setNeeds(page, calm);
+  await page.getByRole('button', { name: 'Map' }).click();
+  expect((await loaded).status()).toBe(200);
+  // Going up a level: its whinny, from its file.
+  await page.evaluate((hearts) => {
+    (window as unknown as { setHearts: (i: number, h: number) => void }).setHearts(0, hearts);
+  }, first);
+  await expect(body).toHaveAttribute('data-said', 'level-up');
+  await expect
+    .poll(async () => (await said(page)).find((l) => l.id === 'level-up'))
+    .toMatchObject({ sound: 'recording', files: ['level-up.mp3'], started: true });
+  // Then Dad offers the reward: there's no file for that, so it's text-to-speech (or, with no
+  // voices in the browser, the chime). Game time runs slow when frames are, so plenty of slack.
+  await expect(body).toHaveAttribute('data-said', 'want-sparkles', {
+    timeout: levels.celebration.offerS * 1000 * 5,
+  });
+  const offer = (await said(page)).find((l) => l.id === 'want-sparkles');
+  expect(offer).toMatchObject({ files: [], started: true });
+  expect(['speech', 'placeholder']).toContain(offer?.sound);
+  expect(asked).toEqual(['/voice/level-up.mp3']);
   expect(errors).toEqual([]);
 });
