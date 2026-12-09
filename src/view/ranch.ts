@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { brushedFull, brushZone } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
@@ -92,6 +93,8 @@ export interface Input {
   shake: () => void;
   /** Up close: she let go of the apple in her hand at the unicorn's mouth, to feed it. */
   feed: () => void;
+  /** Up close, with the brush: it travelled `metres` over this zone of it (in `brush.zones`). */
+  brush: (zone: number, metres: number) => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -178,6 +181,23 @@ export class RanchView {
   #finger: { x: number; y: number } | null = null;
   /** Where her hand last touched the unicorn. */
   readonly #touched = new THREE.Vector3();
+  /** Which of its zones her hand is on (in `brush.zones`), or null: none, or off it. */
+  #touchedZone: number | null = null;
+  /**
+   * Brushing: where her brush touched it last frame, and where her finger was (null when it wasn't
+   * on it).
+   */
+  #brushFrom: THREE.Vector3 | null = null;
+  #brushFinger: { x: number; y: number } | null = null;
+  /** Brushing: how long since its last sparkles (s). */
+  #brushS = 0;
+  /** Whether the unicorn she's with was brushed full, as last drawn. */
+  #brushedSeen = false;
+  /** Brushed full: its shimmer sweeping through it, how far (s), and how many points it's lit. */
+  #sweep: { s: number; lit: number } | null = null;
+  /** How many bursts of sparkles brushing has thrown, and shimmers swept (for the tests). */
+  #brushBursts = 0;
+  #shimmers = 0;
   /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
   #heartsSeen: number[] | undefined;
   /** Where the camera was before a wild one's introduction (it goes back there after). */
@@ -296,7 +316,12 @@ export class RanchView {
     this.#scene.add(...this.#tapHose.objects);
 
     // Her hand in the care view.
-    this.#hand = new CareHand(data.camera.hand, data.hero.doll.rainbow.arcs, materials);
+    this.#hand = new CareHand(
+      data.camera.hand,
+      data.hero.doll.rainbow.arcs,
+      data.scene.brush,
+      materials,
+    );
     this.#scene.add(this.#hand.group);
     this.#treat = new TreatView(data, materials);
     this.#scene.add(this.#treat.group);
@@ -607,6 +632,44 @@ export class RanchView {
     return [x, y + this.#abovePx];
   }
 
+  /**
+   * For the tests: where to put a finger (CSS px) for her hand to be on each of the unicorn she's
+   * with's brushing zones (in `brush.zones`' order; null for a zone it can't reach), between `top`
+   * and `bottom` px down the screen (clear of the buttons). Found the honest way, by aiming her
+   * hand all over the screen at what's drawn: for each zone, the spot with the most of it round
+   * it.
+   */
+  brushZonesOnScreen(top: number, bottom: number): ([number, number] | null)[] {
+    const near = this.#near(this.#state);
+    const zones = this.#data.brush.zones.map(() => [] as [number, number][]);
+    const rect = this.canvas.getBoundingClientRect();
+    if (!near) return zones.map(() => null);
+    const step = 12;
+    for (let y = Math.max(rect.top, top); y <= Math.min(rect.bottom, bottom); y += step) {
+      for (let x = rect.left + step / 2; x < rect.right; x += step) {
+        this.#handRay(x, y);
+        const hit = this.#raycaster.intersectObject(near.model.root, true)[0];
+        if (!hit) continue;
+        const along = near.model.root.worldToLocal(hit.point.clone()).z;
+        const part = hit.object.userData['hair'] === true ? 'mane' : 'coat';
+        const zone = brushZone(part, along, this.#data);
+        if (zone !== null) zones[zone]?.push([x, y]);
+      }
+    }
+    // The spot with the most of its zone round it: well inside it, so a stroke there stays on it.
+    return zones.map((spots) => {
+      const round = ([x, y]: [number, number]): number =>
+        spots.filter(([sx, sy]) => Math.hypot(sx - x, sy - y) <= step * 3).length;
+      const counted = spots.map((spot) => ({ spot, round: round(spot) }));
+      return (
+        counted.reduce<(typeof counted)[number] | null>(
+          (best, c) => (best === null || c.round > best.round ? c : best),
+          null,
+        )?.spot ?? null
+      );
+    });
+  }
+
   /** How far above her finger (CSS px) the hose's water lands: a share of the screen's height. */
   get aimPx(): number {
     return this.#data.camera.hand.aimUp * this.canvas.getBoundingClientRect().height;
@@ -905,6 +968,7 @@ export class RanchView {
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const finger = this.#finger;
     this.#onUnicorn = false;
+    this.#touchedZone = null;
     const at = this.#hoseTap;
     if (at) {
       this.#aimWater(state, at, finger, up);
@@ -935,11 +999,15 @@ export class RanchView {
     const ray = this.#handRay(finger.x, finger.y).clone();
     const near = this.#near(state);
     const hit = near ? this.#raycaster.intersectObject(near.model.root, true)[0] : undefined;
-    if (!hit?.face) {
+    if (!hit?.face || !near) {
       const at = ray.at(this.#reach, new THREE.Vector3());
       this.#hand.place(at, ray.direction.clone().negate(), up, false);
       return;
     }
+    // Which of its zones that is, for brushing: its mane or its coat, and how far along it.
+    const along = near.model.root.worldToLocal(hit.point.clone()).z;
+    const part = hit.object.userData['hair'] === true ? 'mane' : 'coat';
+    this.#touchedZone = brushZone(part, along, this.#data);
     // The face's normal, in the world, turned toward her (and partway more, so the back of her
     // hand shows).
     const out = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -1180,10 +1248,13 @@ export class RanchView {
     const held = this.#mode === 'care' && state.held.kind === 'apple' ? state.held.apple : null;
     if (held !== this.#heldApple) this.#hand.jump();
     this.#heldApple = held;
+    this.#hand.holdBrush(this.#mode === 'care' && state.held.kind === 'brush');
     this.#aimHand(state);
     this.#hand.update(dtS);
     this.#feeding(dtS);
-    this.#stroking(state, dtS);
+    if (state.held.kind === 'brush') this.#brushing(state, dtS);
+    else this.#stroking(state, dtS);
+    this.#shimmer(state, dtS);
     this.#watering(state, dtS);
     this.#haying(dtS);
     // Test hook: <body>'s data-glow names the target glowing now ("trough", "manger" or "tree").
@@ -1220,10 +1291,19 @@ export class RanchView {
       figures.some((figure) => figure.shown && figure.model.declining),
     );
     flag('carry', this.#carrying);
+    // Test hooks: data-brush-sparkles is how many bursts of sparkles brushing has thrown, and
+    // data-shimmers how many shimmers have swept through a unicorn she's brushed full.
+    if (tags['brushSparkles'] !== String(this.#brushBursts)) {
+      tags['brushSparkles'] = String(this.#brushBursts);
+    }
+    if (tags['shimmers'] !== String(this.#shimmers)) tags['shimmers'] = String(this.#shimmers);
     flag('hop', (state.wild?.hopS ?? -1) >= 0);
     this.#introduce(state, dtS);
     this.#hearts.update(dtS, this.#camera);
-    for (const figure of figures) figure.sparkles.update(dtS, this.#camera);
+    for (const figure of figures) {
+      figure.sparkles.update(dtS, this.#camera);
+      figure.brushed.update(dtS, this.#camera);
+    }
     this.#think(state, dtS);
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
@@ -1433,6 +1513,84 @@ export class RanchView {
   }
 
   /**
+   * Her brush moving on the unicorn is brushing: how far it went over which zone of it is handed to
+   * the rules (which fill the zones, smooth its tangles and give the hearts), and its sparkles fly
+   * off where it touches, every `brush.sparkles.everyS`, whether it needs it or not (it's fun). It
+   * leans into it, eyes happily shut. Only where she sees it touching counts, and a frame counts
+   * at most `brush.jumpM` (a hand that jumped didn't stroke the coat between). Brushing is how far it went
+   * from one frame to the next, however long that frame took (on a slow phone, or drawn in
+   * software, a third of a second), so a slow phone brushes as much for the same strokes.
+   */
+  #brushing(state: GameState, dtS: number): void {
+    const finger = this.#finger;
+    const on = this.#mode === 'care' && this.#onUnicorn && state.caring !== null ? finger : null;
+    const from = this.#brushFrom;
+    const was = this.#brushFinger;
+    this.#brushFrom = on ? this.#touched.clone() : null;
+    this.#brushFinger = on ? { ...on } : null;
+    // Her finger moved on it since the last frame (a finger held still isn't brushing, even as it
+    // breathes under it).
+    if (!on || !was || (on.x === was.x && on.y === was.y)) return;
+    const near = this.#near(state);
+    near?.model.content();
+    const { sparkles } = this.#data.scene.brush;
+    this.#brushS += dtS;
+    if (this.#brushS >= sparkles.everyS) {
+      this.#brushS = 0;
+      near?.brushed.burst(this.#touched);
+      this.#brushBursts++;
+    }
+    const zone = this.#touchedZone;
+    if (!from || zone === null) return;
+    const metres = from.distanceTo(this.#touched);
+    this.#input?.brush(zone, Math.min(metres, this.#data.brush.jumpM));
+  }
+
+  /**
+   * Brushed full: a shimmer of its sparkles sweeps through it, from its nose up its face and along
+   * its mane to its back (`brush.shimmer.path`, in its own frame, a little toward her so it shows
+   * in front), a burst at each point in turn over `shimmer.seconds`.
+   */
+  #shimmer(state: GameState, dtS: number): void {
+    const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
+    const full = unicorn !== undefined && brushedFull(unicorn);
+    if (full && !this.#brushedSeen) {
+      this.#sweep = { s: 0, lit: 0 };
+      this.#shimmers++;
+    }
+    this.#brushedSeen = full;
+    const sweep = this.#sweep;
+    const near = this.#near(state);
+    if (!sweep) return;
+    if (!near || this.#mode !== 'care') {
+      this.#sweep = null;
+      return;
+    }
+    const { shimmer } = this.#data.scene.brush;
+    const root = near.model.root;
+    const toHer = this.#camera.position.clone().sub(root.position).setY(0).normalize();
+    // Its nose and forehead where they're drawn (its head's turned to her), then down its neck.
+    const points = [
+      near.model.nosePosition(new THREE.Vector3()),
+      near.model.foreheadPosition(new THREE.Vector3()),
+      ...shimmer.path.map(([along, up]) =>
+        root.localToWorld(new THREE.Vector3(0, up, along)).addScaledVector(toHer, 0.15),
+      ),
+    ];
+    sweep.s += dtS;
+    const due = Math.min(
+      points.length,
+      Math.floor((sweep.s / shimmer.seconds) * points.length) + 1,
+    );
+    for (; sweep.lit < due; sweep.lit++) {
+      const at = points[sweep.lit];
+      if (at) near.brushed.burst(at, shimmer.size, shimmer.count);
+    }
+    // Over once its last sparkles have flown.
+    if (sweep.s >= shimmer.seconds + this.#data.scene.brush.sparkles.seconds) this.#sweep = null;
+  }
+
+  /**
    * When a unicorn's hearts go up, hearts pop up from where her hand is on it (not for the hearts
    * it already had when the game loaded). When the one she's with becomes full of love, one big
    * heart pops over its head and it tosses its head, happy. The wild one at the fence, fed its
@@ -1474,9 +1632,11 @@ export class RanchView {
       const before = seen[index] ?? hearts;
       if (hearts <= before) continue;
       if (fed && state.caring === index) gulped(fed, hearts - before);
-      // Stroked, from her hand; otherwise (a good drink) from over its head.
-      else if (state.caring === index) this.#hearts.burst(this.#touched, care);
-      else {
+      // Stroked or brushed, from her hand (a burst for each heart: brushed full gives three);
+      // otherwise (a good drink) from over its head.
+      else if (state.caring === index) {
+        this.#hearts.burst(this.#touched, care, count * (hearts - before));
+      } else {
         const figure = this.#figure(state.unicorns[index]?.look);
         if (figure) this.#hearts.burst(figure.model.foreheadPosition(new THREE.Vector3()));
       }

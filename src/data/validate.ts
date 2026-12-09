@@ -187,6 +187,18 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.treats.hearts.other > data.treats.hearts.favourite) {
     issue(['treats', 'hearts', 'other'], 'Its favourite apple gives the most hearts');
   }
+  // Brushing: each zone runs from nearer its tail to nearer its head, and brushing it when it asks
+  // is always worth its hearts.
+  for (const [index, zone] of data.brush.zones.entries()) {
+    if (zone.along[1] <= zone.along[0]) {
+      issue(['brush', 'zones', index, 'along'], 'A zone runs from its tail end to its head end');
+    }
+  }
+  if (data.brush.worth > data.brush.tangles.messy) {
+    issue(['brush', 'worth'], 'Brushing it when it asks would give no hearts');
+  }
+  colour(data.scene.brush.back, ['scene', 'brush', 'back']);
+  colour(data.scene.brush.bristles, ['scene', 'brush', 'bristles']);
   // The tree's apples: a band above and below its middle to grow in, and room between them.
   const { grow, apple } = data.scene.tree;
   if (grow.up[1] <= grow.up[0]) {

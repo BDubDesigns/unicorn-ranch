@@ -177,6 +177,22 @@ export const voice = {
       on: 'lonely',
       cooldownS: 0,
     },
+    // Wanting a brush (Brandon's queue, Dec 8: "Can you brush me, Lara?").
+    { id: 'messy', who: 'unicorn', words: 'Can you brush me, {name}?', on: 'messy', cooldownS: 0 },
+    {
+      id: 'messy-tangled',
+      who: 'unicorn',
+      words: 'My mane is all tangled!',
+      on: 'messy',
+      cooldownS: 0,
+    },
+    {
+      id: 'messy-feel',
+      who: 'unicorn',
+      words: '{name}, I feel messy!',
+      on: 'messy',
+      cooldownS: 0,
+    },
     // A wild one at the fence, asking for the apple it loves best (it doesn't know her name yet).
     {
       id: 'wants-red',
