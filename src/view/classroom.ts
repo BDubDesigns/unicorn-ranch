@@ -156,9 +156,9 @@ export class Classroom {
     return { at: [p.x, p.z], heading };
   }
 
-  /** The height of her desk's top (m). */
-  get deskTop(): number {
-    return this.#data.school.room.desk.size[1];
+  /** How low her unicorn dips its muzzle as it munches (m up). */
+  get munchY(): number {
+    return this.#data.school.room.unicorn.munchY;
   }
 
   /** How many apples are on her desk (as the rules last said). */

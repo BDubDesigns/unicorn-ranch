@@ -479,8 +479,10 @@ export class RanchView {
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, scene.maxPixelRatio));
     this.#renderer.setSize(width, height, false);
     this.#camera.aspect = width / height;
-    // Wide enough across and tall enough up and down, whichever the screen's shape limits.
-    const { verticalDeg, horizontalDeg } = scene.fit;
+    // Wide enough across and tall enough up and down, whichever the screen's shape limits (in
+    // class, the classroom's own: wider).
+    const { verticalDeg, horizontalDeg } =
+      this.#mode === 'school' ? this.#data.school.room.fit : scene.fit;
     const across = Math.tan(THREE.MathUtils.degToRad(horizontalDeg) / 2) / this.#camera.aspect;
     this.#camera.fov = Math.max(verticalDeg, THREE.MathUtils.radToDeg(2 * Math.atan(across)));
     this.#camera.updateProjectionMatrix();
@@ -1255,6 +1257,7 @@ export class RanchView {
     if (inClass !== (this.#mode === 'school')) {
       this.setMode(inClass ? 'school' : 'follow');
       this.#placed = false;
+      this.resize();
     }
     // A wild one's introduction: in on it, then back to where the camera was (following her, or
     // the map).
@@ -1394,7 +1397,7 @@ export class RanchView {
     const lesson = this.#mode === 'school' ? state.lesson : null;
     const figure = this.#figure(lesson?.classmate);
     const munching = lesson?.phase === 'munch';
-    figure?.model.drink(munching ? this.#classroom.deskTop : null);
+    figure?.model.drink(munching ? this.#classroom.munchY : null);
     if (figure && lesson && (lesson.phase === 'ask' || lesson.phase === 'right')) {
       figure.model.lean(this.#camera.position);
     }

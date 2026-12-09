@@ -1400,27 +1400,33 @@ const paceSchema = z.object({
  * The classroom, built far off the ranch at `at` (x, z: past the camera's reach, so from inside
  * nothing of the ranch is drawn), its floor at the ground's height. In its own frame (m: x across,
  * z toward her seat at the back, the owl at the front): `size` is its width, height and depth.
- * The camera is at her eyes in her seat (`eye`, looking at `look`). Her `desk` (its middle on the
- * floor, its width, height and depth); the `board` on the front wall (its middle, width and
- * height); the teacher's `perch`, a stool the owl stands on (its middle, height and radius); the
- * `windows` down each side wall (how many, their width and height, and how high their middles
- * are). Her unicorn in class stands at `unicorn.at` facing `unicorn.heading` (radians, 0 toward
- * her). The apples on her desk: each `size` across, `apart` between middles, in rows of
- * `perRow[kind]` going back from `front` (z, on the desk top), an adding sum's two lots `gap`
- * apart either side of the desk's middle; a new one pops up over `popS`, an eaten one shrinks away
- * over `popS`. `background` is behind everything (instead of the sky), and `bounce` the light up
- * from its floor.
+ * The camera is at her eyes in her seat (`eye`, looking at `look`), seeing at least `fit` (degrees
+ * up and down, and across: wider than the ranch's, so a phone held upright sees her unicorn whole
+ * beside her desk). Her `desk` (its middle on the floor, its width, height and depth); the `board`
+ * on the front wall (its middle, width and height); the teacher's `perch`, a stool the owl stands
+ * on (its middle, height and radius); the `windows` down each side wall (how many, their width and
+ * height, and how high their middles are). Her unicorn in class stands at `unicorn.at` facing
+ * `unicorn.heading` (radians, 0 toward her), and munching, dips its muzzle down to
+ * `unicorn.munchY` (m up). The apples on her desk: each `size` across, `apart` between middles, in
+ * rows of `perRow[kind]` going back from `front` (z, on the desk top), an adding sum's two lots
+ * `gap` apart either side of the desk's middle; a new one pops up over `popS`, an eaten one shrinks
+ * away over `popS`. `background` is behind everything (instead of the sky), and `bounce` the light
+ * up from its floor.
  */
 const roomSchema = z.object({
   at: vec2,
   size: vec3,
   eye: vec3,
   look: vec3,
+  fit: z.object({
+    verticalDeg: z.number().min(10).max(120),
+    horizontalDeg: z.number().min(10).max(120),
+  }),
   desk: z.object({ at: vec2, size: vec3 }),
   board: z.object({ at: vec3, size: vec2 }),
   perch: z.object({ at: vec2, height: positive, radius: positive }),
   windows: z.object({ count: z.int().min(0), size: vec2, at: positive }),
-  unicorn: z.object({ at: vec2, heading: z.number() }),
+  unicorn: z.object({ at: vec2, heading: z.number(), munchY: positive }),
   apples: z.object({
     size: positive,
     apart: positive,

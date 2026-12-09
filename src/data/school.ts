@@ -43,18 +43,23 @@ export const school = {
     // ends 55 m from its middle.
     at: [0, 240],
     size: [5.2, 2.9, 4.8],
-    eye: [0, 1.15, 1.85],
-    look: [0, 0.53, -0.05],
-    desk: { at: [0, 0.85], size: [1.05, 0.56, 0.62] },
-    board: { at: [0, 1.45, -2.36], size: [2.2, 1.0] },
-    perch: { at: [-0.3, -1.3], height: 0.5, radius: 0.3 },
+    eye: [0, 1.2, 2.15],
+    look: [0, 0.68, 0.22],
+    // Wider than the ranch's 34° across, so a phone held upright has room for her unicorn whole
+    // beside the owl.
+    fit: { verticalDeg: 58, horizontalDeg: 46 },
+    desk: { at: [0, 1.15], size: [1.2, 0.56, 0.62] },
+    board: { at: [-0.3, 1.45, -2.36], size: [2.2, 1.0] },
+    perch: { at: [-0.45, -1.2], height: 0.5, radius: 0.3 },
     windows: { count: 2, size: [0.8, 0.9], at: 1.55 },
-    unicorn: { at: [0.72, -0.4], heading: -0.6 },
+    // Beside her desk on the right, a step past it, facing her: whole on any screen, clear of the
+    // owl, dipping its head low as it munches.
+    unicorn: { at: [0.62, -0.75], heading: -0.15, munchY: 0.28 },
     apples: {
-      size: 0.072,
-      apart: 0.08,
+      size: 0.085,
+      apart: 0.1,
       gap: 0.05,
-      front: 0.98,
+      front: 1.3,
       perRow: { add: 3, take: 5 },
       popS: 0.25,
     },
