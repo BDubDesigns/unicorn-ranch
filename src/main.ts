@@ -31,10 +31,12 @@ import {
   jobDone,
   leave,
   leaveSchool,
+  liftSticker,
   newGame,
   openBook,
   pause,
   placeSticker,
+  putStickerBack,
   resume,
   sendToGround,
   sendToSpot,
@@ -873,9 +875,15 @@ const stickerBook = new StickerBook(document.body, data, {
   choose: (sticker) => {
     state = chooseSticker(state, sticker);
   },
+  lift: (index) => {
+    state = liftSticker(state, index, data);
+  },
   stick: (at) => {
     state = placeSticker(state, at, data);
     save();
+  },
+  putBack: () => {
+    state = putStickerBack(state);
   },
   closePrize: () => {
     state = closePrize(state);

@@ -3,9 +3,10 @@ import type { GameDataInput } from './schema';
 // The sticker book (M3, queue item 9; Brandon, Dec 9). No store: gold stars are never spent. Each
 // lesson's star becomes a sticker: she picks 1 of 3 at random from the pool, minus any already in
 // the row she's filling (they repeat on later rows), and drags it anywhere in the row, where it
-// presses down with a squish and stays. 4 to a row; each full row gives the next prize on the list.
+// presses down with a squish and stays. 3 to a row (Brandon, Dec 9: "I meant 3 stickers to earn a
+// prize"); each full row gives the next prize on the list.
 export const stickers = {
-  perRow: 4,
+  perRow: 3,
   choices: 3,
   // The pool agreed Dec 9 (The Owl's School → Sticker prompts): the reference sheet's four, then
   // sheets 2 to 4. Brandon's felt stickers come as a zip, cut into transparent PNGs; until then
@@ -49,7 +50,8 @@ export const stickers = {
   ],
   // The row prizes, in order (agreed Dec 9): a green apple seed, a hair style, a shirt, a golden
   // apple seed, then hair and shirts in turn as the wardrobe grows (add them here). Past the end,
-  // rows still fill with stickers but give no prize (Claude's reading, easy to change).
+  // rows still fill with stickers but give no prize, and no box opens (Claude's reading, easy to
+  // change).
   prizes: [
     { kind: 'seed', apple: 'green' },
     { kind: 'hair', hair: 'loose' },
@@ -63,7 +65,8 @@ export const stickers = {
     size: 68,
     pickSize: 84,
     // A row on the page: its height (a sticker's, with room to put it a little up or down), and
-    // the page's width (four in a row with room between them).
+    // the page's width (three in a row with plenty of room between them, to put each where she
+    // likes).
     rowHeight: 92,
     pageWidth: 330,
     // How many rows show on the page at once (more scroll; the row she's filling is in view).

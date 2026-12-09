@@ -4,9 +4,12 @@ import { Rng } from './rng';
 /**
  * The sticker book (queue item 9): the rules only, no drawing. Gold stars are never spent: each
  * becomes a sticker. She picks 1 of 3 at random from the pool, minus any already in the row she's
- * filling (they repeat on later rows), and drags it anywhere in that row, where it stays. A row
+ * filling (they repeat on later rows), and drags it anywhere in that row, where it stays. While
+ * that row's still filling she can pick any sticker in it up again and put it somewhere else in
+ * the row (Brandon, Dec 9: "if she doesn't like where it lands"); a full row stays as it is. A row
  * holds `stickers.perRow`; each full row gives the next prize on the list (a seed for her to plant,
- * or a hair style or shirt she's unlocked), once, the moment its last sticker sticks.
+ * or a hair style or shirt she's unlocked), once, the moment its last sticker sticks; past the end
+ * of the list rows still fill, with no prize.
  */
 
 /**
@@ -31,12 +34,14 @@ export interface Closet {
 
 /**
  * The book open (in the schoolhouse): the stickers offered to pick from (none when she has no star
- * to place: she's looking), the one she's taken (or null), and the prize of a row she's just
- * filled, its box open (or null). Never saved: a game opens with the book shut.
+ * to place: she's looking), the one she's taken (or null), the one in her row she's picked up
+ * again to move (its index in the book, or null), and the prize of a row she's just filled, its
+ * box open (or null). Never saved: a game opens with the book shut.
  */
 export interface Book {
   offer: string[];
   chosen: string | null;
+  moving: number | null;
   prize: Prize | null;
 }
 
@@ -95,6 +100,14 @@ export function prizeFor(row: number, data: GameData): Prize | null {
   return data.stickers.prizes[row] ?? null;
 }
 
+/** A sticker pressed down `at` where she let go (kept inside the row's room), at a random tilt. */
+function pressed(sticker: string, at: [number, number], rng: Rng, data: GameData): Placed {
+  const { tiltDeg } = data.stickers.look;
+  const clamp = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
+  const tilt = rng.range(-tiltDeg, tiltDeg);
+  return { sticker, at: [clamp(at[0]), clamp(at[1])], tilt };
+}
+
 /**
  * A sticker stuck in the row she's filling, `at` where she let go (shares of the row's room,
  * kept inside it), at a slight random tilt. If it fills the row, that row's prize (null if none),
@@ -107,30 +120,48 @@ export function stick(
   rng: Rng,
   data: GameData,
 ): { placed: Placed[]; prize: Prize | null } {
-  const { perRow, look } = data.stickers;
-  const clamp = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
-  const tilt = rng.range(-look.tiltDeg, look.tiltDeg);
   const row = rowNow(placed, data);
-  const next = [...placed, { sticker, at: [clamp(at[0]), clamp(at[1])] as [number, number], tilt }];
-  const full = next.length % perRow === 0;
+  const next = [...placed, pressed(sticker, at, rng, data)];
+  const full = next.length % data.stickers.perRow === 0;
   return { placed: next, prize: full ? prizeFor(row, data) : null };
 }
 
-/** Her seeds and closet with a prize given: a seed to plant, or a hair style or shirt unlocked. */
-export function award(
-  seeds: Record<string, number>,
-  closet: Closet,
-  prize: Prize | null,
-): { seeds: Record<string, number>; closet: Closet } {
-  if (!prize) return { seeds, closet };
-  if (prize.kind === 'seed') {
-    return { seeds: { ...seeds, [prize.apple]: (seeds[prize.apple] ?? 0) + 1 }, closet };
-  }
+/**
+ * Whether the sticker at `index` in the book can be picked up again: it's in the row she's still
+ * filling (a full row, its prize given, stays as it is).
+ */
+export function movable(placed: readonly Placed[], index: number, data: GameData): boolean {
+  const first = rowNow(placed, data) * data.stickers.perRow;
+  return Number.isInteger(index) && index >= first && index < placed.length;
+}
+
+/**
+ * A sticker in the row she's filling picked up and pressed down again `at` where she let go,
+ * at a new slight random tilt. The same stickers, in the same order: no row fills or empties, so
+ * no prize is given or taken. One she can't move (see `movable`) stays where it is.
+ */
+export function moveSticker(
+  placed: readonly Placed[],
+  index: number,
+  at: [number, number],
+  rng: Rng,
+  data: GameData,
+): Placed[] {
+  const was = placed[index];
+  if (!was || !movable(placed, index, data)) return [...placed];
+  return placed.map((p, i) => (i === index ? pressed(was.sticker, at, rng, data) : p));
+}
+
+/**
+ * Her closet with a prize given: a hair style or shirt unlocked (once: never twice in it). A seed
+ * prize isn't for the closet: it goes in her seeds to plant, by planting's rule (`giveSeed`).
+ */
+export function award(closet: Closet, prize: Prize | null): Closet {
+  if (!prize || prize.kind === 'seed') return closet;
   const add = (list: string[], item: string): string[] =>
     list.includes(item) ? list : [...list, item];
-  if (prize.kind === 'hair')
-    return { seeds, closet: { ...closet, hair: add(closet.hair, prize.hair) } };
-  return { seeds, closet: { ...closet, shirts: add(closet.shirts, prize.shirt) } };
+  if (prize.kind === 'hair') return { ...closet, hair: add(closet.hair, prize.hair) };
+  return { ...closet, shirts: add(closet.shirts, prize.shirt) };
 }
 
 /**

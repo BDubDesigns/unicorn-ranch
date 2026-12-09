@@ -21,6 +21,8 @@ import {
 } from './lesson';
 import {
   award,
+  movable,
+  moveSticker,
   newCloset,
   offerFor,
   stick,
@@ -1494,7 +1496,10 @@ export function openBook(state: GameState, data: GameData): GameState {
   const phase = state.lesson?.phase;
   if (phase === 'star') return tapStar(state, data);
   if (state.book || !phase || phase === 'in' || phase === 'out' || phase === 'swoop') return state;
-  return withOffer({ ...state, book: { offer: [], chosen: null, prize: null } }, data);
+  return withOffer(
+    { ...state, book: { offer: [], chosen: null, moving: null, prize: null } },
+    data,
+  );
 }
 
 /** The book with a new three to pick from if she has a star to place (none if not). */
@@ -1511,32 +1516,56 @@ function withOffer(state: GameState, data: GameData): GameState {
 /** She takes one of the stickers offered (it's hers to place: the others float away). */
 export function chooseSticker(state: GameState, sticker: string): GameState {
   const book = state.book;
-  if (!book || book.chosen !== null || !book.offer.includes(sticker)) return state;
+  if (!book || book.chosen !== null || book.moving !== null || !book.offer.includes(sticker)) {
+    return state;
+  }
   return { ...state, book: { ...book, chosen: sticker } };
 }
 
 /**
- * She lets go of the sticker she took in the row she's filling, `at` there (shares of the row's
- * room): it sticks. A row it fills gives its prize, hers at once (the box opens to show it); then
- * the next three to pick from, if she has another star.
+ * She puts her finger on a sticker in the row she's filling (`index` in the book): it peels up
+ * again, to be put somewhere else in the row (see `moveSticker`). Not while she's holding a new
+ * one, or a prize box is open; never one in a full row.
+ */
+export function liftSticker(state: GameState, index: number, data: GameData): GameState {
+  const book = state.book;
+  if (!book || book.chosen !== null || book.moving !== null || book.prize !== null) return state;
+  if (!movable(state.stickers, index, data)) return state;
+  return { ...state, book: { ...book, moving: index } };
+}
+
+/** She lets go of the sticker she picked up away from the row: it goes back where it was. */
+export function putStickerBack(state: GameState): GameState {
+  const book = state.book;
+  return book && book.moving !== null ? { ...state, book: { ...book, moving: null } } : state;
+}
+
+/**
+ * She lets go of the sticker she took (or picked up again) in the row she's filling, `at` there
+ * (shares of the row's room): it sticks. A row it fills gives its prize, hers at once (the box
+ * opens to show it); then the next three to pick from, if she has another star.
  */
 export function placeSticker(state: GameState, at: [number, number], data: GameData): GameState {
   const book = state.book;
+  if (book && book.moving !== null) {
+    // One she picked up again: pressed down where she let go, the same stickers, no prize.
+    const rng = new Rng(state.rng);
+    const stickers = moveSticker(state.stickers, book.moving, at, rng, data);
+    return { ...state, stickers, rng: rng.state, book: { ...book, moving: null } };
+  }
   if (!book?.chosen) return state;
   const rng = new Rng(state.rng);
   const stuck = stick(state.stickers, book.chosen, at, rng, data);
-  const { seeds, closet } = award(state.seeds, state.closet, stuck.prize);
-  return withOffer(
-    {
-      ...state,
-      stickers: stuck.placed,
-      seeds,
-      closet,
-      rng: rng.state,
-      book: { ...book, chosen: null, prize: stuck.prize },
-    },
-    data,
-  );
+  const { prize } = stuck;
+  const next: GameState = {
+    ...state,
+    stickers: stuck.placed,
+    closet: award(state.closet, prize),
+    rng: rng.state,
+    book: { ...book, chosen: null, prize },
+  };
+  // A seed: hers to plant in the orchard (planting's rule: one of each colour).
+  return withOffer(prize?.kind === 'seed' ? giveSeed(next, prize.apple, data) : next, data);
 }
 
 /**

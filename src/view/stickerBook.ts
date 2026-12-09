@@ -1,5 +1,5 @@
 import type { GameState } from '../core/state';
-import { rowsOf } from '../core/stickers';
+import { inRowNow, rowsOf } from '../core/stickers';
 import type { GameData, Prize, Sticker } from '../data';
 import { cssColour } from './frameArt';
 
@@ -7,8 +7,12 @@ import { cssColour } from './frameArt';
 export interface StickerBookInput {
   /** She took one of the three (her finger's on it). */
   choose: (sticker: string) => void;
+  /** She put her finger on one in the row she's filling (its index in the book), to move it. */
+  lift: (index: number) => void;
   /** She let go of it in the row she's filling, here (shares of the row's room, 0 to 1). */
   stick: (at: [number, number]) => void;
+  /** She let go of one she was moving away from the row: it goes back where it was. */
+  putBack: () => void;
   /** She tapped ✓ on the prize box (it's hers already). */
   closePrize: () => void;
   /** She tapped ✓ to shut the book. */
@@ -17,12 +21,16 @@ export interface StickerBookInput {
   sound: (sound: 'peel' | 'squish' | 'prize') => void;
 }
 
-/** Her finger carrying the sticker she took: its pointer, and the sticker drawn under it. */
+/**
+ * Her finger carrying a sticker: its pointer, the sticker drawn under it, and which (one of the
+ * three, or one from her row picked up again: its index in the book).
+ */
 interface Carry {
   pointer: number;
   held: HTMLElement;
-  /** Where it came from (its place among the three), to float back to. */
+  /** Where it came from (its place among the three, or in the row), to float back to. */
   home: DOMRect;
+  index: number | null;
 }
 
 /**
@@ -31,17 +39,21 @@ interface Carry {
  * on a wide screen) the three stickers to pick from, floating up one after another and bobbing.
  * She puts her finger on one (it peels off, the others float away) and drags it: let go in the
  * glowing row it presses down with a squish, slightly tilted, and stays where she put it; let go
- * anywhere else it floats back to be taken again. The row's last one opens the prize box, a
+ * anywhere else it floats back to be taken again. A sticker already in the glowing row she can
+ * pick up again the same way (it peels up) and press down somewhere else in it, or let go away
+ * from the row and it floats back where it was; a full row stays as it is. The row's last one opens the prize box, a
  * moment after its squish: the lid pops off and the prize rises out, with ✓ to take it. A big ✓
  * shuts the book.
  *
  * Plain DOM over the canvas, its sizes from the data in the page's px (`calc(N * var(--u))`): it
  * shows the state and hands her taps back, never changing the state itself. Test hooks: <body>'s
- * data-book is what the book's doing ('pick': three to pick from, 'hold': she's taken one, 'look':
+ * data-book is what the book's doing ('pick': three to pick from, 'hold': she's taken one, 'move':
+ * she's picked one in her row up again, 'look':
  * nothing to place, 'prize': the prize box is open), data-placed how many stickers are in it,
  * data-offer the ids offered, data-prize the prize showing ('seed:green', 'hair:loose'…) and
  * data-rows how many rows the page shows, each from the frame it changes; each sticker on the page
- * has data-sticker (its id) and each offered one data-pick (its id).
+ * has data-sticker (its id), each in the row she's filling data-index (its place in the book),
+ * and each offered one data-pick (its id).
  */
 export class StickerBook {
   readonly #data: GameData;
@@ -58,6 +70,12 @@ export class StickerBook {
   /** What's drawn, to redraw only when it changes. */
   #shown = '';
   #placedShown = -1;
+  /** The rows as drawn (how many stickers, and where those in her row are), to redraw on a move. */
+  #rowsShown = '';
+  /** Whether she can pick a sticker in her row up again just now (no new one held, no prize). */
+  #canMove = false;
+  /** The sticker she's just moved (its index in the book), to squish as it's drawn. */
+  #moved: number | null = null;
   /** The prize box: the prize waiting for it to open (from `prizeAtS`, s of play), and if it has. */
   #prizeFor: Prize | null = null;
   #prizeAtS = 0;
@@ -157,7 +175,19 @@ export class StickerBook {
       const id = target.dataset['pick'];
       if (!id) return;
       event.preventDefault();
-      this.#take(target, id, event);
+      this.#input.choose(id);
+      this.#take(target, id, null, event);
+    });
+    // Her finger on one already in the row she's filling picks it up again, to move it.
+    this.#rows.addEventListener('pointerdown', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-index]') : null;
+      if (!(target instanceof HTMLElement) || this.#carry || !this.#canMove) return;
+      const index = Number(target.dataset['index']);
+      const id = target.dataset['sticker'];
+      if (!Number.isInteger(index) || !id) return;
+      event.preventDefault();
+      this.#input.lift(index);
+      this.#take(target, id, index, event);
     });
     root.addEventListener('pointermove', (event) => {
       if (this.#carry?.pointer === event.pointerId) this.#follow(event.clientX, event.clientY);
@@ -189,6 +219,8 @@ export class StickerBook {
         this.#shown = '';
         // Drawn afresh when it opens again (scrolled to her row, nothing squishing).
         this.#placedShown = -1;
+        this.#rowsShown = '';
+        this.#moved = null;
         for (const tag of ['book', 'offer', 'prize', 'rows']) {
           document.body.removeAttribute(`data-${tag}`);
         }
@@ -207,7 +239,13 @@ export class StickerBook {
     if (book.prize && !this.#prizeOpen && state.elapsedS >= this.#prizeAtS) {
       this.#openPrize(book.prize);
     }
-    if (state.stickers.length !== this.#placedShown) this.#drawRows(state);
+    this.#canMove = book.chosen === null && book.prize === null;
+    const inRow = inRowNow(state.stickers, this.#data);
+    const rows = `${String(state.stickers.length)} ${inRow.map((p) => `${p.at.join(',')},${String(p.tilt)}`).join(' ')}`;
+    if (rows !== this.#rowsShown) {
+      this.#rowsShown = rows;
+      this.#drawRows(state);
+    }
     const now = [book.offer.join(','), book.chosen ?? '', state.stickers.length].join(' ');
     if (now !== this.#shown) {
       this.#shown = now;
@@ -215,11 +253,13 @@ export class StickerBook {
     }
     const doing = this.#prizeOpen
       ? 'prize'
-      : book.chosen
-        ? 'hold'
-        : book.offer.length > 0
-          ? 'pick'
-          : 'look';
+      : book.moving !== null
+        ? 'move'
+        : book.chosen
+          ? 'hold'
+          : book.offer.length > 0
+            ? 'pick'
+            : 'look';
     if (tags['book'] !== doing) tags['book'] = doing;
     const offer = book.offer.join(',');
     if (tags['offer'] !== offer) tags['offer'] = offer;
@@ -233,18 +273,25 @@ export class StickerBook {
   /** Every row so far, oldest at the top; the one she's filling glows, scrolled into view. */
   #drawRows(state: GameState): void {
     const grew = this.#placedShown >= 0 && state.stickers.length === this.#placedShown + 1;
-    this.#squish = grew ? state.stickers.length - 1 : -1;
+    this.#squish = grew ? state.stickers.length - 1 : (this.#moved ?? -1);
+    this.#moved = null;
     const first = this.#placedShown < 0;
     this.#placedShown = state.stickers.length;
     const rows = rowsOf(state.stickers, this.#data);
     const { perRow } = this.#data.stickers;
     const els = rows.map((row, r) => {
       const el = document.createElement('div');
-      el.className = r === rows.length - 1 ? 'row now' : 'row';
+      const now = r === rows.length - 1;
+      el.className = now ? 'row now' : 'row';
       el.dataset['row'] = String(r);
       for (const [i, placed] of row.entries()) {
         const sticker = this.#sticker(placed.sticker);
         sticker.dataset['sticker'] = placed.sticker;
+        // In the row she's filling: hers to pick up again.
+        if (now) {
+          sticker.dataset['index'] = String(r * perRow + i);
+          sticker.classList.add('movable');
+        }
         sticker.style.setProperty('--x', String(placed.at[0]));
         sticker.style.setProperty('--y', String(placed.at[1]));
         sticker.style.setProperty('--tilt', `${placed.tilt.toFixed(1)}deg`);
@@ -304,15 +351,17 @@ export class StickerBook {
     return el;
   }
 
-  /** Her finger takes a sticker from the three: it peels off and lifts onto her finger. */
-  #take(from: HTMLElement, id: string, event: PointerEvent): void {
-    this.#input.choose(id);
+  /**
+   * Her finger takes a sticker (from the three, or from her row: `index` in the book): it peels
+   * off and lifts onto her finger.
+   */
+  #take(from: HTMLElement, id: string, index: number | null, event: PointerEvent): void {
     this.#input.sound('peel');
     const home = from.getBoundingClientRect();
     const held = this.#sticker(id);
     held.classList.add('held');
     this.#root.append(held);
-    this.#carry = { pointer: event.pointerId, held, home };
+    this.#carry = { pointer: event.pointerId, held, home, index };
     try {
       this.#root.setPointerCapture(event.pointerId);
     } catch {
@@ -357,24 +406,33 @@ export class StickerBook {
       (x - box.left - size / 2) / room(box.width),
       (cy - box.top - size / 2) / room(box.height),
     ];
+    // One moved squishes in its new place as the row's drawn again.
+    this.#moved = carry.index;
     this.#dropCarry();
     this.#input.sound('squish');
     this.#input.stick(at);
   }
 
-  /** Let go away from the row: it floats back to its place, to be taken again. */
+  /**
+   * Let go away from the row: it floats back to its place, to be taken again (one from her row
+   * back where it was in it).
+   */
   #floatBack(): void {
     const carry = this.#carry;
     if (!carry) return;
     this.#carry = null;
-    const { held, home } = carry;
+    const { held, home, index } = carry;
+    if (index !== null) this.#input.putBack();
     held.classList.add('back');
     held.style.left = `${String(home.left + home.width / 2)}px`;
     held.style.top = `${String(home.top + home.height / 2)}px`;
     const done = (): void => {
       held.remove();
-      const pick = this.#picks.querySelector('.taken');
-      if (pick instanceof HTMLElement) pick.style.visibility = '';
+      const from =
+        index === null
+          ? this.#picks.querySelector('.taken')
+          : this.#rows.querySelector(`[data-index="${String(index)}"]`);
+      if (from instanceof HTMLElement) from.style.visibility = '';
     };
     held.addEventListener('transitionend', done, { once: true });
     // (And in case no transition runs: a hidden tab, or reduced motion.)

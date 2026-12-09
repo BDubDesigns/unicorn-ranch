@@ -732,8 +732,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
 
   // The sticker book: every sticker's id its own; enough in the pool that the pick always has its
-  // three even with a row all but full (none already in the row); every prize something there is,
-  // never what she starts in and never the same twice; every colour in the palette.
+  // three even with a row all but full (none already in the row); every prize something there is
+  // (a seed one planting grows), never what she starts in and never the same twice; every colour
+  // in the palette.
   const { stickers } = data;
   const stickerIds = new Set<string>();
   for (const [index, sticker] of stickers.pool.entries()) {
@@ -760,7 +761,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     const key = `${prize.kind}:${what}`;
     if (prizesSeen.has(key)) issue(at(), `The ${prize.kind} "${what}" is a prize twice`);
     prizesSeen.add(key);
-    if (prize.kind === 'seed') known(data.apples, prize.apple, at('apple'), 'apple');
+    if (prize.kind === 'seed') {
+      known(data.apples, prize.apple, at('apple'), 'apple');
+      // Hers to plant: one of the orchard's seeds.
+      if (!data.planting.seeds.includes(prize.apple)) {
+        issue(at('apple'), `There's no planting a ${prize.apple} seed (planting.seeds)`);
+      }
+    }
     if (prize.kind === 'hair') {
       known(wardrobe.hair, prize.hair, at('hair'), 'hairstyle');
       if (prize.hair === data.hero.hair) issue(at('hair'), 'She starts with that hair style');

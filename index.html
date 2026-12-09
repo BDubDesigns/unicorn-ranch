@@ -1287,6 +1287,11 @@
         top: calc(var(--y) * (100% - var(--s)));
         rotate: var(--tilt);
       }
+      /* In the row she's filling: hers to pick up again and move (never a scroll instead). */
+      #book .row .sticker.movable {
+        cursor: grab;
+        touch-action: none;
+      }
       #book .sticker img {
         width: 100%;
         height: 100%;

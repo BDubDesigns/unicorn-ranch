@@ -7,10 +7,14 @@ import {
   chooseSticker,
   closeBook,
   closePrize,
+  giveSeed,
+  hasSeed,
   leaveSchool,
+  liftSticker,
   newGame,
   openBook,
   placeSticker,
+  putStickerBack,
   startLesson,
   step,
   tapStar,
@@ -20,6 +24,8 @@ import {
   award,
   bookProblem,
   inRowNow,
+  movable,
+  moveSticker,
   newCloset,
   offerFor,
   prizeFor,
@@ -134,7 +140,8 @@ describe('the rows', () => {
 });
 
 describe('the prizes', () => {
-  it('are green seed, a hair style, a shirt, golden seed, in that order', () => {
+  it('are green seed, a hair style, a shirt, golden seed, in that order, 3 stickers a row', () => {
+    expect(perRow).toBe(3);
     expect(prizes.map((p) => p.kind)).toEqual(['seed', 'hair', 'shirt', 'seed']);
     expect(prizes[0]).toEqual({ kind: 'seed', apple: 'green' });
     expect(prizes[3]).toEqual({ kind: 'seed', apple: 'golden' });
@@ -163,14 +170,36 @@ describe('the prizes', () => {
     expect(prizeFor(prizes.length, data)).toBeNull();
   });
 
-  it('puts a seed in her seeds and unlocks clothes once, whatever comes again', () => {
+  it('unlocks clothes once, whatever comes again, and leaves seeds to planting', () => {
     const closet = newCloset(data);
-    const seed = award({}, closet, { kind: 'seed', apple: 'green' });
-    expect(seed.seeds).toEqual({ green: 1 });
-    const hair = award(seed.seeds, seed.closet, { kind: 'hair', hair: 'loose' });
-    const again = award(hair.seeds, hair.closet, { kind: 'hair', hair: 'loose' });
-    expect(again.closet.hair).toEqual([data.hero.hair, 'loose']);
-    expect(award({}, closet, null)).toEqual({ seeds: {}, closet });
+    expect(award(closet, { kind: 'seed', apple: 'green' })).toBe(closet);
+    const hair = award(closet, { kind: 'hair', hair: 'loose' });
+    const again = award(hair, { kind: 'hair', hair: 'loose' });
+    expect(again.hair).toEqual([data.hero.hair, 'loose']);
+    expect(award(closet, null)).toBe(closet);
+  });
+
+  it("puts a seed prize in planting's seeds, by planting's rule (one of each)", () => {
+    let state = openBook(inClass(perRow), data);
+    for (let i = 0; i < perRow; i++) state = closePrize(placeOne(state));
+    expect(state.seeds).toEqual({ green: 1 });
+    expect(hasSeed(state)).toBe(true);
+    // Already holding a green seed, another green seed prize wouldn't add a second.
+    expect(giveSeed(state, 'green', data).seeds).toEqual({ green: 1 });
+  });
+
+  it('fills rows past the end of the list gracefully: stickers go in, no box, nothing given', () => {
+    const rows = prizes.length + 2;
+    let state = openBook(inClass(perRow * rows), data);
+    for (let i = 0; i < perRow * rows; i++) {
+      state = placeOne(state);
+      if (i >= perRow * prizes.length) expect(state.book?.prize).toBeNull();
+      state = closePrize(state);
+    }
+    expect(state.stickers).toHaveLength(perRow * rows);
+    expect(rowsOf(state.stickers, data)).toHaveLength(rows + 1);
+    expect(state.book?.offer).toEqual([]);
+    expect(bookProblem(state.stickers, data)).toBeNull();
   });
 
   it('a prize given is never given again on a reload', () => {
@@ -243,6 +272,92 @@ describe('the book in class', () => {
   });
 });
 
+describe('moving a sticker', () => {
+  /** In class with stickers in her row (none in a full one), the book open and nothing to place. */
+  function withRow(inRow: number, fullRows = 0): GameState {
+    const stars = fullRows * perRow + inRow;
+    let state = openBook(inClass(stars), data);
+    for (let i = 0; i < stars; i++) state = closePrize(placeOne(state));
+    return state;
+  }
+
+  it('picks up one in the row she is filling and presses it down somewhere else, at a new tilt', () => {
+    let state = withRow(2);
+    const before = state.stickers;
+    state = liftSticker(state, 1, data);
+    expect(state.book?.moving).toBe(1);
+    expect(state.book?.chosen).toBeNull();
+    state = placeSticker(state, [0.95, 0.1], data);
+    expect(state.book?.moving).toBeNull();
+    expect(state.stickers).toHaveLength(before.length);
+    expect(state.stickers[1]?.sticker).toBe(before[1]?.sticker);
+    expect(state.stickers[1]?.at).toEqual([0.95, 0.1]);
+    expect(Math.abs(state.stickers[1]?.tilt ?? 99)).toBeLessThanOrEqual(data.stickers.look.tiltDeg);
+    // The others stay exactly where they were.
+    expect(state.stickers[0]).toEqual(before[0]);
+    // Saved where she moved it.
+    const loaded = fromSave(toSave(state), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.stickers[1]?.at).toEqual([0.95, 0.1]);
+  });
+
+  it('never moves one in a full row, nor while she holds a new one or a prize box is open', () => {
+    // A full row (its prize given) and one sticker in the next.
+    let state = withRow(1, 1);
+    for (let i = 0; i < perRow; i++) expect(liftSticker(state, i, data)).toBe(state);
+    expect(liftSticker(state, perRow, data).book?.moving).toBe(perRow);
+    expect(liftSticker(state, perRow + 1, data)).toBe(state);
+    expect(liftSticker(state, -1, data)).toBe(state);
+    // Holding a new one.
+    state = openBook(inClass(2), data);
+    state = closePrize(placeOne(state));
+    const holding = chooseSticker(state, state.book?.offer[0] ?? '');
+    expect(liftSticker(holding, 0, data)).toBe(holding);
+    // Moving one, she can't take a new one at the same time.
+    const lifted = liftSticker(state, 0, data);
+    expect(chooseSticker(lifted, lifted.book?.offer[0] ?? '')).toBe(lifted);
+    // A row's last sticker in: its prize box is open, nothing moves till it's shut.
+    let full = openBook(inClass(perRow), data);
+    for (let i = 0; i < perRow; i++) full = placeOne(full);
+    expect(full.book?.prize).not.toBeNull();
+    expect(liftSticker(full, 0, data)).toBe(full);
+  });
+
+  it('never gives or takes away a prize, however often she moves them', () => {
+    let state = withRow(perRow - 1, 1);
+    const seeds = state.seeds;
+    const closet = state.closet;
+    for (let n = 0; n < 20; n++) {
+      const index = perRow + (n % (perRow - 1));
+      state = placeSticker(liftSticker(state, index, data), [(n % 5) / 4, 0.5], data);
+      expect(state.book?.prize).toBeNull();
+    }
+    expect(state.stickers).toHaveLength(perRow * 2 - 1);
+    expect(state.seeds).toEqual(seeds);
+    expect(state.closet).toEqual(closet);
+    expect(rowsOf(state.stickers, data).map((r) => r.length)).toEqual([perRow, perRow - 1]);
+  });
+
+  it('let go away from the row, it goes back where it was', () => {
+    const state = withRow(2);
+    const lifted = liftSticker(state, 0, data);
+    const back = putStickerBack(lifted);
+    expect(back.book?.moving).toBeNull();
+    expect(back.stickers).toBe(state.stickers);
+    expect(putStickerBack(state)).toBe(state);
+  });
+
+  it('keeps the rule apart: moveSticker leaves a full row as it is', () => {
+    const placed = ids.slice(0, perRow + 1).map(at);
+    expect(movable(placed, 0, data)).toBe(false);
+    expect(movable(placed, perRow, data)).toBe(true);
+    expect(moveSticker(placed, 0, [1, 1], new Rng(1), data)).toEqual(placed);
+    const moved = moveSticker(placed, perRow, [0, 0], new Rng(1), data);
+    expect(moved[perRow]?.at).toEqual([0, 0]);
+    expect(moved.slice(0, perRow)).toEqual(placed.slice(0, perRow));
+  });
+});
+
 describe('the save', () => {
   it('keeps each sticker where she put it, her seeds and closet', () => {
     let state = openBook(inClass(2), data);
@@ -283,7 +398,11 @@ describe('the data', () => {
   it('refuses a pool too small to always offer three, and a prize that is not there', () => {
     const small = {
       ...rawGameData,
-      stickers: { ...rawGameData.stickers, pool: rawGameData.stickers.pool.slice(0, 5) },
+      // One too few to offer three with a row all but full.
+      stickers: {
+        ...rawGameData.stickers,
+        pool: rawGameData.stickers.pool.slice(0, perRow - 1 + choices - 1),
+      },
     };
     expect(() => parseGameData(small)).toThrow(/can't always offer/);
     const badPrize = {
@@ -291,6 +410,12 @@ describe('the data', () => {
       stickers: { ...rawGameData.stickers, prizes: [{ kind: 'shirt' as const, shirt: 'cape' }] },
     };
     expect(() => parseGameData(badPrize)).toThrow(/No shirt called "cape"/);
+    // A seed prize is one the orchard grows (the red tree's apples aren't planted).
+    const redSeed = {
+      ...rawGameData,
+      stickers: { ...rawGameData.stickers, prizes: [{ kind: 'seed' as const, apple: 'red' }] },
+    };
+    expect(() => parseGameData(redSeed)).toThrow(/no planting a red seed/);
     const twice = {
       ...rawGameData,
       stickers: {
