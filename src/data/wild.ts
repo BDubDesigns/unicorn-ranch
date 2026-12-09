@@ -30,8 +30,10 @@ export const wild = {
   // them stack on each other and frames just the unicorn"): three slanted bands slap in behind her
   // a beat apart, light ones so a dark unicorn stands out, a soft light behind her, her name and a
   // line, and her sparkles every half second; then the bands slide out and the camera eases back.
+  // Eight seconds in all, the card up for about six and a half (Brandon, Dec 8, was 4: "it could
+  // last longer cuz it looks great 👍 maybe double it").
   intro: {
-    seconds: 4,
+    seconds: 8,
     sparkleEveryS: 0.5,
     fadeS: 0.3,
     card: {
