@@ -42,8 +42,10 @@ describe('walking', () => {
 
   it('gets her to every spot from the yard, round anything in the way', () => {
     for (const spot of spotNames) {
-      const after = run(sendToSpot(newGame(data), spot, data), 20);
-      expect(near(after.hero.at, standPoint(spot, data)), spot).toBe(true);
+      // (At the stable she then goes in through its doors: stop her the moment she gets there.)
+      let s = sendToSpot(newGame(data), spot, data);
+      for (let i = 0; i < 20 * 30 && s.hero.goal && !s.stable; i++) s = step(s, 1 / 30, data);
+      expect(near(s.hero.at, standPoint(spot, data)), spot).toBe(true);
     }
   });
 

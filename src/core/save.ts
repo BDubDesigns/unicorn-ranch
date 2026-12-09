@@ -200,6 +200,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     intro: null,
     levelUp: null,
     naming: null,
+    stable: null,
     befriending: false,
     paused: false,
   };

@@ -311,6 +311,14 @@ test('the hose lies on the grass; held and aimed into the trough it fills it, an
 }) => {
   const errors = watchErrors(page);
   await goWater(page);
+  // Not thirsty: a unicorn drinking keeps a full trough from staying full, so the hose fills it
+  // again and its rim glows on (it flaked that way in software, where the test runs long enough
+  // for the unicorn to get thirsty and come to drink).
+  await page.evaluate(() => {
+    (window as unknown as { setNeeds: (i: number, n: { thirst: number }) => void }).setNeeds(0, {
+      thirst: 0,
+    });
+  });
   const body = page.locator('body');
   const level = async (): Promise<number> => Number(await body.getAttribute('data-trough'));
   const inTrough = (): Promise<boolean> => landsInTrough.probe(page);

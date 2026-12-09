@@ -5,6 +5,7 @@ import { hero } from './hero';
 import { apples, frames, herd, marks } from './herd';
 import { levels } from './levels';
 import { naming } from './naming';
+import { stable } from './stable';
 import { palette } from './palette';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
@@ -28,6 +29,7 @@ export const rawGameData: GameDataInput = {
   apples,
   frames,
   levels,
+  stable,
   unicorn,
   ranch,
   walk,

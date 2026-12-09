@@ -93,4 +93,21 @@ describe('game data', () => {
     const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, mane } };
     expect(() => parseGameData(bad)).toThrow(/1 puff sizes for 5 bones/);
   });
+
+  it('keeps the stable ladder clear of the stall partitions, and its mirror under the beams', () => {
+    const { stable } = rawGameData;
+    // Where the ladder first stood, cutting through a partition (Brandon, Dec 9).
+    const ladder = { ...stable.loft.ladder, x: 0.12, foot: -0.75, top: -1.4 };
+    const cut = { ...rawGameData, stable: { ...stable, loft: { ...stable.loft, ladder } } };
+    expect(() => parseGameData(cut)).toThrow(/stall partition/);
+    // The first mirror, tall with a half-circle arch, ran into a rafter.
+    const mirror = {
+      ...stable.mirror,
+      at: [1.75, 1.35, -1.65] as const,
+      size: [1.4, 2] as const,
+      arch: Math.PI,
+    };
+    const tall = { ...rawGameData, stable: { ...stable, mirror } };
+    expect(() => parseGameData(tall)).toThrow(/tie beams/);
+  });
 });
