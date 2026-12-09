@@ -4,7 +4,8 @@ import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bookProblem } from './stickers';
 import { bareHand } from './treats';
-import { onGround, spotAt } from './walk';
+import { buildings, doorwayPoint } from './door';
+import { onGround, spotAt, standPoint, type Point } from './walk';
 import { join, wildFacing, wildStand } from './wild';
 
 /**
@@ -12,8 +13,8 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 14: the sticker book, her seeds and what she's unlocked to wear (#40, the lessons, is 13).
-const version = 14;
+// 15: the sticker book, her seeds and what she's unlocked to wear (main, with the lessons, is 14).
+const version = 15;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -41,6 +42,8 @@ const savedSchema = z.object({
         z.object({
           ...walker,
           look: z.string(),
+          // The name she gave it (Brandon, Dec 9: the one she picks sticks).
+          name: z.string().nullable(),
           horn: z.string(),
           restS: z.number(),
           hearts: z.int().min(0),
@@ -164,6 +167,17 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   for (const unicorn of saved.unicorns) {
     if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
+    const { name } = unicorn;
+    if (name !== null && !data.naming.names.some((choice) => choice.id === name)) {
+      return { problem: `no name ${name}` };
+    }
+  }
+  // Saved going through a door, or inside (the stable, a lesson: neither's saved), she's back out
+  // at the door, not in its doorway.
+  const door = buildings.find((b) => inDoorway(saved.hero.at, b, data));
+  if (door) {
+    const [x, z] = standPoint(door, data);
+    saved.hero.at = [x, z];
   }
   for (const who of [saved.hero, ...saved.unicorns]) {
     const [x, z] = who.at;
@@ -244,6 +258,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     wildDue: saved.wildDue !== null && saved.wildDue in data.herd ? saved.wildDue : null,
     intro: null,
     levelUp: null,
+    naming: null,
+    stable: null,
     befriending: false,
     // Saved mid-lesson, she's back outside the schoolhouse (as anywhere else up close).
     lesson: null,
@@ -258,4 +274,16 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     paused: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };
+}
+
+/** Whether `at` is on her way through a building's door: between where she stands at it and its doorway. */
+function inDoorway(at: Point, building: (typeof buildings)[number], data: GameData): boolean {
+  const door = building === 'stable' ? data.stable.door : data.school.door;
+  const [ox, oz] = standPoint(building, data);
+  const [ix, iz] = doorwayPoint(building, door, data);
+  const [dx, dz] = [ix - ox, iz - oz];
+  const length = Math.hypot(dx, dz);
+  const along = ((at[0] - ox) * dx + (at[1] - oz) * dz) / length;
+  const across = Math.abs((at[0] - ox) * dz - (at[1] - oz) * dx) / length;
+  return along > 0 && along <= length + 1e-6 && across < 1e-3;
 }

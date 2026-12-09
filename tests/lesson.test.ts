@@ -1,28 +1,45 @@
 import { describe, expect, it } from 'vitest';
+import { doorOpen, doorwayPoint, inS, outS } from '../src/core/door';
 import {
   afterAnswer,
+  another,
   answer,
+  appleEatenS,
   applesShown,
+  bookShut,
   choicesFor,
-  doorway,
+  collectStar,
+  eatenApple,
+  eating,
   lessonMoments,
+  lessonPassage,
   makeSum,
   newLesson,
   newSchool,
   phaseLength,
+  starReady,
   stepLesson,
+  swoopS,
   type LessonState,
   type SchoolState,
 } from '../src/core/lesson';
 import { Rng } from '../src/core/rng';
 import { fromSave, toSave } from '../src/core/save';
 import {
+  anotherLesson,
+  closeBook,
+  closePrize,
+  doorSoundsOf,
   leaveSchool,
+  chooseSticker,
   newGame,
+  openBook,
+  placeSticker,
   startCare,
   startLesson,
   step,
   tapAnswer,
+  tapStar,
   type GameState,
 } from '../src/core/state';
 import { moments, newVoice, pickLine, wordsOf } from '../src/core/voice';
@@ -30,7 +47,7 @@ import { onGround, spotAt, standPoint } from '../src/core/walk';
 import { loadGameData, parseGameData, rawGameData } from '../src/data';
 
 const data = loadGameData();
-const { maths, pace } = data.school;
+const { maths, pace, door, star } = data.school;
 const seeds = 400;
 
 /** A rung of the maths ladder, by its place on it. */
@@ -53,6 +70,18 @@ function until(s: GameState, phase: LessonState['phase'], dtS = 1 / 30): GameSta
   for (let t = 0; t < 60 && now.lesson?.phase !== phase; t += dtS) now = step(now, dtS, data);
   if (now.lesson?.phase !== phase) throw new Error(`Never got to ${phase}`);
   return now;
+}
+
+/**
+ * From the gold star (it's just come): she taps it once it's popped in, it swoops into her sticker
+ * book, and she shuts the book (the owl asks if she'd like another).
+ */
+function collect(s: GameState): GameState {
+  let now = run(s, star.readyS + 0.05);
+  now = tapStar(now, data);
+  now = until(now, 'book');
+  if (!now.book) throw new Error('The book never opened');
+  return closeBook(now);
 }
 
 /** A game in the schoolhouse, its lesson just begun. */
@@ -203,7 +232,8 @@ describe('a lesson', () => {
     }
     s = until(s, 'star');
     expect(s.school.stars).toBe(1);
-    s = until(s, 'done');
+    s = collect(s);
+    expect(s.lesson?.phase).toBe('done');
     // Three right: up a rung after the first two, one right on the next.
     expect(s.school.progress.maths).toEqual({ rung: 1, streak: 1 });
     // It waits at the door for her.
@@ -211,7 +241,7 @@ describe('a lesson', () => {
     expect(s.lesson?.phase).toBe('done');
     expect(s.school.stars).toBe(1);
     s = leaveSchool(s, data);
-    s = run(s, pace.fadeS * 2 + 0.2);
+    s = run(s, outS(door) + 0.2);
     expect(s.lesson).toBeNull();
   });
 
@@ -319,8 +349,11 @@ describe('the apples, in step with the story', () => {
     expect(applesShown(lesson, data)).toEqual({ have: 5, more: 0, eaten: 0 });
     const munch: LessonState = { ...lesson, phase: 'munch', s: 0 };
     expect(applesShown(munch, data).eaten).toBe(0);
-    expect(applesShown({ ...munch, s: pace.munchS * 0.6 }, data).eaten).toBe(1);
-    expect(applesShown({ ...munch, s: pace.munchS * 1.6 }, data).eaten).toBe(2);
+    // Each one's gone once it's gulped down, not before.
+    const each = appleEatenS(data);
+    expect(applesShown({ ...munch, s: each * 0.95 }, data).eaten).toBe(0);
+    expect(applesShown({ ...munch, s: each * 1.05 }, data).eaten).toBe(1);
+    expect(applesShown({ ...munch, s: each * 2.05 }, data).eaten).toBe(2);
     expect(applesShown({ ...munch, s: 30 }, data).eaten).toBe(2);
     expect(applesShown({ ...munch, phase: 'ask' }, data).eaten).toBe(2);
     expect(applesShown({ ...munch, phase: 'star' }, data)).toEqual({ have: 0, more: 0, eaten: 0 });
@@ -339,16 +372,199 @@ describe('the apples, in step with the story', () => {
   });
 });
 
-describe('the doorway', () => {
-  const lesson = newLesson(newSchool(), 'first', new Rng(1), data);
-  it('fades out, cuts inside at the darkest, and fades back in', () => {
-    expect(doorway(null, data)).toEqual({ dark: 0, inside: false });
-    expect(doorway({ ...lesson, s: 0 }, data)).toEqual({ dark: 0, inside: false });
-    expect(doorway({ ...lesson, s: pace.fadeS * 0.5 }, data).inside).toBe(false);
-    expect(doorway({ ...lesson, s: pace.fadeS }, data)).toEqual({ dark: 1, inside: true });
-    expect(doorway({ ...lesson, s: pace.fadeS * 2 }, data)).toEqual({ dark: 0, inside: true });
-    expect(doorway({ ...lesson, phase: 'out', s: pace.fadeS * 0.9 }, data).inside).toBe(true);
-    expect(doorway({ ...lesson, phase: 'out', s: pace.fadeS * 1.1 }, data).inside).toBe(false);
+describe('the eating', () => {
+  const school = newSchool();
+  const base = newLesson(school, 'first', new Rng(1), data);
+  const munch: LessonState = {
+    ...base,
+    sum: { kind: 'take', have: 6, change: 3, answer: 3, choices: [2, 3, 4] },
+    phase: 'munch',
+    s: 0,
+  };
+  const { reachS, chewS, gulpS } = pace.munch;
+
+  it('eats the last of hers first, then the one before, and never one it leaves', () => {
+    expect([0, 1, 2].map((k) => eatenApple(munch.sum, k))).toEqual([5, 4, 3]);
+    const all = new Set<number>();
+    for (let s = 0; s < (phaseLength(munch, data) ?? 0); s += 0.05) {
+      const now = eating({ ...munch, s }, data);
+      if (now) all.add(now.apple);
+    }
+    expect([...all].sort()).toEqual([3, 4, 5]);
+  });
+
+  it('reaches each apple, munches it, then gulps it down, before the next', () => {
+    expect(eating({ ...munch, s: reachS * 0.5 }, data)).toEqual({
+      apple: 5,
+      step: 'reach',
+      t: 0.5,
+    });
+    expect(eating({ ...munch, s: reachS + chewS * 0.5 }, data)).toMatchObject({
+      apple: 5,
+      step: 'chew',
+    });
+    expect(eating({ ...munch, s: reachS + chewS + gulpS * 0.5 }, data)).toMatchObject({
+      apple: 5,
+      step: 'gulp',
+    });
+    // Gulped down: gone from the desk, and on to the next.
+    const next = { ...munch, s: appleEatenS(data) + 0.01 };
+    expect(eating(next, data)).toMatchObject({ apple: 4, step: 'reach' });
+    expect(applesShown(next, data).eaten).toBe(1);
+    // All eaten, its head comes up: it isn't eating, and the line has its pause after.
+    expect(eating({ ...munch, s: appleEatenS(data) * 3 + 0.01 }, data)).toBeNull();
+    expect(eating({ ...munch, phase: 'ask' }, data)).toBeNull();
+  });
+
+  it('never leaves her desk with no apples', () => {
+    for (let seed = 1; seed <= seeds; seed++) {
+      const rng = new Rng(seed);
+      for (const rung of maths.ladder) {
+        const sum = makeSum(rung, rng, data);
+        if (sum.kind !== 'take') continue;
+        expect(sum.have - sum.change).toBeGreaterThanOrEqual(Math.max(1, maths.fewestLeft));
+      }
+    }
+  });
+});
+
+describe('the schoolhouse door', () => {
+  it('swings open with a creak, steps her into the doorway, and only then is she in class', () => {
+    let s = inClass();
+    const outside = standPoint('school', data);
+    const sounds: string[] = [];
+    let wasIn = false;
+    for (let t = 0; t < inS(door) + 1; t += 1 / 30) {
+      const before = s;
+      s = step(s, 1 / 30, data);
+      sounds.push(...doorSoundsOf(before, s, 'school', data));
+      const passage = lessonPassage(s.lesson);
+      const open = doorOpen(passage, door);
+      // She waits at the door till it's all the way open.
+      if (open < 1) {
+        expect(Math.hypot(s.hero.at[0] - outside[0], s.hero.at[1] - outside[1])).toBeLessThan(1e-6);
+      }
+      if (passage?.way === 'inside') wasIn = true;
+    }
+    expect(wasIn).toBe(true);
+    expect(sounds).toEqual(['open']);
+    // In the doorway, a step or two in.
+    const doorway = doorwayPoint('school', door, data);
+    expect(Math.hypot(s.hero.at[0] - doorway[0], s.hero.at[1] - doorway[1])).toBeLessThan(1e-6);
+    expect(Math.hypot(s.hero.at[0] - outside[0], s.hero.at[1] - outside[1])).toBeCloseTo(
+      door.stepM,
+      5,
+    );
+  });
+
+  it('steps her out and shuts behind her, a softer creak and a bump, and she is out', () => {
+    let s = until(inClass(), 'hello');
+    s = leaveSchool(s, data);
+    expect(s.lesson?.phase).toBe('out');
+    const sounds: string[] = [];
+    for (let t = 0; t < outS(door) + 0.5; t += 1 / 30) {
+      const before = s;
+      s = step(s, 1 / 30, data);
+      sounds.push(...doorSoundsOf(before, s, 'school', data));
+    }
+    expect(s.lesson).toBeNull();
+    expect(sounds).toEqual(['shut', 'bump']);
+    const outside = standPoint('school', data);
+    expect(Math.hypot(s.hero.at[0] - outside[0], s.hero.at[1] - outside[1])).toBeLessThan(1e-6);
+  });
+
+  it('is the same door the barn has: in, inside, out', () => {
+    expect(lessonPassage(null)).toBeNull();
+    const lesson = newLesson(newSchool(), 'first', new Rng(1), data);
+    expect(lessonPassage(lesson)).toEqual({ way: 'in', s: 0 });
+    expect(lessonPassage({ ...lesson, phase: 'ask' })).toEqual({ way: 'inside', s: 0 });
+    expect(lessonPassage({ ...lesson, phase: 'out', s: 0.2 })).toEqual({ way: 'out', s: 0.2 });
+    expect(phaseLength(lesson, data)).toBe(inS(door));
+    expect(phaseLength({ ...lesson, phase: 'out' }, data)).toBe(outS(door));
+  });
+});
+
+describe('another lesson', () => {
+  /** Through a whole lesson to the gold star and the owl's question, every answer right. */
+  function toDone(): GameState {
+    let s = inClass();
+    for (let q = 0; q < data.school.questions; q++) {
+      s = until(s, 'ask');
+      s = tapAnswer(s, s.lesson?.sum.answer ?? -1, data);
+    }
+    return collect(until(s, 'star'));
+  }
+
+  it('the owl asks once her sticker book is shut, never before', () => {
+    let s = toDone();
+    // Back to the star, to hear everything said from there to the owl's question.
+    s = { ...s, lesson: s.lesson && { ...s.lesson, phase: 'star', s: 0 } };
+    const heard: string[] = [];
+    let last = s;
+    const hear = (): void => {
+      heard.push(...moments(last, s, data).map((m) => m.on));
+      last = s;
+    };
+    for (let t = 0; t < star.readyS + 0.1; t += 1 / 30) {
+      s = step(s, 1 / 30, data);
+      hear();
+    }
+    s = tapStar(s, data);
+    while (s.lesson?.phase !== 'book') {
+      s = step(s, 1 / 30, data);
+      hear();
+    }
+    s = run(s, 5);
+    hear();
+    expect(s.lesson?.phase).toBe('book');
+    expect(heard).not.toContain('anotherAsk');
+    const before = s;
+    s = closeBook(s);
+    expect(s.lesson?.phase).toBe('done');
+    expect(lessonMoments(before.lesson, s.lesson, data).map((m) => m.on)).toEqual(['anotherAsk']);
+  });
+
+  it('starts a fresh three-sum lesson in place, from where she is on the ladder', () => {
+    const s = toDone();
+    const done = s.lesson;
+    if (!done) throw new Error('No lesson');
+    const again = anotherLesson(s, data);
+    expect(again.lesson).toMatchObject({ phase: 'have', question: 0, wrong: 0, missed: false });
+    expect(again.lesson?.classmate).toBe(done.classmate);
+    // Where she's got to on the ladder stays: the next sum's from her rung now.
+    expect(again.school).toBe(s.school);
+    const rung = rungAt(s.school.progress.maths.rung);
+    expect(rung.kinds).toContain(again.lesson?.sum.kind);
+    // Never the same sum straight after the last.
+    const last = done.sum;
+    const next = again.lesson?.sum;
+    expect(
+      next && next.kind === last.kind && next.have === last.have && next.change === last.change,
+    ).toBe(false);
+    // The rules' random numbers moved on (it replays the same from the same seed).
+    expect(again.rng).not.toBe(s.rng);
+    expect(anotherLesson(s, data)).toEqual(again);
+    // And it plays to another gold star.
+    let t = again;
+    for (let q = 0; q < data.school.questions; q++) {
+      t = until(t, 'ask');
+      t = tapAnswer(t, t.lesson?.sum.answer ?? -1, data);
+    }
+    t = until(t, 'star');
+    expect(t.school.stars).toBe(2);
+    // Its star's collected the same way: tapped, into the book, the book shut, and the owl asks.
+    expect(t.lesson?.phase).toBe('star');
+    t = collect(t);
+    expect(t.lesson?.phase).toBe('done');
+    expect(t.stickers).toHaveLength(0);
+  });
+
+  it('does nothing before the gold star', () => {
+    const s = until(inClass(), 'ask');
+    expect(anotherLesson(s, data)).toBe(s);
+    const lesson = s.lesson;
+    if (!lesson) throw new Error('No lesson');
+    expect(another(lesson, s.school, new Rng(1), data)).toBe(lesson);
   });
 });
 
@@ -380,7 +596,7 @@ describe('the owl’s lines', () => {
     const sum = before.lesson?.sum;
     const wrong = sum?.choices.find((c) => c !== sum.answer) ?? -1;
     const after = tapAnswer(before, wrong, data);
-    expect(lessonMoments(before.lesson, after.lesson).map((m) => m.on)).toEqual(['tryAgain']);
+    expect(lessonMoments(before.lesson, after.lesson, data).map((m) => m.on)).toEqual(['tryAgain']);
     const said = pickLine(newVoice(), moments(before, after, data), 10, data);
     expect(said.line?.words).toBe('Hoo, try again!');
   });
@@ -469,6 +685,8 @@ describe('the school’s data', () => {
         lesson = tapped.lesson;
         school = tapped.school;
       }
+      // Her tap on the star, and the book shut.
+      lesson = bookShut(collectStar(lesson, data));
       const next = stepLesson(lesson, school, rng, 0.05, data);
       lesson = next.lesson;
       school = next.school;
@@ -478,3 +696,103 @@ describe('the school’s data', () => {
     expect(school.stars).toBe(1);
   });
 });
+
+describe('the gold star', () => {
+  /** Through a whole lesson to its gold star, just come, every answer right. */
+  function toStar(s: GameState = inClass()): GameState {
+    let now = s;
+    for (let q = 0; q < data.school.questions; q++) {
+      now = until(now, 'ask');
+      now = tapAnswer(now, now.lesson?.sum.answer ?? -1, data);
+    }
+    return until(now, 'star');
+  }
+
+  it('waits for her tap, never going on by itself, the owl nudging her every nudgeS', () => {
+    let s = toStar();
+    let last = s;
+    const nudges: number[] = [];
+    const waitS = star.nudgeS * 3 + 0.5;
+    for (let t = 0; t < waitS; t += 1 / 30) {
+      s = step(s, 1 / 30, data);
+      for (const m of moments(last, s, data))
+        if (m.on === 'tapStar') nudges.push(s.lesson?.s ?? -1);
+      last = s;
+    }
+    expect(s.lesson?.phase).toBe('star');
+    expect(s.book).toBeNull();
+    expect(s.school.stars).toBe(1);
+    // Once each nudgeS, on the frame it's crossed.
+    expect(nudges).toHaveLength(3);
+    for (const [i, at] of nudges.entries()) {
+      expect(at).toBeGreaterThanOrEqual(star.nudgeS * (i + 1));
+      expect(at).toBeLessThan(star.nudgeS * (i + 1) + 0.05);
+    }
+    // The nudge's line has her name in it.
+    const said = pickLine(newVoice(), [{ on: 'tapStar', by: null }], 100, data);
+    expect(said.line?.id).toBe('owl-tap-star');
+  });
+
+  it('counts a tap only once it has popped in, then swoops into the book, and the book opens', () => {
+    let s = toStar();
+    expect(starReady(s.lesson, data)).toBe(star.readyS === 0);
+    if (star.readyS > 0) expect(tapStar(s, data)).toBe(s);
+    s = run(s, star.readyS + 0.05);
+    expect(starReady(s.lesson, data)).toBe(true);
+    s = tapStar(s, data);
+    expect(s.lesson).toMatchObject({ phase: 'swoop', s: 0 });
+    // Tapped again mid-swoop (or the 📖 tapped): nothing more.
+    expect(tapStar(s, data)).toBe(s);
+    expect(openBook(s, data)).toBe(s);
+    expect(phaseLength(lessonOf(s), data)).toBeCloseTo(swoopS(data));
+    // Just before it lands the book's still shut; as it lands, the book opens on three to pick.
+    s = run(s, swoopS(data) - 0.1);
+    expect(s.lesson?.phase).toBe('swoop');
+    expect(s.book).toBeNull();
+    s = until(s, 'book');
+    expect(s.book?.offer).toHaveLength(data.stickers.choices);
+    // The lesson waits on the book.
+    s = run(s, 10);
+    expect(s.lesson?.phase).toBe('book');
+    expect(s.book).not.toBeNull();
+  });
+
+  it('is collected by the 📖 too, as a tap anywhere is', () => {
+    let s = run(toStar(), star.readyS + 0.05);
+    s = openBook(s, data);
+    expect(s.lesson?.phase).toBe('swoop');
+    expect(s.book).toBeNull();
+  });
+
+  it("shuts the book with the prize's ✓ when it opened for the star and there's nothing more to place", () => {
+    let s = toStar();
+    // Three in the row already: this star's sticker fills it.
+    const placed = data.stickers.pool
+      .slice(0, data.stickers.perRow - 1)
+      .map((sticker) => ({ sticker: sticker.id, at: [0.5, 0.5] as [number, number], tilt: 0 }));
+    s = { ...s, stickers: placed, school: { ...s.school, stars: placed.length + 1 } };
+    s = run(s, star.readyS + 0.05);
+    s = until(tapStar(s, data), 'book');
+    const offer = s.book?.offer ?? [];
+    expect(offer.length).toBeGreaterThan(0);
+    s = placeSticker(chooseSticker(s, offer[0] ?? ''), [0.5, 0.5], data);
+    expect(s.book?.prize).not.toBeNull();
+    s = closePrize(s);
+    expect(s.book).toBeNull();
+    expect(s.lesson?.phase).toBe('done');
+  });
+
+  it('leaves a lesson alone when the book is shut mid-lesson', () => {
+    let s = until(inClass(), 'ask');
+    s = openBook(s, data);
+    expect(s.book).not.toBeNull();
+    s = closeBook(s);
+    expect(s.lesson?.phase).toBe('ask');
+  });
+});
+
+/** The lesson, there or not. */
+function lessonOf(s: GameState): LessonState {
+  if (!s.lesson) throw new Error('No lesson');
+  return s.lesson;
+}

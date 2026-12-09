@@ -4,6 +4,7 @@ import {
   moments,
   newVoice,
   pickLine,
+  sayNow,
   voiceOf,
   wordsOf,
   type VoiceState,
@@ -18,6 +19,9 @@ import { Speech } from './speech';
  * or nothing (no tap yet).
  */
 export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
+
+/** A stand-in sound made on the spot: a wobbling, filtered tone (a door's creak, its bump). */
+export type Creak = GameData['stable']['door']['sounds']['open'];
 
 /**
  * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a
@@ -283,6 +287,42 @@ export class VoicePlayer {
     noise.stop(start + seconds);
   }
 
+  /**
+   * A creak (or a bump): one tone sliding from `hz` to `bend` times it, its pitch wobbling, through
+   * a resonant low-pass filter, swelling in and dying away over `lengthS`.
+   */
+  creak(sound: Creak): void {
+    const context = this.context;
+    if (context?.state !== 'running') return;
+    const { wave, hz, bend, wobbleHz, wobble, filterHz, q, attackS, lengthS, volume } = sound;
+    const start = context.currentTime;
+    const end = start + lengthS;
+    const tone = context.createOscillator();
+    tone.type = wave;
+    tone.frequency.setValueAtTime(hz, start);
+    tone.frequency.exponentialRampToValueAtTime(hz * bend, end);
+    // The wobble: a slow wave moving its pitch up and down.
+    const wobbler = context.createOscillator();
+    wobbler.frequency.value = wobbleHz;
+    const depth = context.createGain();
+    depth.gain.value = hz * wobble;
+    wobbler.connect(depth).connect(tone.frequency);
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = filterHz;
+    filter.Q.value = q;
+    const quiet = 0.0001;
+    const swell = context.createGain();
+    swell.gain.setValueAtTime(quiet, start);
+    swell.gain.exponentialRampToValueAtTime(volume, start + attackS);
+    swell.gain.exponentialRampToValueAtTime(quiet, end);
+    tone.connect(filter).connect(swell).connect(context.destination);
+    tone.start(start);
+    wobbler.start(start);
+    tone.stop(end);
+    wobbler.stop(end);
+  }
+
   /** A run of notes one after another (moved by `shift`), each swelling in and ringing away. */
   private notes(context: AudioContext, sound: Chime, shift: number): void {
     const { wave, notes, noteS, attackS, ringS, bend, volume } = sound;
@@ -338,6 +378,11 @@ export class Voice {
     this.player.rustle(sound);
   }
 
+  /** A sound of the game's own (a door's creak), alongside whatever line is playing. */
+  sound(sound: Creak): void {
+    this.player.creak(sound);
+  }
+
   /**
    * Says the line for whatever happened since the last state it heard, or for what a unicorn
    * wants, if any. `seen` names the unicorns on the screen (one off it is heard only near her).
@@ -354,13 +399,34 @@ export class Voice {
     const { line, by, n, voice } = pickLine(this.rules, said, now, this.data);
     this.rules = voice;
     if (!line) return;
+    this.#play(line, by, now, n);
+  }
+
+  /** Whether it can make sound yet (it's had its first tap). */
+  get on(): boolean {
+    return this.player.on;
+  }
+
+  /**
+   * Says a line now, by its id, cutting off any line still speaking (a name she taps on the naming
+   * card: each tap is heard at once). `atS`: s of play.
+   */
+  say(id: string, atS: number): void {
+    const line = this.data.voice.lines.find((l) => l.id === id);
+    if (!line) return;
+    this.rules = sayNow(this.rules, line, atS);
+    this.#play(line, null, atS);
+  }
+
+  /** Plays a line (`n`: a story sum's number of apples, for its words and its spliced number). */
+  #play(line: VoiceLine, by: string | null, atS: number, n?: number): void {
     const words = wordsOf(line, this.data, n);
     const entry: Said = {
       id: line.id,
       on: line.on,
       by,
       words,
-      atS: now,
+      atS,
       sound: 'silent',
       files: [],
       started: true,

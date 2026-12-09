@@ -17,14 +17,19 @@ export const ranch = {
       yaw: 0,
       size: [4.2, 2.4, 3],
       roofHeight: 1.4,
+      // A red barn with white trim, two brown plank doors (each with an X brace) and a horseshoe
+      // vent upstairs (Brandon, Dec 9). The doorway is deep enough for the doors to swing into.
       colours: {
         wall: 'stableWall',
         roof: 'stableRoof',
         trim: 'trim',
-        door: 'door',
-        window: 'window',
-        opening: 'opening',
+        door: 'barnDoor',
+        brace: 'trim',
+        doorway: 'doorway',
       },
+      doorway: { size: [2.1, 1.75], depth: 1.12 },
+      trim: 0.1,
+      vent: { rise: 0.4, width: 0.56, height: 0.62, band: 0.18, flare: 0.035, nails: 6 },
     },
     house: {
       at: [-5.1, -2.55],
@@ -52,7 +57,11 @@ export const ranch = {
         door: 'door',
         window: 'window',
         bell: 'bell',
+        doorway: 'doorway',
+        knob: 'brass',
       },
+      // Its door swings in (Brandon, Dec 9), so the doorway's deep enough for it to.
+      doorway: { size: [0.72, 1.3], depth: 0.75 },
     },
     trough: {
       at: [-3.9, 1.95],

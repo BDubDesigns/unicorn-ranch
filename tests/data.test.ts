@@ -93,4 +93,34 @@ describe('game data', () => {
     const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, mane } };
     expect(() => parseGameData(bad)).toThrow(/1 puff sizes for 5 bones/);
   });
+
+  it('keeps each door swinging clear inside its doorway, and her step in ending in it', () => {
+    const { school } = rawGameData;
+    const wide = { ...rawGameData, school: { ...school, door: { ...school.door, stepM: 3 } } };
+    expect(() => parseGameData(wide)).toThrow(/school\.door\.stepM/);
+    const { spots } = rawGameData.ranch;
+    const shallow = { ...spots.school, doorway: { ...spots.school.doorway, depth: 0.3 } };
+    const bad = {
+      ...rawGameData,
+      ranch: { ...rawGameData.ranch, spots: { ...spots, school: shallow } },
+    };
+    expect(() => parseGameData(bad)).toThrow(/school\.door\.openRad/);
+  });
+
+  it('keeps the stable ladder clear of the stall partitions, and its mirror under the beams', () => {
+    const { stable } = rawGameData;
+    // Where the ladder first stood, cutting through a partition (Brandon, Dec 9).
+    const ladder = { ...stable.loft.ladder, x: 0.12, foot: -0.75, top: -1.4 };
+    const cut = { ...rawGameData, stable: { ...stable, loft: { ...stable.loft, ladder } } };
+    expect(() => parseGameData(cut)).toThrow(/stall partition/);
+    // The first mirror, tall with a half-circle arch, ran into a rafter.
+    const mirror = {
+      ...stable.mirror,
+      at: [1.75, 1.35, -1.65] as const,
+      size: [1.4, 2] as const,
+      arch: Math.PI,
+    };
+    const tall = { ...rawGameData, stable: { ...stable, mirror } };
+    expect(() => parseGameData(tall)).toThrow(/tie beams/);
+  });
 });

@@ -49,6 +49,9 @@ export const unicorn = {
     hz: 1.6,
     easeS: 0.8,
   },
+  // In class it eats the apples off her desk, one at a time, its head turning and its neck
+  // reaching till its muzzle's on each (first guesses, for Brandon's feel test).
+  eat: { easeS: 0.35, turnAim: 1400, turnDeg: 50, shiftAim: 8, shiftM: 0.25 },
   // What colours each of the model's materials: a part its traits colour, or a palette colour.
   materials: {
     Main: 'coat',

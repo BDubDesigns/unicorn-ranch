@@ -61,7 +61,7 @@ test('a level-up plays mid-chore, puts the reward on, then offers it: ✓ keeps 
 }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto(`/?new&test&hearts=${String(rung(0) - 1)}`);
+  await page.goto(`/?named&new&test&hearts=${String(rung(0) - 1)}`);
   await expect(body).toHaveAttribute('data-view', 'ready');
   const tab = page.locator('.tab').first();
   await expect(tab).toHaveAttribute('data-level', '1');
@@ -90,7 +90,7 @@ test('a level-up plays mid-chore, puts the reward on, then offers it: ✓ keeps 
   await expect(tab).toHaveAttribute('data-level', '2');
   expect(await said(page)).toEqual(expect.arrayContaining(['level-up', 'want-sparkles']));
   // Saved: it's still level 2 with its sparkles on after a reload.
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await expect(page.locator('.tab').first()).toHaveAttribute('data-level', '2');
   expect(await levelOf(page)).toMatchObject({ level: 2, sparkles: true });
@@ -100,7 +100,7 @@ test('a level-up plays mid-chore, puts the reward on, then offers it: ✓ keeps 
 test('✗ puts the old horn back, and it stays at its new level', async ({ page }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto(`/?new&test&hearts=${String(rung(1) - 1)}`);
+  await page.goto(`/?named&new&test&hearts=${String(rung(1) - 1)}`);
   await expect(body).toHaveAttribute('data-view', 'ready');
   const before = await levelOf(page);
   await setHearts(page, 0, rung(1));
@@ -119,7 +119,7 @@ test('✗ puts the old horn back, and it stays at its new level', async ({ page 
 test('its card shows its own level and hearts, and its meter toward the next', async ({ page }) => {
   const body = page.locator('body');
   const hearts = rung(0) + 2;
-  await page.goto(`/?new&test&hearts=${String(hearts)}`);
+  await page.goto(`/?named&new&test&hearts=${String(hearts)}`);
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.locator('.tab').first().click();
   const card = page.locator('#card');
@@ -155,7 +155,7 @@ for (const [index, { reward }] of levels.ladder.entries()) {
     async ({ page }) => {
       const errors = watchErrors(page);
       const body = page.locator('body');
-      await page.goto(`/?new&test&hearts=${String(rung(index) - 1)}`);
+      await page.goto(`/?named&new&test&hearts=${String(rung(index) - 1)}`);
       await expect(body).toHaveAttribute('data-view', 'ready');
       await setHearts(page, 0, rung(index));
       // Once it's still and wearing the new thing, at the offer.

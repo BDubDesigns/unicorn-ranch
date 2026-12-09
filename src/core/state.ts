@@ -4,10 +4,15 @@ import { isMessy, isSmooth, tangle } from './brush';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
+import type { Naming } from './naming';
 import { stepLevels, type LevelUp } from './levels';
 import {
+  another,
   answer,
+  bookShut,
+  collectStar,
   goOut,
+  lessonPassage,
   newLesson,
   newSchool,
   stepLesson,
@@ -24,6 +29,16 @@ import {
   type Closet,
   type Placed,
 } from './stickers';
+import { enterStable, stepStable, stopStable, type StableState } from './stable';
+import {
+  doorOpen,
+  doorSoundsBetween,
+  outS,
+  passagePlace,
+  type Building,
+  type DoorSound,
+  type Passage,
+} from './door';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
@@ -63,6 +78,11 @@ export interface HeroState extends Walker {
 export interface UnicornState extends Walker {
   /** Who it is: its traits (a name in the herd). */
   look: string;
+  /**
+   * The name she gave it (an id in `naming.names`), or null: it goes by its name in the herd, or
+   * if it has none there, it's hers to name (see naming.ts).
+   */
+  name: string | null;
   /** Its horn (a name in the wardrobe's horns): its traits' to start with, a reward later. */
   horn: string;
   /** How much longer (s) it rests before wandering on. */
@@ -139,6 +159,10 @@ export interface GameState {
   intro: Intro | null;
   /** One of her unicorns going up a level (its celebration, then the offer), or null. */
   levelUp: LevelUp | null;
+  /** The naming card, while it's up (she's naming one of her unicorns), or null. Never saved. */
+  naming: Naming | null;
+  /** Whether she's inside the stable (and who's at its mirror, and whether she's at it), or null. */
+  stable: StableState | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** A lesson in the schoolhouse she's in (through its door, with her unicorn), or null. */
@@ -225,6 +249,8 @@ export function newGame(data: GameData): GameState {
     wildDue: null,
     intro: null,
     levelUp: null,
+    naming: null,
+    stable: null,
     befriending: false,
     lesson: null,
     school: newSchool(),
@@ -346,6 +372,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   // The wild one that's due arrives, introduced, now she's on the ranch and free (she stops where
   // she is, so she doesn't walk into a chore mid-introduction).
   if (arrivesNow(next, data)) return arrive(next, data);
+  // Going in or out of the stable: the doors swing and she steps through them.
+  if (state.stable) return stepStable(next, dt, data);
   if (going?.spot === 'school' && !hero.goal) {
     // At the schoolhouse door: in she goes, with her unicorn, for a lesson.
     return startLesson(next, data);
@@ -361,6 +389,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.spot === 'feed' && !hero.goal) {
     // At the manger: the hay view.
     return { ...next, haying: true };
+  }
+  if (going?.spot === 'stable' && !hero.goal) {
+    // At the stable's doors: they swing open and she goes in.
+    return enterStable(next);
   }
   if (going?.spot === 'tree' && !hero.goal) {
     // At the apple tree: the tree view, to pick.
@@ -1045,10 +1077,12 @@ export function touchWild(state: GameState, data: GameData): GameState {
 
 /**
  * Back to walking round from whatever she's doing up close (caring, befriending, watering,
- * hosing, haying or picking).
+ * hosing, haying or picking), or from inside the stable.
  */
 export function leave(state: GameState, data: GameData): GameState {
-  return stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data))))));
+  return stopStable(
+    stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))))),
+  );
 }
 
 /**
@@ -1157,15 +1191,57 @@ export function startLesson(state: GameState, data: GameData): GameState {
 }
 
 /**
- * The lesson goes on by `dt`. Once the gold star's given (the lesson's done), her sticker book
- * opens at the row she's filling, to turn it into a sticker.
+ * The lesson goes on by `dt`. Going in or out through the schoolhouse door, she steps through it
+ * as the door swings (door.ts); out, she's left standing at it, facing out. Her gold star, once
+ * collected, swoops into her sticker book, and the book opens at the row she's filling to turn it
+ * into a sticker (the lesson waits on it: see `closeBook`).
  */
 function withLesson(state: GameState, dt: number, data: GameData): GameState {
   if (!state.lesson) return state;
   const { lesson, school, rng } = stepLesson(state.lesson, state.school, state.rng, dt, data);
-  const next = { ...state, lesson, school, rng };
-  const starred = state.lesson.phase !== 'done' && lesson?.phase === 'done';
-  return starred && toPlace(school.stars, state.stickers) > 0 ? openBook(next, data) : next;
+  const { door } = data.school;
+  const passage = lesson ? lessonPassage(lesson) : { way: 'out' as const, s: outS(door) };
+  // (And in the frame she's all the way into the doorway.)
+  const moving = passage && (passage.way !== 'inside' || state.lesson.phase === 'in');
+  const hero = moving
+    ? { ...state.hero, ...passagePlace(passage, 'school', door, data), goal: null }
+    : state.hero;
+  const next = { ...state, hero, lesson, school, rng };
+  const landed = state.lesson.phase !== 'book' && lesson?.phase === 'book';
+  return landed ? openBook(next, data) : next;
+}
+
+/** Her way through a building's door now (see door.ts): the stable's, or the schoolhouse's in a lesson. */
+export function passageOf(state: GameState, building: Building): Passage | null {
+  return building === 'stable' ? state.stable : lessonPassage(state.lesson);
+}
+
+/** A building's door, in the data. */
+export function doorOf(building: Building, data: GameData): GameData['school']['door'] {
+  return building === 'stable' ? data.stable.door : data.school.door;
+}
+
+/** How far open a building's door is now (0 shut, 1 swung all the way in). */
+export function doorOpenNow(state: GameState, building: Building, data: GameData): number {
+  return doorOpen(passageOf(state, building), doorOf(building, data));
+}
+
+/** The sounds a building's door makes from one state to the next (see `doorSoundsBetween`). */
+export function doorSoundsOf(
+  before: GameState,
+  after: GameState,
+  building: Building,
+  data: GameData,
+): DoorSound[] {
+  return doorSoundsBetween(doorOpenNow(before, building, data), doorOpenNow(after, building, data));
+}
+
+/** She taps 🔁 after the gold star: another lesson, there and then (see `another`). */
+export function anotherLesson(state: GameState, data: GameData): GameState {
+  if (!state.lesson) return state;
+  const rng = new Rng(state.rng);
+  const lesson = another(state.lesson, state.school, rng, data);
+  return lesson === state.lesson ? state : { ...state, lesson, rng: rng.state };
 }
 
 /** She taps a number on one of the big buttons, answering the owl (see `answer`). */
@@ -1176,8 +1252,9 @@ export function tapAnswer(state: GameState, choice: number, data: GameData): Gam
 }
 
 /**
- * She taps the door in class: out she goes (a fade), back to the ranch, and her unicorn in class
- * comes out with her, standing beside the door (`school.waits`) facing her.
+ * She taps the door in class: out she goes (the fade, then her step out of the doorway as the
+ * door shuts behind her), back to the ranch, and her unicorn in class comes out with her,
+ * standing beside the door (`school.waits`) facing her.
  */
 export function leaveSchool(state: GameState, data: GameData): GameState {
   const lesson = state.lesson;
@@ -1192,12 +1269,25 @@ export function leaveSchool(state: GameState, data: GameData): GameState {
 }
 
 /**
+ * She taps her gold star (anywhere on the screen): it swoops into her sticker book, which opens
+ * when it lands (see `withLesson`).
+ */
+export function tapStar(state: GameState, data: GameData): GameState {
+  if (!state.lesson) return state;
+  const lesson = collectStar(state.lesson, data);
+  return lesson === state.lesson ? state : { ...state, lesson };
+}
+
+/**
  * Her sticker book opens (in class, not going through the door): with three stickers to pick
- * from if she has a star that isn't a sticker yet, otherwise just to look.
+ * from if she has a star that isn't a sticker yet, otherwise just to look. With her gold star
+ * waiting, the 📖 collects it instead (it opens as the star lands), and while the star's swooping
+ * in it's opening anyway.
  */
 export function openBook(state: GameState, data: GameData): GameState {
   const phase = state.lesson?.phase;
-  if (state.book || !phase || phase === 'in' || phase === 'out') return state;
+  if (phase === 'star') return tapStar(state, data);
+  if (state.book || !phase || phase === 'in' || phase === 'out' || phase === 'swoop') return state;
   return withOffer({ ...state, book: { offer: [], chosen: null, prize: null } }, data);
 }
 
@@ -1243,12 +1333,22 @@ export function placeSticker(state: GameState, at: [number, number], data: GameD
   );
 }
 
-/** The prize box shuts (she's seen it; it's already hers). */
+/**
+ * The prize box shuts (she's seen it; it's already hers). Opened by a lesson's gold star, with
+ * nothing more to place, the book shuts with it (see `closeBook`).
+ */
 export function closePrize(state: GameState): GameState {
-  return state.book?.prize ? { ...state, book: { ...state.book, prize: null } } : state;
+  const book = state.book;
+  if (!book?.prize) return state;
+  const shut = { ...state, book: { ...book, prize: null } };
+  return state.lesson?.phase === 'book' && book.offer.length === 0 ? closeBook(shut) : shut;
 }
 
-/** The book shuts (a star not placed yet stays hers, for the next time it opens). */
+/**
+ * The book shuts (a star not placed yet stays hers, for the next time it opens). Opened by a
+ * lesson's gold star, the owl then asks if she'd like another lesson.
+ */
 export function closeBook(state: GameState): GameState {
-  return state.book ? { ...state, book: null } : state;
+  if (!state.book) return state;
+  return { ...state, book: null, lesson: state.lesson && bookShut(state.lesson) };
 }

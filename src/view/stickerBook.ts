@@ -226,6 +226,8 @@ export class StickerBook {
     // Shutting it waits while she's carrying one, or has a prize to see (its box opening).
     const shut = this.#carry !== null || book.prize !== null;
     if (this.#shut.hidden !== shut) this.#shut.hidden = shut;
+    // Nothing left to place: the ✓ pulses, time to shut it (as the ranch's ✓ does, a job done).
+    this.#shut.classList.toggle('ready', doing === 'look');
   }
 
   /** Every row so far, oldest at the top; the one she's filling glows, scrolled into view. */

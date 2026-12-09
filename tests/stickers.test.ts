@@ -13,6 +13,7 @@ import {
   placeSticker,
   startLesson,
   step,
+  tapStar,
   type GameState,
 } from '../src/core/state';
 import {
@@ -189,10 +190,10 @@ describe('the prizes', () => {
 });
 
 describe('the book in class', () => {
-  it('opens by itself at the end of a lesson with a star to place, and the lesson waits', () => {
+  it('opens as her tapped gold star lands, and the lesson waits on it', () => {
     let state = inClass(0);
     expect(state.book).toBeNull();
-    // Skip to the gold star.
+    // Skip to the gold star, just given.
     const lesson = state.lesson;
     if (!lesson) throw new Error('No lesson');
     state = {
@@ -200,25 +201,35 @@ describe('the book in class', () => {
       lesson: { ...lesson, phase: 'star', s: 0 },
       school: { ...state.school, stars: 1 },
     };
-    while (state.lesson?.phase === 'star') state = step(state, 0.1, data);
-    expect(state.lesson?.phase).toBe('done');
+    // Untapped, it waits.
+    for (let t = 0; t < 10; t += 0.1) state = step(state, 0.1, data);
+    expect(state.lesson?.phase).toBe('star');
+    expect(state.book).toBeNull();
+    state = tapStar(state, data);
+    while (state.lesson?.phase === 'swoop') state = step(state, 0.1, data);
+    expect(state.lesson?.phase).toBe('book');
     expect(state.book?.offer).toHaveLength(choices);
     // While it's open the lesson holds still.
     const s = state.lesson?.s;
     state = step(state, 0.5, data);
     expect(state.lesson?.s).toBe(s);
+    // Her sticker placed and the book shut, the owl asks about another lesson.
+    state = closeBook(placeOne(state));
+    expect(state.stickers).toHaveLength(1);
+    expect(state.lesson?.phase).toBe('done');
   });
 
-  it("doesn't open by itself with no star to place, and shuts as she goes out", () => {
+  it('opens from the 📖 any time in class, and shuts as she goes out', () => {
     let state = inClass(0);
-    const lesson = state.lesson;
-    if (!lesson) throw new Error('No lesson');
-    state = { ...state, lesson: { ...lesson, phase: 'star', s: 0 } };
-    while (state.lesson?.phase === 'star') state = step(state, 0.1, data);
-    expect(state.book).toBeNull();
     state = openBook(state, data);
     expect(state.book?.offer).toEqual([]);
     expect(leaveSchool(state, data).book).toBeNull();
+    // After the lesson too, the owl's question up.
+    const lesson = state.lesson;
+    if (!lesson) throw new Error('No lesson');
+    const done = openBook({ ...closeBook(state), lesson: { ...lesson, phase: 'done' } }, data);
+    expect(done.book).not.toBeNull();
+    expect(closeBook(done).lesson?.phase).toBe('done');
   });
 
   it("only opens in class, and a sticker she didn't take can't be placed", () => {

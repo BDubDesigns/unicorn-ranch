@@ -27,6 +27,8 @@ export const voice = {
     orchard: 'She gets to the orchard',
     joins: 'A wild unicorn hops the fence and joins her',
     wildArrives: 'A wild unicorn arrives at the fence',
+    nameAsk: 'The naming card comes up (the first time the game opens)',
+    name: 'She taps this name on the naming card',
     thirsty: 'A unicorn is thirsty (as it starts, then now and then)',
     hungry: 'A unicorn is hungry (as it starts, then now and then)',
     lonely: 'A unicorn wants petting (as it starts, then now and then)',
@@ -42,6 +44,9 @@ export const voice = {
     sumRight: 'She taps the right number',
     tryAgain: 'She taps a wrong number',
     goldStar: 'The gold star at the end of a lesson',
+    tapStar: 'She hasn’t tapped her gold star yet (now and then while it waits)',
+    anotherAsk:
+      'Her sticker book shut after the gold star, the owl asks if she wants another lesson',
     lessonBye: 'She taps the door to leave class',
   },
   gapS: 1.5,
@@ -266,6 +271,30 @@ export const voice = {
       on: 'goldStar',
       cooldownS: 0,
     },
+    // The gold star waits for her tap (it swoops into her sticker book): a nudge if she hasn't.
+    {
+      id: 'owl-tap-star',
+      who: 'owl',
+      words: 'Tap your star, {name}!',
+      on: 'tapStar',
+      cooldownS: 0,
+    },
+    // After the gold star: another lesson (🔁) or out of the door (🚪)? She can't read yet, so
+    // the owl asks out loud (Brandon, Dec 9).
+    {
+      id: 'owl-another',
+      who: 'owl',
+      words: 'Another lesson?',
+      on: 'anotherAsk',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-one-more',
+      who: 'owl',
+      words: 'Hoo! Shall we do one more?',
+      on: 'anotherAsk',
+      cooldownS: 0,
+    },
     {
       id: 'owl-goodbye',
       who: 'owl',
@@ -325,6 +354,27 @@ export const voice = {
       on: 'fullOfLove',
       cooldownS: 30,
     },
+    // The naming card: Dad asks as it comes up, then says each name she taps (naming.ts; the names
+    // a draft for Brandon to swap for the family's list, and record, Dec 13).
+    {
+      id: 'name-ask',
+      who: 'narrator',
+      words: 'What will you call your unicorn?',
+      on: 'nameAsk',
+      cooldownS: 0,
+    },
+    { id: 'name-twinkle', who: 'narrator', words: 'Twinkle!', on: 'name', cooldownS: 0 },
+    { id: 'name-sprinkles', who: 'narrator', words: 'Sprinkles!', on: 'name', cooldownS: 0 },
+    { id: 'name-clover', who: 'narrator', words: 'Clover!', on: 'name', cooldownS: 0 },
+    { id: 'name-daisy', who: 'narrator', words: 'Daisy!', on: 'name', cooldownS: 0 },
+    { id: 'name-honey', who: 'narrator', words: 'Honey!', on: 'name', cooldownS: 0 },
+    { id: 'name-marshmallow', who: 'narrator', words: 'Marshmallow!', on: 'name', cooldownS: 0 },
+    { id: 'name-biscuit', who: 'narrator', words: 'Biscuit!', on: 'name', cooldownS: 0 },
+    { id: 'name-juniper', who: 'narrator', words: 'Juniper!', on: 'name', cooldownS: 0 },
+    { id: 'name-maple', who: 'narrator', words: 'Maple!', on: 'name', cooldownS: 0 },
+    { id: 'name-pudding', who: 'narrator', words: 'Pudding!', on: 'name', cooldownS: 0 },
+    { id: 'name-willow', who: 'narrator', words: 'Willow!', on: 'name', cooldownS: 0 },
+    { id: 'name-pebble', who: 'narrator', words: 'Pebble!', on: 'name', cooldownS: 0 },
     // A wild unicorn arrives at the fence: its name (a placeholder for Brandon to rewrite and record).
     {
       id: 'midnight-arrives',

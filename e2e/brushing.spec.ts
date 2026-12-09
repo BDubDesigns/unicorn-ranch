@@ -89,7 +89,7 @@ test('a tangled unicorn shows the brush in its bubble and on its card, and asks 
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await setNeeds(page, messy);
@@ -165,7 +165,7 @@ async function tuftsAt(
  */
 async function brushUp(page: Page, needs: Record<string, number>): Promise<Spots> {
   // ?tangled: as tangled as when it first asks (25% left).
-  await page.goto('/?test&tangled');
+  await page.goto('/?named&test&tangled');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await setNeeds(page, { thirst: 0, hunger: 0, loneliness: 0 });
@@ -264,7 +264,7 @@ test('brushing a smooth unicorn: the ✓ pulses, its sparkles fly, and no wisps 
 
 test('a tap on her hand on the tray puts the brush down', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await goCare(page);

@@ -1,4 +1,5 @@
 import type { GameData, LessonTrigger, MathsRung, Subject, SumKind } from '../data';
+import { inS, outS, type Passage } from './door';
 import { Rng } from './rng';
 
 /**
@@ -6,8 +7,11 @@ import { Rng } from './rng';
  * by John Owliver: apples come onto her desk as he tells it ("You have 2 apples", then "you get 3
  * more" and 3 more pop up beside them), or her unicorn in class eats some ("munch, munch"), and she
  * taps one of three big numbers. A wrong one is "Hoo, try again!", never a fail; every lesson ends
- * with a gold star. Quietly adaptive: two right in a row steps up the subject's ladder, a miss
- * steps down, saved per subject.
+ * with a gold star, hers to tap: it swoops into her sticker book, which opens for her to make it a
+ * sticker; with the book shut, the owl asks if she'd like another (Brandon, Dec 9: "so she doesn't
+ * have to leave school and come back"). Quietly adaptive: two right in a row steps up the subject's
+ * ladder, a miss steps down, saved per subject. In and out by the schoolhouse door, as the barn's
+ * (door.ts).
  */
 
 /**
@@ -108,13 +112,27 @@ export function afterAnswer(
 }
 
 /**
- * Where a lesson is: coming in through the door (the fade), the owl's hello; in each story sum,
- * the apples she has coming, then more coming (adding) or her unicorn getting hungry and munching
- * (taking away), the owl asking (waiting for her tap), and cheering a right answer; then the gold
- * star, the door (waiting for her), and going out through the door (the fade).
+ * Where a lesson is: coming in through the door (it swings open, she steps in, the fade), the
+ * owl's hello; in each story sum, the apples she has coming, then more coming (adding) or her
+ * unicorn getting hungry and munching (taking away), the owl asking (waiting for her tap), and
+ * cheering a right answer; then the gold star (waiting for her tap), its swoop into her sticker
+ * book, the book open (waiting for her to shut it), another lesson or the door (waiting for her),
+ * and going out through the door (the fade, her step out, the door shutting behind her).
  */
 export type Phase =
-  'in' | 'hello' | 'have' | 'more' | 'hungry' | 'munch' | 'ask' | 'right' | 'star' | 'done' | 'out';
+  | 'in'
+  | 'hello'
+  | 'have'
+  | 'more'
+  | 'hungry'
+  | 'munch'
+  | 'ask'
+  | 'right'
+  | 'star'
+  | 'swoop'
+  | 'book'
+  | 'done'
+  | 'out';
 
 /**
  * A lesson in the schoolhouse: its subject, the unicorn she brought (a name in the herd), which
@@ -163,14 +181,18 @@ export function newLesson(
   };
 }
 
-/** How long a phase lasts (s of play), or null for one that waits for her (asking; the door). */
+/**
+ * How long a phase lasts (s of play), or null for one that waits for her (asking, her star, her
+ * sticker book, the door).
+ */
 export function phaseLength(lesson: LessonState, data: GameData): number | null {
   const { pace } = data.school;
   const { sum } = lesson;
   switch (lesson.phase) {
     case 'in':
+      return inS(data.school.door);
     case 'out':
-      return pace.fadeS * 2;
+      return outS(data.school.door);
     case 'hello':
       return pace.helloS;
     case 'have':
@@ -180,15 +202,50 @@ export function phaseLength(lesson: LessonState, data: GameData): number | null 
     case 'hungry':
       return pace.hungryS;
     case 'munch':
-      return sum.change * pace.munchS + pace.afterS;
+      return sum.change * appleEatenS(data) + pace.afterS;
     case 'right':
       return pace.rightS;
-    case 'star':
-      return pace.starS;
+    case 'swoop':
+      return swoopS(data);
     case 'ask':
+    case 'star':
+    case 'book':
     case 'done':
       return null;
   }
+}
+
+/** Her gold star's swoop into the 📖, from her tap to the book opening: squash, flight, landing. */
+export function swoopS(data: GameData): number {
+  const { squashS, flyS, landS } = data.school.star;
+  return squashS + flyS + landS;
+}
+
+/** Whether her gold star's there to be tapped (it's popped in, and not been tapped yet). */
+export function starReady(lesson: LessonState | null, data: GameData): boolean {
+  return lesson?.phase === 'star' && lesson.s >= data.school.star.readyS;
+}
+
+/**
+ * She taps her gold star (anywhere on the screen counts): it swoops off into her sticker book.
+ * Not there to be tapped yet (or any more), a tap does nothing.
+ */
+export function collectStar(lesson: LessonState, data: GameData): LessonState {
+  return starReady(lesson, data) ? { ...lesson, phase: 'swoop', s: 0 } : lesson;
+}
+
+/**
+ * Her sticker book's shut after the gold star: the owl asks if she'd like another lesson. The book
+ * shut at any other time (she opened it from the 📖 mid-lesson), the lesson just goes on.
+ */
+export function bookShut(lesson: LessonState): LessonState {
+  return lesson.phase === 'book' ? { ...lesson, phase: 'done', s: 0 } : lesson;
+}
+
+/** How long her unicorn takes over each apple it eats: reaching it, munching, and gulping it down. */
+export function appleEatenS(data: GameData): number {
+  const { reachS, chewS, gulpS } = data.school.pace.munch;
+  return reachS + chewS + gulpS;
 }
 
 /** Whether her answer buttons are up (the owl's asked), and so can be tapped. */
@@ -199,8 +256,8 @@ export function asking(lesson: LessonState | null): boolean {
 /**
  * The apples on her desk as the story's told: how many of the ones she has are there, how many
  * more have come beside them, and how many of hers her unicorn's eaten. Each comes `pace.appleS`
- * after the last (the first `pace.firstS` into the owl's line), and each eaten one `pace.munchS`
- * after the last (half of that into the munching); cleared for the gold star.
+ * after the last (the first `pace.firstS` into the owl's line); each eaten one is gone once it's
+ * been gulped down (see `eating`); cleared for the gold star.
  */
 export function applesShown(
   lesson: LessonState | null,
@@ -223,7 +280,7 @@ export function applesShown(
     case 'munch':
       return {
         ...all,
-        eaten: Math.min(sum.change, Math.max(0, Math.floor(s / pace.munchS + 0.5))),
+        eaten: Math.min(sum.change, Math.max(0, Math.floor(s / appleEatenS(data)))),
       };
     case 'ask':
     case 'right':
@@ -234,30 +291,53 @@ export function applesShown(
 }
 
 /**
- * Going through the schoolhouse door, in or out: how dark the screen is (0 to 1: fading out over
- * `pace.fadeS`, then back in), and whether the camera's inside (it cuts across at the darkest).
+ * The apple she has that her unicorn eats `k`th (from 0): the last of hers first, then the one
+ * before it (the desk lays the last nearest it).
  */
-export function doorway(
+export function eatenApple(sum: Sum, k: number): number {
+  return sum.have - 1 - k;
+}
+
+/**
+ * In a take-away, the apple her unicorn's eating now (its index among hers) and how far into it:
+ * reaching its muzzle down to it, munching it, or gulping it down (it shrinks into its mouth), each
+ * `t` of the way through (0 to 1). Null while it isn't eating one.
+ */
+export function eating(
   lesson: LessonState | null,
   data: GameData,
-): { dark: number; inside: boolean } {
-  if (!lesson) return { dark: 0, inside: false };
-  const { fadeS } = data.school.pace;
-  const through = lesson.phase === 'in' || lesson.phase === 'out';
-  if (!through) return { dark: 0, inside: true };
-  const past = lesson.s >= fadeS;
-  const dark = Math.min(1, Math.max(0, past ? 2 - lesson.s / fadeS : lesson.s / fadeS));
-  return { dark, inside: lesson.phase === 'in' ? past : !past };
+): { apple: number; step: 'reach' | 'chew' | 'gulp'; t: number } | null {
+  if (lesson?.phase !== 'munch') return null;
+  const each = appleEatenS(data);
+  const k = Math.floor(lesson.s / each);
+  if (k < 0 || k >= lesson.sum.change) return null;
+  const { reachS, chewS, gulpS } = data.school.pace.munch;
+  const into = lesson.s - k * each;
+  const apple = eatenApple(lesson.sum, k);
+  if (into < reachS) return { apple, step: 'reach', t: into / reachS };
+  if (into < reachS + chewS) return { apple, step: 'chew', t: (into - reachS) / chewS };
+  return { apple, step: 'gulp', t: Math.min(1, (into - reachS - chewS) / gulpS) };
+}
+
+/**
+ * Going through the schoolhouse door: in (as the lesson starts), out (as it ends), or inside (the
+ * rest of it). See door.ts.
+ */
+export function lessonPassage(lesson: LessonState | null): Passage | null {
+  if (!lesson) return null;
+  if (lesson.phase === 'in' || lesson.phase === 'out') return { way: lesson.phase, s: lesson.s };
+  return { way: 'inside', s: 0 };
 }
 
 /**
  * What the lesson says next, from one state of it to the next (a frame apart): its moment (see
  * `lessonTriggers`) and, for a story sum's line, the number of apples it's about. Null when nothing
- * new has happened.
+ * new has happened. Her gold star waiting untapped, the owl nudges her every `star.nudgeS`.
  */
 export function lessonMoments(
   before: LessonState | null,
   after: LessonState | null,
+  data: GameData,
 ): { on: LessonTrigger; n?: number }[] {
   if (!after) return [];
   const found: { on: LessonTrigger; n?: number }[] = [];
@@ -272,10 +352,16 @@ export function lessonMoments(
     if (after.phase === 'ask') found.push({ on: sum.kind === 'add' ? 'askAdd' : 'askTake' });
     if (after.phase === 'right') found.push({ on: 'sumRight' });
     if (after.phase === 'star') found.push({ on: 'goldStar' });
+    if (after.phase === 'done') found.push({ on: 'anotherAsk' });
     if (after.phase === 'out') found.push({ on: 'lessonBye' });
   }
   if (before && after.wrong > before.wrong && after.question === before.question) {
     found.push({ on: 'tryAgain' });
+  }
+  // (Not moved: there's a `before`, in the same phase.)
+  if (before && !moved && after.phase === 'star') {
+    const { nudgeS } = data.school.star;
+    if (Math.floor(after.s / nudgeS) > Math.floor(before.s / nudgeS)) found.push({ on: 'tapStar' });
   }
   return found;
 }
@@ -342,8 +428,8 @@ function nextPhase(
         tapped: null,
       };
     }
-    case 'star':
-      return at('done');
+    case 'swoop':
+      return at('book');
     default:
       return lesson;
   }
@@ -379,4 +465,28 @@ export function answer(
 export function goOut(lesson: LessonState): LessonState {
   if (lesson.phase === 'in' || lesson.phase === 'out') return lesson;
   return { ...lesson, phase: 'out', s: 0 };
+}
+
+/**
+ * Another lesson, after the gold star (she tapped 🔁): a fresh one, in place (no door, no hello),
+ * its first sum from where she is on the ladder now (never the same as the last). Not done yet,
+ * it does nothing.
+ */
+export function another(
+  lesson: LessonState,
+  school: SchoolState,
+  rng: Rng,
+  data: GameData,
+): LessonState {
+  if (lesson.phase !== 'done') return lesson;
+  return {
+    ...lesson,
+    question: 0,
+    sum: makeSum(rungOf(school, lesson.subject, data), rng, data, lesson.sum),
+    phase: 'have',
+    s: 0,
+    missed: false,
+    wrong: 0,
+    tapped: null,
+  };
 }
