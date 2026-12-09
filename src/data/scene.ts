@@ -116,6 +116,9 @@ export const scene = {
     seed: { size: 0.08 },
     mound: { radius: 0.3, height: 0.1, riseS: 0.6 },
     marker: { size: 0.6, above: 0.45, bob: 0.06, hz: 0.7 },
+    // A tap anywhere on the plot's square picks it, and 20 cm past it (its edge, and a small
+    // finger's miss): Brandon, Dec 9.
+    pad: 0.2,
     sprout: { height: 0.3, leaf: 0.13, colour: 'leaf' },
     sapling: { height: 0.9, puff: 0.42 },
     tree: { from: 0.55 },

@@ -1061,10 +1061,20 @@ export class RanchView {
     return tree;
   }
 
-  /** Where a seed plot's middle is on the screen (CSS px), for the tests. */
-  plotOnScreen(index: number): [number, number] {
+  /**
+   * Where a seed plot is on the screen (CSS px), for the tests: its middle, or (`corner` -1 or 1
+   * each way, as shares) toward a corner of its square: (0.9, 0.9) is near its front right corner;
+   * `up` m above the ground.
+   */
+  plotOnScreen(index: number, cornerX = 0, cornerZ = 0, up = 0.05): [number, number] {
     const [x, z] = seedPlots(this.#data)[index] ?? [0, 0];
-    return this.#screenOfPoint(new THREE.Vector3(x, 0.05, z));
+    const [w, d] = this.#data.ranch.plots.size;
+    return this.#screenOfPoint(new THREE.Vector3(x + (cornerX * w) / 2, up, z + (cornerZ * d) / 2));
+  }
+
+  /** What a tap at this point on the screen (CSS px) would land on, for the tests. */
+  tapOnScreen(clientX: number, clientY: number): Tap | null {
+    return this.#hit(clientX, clientY);
   }
 
   /** Where to put a finger carrying a seed for it to be over the hole (CSS px), for the tests. */
@@ -1719,7 +1729,7 @@ export class RanchView {
     if (wild) who.set(wild.model.root, { kind: 'wild' });
     // The seed plots (their pads), and the trees grown in them.
     const plots = [
-      ...this.#plots.map((plot) => plot.pad),
+      ...this.#plots.flatMap((plot) => plot.targets),
       ...this.#plotTrees.flatMap((tree) => (tree?.group.visible ? [tree.crown] : [])),
     ];
     const hits = this.#raycaster.intersectObjects([...who.keys(), ...this.#spots, ...plots], true);

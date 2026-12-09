@@ -1,6 +1,7 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { orchard } from '../src/data/walk';
 import { planting } from '../src/data/planting';
+import { scene } from '../src/data/scene';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -309,5 +310,63 @@ test('a saved half-planted plot loads as it was', async ({ page }) => {
   await expect(body).toHaveAttribute('data-view', 'ready');
   await expect(body).toHaveAttribute('data-plot-0', 'dug');
   await expect(body).toHaveAttribute('data-seeds', '1');
+  expect(errors).toEqual([]);
+});
+
+test('a tap near a plot’s corner picks it, the far plot too, from the orchard’s map', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await inOrchardWithSeed(page);
+  const body = page.locator('body');
+  // From the map (the whole orchard, so the far plot is small): every corner of each seed plot's
+  // square picks that plot, and its wooden edge (a little past it), and its seed picture
+  // (Brandon, Dec 9: not just its middle).
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-map-ready', '');
+  const tapAt = async (index: number, x: number, z: number, up = 0.05): Promise<unknown> => {
+    const [sx, sy] = await page.evaluate(
+      ([i, cx, cz, u]) =>
+        (
+          window as unknown as {
+            plotAt: (i: number, x: number, z: number, up: number) => [number, number];
+          }
+        ).plotAt(i, cx, cz, u),
+      [index, x, z, up] as const,
+    );
+    return page.evaluate(
+      ([px, py]) =>
+        (window as unknown as { tapAt: (x: number, y: number) => unknown }).tapAt(px, py),
+      [sx, sy] as const,
+    );
+  };
+  const { marker } = scene.plot;
+  for (const index of [0, 1]) {
+    for (const [x, z] of [
+      [-0.9, -0.9],
+      [0.9, -0.9],
+      [-0.9, 0.9],
+      [0.9, 0.9],
+      [1.1, 0],
+      [0, 1.1],
+      [-1.1, 1.1],
+    ] as const) {
+      expect(await tapAt(index, x, z)).toEqual({ kind: 'plot', index });
+    }
+    // Its seed picture, floating over it.
+    const picture = marker.above + marker.size / 2;
+    expect(await tapAt(index, 0, 0, picture)).toEqual({ kind: 'plot', index });
+  }
+  // A real tap near the far plot's front corner walks her there, into its planting view.
+  const [x, y] = await page.evaluate(() =>
+    (window as unknown as { plotAt: (i: number, x: number, z: number) => [number, number] }).plotAt(
+      1,
+      0.85,
+      0.85,
+    ),
+  );
+  await page.mouse.click(x, y);
+  await expect(body).toHaveAttribute('data-goal', 'plot');
+  await expect(body).toHaveAttribute('data-planting', '1', { timeout: 20_000 });
   expect(errors).toEqual([]);
 });

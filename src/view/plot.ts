@@ -81,8 +81,12 @@ export class PlotView {
     this.#random = () => rng.next();
     const { size, furrows } = data.ranch.plots;
     const colour = (key: string): number => materials.colour(key);
-    this.#soilMaterial = materials.custom(0xffffff, plain);
-    this.#soil = new SoilPatch(
+    // The soil's own shading added to the plush one (see SoilPatch.shade), once it's made.
+    let patch: SoilPatch | undefined;
+    this.#soilMaterial = materials.custom(0xffffff, (shader) => {
+      patch?.shade(shader);
+    });
+    this.#soil = patch = new SoilPatch(
       {
         size,
         segments: soil.segments,
@@ -190,10 +194,17 @@ export class PlotView {
     this.#sapling.visible = false;
     this.#drop.visible = false;
     this.#marker.visible = false;
+    // The whole square is the target, and its wooden edge and a little past it (Brandon, Dec 9: a
+    // small target in the middle confuses a child, and the far plot was hard to hit); and the
+    // seed picture over it too, wherever it floats.
     const [w, d] = size;
-    this.pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d).translate(0, 0.15, 0));
+    const reach = this.#config.pad;
+    this.pad = new THREE.Mesh(
+      new THREE.BoxGeometry(w + reach * 2, 0.3, d + reach * 2).translate(0, 0.15, 0),
+    );
     this.pad.visible = false;
     this.pad.userData['plot'] = index;
+    this.#marker.userData['plot'] = index;
     this.group.add(
       this.pad,
       this.#soil.mesh,
@@ -377,6 +388,11 @@ export class PlotView {
   /** Where heap `index` round the hole is now (m from the plot's middle), into `target`. */
   heapSpot(index: number, target: HeapSpot): HeapSpot {
     return this.#soil.heapSpot(index, target);
+  }
+
+  /** What a tap on it hits: its pad, and its seed picture while that's showing. */
+  get targets(): THREE.Object3D[] {
+    return this.#marker.visible ? [this.pad, this.#marker] : [this.pad];
   }
 
   /** Whether its seed picture is showing (for the tests). */

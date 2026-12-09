@@ -882,7 +882,8 @@ export const sceneSchema = z.object({
    * ahead of her hand for every `pushEvery` of a heap pushed. The `seed` she drops in is `size` m
    * long, in its apple's colour; covered, a little `mound` (`radius`, `height`) rising over `riseS`.
    * While she has a seed and a plot is bare, a picture of a seed (`marker`) floats `above` m over
-   * it, `size` m across, bobbing `bob` m `hz` times a second. Growing: a `sprout` (a stem `height` m
+   * it, `size` m across, bobbing `bob` m `hz` times a second; a tap anywhere on the plot's square,
+   * `pad` m past it or on that picture picks the plot. Growing: a `sprout` (a stem `height` m
    * tall with two leaves `leaf` m long, in `colour`), a `sapling` (a trunk `height` m tall under a
    * leafy puff `puff` m across) and then the tree, its crown growing from `tree.from` of its size to
    * full. Her `shovel`, in her fist as the brush is: a `blade` (width, length) past her fingertips
@@ -922,6 +923,7 @@ export const sceneSchema = z.object({
     }),
     seed: z.object({ size: positive }),
     mound: z.object({ radius: positive, height: positive, riseS: positive }),
+    pad: z.number().min(0),
     marker: z.object({
       size: positive,
       above: positive,
@@ -1209,8 +1211,8 @@ export const orchardSchema = z.object({
  * blade dragged toward her through the soil within `dig.reach` m of the hole's middle digs
  * `dig.perMetre` of the hole a metre (see core/hole); then she drops the seed in, and her hand
  * pushes the dug dirt back in: it lies round the rim in `cover.sectors` heaps, a stroke inward
- * starting within `cover.reach` m of the middle pushes `cover.pushPerMetre` heaps a metre of the one
- * it's over (and `cover.spread` of that from each beside it), covered once `cover.need` of it is in.
+ * (the part of it within `cover.reach` m of the middle) pushes `cover.pushPerMetre` heaps a metre
+ * of the one it's over (and `cover.spread` of that from each beside it), covered once `cover.need` of it is in.
  * Its soil is watered by the hose landing within `roots` m of the plot's middle, `fillPerS` a second
  * all the way open. Watered, it grows for `growS` of play through its `stages` (sprout, sapling and
  * tree, each from that share of `growS` on), and is a grown tree, its first harvest growing as the

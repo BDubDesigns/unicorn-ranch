@@ -88,11 +88,17 @@ describe('covering it back in (core/hole)', () => {
     expect(heaps[2]).toBe(1);
   });
 
-  it('pushes nothing outward, round the rim, or from too far out', () => {
+  it('pushes nothing outward, round the rim, or out past the dirt', () => {
     const heaps = fullHeaps(cover);
     expect(push(heaps, at(0.2, 0), at(0.4, 0), cover)).toEqual({ heaps, moved: 0 });
     expect(push(heaps, at(0.4, 0), at(0.4, 0.5), cover)).toEqual({ heaps, moved: 0 });
     expect(push(heaps, at(0.9, 0), at(0.7, 0), cover)).toEqual({ heaps, moved: 0 });
+  });
+
+  it('counts a stroke from far out once it reaches the dirt (from anywhere on a plot)', () => {
+    const heaps = fullHeaps(cover);
+    const { heaps: after } = push(heaps, at(0.9, 0), at(0.55, 0), cover);
+    expect(after[0]).toBeCloseTo(1 - (cover.reach - 0.55) * cover.pushPerMetre);
   });
 
   it('is covered after a stroke in from each side, never a heap below nothing', () => {

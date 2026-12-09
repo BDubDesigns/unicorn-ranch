@@ -1122,7 +1122,10 @@ if (params.has('test')) {
       state = atPlot(state, index);
     },
     // Where a seed plot's middle is on the screen (to tap it, or swipe over it).
-    plotAt: (index: number) => view.plotOnScreen(index),
+    plotAt: (index: number, cornerX?: number, cornerZ?: number, up?: number) =>
+      view.plotOnScreen(index, cornerX, cornerZ, up),
+    // What a tap at a point on the screen (CSS px) would land on.
+    tapAt: (x: number, y: number) => view.tapOnScreen(x, y),
     // Where to put a finger for her shovel's tip (or her hand) to be on a plot's soil at (x, z) m
     // from its middle (its hole's middle by default), and where a heap round its hole is (m).
     workAt: (index: number, x?: number, z?: number) => view.workFinger(index, x, z),

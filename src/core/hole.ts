@@ -32,10 +32,11 @@ export interface DigRules {
 }
 
 /**
- * Covering: the dug dirt lies round the rim in `sectors` heaps. A stroke inward that starts within
- * `reach` (m) of the hole's middle pushes `pushPerMetre` heaps a metre of the heap it's over into
- * the hole, and `spread` of that from each heap beside it. It's covered once `need` of the dirt is
- * back in.
+ * Covering: the dug dirt lies round the rim in `sectors` heaps. A stroke inward pushes
+ * `pushPerMetre` heaps a metre of the heap it's over into the hole, and `spread` of that from each
+ * heap beside it; only the part of it within `reach` (m) of the hole's middle counts (where the
+ * dirt is), so a stroke from farther out counts from there on. It's covered once `need` of the
+ * dirt is back in.
  */
 export interface CoverRules {
   sectors: number;
@@ -81,9 +82,9 @@ export function heapAngle(heap: number, sectors: number): number {
 }
 
 /**
- * Her hand moved from `from` to `to`: whatever of that went in toward the hole's middle, starting
- * within reach, pushes the heap it started over in (and some of the heaps either side). Returns the
- * heaps after it (the same array if nothing moved) and how much went in (in heaps).
+ * Her hand moved from `from` to `to`: whatever of that went in toward the hole's middle within
+ * reach pushes the heap it's over in (and some of the heaps either side). Returns the heaps after
+ * it (the same array if nothing moved) and how much went in (in heaps).
  */
 export function push(
   heaps: readonly number[],
@@ -91,9 +92,9 @@ export function push(
   to: PlotPoint,
   rules: CoverRules,
 ): { heaps: readonly number[]; moved: number } {
-  const r0 = Math.hypot(from.x, from.z);
-  const r1 = Math.hypot(to.x, to.z);
-  if (r0 > rules.reach || r1 >= r0) return { heaps, moved: 0 };
+  const r0 = Math.min(Math.hypot(from.x, from.z), rules.reach);
+  const r1 = Math.min(Math.hypot(to.x, to.z), rules.reach);
+  if (r1 >= r0) return { heaps, moved: 0 };
   const amount = (r0 - r1) * rules.pushPerMetre;
   const sectors = heaps.length;
   const heap = heapAt(from, sectors);

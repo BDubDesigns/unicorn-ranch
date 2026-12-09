@@ -88,11 +88,17 @@ export class SoilPatch {
   readonly #ridgeTop = new THREE.Color();
   readonly #dug = new THREE.Color();
   readonly #colour = new THREE.Color();
+  /** The shading's numbers now (see `shade`). */
+  readonly #uniforms: {
+    soilHole: { value: number };
+    soilFresh: { value: number };
+    soilRise: { value: number };
+    soilDug: { value: THREE.Color };
+  };
   /** What #bend found: the height there, how freshly dug, and how worked (ridges smoothed). */
   #height = 0;
   #fresh = 0;
   #worked = 0;
-  #rim = 0;
 
   constructor(looks: SoilLooks, material: THREE.Material, random: () => number) {
     this.#looks = looks;
@@ -104,6 +110,10 @@ export class SoilPatch {
     const position = geometry.getAttribute('position');
     const count = position.count;
     geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setAttribute(
+      'soilShade',
+      new THREE.BufferAttribute(new Float32Array(count).fill(1), 1),
+    );
     this.#geometry = geometry;
     this.#x = new Float32Array(count);
     this.#z = new Float32Array(count);
@@ -158,6 +168,12 @@ export class SoilPatch {
     this.#dry.setHex(looks.colours.dry);
     this.#ridgeTop.setHex(looks.colours.ridge);
     this.#dug.setHex(looks.colours.dug);
+    this.#uniforms = {
+      soilHole: { value: 0 },
+      soilFresh: { value: 0 },
+      soilRise: { value: 0 },
+      soilDug: { value: this.#dug.clone() },
+    };
     // Never bigger than the bed, nor deeper than the hole or higher than a heap on the mound.
     geometry.boundingSphere = new THREE.Sphere(
       new THREE.Vector3(0, looks.top, 0),
@@ -225,6 +241,7 @@ export class SoilPatch {
     const position = geometry.getAttribute('position') as THREE.BufferAttribute;
     const colour = geometry.getAttribute('color') as THREE.BufferAttribute;
     const normal = geometry.getAttribute('normal') as THREE.BufferAttribute;
+    const shade = geometry.getAttribute('soilShade') as THREE.BufferAttribute;
     const count = all ? position.count : this.#work.length;
     const { top, dark, hole } = this.#looks;
     for (let k = 0; k < count; k++) {
@@ -233,25 +250,84 @@ export class SoilPatch {
       const y = top + this.#height + (this.#crumb[i] ?? 0);
       this.#heights[i] = y;
       position.setY(i, y);
-      // The bed's dry top, lighter on the ridges, rich brown where freshly dug, darker down in it.
+      // The bed's dry top, lighter on the ridges, rich brown on the heaps; darker down in the
+      // hole (kept apart, as the fresh dirt in it is drawn per pixel over this colour).
       const c = this.#colour
         .copy(this.#dry)
         .lerp(this.#ridgeTop, (this.#ridge[i] ?? 0) * (1 - this.#worked));
       c.lerp(this.#dug, this.#fresh);
-      if (this.#height < 0) c.multiplyScalar(1 - dark * Math.min(-this.#height / hole.depth, 1));
-      c.multiplyScalar(1 - 0.25 * this.#rim);
       colour.setXYZ(i, c.r, c.g, c.b);
+      const deep = this.#height < 0 ? Math.min(-this.#height / hole.depth, 1) : 0;
+      shade.setX(i, 1 - dark * deep);
     }
     for (let k = 0; k < count; k++) this.#normal(all ? k : (this.#work[k] ?? 0), normal);
     const side = this.#side;
     const from = all ? 0 : this.#firstRow * side;
     const span = all ? position.count : (this.#lastRow - this.#firstRow + 1) * side;
-    for (const attribute of [position, colour, normal]) {
+    for (const attribute of [position, colour, normal, shade]) {
       attribute.clearUpdateRanges();
-      attribute.addUpdateRange(from * 3, span * 3);
+      attribute.addUpdateRange(from * attribute.itemSize, span * attribute.itemSize);
       attribute.needsUpdate = true;
     }
+    // What's worked out per pixel: the fresh dirt round the hole and on the mound, its edge.
+    const u = this.#uniforms;
+    u.soilHole.value = this.holeRadius;
+    u.soilFresh.value = Math.min(1, shape.dug * 4 + shape.rise);
+    u.soilRise.value = shape.rise;
   }
+
+  /**
+   * The soil's own shading, to add to its material's shader (once, before it's first drawn): the
+   * fresh dirt in and round the hole and all over the mound, and the mound's darker edge, are
+   * worked out for each pixel from where it is, not at the grid's corners and blended between
+   * them (on a grid of a few centimetres, round edges came out stepped and blurry: Brandon's
+   * phone, Dec 9). Its own uniforms, so each plot's soil can share the one program.
+   */
+  readonly shade = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
+    Object.assign(shader.uniforms, this.#uniforms);
+    const f = (n: number): string => n.toFixed(4);
+    const { mound } = this.#looks;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute float soilShade;
+varying float vSoilShade;
+varying vec2 vSoilAt;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vSoilShade = soilShade;
+vSoilAt = position.xz;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float soilHole;
+uniform float soilFresh;
+uniform float soilRise;
+uniform vec3 soilDug;
+varying float vSoilShade;
+varying vec2 vSoilAt;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  float r = length(vSoilAt);
+  float fresh = soilHole > 0.0 ? 1.0 - smoothstep(soilHole * 0.95, soilHole * 1.25, r) : 0.0;
+  float m = r / ${f(mound.radius)};
+  // Covered, only the mound's own fresh dirt, its edge crisp (the hole's softer ring goes).
+  fresh = max(fresh * soilFresh * (1.0 - soilRise), (1.0 - smoothstep(0.82, 1.0, m)) * soilRise);
+  float off = (m - 1.0) / 0.08;
+  float rim = exp(-off * off) * soilRise;
+  diffuseColor.rgb = mix(diffuseColor.rgb, soilDug * diffuse, fresh);
+  diffuseColor.rgb *= vSoilShade * (1.0 - 0.2 * rim);
+}`,
+      );
+  };
 
   /** A corner's normal, from its neighbours' heights (the grid's own slope there). */
   #normal(i: number, normal: THREE.BufferAttribute): void {
@@ -293,8 +369,7 @@ export class SoilPatch {
         const t = r / hole;
         height -= depth * (1 - t * t) ** 0.8 * (0.9 + 0.2 * lump);
       }
-      // Fresh dirt in it and round its rim, fading out softly.
-      fresh = 1 - smooth(hole * 0.95, hole * 1.25, r);
+      // (Fresh dirt in it and round its rim: worked out per pixel, see `shade`.)
       // The heaps round the rim, moving in as they're pushed (only the nearest three reach here).
       const heaps = shape.heaps;
       const sectors = heaps.length;
@@ -321,20 +396,16 @@ export class SoilPatch {
       }
     }
     const { mound } = looks;
-    let rim = 0;
     if (shape.rise > 0) {
       if (r < mound.radius) {
         const t = r / mound.radius;
         height += mound.height * shape.rise * (1 - t * t) ** 2 * (0.95 + 0.1 * lump);
-        // Freshly turned all over, so it shows against the bed round it.
-        fresh = Math.max(fresh, (1 - t ** 4) * shape.rise);
+        // (Freshly turned all over, darker at its edge: per pixel, see `shade`.)
       }
       // Its edge: a soft furrow, so it shows what's been covered (as Warchest's).
       const off = (r - mound.radius) / (mound.radius * 0.14);
-      rim = Math.exp(-off * off) * shape.rise;
-      height -= rim * mound.height * 0.12;
+      height -= Math.exp(-off * off) * shape.rise * mound.height * 0.12;
     }
-    this.#rim = rim;
     this.#height = height;
     this.#fresh = fresh * Math.min(1, shape.dug * 4 + shape.rise);
     this.#worked = worked;

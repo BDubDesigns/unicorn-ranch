@@ -360,8 +360,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (planting.cover.reach < plot.hole.radius * (1 + plot.heaps.width)) {
     issue(['planting', 'cover', 'reach'], "A push from the heaps wouldn't count");
   }
-  if (planting.dig.reach < plot.hole.radius) {
-    issue(['planting', 'dig', 'reach'], "Digging in the hole itself wouldn't count");
+  // A stroke anywhere on the plot digs (Brandon, Dec 9), its corners too.
+  if (planting.dig.reach < Math.hypot(...ranch.plots.size) / 2) {
+    issue(['planting', 'dig', 'reach'], "Digging at the plot's corners wouldn't count");
   }
   if (plot.clods.size[0] > plot.clods.size[1]) issue(['scene', 'plot', 'clods', 'size'], 'Order');
   if (plot.clods.flightS[0] > plot.clods.flightS[1]) {
