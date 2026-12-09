@@ -22,6 +22,7 @@ export function newVoice(): VoiceState {
 /** The close-up job she's at (the unicorn she's caring for, by index), or null walking round. */
 function job(state: GameState): string | null {
   if (state.caring !== null) return `caring ${String(state.caring)}`;
+  if (state.befriending) return 'befriending';
   if (state.watering) return 'watering';
   if (state.hosing) return 'hosing';
   if (state.haying) return 'haying';
@@ -40,13 +41,16 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
  * The moments that happened between two states (a frame apart), each once:
  * - petHeart: the unicorn she was already caring for has more hearts (from her stroking it; not
  *   the hearts a drink or meal it stops for gives as she gets there, nor an apple's)
- * - treat: she fed the unicorn she was already caring for an apple (one fewer in her basket)
+ * - treat: she fed the unicorn she was already caring for an apple (one fewer in her basket), or
+ *   the wild one at the fence she was already feeding
  * - fullOfLove: a unicorn that wasn't full of love is
  * - unicornDrinks / unicornEats: a unicorn starts drinking (at the trough with water in it: it's
  *   just got there, or she's just poured some in) / eating (likewise, the manger and hay)
  * - jobDone: the job she's doing up close, the same one, has just become done (the ✓ pulses); not
  *   on arriving at one that's already done
  * - orchard: she's just finished crossing, in the orchard
+ * - joins: a wild unicorn has just joined her unicorns (one more of them)
+ * - wildArrives: a wild unicorn has just arrived at the fence, its introduction beginning
  */
 export function moments(before: GameState, after: GameState, data: GameData): VoiceTrigger[] {
   const found = new Set<VoiceTrigger>();
@@ -57,6 +61,10 @@ export function moments(before: GameState, after: GameState, data: GameData): Vo
     if (fed) found.add('treat');
     else if ((after.unicorns[index]?.hearts ?? 0) > was) found.add('petHeart');
   }
+  const fedWild = before.befriending && after.befriending;
+  if (fedWild && applesInBasket(after) < applesInBasket(before)) found.add('treat');
+  if (after.unicorns.length > before.unicorns.length) found.add('joins');
+  if (after.intro && !before.intro) found.add('wildArrives');
   for (const [i, unicorn] of after.unicorns.entries()) {
     const was = before.unicorns[i];
     if (isFull(after, i) && !isFull(before, i)) found.add('fullOfLove');

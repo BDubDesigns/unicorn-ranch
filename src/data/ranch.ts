@@ -100,10 +100,11 @@ export const ranch = {
         basket: 'wood',
       },
     },
+    // The open field (Brandon's Dec 8 playtest: no pen): the front quarter of the ranch, beyond a
+    // fence across its whole width at z = 6.2, running on past its edge into the trees and fog.
     field: {
-      at: [0, 8.1],
-      size: [8.8, 3.8],
-      gate: 1.6,
+      at: [0, 9.1],
+      size: [26, 5.8],
       fence: { model: 'fence_simple', scale: 1.8 },
     },
     // The way to the orchard: a big clump of trees at the ranch's right edge (where the yard was
@@ -166,8 +167,8 @@ export const ranch = {
   },
   paths: {
     routes: [
-      // Straight through the yard, from the school's door to the stable's.
-      { from: [0, 5.85], to: [0, -4.35] },
+      // Straight through the yard, from the field's fence to the stable's door.
+      { from: [0, 5.2], to: [0, -4.35] },
       { from: [-0.75, 1.65], to: [-3.45, -0.6] },
       { from: [0.75, 1.65], to: [3.45, -0.6] },
       { from: [-0.9, 3.9], to: [-2.7, 3] },
@@ -281,11 +282,11 @@ export const ranch = {
     { model: 'flower_yellowA', at: [-5.4, 4.8], yaw: 0.6, scale: 2 },
     { model: 'flower_purpleA', at: [4.9, 4.9], yaw: 2.6, scale: 2 },
     { model: 'flower_redA', at: [1.2, -0.45], yaw: 1.5, scale: 2 },
-    // Mushrooms and stones under the trees, and flowers in the field.
+    // Mushrooms and stones under the trees, and flowers out in the field.
     { model: 'mushroom_red', at: [-3.6, -9.3], yaw: 0.8, scale: 2.2 },
     { model: 'mushroom_red', at: [4.05, -9], yaw: 2, scale: 1.8 },
     { model: 'stone_largeA', at: [-7.2, 5.4], yaw: 0.6, scale: 1.4 },
-    { model: 'stone_largeA', at: [7.35, 5.85], yaw: 2.1, scale: 1.2 },
+    { model: 'stone_largeA', at: [8.0, 4.9], yaw: 2.1, scale: 1.2 },
     { model: 'flower_yellowA', at: [-2.7, 8.7], yaw: 0, scale: 2 },
     { model: 'flower_purpleA', at: [-2.1, 9.15], yaw: 1.9, scale: 2 },
     { model: 'flower_redA', at: [3, 7.5], yaw: 1.3, scale: 2 },

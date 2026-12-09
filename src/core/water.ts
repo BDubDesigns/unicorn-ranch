@@ -45,11 +45,16 @@ export function intoTrough(p: Point, data: GameData): Point {
 }
 
 /**
- * Where a unicorn stands to drink: behind the trough (away from where Lara stands), just clear of
- * it, so its head reaches over the water; it faces the trough's middle.
+ * Where unicorns stand to drink, two side by side (Brandon, Dec 8): behind the trough (away from
+ * where Lara stands), just clear of it, `drink.spread` m either way along it from its middle, so
+ * each head reaches over the water; each faces the trough straight on.
  */
-export function drinkSpot(data: GameData): { at: Point; face: Point } {
+export function drinkSpots(data: GameData): { at: Point; face: Point }[] {
   const width = data.ranch.spots.trough.size[2];
   const back = width / 2 + data.walk.unicorn.radius + data.water.drink.gap;
-  return { at: troughPoint(0, -back, data), face: data.ranch.spots.trough.at };
+  const { spread } = data.water.drink;
+  return [-spread, spread].map((x) => ({
+    at: troughPoint(x, -back, data),
+    face: troughPoint(x, 0, data),
+  }));
 }

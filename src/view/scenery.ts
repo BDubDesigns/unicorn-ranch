@@ -109,21 +109,15 @@ function fenceRuns(
 }
 
 /**
- * The field's fence: sections of the kit's fence round a rectangle, with a gap for a gate in the
- * back side, facing the yard.
+ * The field's fence: one long straight run of the kit's fence along its yard side, its whole width,
+ * no gate. Merged with the rest of the field's spot (one mesh per colour), so however many sections
+ * it has it's a couple of draws.
  */
 export function fence(field: Ranch['spots']['field'], models: Map<string, Model>): Parts {
   const { parts, run } = fenceRuns(field.fence.model, field.fence.scale, models);
   const [width, depth] = field.size;
-  const x = width / 2;
-  const z = depth / 2;
-  const gap = field.gate / 2;
   const at = (px: number, pz: number): [number, number] => [field.at[0] + px, field.at[1] + pz];
-  run(at(-x, -z), at(-gap, -z));
-  run(at(gap, -z), at(x, -z));
-  run(at(x, -z), at(x, z));
-  run(at(x, z), at(-x, z));
-  run(at(-x, z), at(-x, -z));
+  run(at(-width / 2, -depth / 2), at(width / 2, -depth / 2));
   return parts;
 }
 

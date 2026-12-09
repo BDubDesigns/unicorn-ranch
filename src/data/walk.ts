@@ -49,6 +49,13 @@ export const camera = {
     orchard: { eye: [18.2, 12, 11.3], look: [18.2, 0, 0.2] },
   },
   care: { eye: [1.3, 1.22, 1.8], look: [0, 1.15, 0.85], hideM: 0.8 },
+  // At the fence: her eyes a step back from the rail and a little to the side of the wild one,
+  // looking over the rail at its face, the rail across the bottom of the view above the tray (a
+  // guess, from screenshots).
+  fence: { eye: [0.55, 1.35, 1.6], look: [-0.1, 0.95, -0.9] },
+  // Her introduction: from the yard, a little above and to the side, close in on her face over the
+  // fence (a guess, from screenshots).
+  intro: { eye: [0.9, 1.6, 2.0], look: [-0.15, 1.12, -0.8] },
   // High enough to see down into the trough (lower, its near wall hid the water till it was nearly
   // half full), with the valve and gauge still in view.
   // Above her eyes, a step back from the manger, looking down into it (so its front wall never
@@ -115,7 +122,9 @@ export const water = {
   inside: 0.05,
   // Thirsty again about 4 minutes after a good drink.
   thirst: { perS: 1 / 240, thirsty: 0.5 },
-  drink: { gap: 0.02, perS: 0.1, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
+  // Two unicorns drink side by side behind it (Brandon, Dec 8), 0.9 m apart: each head over the
+  // water near its end (a guess, from the screenshot of the two at it).
+  drink: { gap: 0.02, spread: 0.45, perS: 0.1, troughPerThirst: 0.6, worth: 0.3, hearts: 1 },
 } satisfies GameDataInput['water'];
 
 export const hay = {
@@ -133,7 +142,18 @@ export const hay = {
   // Hungry again about 5 minutes after a good meal (a little slower than thirst, so the two
   // needs drift apart rather than always coming together).
   hunger: { perS: 1 / 300, hungry: 0.5 },
-  eat: { gap: 0.02, perS: 0.1, mangerPerHunger: 0.6, worth: 0.3, hearts: 1 },
+  // Two spots, one at each end (Brandon, Dec 8): the far end from the pile, and behind its pile
+  // end (in front is where Lara forks, past the pile too far to reach). A guess at where, from the
+  // screenshot of the two eating.
+  eat: {
+    gap: 0.02,
+    // In from the stable door's side: past the pile, the school leaves no room to walk round.
+    back: { along: 0.4, gap: 0.08, way: [-2.0, -1.0] },
+    perS: 0.1,
+    mangerPerHunger: 0.6,
+    worth: 0.3,
+    hearts: 1,
+  },
 } satisfies GameDataInput['hay'];
 
 export const treats = {

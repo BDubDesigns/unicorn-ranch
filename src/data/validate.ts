@@ -142,6 +142,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['walk', 'unicorn', 'rest'], 'The longest rest is shorter than the shortest');
   }
 
+  if (!data.unicorn.clips.includes(data.unicorn.hop.clip)) {
+    issue(['unicorn', 'hop', 'clip'], `The hop clip ${data.unicorn.hop.clip} isn't in its clips`);
+  }
   if (!data.unicorn.clips.includes(data.unicorn.gait.clip)) {
     issue(
       ['unicorn', 'gait', 'clip'],
@@ -227,6 +230,63 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, line] of data.voice.lines.entries()) {
     if (ids.has(line.id)) issue(['voice', 'lines', index, 'id'], `Two lines called "${line.id}"`);
     ids.add(line.id);
+  }
+
+  // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
+  const { wild } = data;
+  const { field } = ranch.spots;
+  known(data.herd, wild.look, ['wild', 'look'], 'unicorn in the herd');
+  if (wild.fence.back.length !== wild.befriend) {
+    issue(['wild', 'fence', 'back'], `One place for each apple short of ${String(wild.befriend)}`);
+  }
+  for (const [index, back] of wild.fence.back.entries()) {
+    const before = wild.fence.back[index - 1];
+    if (before !== undefined && back >= before) {
+      issue(['wild', 'fence', 'back', index], 'Each apple brings it closer to the rail');
+    }
+    if (back > field.size[1])
+      issue(['wild', 'fence', 'back', index], 'Past the far side of the field');
+  }
+  const rail: [number, number] = [field.at[0] + wild.fence.along, field.at[1] - field.size[1] / 2];
+  // At the fence where it's on the ranch (inside its edge), so Lara can reach it.
+  const ranchArea = data.walk.areas.ranch;
+  const across = Math.sqrt(Math.max(0, ranchArea.radius ** 2 - (rail[1] - ranchArea.at[1]) ** 2));
+  if (Math.abs(rail[0] - ranchArea.at[0]) > across - data.walk.unicorn.radius) {
+    issue(
+      ['wild', 'fence', 'along'],
+      'It waits at the fence where the ranch is, not past its edge',
+    );
+  }
+  if (data.wild.intro.seconds < data.camera.swoopS * 2) {
+    issue(
+      ['wild', 'intro', 'seconds'],
+      'Too short to swoop in and hold on her before swooping out',
+    );
+  }
+  const card = data.wild.intro.card;
+  // Her card's colours: its ink and gold, and each band's (and its dots').
+  colour(card.ink, ['wild', 'intro', 'card', 'ink']);
+  colour(card.gold, ['wild', 'intro', 'card', 'gold']);
+  colour(card.glow.colour, ['wild', 'intro', 'card', 'glow', 'colour']);
+  for (const [index, band] of card.bands.entries()) {
+    const at: Path = ['wild', 'intro', 'card', 'bands', index];
+    band.colours.forEach((key, i) => {
+      colour(key, [...at, 'colours', i]);
+    });
+    if (band.dots) colour(band.dots.colour, [...at, 'dots', 'colour']);
+  }
+  // Her card is all in place (every band, after the camera's there) before its bands slide out.
+  const allIn =
+    data.camera.swoopS + Math.max(...card.bands.map((band) => band.delayS)) + card.slideS;
+  if (allIn > data.wild.intro.seconds - card.outS) {
+    issue(['wild', 'intro', 'card'], 'Its bands are still sliding in when they slide out');
+  }
+  if (wild.hop.watchS > wild.hop.waitS) {
+    issue(['wild', 'hop', 'watchS'], 'She can only watch from the ranch for as long as it waits');
+  }
+  const land: [number, number] = [rail[0] + wild.hop.land[0], rail[1] - wild.hop.land[1]];
+  if (!inArea(land, 'ranch') || wild.hop.land[1] <= data.walk.unicorn.radius) {
+    issue(['wild', 'hop', 'land'], `(${land[0]}, ${land[1]}) isn't in the yard`);
   }
 
   // The horn roots on the forehead, behind where the face's line is measured to.

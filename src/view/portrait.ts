@@ -2,9 +2,6 @@ import * as THREE from 'three';
 import type { GameData } from '../data';
 import type { Unicorn } from './unicorn';
 
-/** The 3D layer only the portrait's camera sees: the unicorn (and the lights). */
-const layer = 1;
-
 /**
  * The unicorn's live portrait, for the tab in the corner: a second camera mounted on its body, in
  * front of it and three-quarters round to its side (a horse's face head-on is a long narrow wedge
@@ -14,7 +11,8 @@ const layer = 1;
  * see its head nod, dip to drink, toss and look about in the frame, and the frame catches up
  * without ever losing it. It draws only the unicorn's layer (less its tail and shadow, which a
  * headshot never shows), into a small patch of the same canvas: about fifteen draws on a few
- * thousand pixels.
+ * thousand pixels. Each unicorn's portrait sees only its own 3D layer (its unicorn, and the
+ * lights), so two side by side each show their own.
  */
 export class Portrait {
   readonly #camera: THREE.PerspectiveCamera;
@@ -34,6 +32,7 @@ export class Portrait {
     background: number,
     unicorn: Unicorn,
     lights: THREE.Object3D[],
+    layer: number,
   ) {
     this.#config = config;
     this.#unicorn = unicorn;

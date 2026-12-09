@@ -439,7 +439,7 @@ test("the unicorn's tab opens its card (thirsty at first), and a tap outside clo
   await expect(card).toBeHidden();
   await tab.click();
   await expect(card).toBeVisible();
-  await expect(body).toHaveAttribute('data-card', '');
+  await expect(body).toHaveAttribute('data-card', '0');
   await expect(card).toHaveAttribute('data-mood', 'thirsty');
   await expect(card).toHaveAttribute('data-water', /\d+/);
   // No words (she's only starting to read): thirsty shows as the water bar going red, its drop

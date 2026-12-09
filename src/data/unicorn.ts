@@ -30,6 +30,10 @@ export const unicorn = {
   // Politely declining a treat: a quick sniff at the apple, then its head turned away a moment
   // (first guesses, for Brandon's feel test; Midnight's wrong apple uses the same).
   decline: { seconds: 1.6, sniffS: 0.45, sniffDeg: 12, turnDeg: 35 },
+  // Hopping the fence: nose up going up, nose down coming down.
+  hop: { pitchDeg: 18, clip: 'Gallop' },
+  // Its mark on each flank, over its hip: drawn simply, a flat shape just proud of its coat.
+  mark: { size: 0.17, along: 0.28, up: 0.6, out: 0.004 },
   droop: { dipDeg: 18, easeS: 1.2 },
   // Its neck reaches out and down to drink, bending mostly at its base (a share for each nuzzle bone).
   drink: {

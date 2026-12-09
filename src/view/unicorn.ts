@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { lookParts, type Traits, type UnicornData, type Wardrobe } from '../data';
 import { Horn } from './horn';
+import { markGeometry } from './mark';
 import type { Materials } from './materials';
 
 /**
@@ -76,6 +78,9 @@ export class Unicorn {
   #declineS: number | null = null;
   /** How far through a happy wiggle (s left). */
   #wiggleS = 0;
+  readonly #hopData: UnicornData['hop'];
+  /** How far through its hop over the fence (0 to 1), or null on the ground. */
+  #hopT: number | null = null;
 
   private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[], config: UnicornData) {
     this.#rocker.add(model);
@@ -90,11 +95,19 @@ export class Unicorn {
     this.#eyesData = config.eyes;
     this.#droopData = config.droop;
     this.#drinkData = config.drink;
+    this.#hopData = config.hop;
   }
 
+  /** The horse as loaded, once (each unicorn is made from its own copy), by its path. */
+  static readonly #loading = new Map<
+    string,
+    Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>
+  >();
+
   /**
-   * Loads the model (from public/, under the site's base path) and makes it a plush unicorn: the one
-   * called `look` in the herd, with these `traits`.
+   * Loads the model (from public/, under the site's base path), once however many unicorns there
+   * are, and makes a copy of it a plush unicorn: the one called `look` in the herd, with these
+   * `traits`. Its clips are its own copies too (fitting its reach bends them).
    */
   static async load(
     config: UnicornData,
@@ -103,13 +116,19 @@ export class Unicorn {
     horns: Wardrobe['horns'],
     materials: Materials,
   ): Promise<Unicorn> {
-    const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}${config.model}`);
-    const model = gltf.scene;
+    const url = `${import.meta.env.BASE_URL}${config.model}`;
+    let loading = Unicorn.#loading.get(url);
+    if (!loading) {
+      loading = new GLTFLoader().loadAsync(url);
+      Unicorn.#loading.set(url, loading);
+    }
+    const gltf = await loading;
+    const model = cloneSkinned(gltf.scene);
     // The pack ships every clip twice (bare names and "AnimalArmature|" names): keep the bare ones.
     const clips = config.clips.map((name) => {
       const clip = gltf.animations.find((c) => c.name === name);
       if (!clip) throw new Error(`The horse has no clip ${name}`);
-      return clip;
+      return clip.clone();
     });
     const unicorn = new Unicorn(model, clips, config);
     unicorn.look = look;
@@ -153,7 +172,7 @@ export class Unicorn {
       if (eye) eyes.push(mesh);
       mesh.material = materials.get(key, { rim: !eye });
       // Smooth the facets away (welding the pack's split normals): plush, not low-poly.
-      const welded = mergeVertices(mesh.geometry.deleteAttribute('normal'), 1e-4);
+      const welded = mergeVertices(mesh.geometry.clone().deleteAttribute('normal'), 1e-4);
       welded.computeVertexNormals();
       mesh.geometry = welded;
     }
@@ -191,6 +210,7 @@ export class Unicorn {
     unicorn.#horn = horn;
     horn.wear(traits.horn);
     addFluff(bone, points, shape, config, traits.mane, materials);
+    addMarks(points, traits.mark, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
     unicorn.#neck = config.nuzzle.bones.map(bone);
     unicorn.#nose.position.copy(shape.nose);
@@ -214,11 +234,21 @@ export class Unicorn {
    * standstill, its resting clip.
    */
   move(speed: number): void {
-    const walking = speed > 0.05;
+    const hopping = this.#hopT !== null;
+    const walking = speed > 0.05 && !hopping;
     this.#walking = walking;
-    const clip = walking ? this.#gait.clip : (this.#clips[0]?.name ?? this.#gait.clip);
+    const resting = this.#clips[0]?.name ?? this.#gait.clip;
+    const clip = hopping ? this.#hopData.clip : walking ? this.#gait.clip : resting;
     if (this.#action?.getClip().name !== clip) this.play(clip);
     if (this.#action) this.#action.timeScale = walking ? speed / this.#gait.speed : 1;
+  }
+
+  /**
+   * Hopping the fence, `t` of the way over (0 to 1): its legs going, nose up rising and down coming
+   * down. Null: on the ground. (Where it is in the air is the rules': see `wildPose`.)
+   */
+  hop(t: number | null): void {
+    this.#hopT = t;
   }
 
   /**
@@ -356,8 +386,14 @@ export class Unicorn {
     // Easing out: the last of it settles rather than stopping dead.
     const fade = left * left * (3 - 2 * left);
     const sway = Math.sin(phase) * fade;
+    // Hopping: nose up as it rises, down as it comes down.
+    const hopT = this.#hopT;
+    const pitch =
+      hopT === null
+        ? 0
+        : -THREE.MathUtils.degToRad(this.#hopData.pitchDeg) * Math.cos(Math.PI * hopT);
     this.#rocker.rotation.set(
-      0,
+      pitch,
       THREE.MathUtils.degToRad(turnDeg) * sway,
       THREE.MathUtils.degToRad(rollDeg) * sway,
     );
@@ -411,9 +447,10 @@ export class Unicorn {
     );
     const limit = THREE.MathUtils.degToRad(this.#nuzzle.turnDeg);
     const herWay = Math.atan2(Math.sin(toHer - heading), Math.cos(toHer - heading));
-    // Declining, it turns its head the other way from her.
+    // Declining, it turns its head the other way from her (and while turned away it isn't also
+    // leaning to her, which all but cancelled the turn).
     const turn =
-      THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle -
+      THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle * (1 - away) -
       Math.sign(herWay || 1) * THREE.MathUtils.degToRad(this.#decline.turnDeg) * away;
     const dip =
       THREE.MathUtils.degToRad(this.#decline.sniffDeg) * sniff +
@@ -546,6 +583,41 @@ export class Unicorn {
     if (this.#action && this.#action !== next) this.#action.crossFadeTo(next, 0.3, false);
     this.#action = next;
     return clip.name;
+  }
+}
+
+/**
+ * Its mark on each flank, over its hip (Brandon: a heart for her first, a star for Midnight),
+ * drawn simply: a flat shape in its mark's colour, just proud of its coat, fixed to the bone under
+ * it so it moves with it. Where its coat is comes from the mesh itself (the widest point there,
+ * each side), so it sits on it whatever its proportions.
+ */
+function addMarks(
+  points: Map<THREE.Bone, THREE.Vector3[]>,
+  mark: Traits['mark'],
+  config: UnicornData,
+  materials: Materials,
+): void {
+  const all = [...points.entries()].flatMap(([bone, list]) => list.map((p) => ({ bone, p })));
+  const zs = all.map(({ p }) => p.z);
+  const tail = Math.min(...zs);
+  const nose = Math.max(...zs);
+  const { size, along, up, out } = config.mark;
+  const z = tail + (nose - tail) * along;
+  const y = config.height * up;
+  const band = all.filter(
+    ({ p }) => Math.abs(p.z - z) < size * 0.4 && Math.abs(p.y - y) < size * 0.5,
+  );
+  if (band.length === 0) throw new Error('Found no flank for its mark');
+  const geometry = markGeometry(mark.shape, size);
+  const material = materials.get(mark.colour);
+  for (const side of [1, -1]) {
+    const widest = band.reduce((best, here) => (here.p.x * side > best.p.x * side ? here : best));
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(widest.p.x + out * side, y, z);
+    // Facing out from its side, upright.
+    mesh.rotation.y = (side * Math.PI) / 2;
+    widest.bone.attach(mesh);
   }
 }
 

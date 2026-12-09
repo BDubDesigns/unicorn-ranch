@@ -12,6 +12,7 @@ import { voice } from './voice';
 import { parseGameData } from './validate';
 import { attention, camera, care, hay, orchard, save, treats, walk, water } from './walk';
 import { wardrobe } from './wardrobe';
+import { wild } from './wild';
 
 export * from './schema';
 export { GameDataError, parseGameData } from './validate';
@@ -33,6 +34,7 @@ export const rawGameData: GameDataInput = {
   treats,
   orchard,
   attention,
+  wild,
   voice,
   save,
   camera,

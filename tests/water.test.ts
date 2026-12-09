@@ -15,7 +15,7 @@ import {
   type GameState,
   type UnicornState,
 } from '../src/core/state';
-import { drinkSpot, inTrough, intoTrough, troughPoint } from '../src/core/water';
+import { drinkSpots, inTrough, intoTrough, troughPoint } from '../src/core/water';
 import { standPoint, type Point } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 
@@ -121,9 +121,14 @@ describe('thirst', () => {
     expect(unicorn(run(withUnicorn(s, { thirst: 0.999 }), 5)).thirst).toBe(1);
   });
 
-  it('has somewhere to drink behind the trough, clear of it and on the ranch', () => {
-    const spot = drinkSpot(data);
-    expect(fits(spot.at, data.walk.unicorn.radius, data)).toBe(true);
+  it('has two places to drink side by side behind the trough, clear of it and on the ranch', () => {
+    const spots = drinkSpots(data);
+    expect(spots).toHaveLength(2);
+    for (const spot of spots) expect(fits(spot.at, data.walk.unicorn.radius, data)).toBe(true);
+    const [a, b] = spots.map((spot) => spot.at);
+    expect(Math.hypot((a?.[0] ?? 0) - (b?.[0] ?? 0), (a?.[1] ?? 0) - (b?.[1] ?? 0))).toBeCloseTo(
+      data.water.drink.spread * 2,
+    );
   });
 
   it('sends a thirsty unicorn to the trough, where it drinks and gives a heart for a good drink', () => {
@@ -137,8 +142,9 @@ describe('thirst', () => {
     }
     expect(drank).toBe(true);
     // At its spot behind the trough, not wherever it gave up walking.
-    const [dx, dz] = drinkSpot(data).at;
-    expect(Math.hypot(unicorn(s).at[0] - dx, unicorn(s).at[1] - dz)).toBeLessThan(0.3);
+    const [x, z] = unicorn(s).at;
+    const off = Math.min(...drinkSpots(data).map(({ at }) => Math.hypot(x - at[0], z - at[1])));
+    expect(off).toBeLessThan(0.3);
     const before = s.trough;
     s = run(s, 1 / water.drink.perS + 1);
     expect(unicorn(s).drinking).toBe(false);

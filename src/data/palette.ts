@@ -69,6 +69,14 @@ export const palette = {
   midnightMuzzle: 0x6a78b3,
   silver: 0xd9e0ec,
   silverLight: 0xf3f5fa,
+  // A wild unicorn's introduction card: light, bright bands behind her.
+  cardViolet: 0xa08cff,
+  cardPink: 0xff9fd6,
+  cardSky: 0x9fdcff,
+  cardSkyDeep: 0x6fb8f0,
+  // Its ink (the stripe, and the outline of her name) and the gold of the line under it.
+  cardInk: 0x3b2a7a,
+  cardGold: 0xffd23d,
   // The apple tree's three colours (favourites).
   appleRed: 0xf0525a,
   appleGreen: 0xa6d86a,

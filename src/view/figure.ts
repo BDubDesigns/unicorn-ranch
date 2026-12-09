@@ -1,0 +1,97 @@
+import * as THREE from 'three';
+import type { Thought } from '../core/mood';
+import type { Point } from '../core/walk';
+import type { GameData } from '../data';
+import type { Materials } from './materials';
+import { Pops } from './pops';
+import { Portrait } from './portrait';
+import { blobShadow } from './shadow';
+import { ThoughtBubble } from './thought';
+import type { Unicorn } from './unicorn';
+
+/** Someone on the ranch as drawn: their model and soft shadow, turning smoothly to their heading. */
+export class Character {
+  #heading: number | undefined;
+
+  constructor(readonly root: THREE.Object3D) {}
+
+  /**
+   * Stands them where the state says (`lift` m off the ground: hopping a fence); returns how far
+   * they moved over the ground (m).
+   */
+  place(at: Point, heading: number, dtS: number, lift = 0): number {
+    const moved = Math.hypot(at[0] - this.root.position.x, at[1] - this.root.position.z);
+    this.root.position.set(at[0], lift, at[1]);
+    // Turn the short way round, quickly but not in one frame.
+    const current = this.#heading ?? heading;
+    const turn = Math.atan2(Math.sin(heading - current), Math.cos(heading - current));
+    this.#heading = current + turn * Math.min(1, dtS * 10);
+    this.root.rotation.y = this.#heading;
+    return moved;
+  }
+}
+
+/**
+ * One unicorn as drawn on the ranch: its model, standing and turning where the state says, its
+ * shadow, its thought bubble, its sparkles (its own colour), and its live portrait for its tab.
+ * Each of the (at most two) unicorns out has one, and so does a wild one at the fence (the same one,
+ * once it joins: it's the same unicorn).
+ */
+export class Figure {
+  readonly body: Character;
+  readonly bubble: ThoughtBubble;
+  readonly sparkles: Pops;
+  readonly portrait: Portrait;
+  /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
+  needS = -1;
+  /** What its thought bubble shows now. */
+  thinking: Thought | null = null;
+  /** Its pace as last drawn: when it rises, it's setting off to meet her. */
+  pace = 1;
+
+  /**
+   * `layer`: the 3D layer only its portrait's camera sees (one for each figure, so each tab shows
+   * only its own unicorn).
+   */
+  constructor(
+    readonly model: Unicorn,
+    data: GameData,
+    materials: Materials,
+    her: THREE.Texture,
+    window: number,
+    lights: THREE.Object3D[],
+    layer: number,
+  ) {
+    const { scene } = data;
+    model.root.add(blobShadow(scene.blobShadow.unicorn, data, materials));
+    this.body = new Character(model.root);
+    const traits = data.herd[model.look];
+    if (!traits) throw new Error(`No unicorn ${model.look} in the herd`);
+    this.sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
+    // The apple it loves best, for its bubble while it's wild (as the tray draws apples).
+    const favourite = data.apples[traits.favourite];
+    if (!favourite) throw new Error(`No apple ${traits.favourite}`);
+    const apple = {
+      colour: materials.colour(favourite.colour),
+      stem: materials.colour(scene.treat.stem),
+      leaf: materials.colour(scene.treat.leaf),
+    };
+    this.bubble = new ThoughtBubble(scene.thought, materials, her, apple);
+    this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
+  }
+
+  /** Everything of it to add to the scene. */
+  get objects(): THREE.Object3D[] {
+    return [this.model.root, this.bubble.group, this.sparkles.group];
+  }
+
+  /** Whether it's on the ranch (or at the fence) now. */
+  set shown(shown: boolean) {
+    this.model.root.visible = shown;
+    if (!shown) this.bubble.group.visible = false;
+  }
+
+  get shown(): boolean {
+    return this.model.root.visible;
+  }
+}

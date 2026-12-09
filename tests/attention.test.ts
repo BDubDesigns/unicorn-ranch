@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nearHer } from '../src/core/attention';
 import { fits, petSpots } from '../src/core/care';
-import { drinkSpot } from '../src/core/water';
+import { drinkSpots } from '../src/core/water';
 import { fromSave, toSave } from '../src/core/save';
 import {
   isFull,
@@ -135,7 +135,12 @@ describe('her among its other needs', () => {
     const waiting = withUnicorn({ thirst: 1, loneliness: lonely + 0.1 }, dry);
     expect(unicorn(step(waiting, frame, data)).goal?.face).toEqual(dry.hero.at);
     const drinking = withUnicorn(
-      { thirst: 1, loneliness: lonely + 0.1, drinking: true, at: drinkSpot(data).at },
+      {
+        thirst: 1,
+        loneliness: lonely + 0.1,
+        drinking: true,
+        at: drinkSpots(data)[0]?.at ?? [0, 0],
+      },
       dry,
     );
     const after = unicorn(step(drinking, frame, data));

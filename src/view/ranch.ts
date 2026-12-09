@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { inFrame, sideOf } from '../core/care';
-import { thoughtAt, thoughts, type Thought } from '../core/mood';
+import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
@@ -8,6 +8,7 @@ import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/sta
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
 import { inTrough, intoTrough } from '../core/water';
 import { areaAt, spotPoint, type Point } from '../core/walk';
+import { railPoint, wildPose } from '../core/wild';
 import { spotNames, type Area, type GameData, type SpotName } from '../data';
 import {
   appleTree,
@@ -27,12 +28,12 @@ import { Hose, type HoseRest } from './hose';
 import { TreeView } from './tree';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
+import { Character, Figure } from './figure';
 import { Likeness } from './likeness';
 import { Materials } from './materials';
 import { Parts } from './parts';
+import { IntroCard } from './introCard';
 import { Pops } from './pops';
-import { Portrait } from './portrait';
-import { ThoughtBubble } from './thought';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
@@ -45,10 +46,14 @@ export interface FrameStats {
   pixelRatio: number;
 }
 
-/** What a tap on the ranch landed on: a spot, a unicorn, or a patch of grass. */
+/**
+ * What a tap on the ranch landed on: a spot, one of her unicorns, the wild one at the fence, or a
+ * patch of grass.
+ */
 export type Tap =
   | { kind: 'spot'; spot: SpotName }
   | { kind: 'unicorn'; index: number }
+  | { kind: 'wild' }
   | { kind: 'ground'; at: Point };
 
 /**
@@ -57,7 +62,7 @@ export type Tap =
  * orchard's tap (the hose view), at the manger (the hay view) or at the apple tree (the tree
  * view), whenever the state says she's doing that.
  */
-export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree';
+export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree' | 'intro';
 
 /** A tap with a hose she can be at: its spot, its view's camera, and its moving parts. */
 interface HoseTap {
@@ -93,28 +98,9 @@ export interface Input {
 const tapMs = 600;
 const tapPx = 14;
 
-/** Someone on the ranch as drawn: their model and soft shadow, turning smoothly to their heading. */
-class Character {
-  #heading: number | undefined;
-
-  constructor(readonly root: THREE.Object3D) {}
-
-  /** Stands them where the state says; returns how far they moved (m). */
-  place(at: Point, heading: number, dtS: number): number {
-    const moved = Math.hypot(at[0] - this.root.position.x, at[1] - this.root.position.z);
-    this.root.position.set(at[0], 0, at[1]);
-    // Turn the short way round, quickly but not in one frame.
-    const current = this.#heading ?? heading;
-    const turn = Math.atan2(Math.sin(heading - current), Math.cos(heading - current));
-    this.#heading = current + turn * Math.min(1, dtS * 10);
-    this.root.rotation.y = this.#heading;
-    return moved;
-  }
-}
-
 /**
  * The ranch, drawn in the plush look: its six spots, the trees and flowers round them, and the hero
- * and her unicorn. It draws the game state and never changes it: taps are handed back as `Tap`s for
+ * and her unicorns (and a wild one at the fence). It draws the game state and never changes it: taps are handed back as `Tap`s for
  * the rules to act on, and when the state says she's wearing something new, the view puts it on.
  * The camera follows her up close, or shows the whole ranch as a map.
  */
@@ -126,8 +112,11 @@ export class RanchView {
   readonly #data: GameData;
   readonly #hero: HeroDoll;
   readonly #heroBody: Character;
-  readonly #unicorn: Unicorn;
-  readonly #unicornBody: Character;
+  /**
+   * Each unicorn as drawn, by who it is (a name in the herd): hers, and the wild one that may come
+   * to the fence (drawn, once it joins, by the same figure: it's the same unicorn).
+   */
+  readonly #figures = new Map<string, Figure>();
   /** Each spot's pieces in a group of its own, so a tap can tell which was hit. */
   readonly #spots: THREE.Group[] = [];
   /** The trough (its walls, post and hose), for where the hose's water lands. */
@@ -160,9 +149,8 @@ export class RanchView {
   /** Her fork's frame in her hand (its handle along +y from her hand to its tines). */
   readonly #forkAt = new THREE.Matrix4();
   readonly #lights: THREE.Object3D[];
-  /** The unicorn's live portrait, and the element on the page it's drawn behind (its window). */
-  readonly #portrait: Portrait;
-  #portraitWindow: HTMLElement | null = null;
+  /** The elements on the page each unicorn's live portrait is drawn behind (its tab's window). */
+  #portraitWindows: HTMLElement[] = [];
   /** Turning the valve wheel: the finger's last angle round its middle on the screen. */
   #turning: { angle: number } | null = null;
   /** Where she aims the hose's water, while she holds it. */
@@ -173,14 +161,8 @@ export class RanchView {
   #aimIn = false;
   /** The state as last drawn (for input between frames: is the valve at a stop?). */
   #state: GameState | undefined;
-  readonly #sparkles: Pops;
-  /** Its thought bubble: what it needs (and for how long, for showing it on and off). */
-  readonly #bubble: ThoughtBubble;
-  /** Lara's picture, for its bubble when it wants her. */
+  /** Lara's picture, for a unicorn's bubble when it wants her. */
   readonly #likeness: Likeness;
-  /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
-  #needS = -1;
-  #thinking: Thought | null = null;
   #input: Input | undefined;
   /** When (ms) the finger last moved, in the care view: still moving lately is stroking. */
   #movedAtMs = -Infinity;
@@ -198,8 +180,14 @@ export class RanchView {
   readonly #touched = new THREE.Vector3();
   /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
   #heartsSeen: number[] | undefined;
-  /** The unicorn's pace as last drawn: when it rises, it's setting off to meet her. */
-  #pace = 1;
+  /** Where the camera was before a wild one's introduction (it goes back there after). */
+  #beforeIntro: CameraMode = 'follow';
+  /** How long (s) since the introduction's last sparkles. */
+  #introSparkleS = 0;
+  /** A wild one's introduction card: the bands behind it, and it drawn over them. */
+  readonly #card: IntroCard;
+  /** The wild one's hearts as last drawn (null with none at the fence): her apples pop hearts. */
+  #wildHeartsSeen: number | null = null;
   /** The view's own clock (s): breathing, blinking and swinging hair. Looks only. */
   #timeS = 0;
   /** The apple in her hand (and its gulp into the unicorn's mouth), and the glow round its mouth. */
@@ -236,7 +224,7 @@ export class RanchView {
     data: GameData,
     renderer: THREE.WebGLRenderer,
     materials: Materials,
-    unicorn: Unicorn,
+    unicorns: Unicorn[],
     spots: Map<SpotName, Parts>,
     rest: Parts,
   ) {
@@ -244,7 +232,6 @@ export class RanchView {
     this.#host = host;
     this.#data = data;
     this.#renderer = renderer;
-    this.#unicorn = unicorn;
     const { scene } = data;
 
     this.#camera = new THREE.PerspectiveCamera(scene.fit.verticalDeg, 1, 0.1, scene.fog.far + 10);
@@ -285,18 +272,20 @@ export class RanchView {
     this.#heroBody = new Character(this.#hero.root);
     this.#scene.add(this.#hero.root);
 
-    unicorn.root.add(blobShadow(scene.blobShadow.unicorn, data, materials));
-    this.#unicornBody = new Character(unicorn.root);
-    this.#scene.add(unicorn.root);
-
     this.#hearts = new Pops(scene.hearts, 'heart', materials);
-    const traits = data.herd[unicorn.look];
-    if (!traits) throw new Error(`No unicorn ${unicorn.look} in the herd`);
-    this.#sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
+    this.#card = new IntroCard(data.wild.intro.card, materials);
     this.#likeness = new Likeness(data, materials);
-    this.#bubble = new ThoughtBubble(scene.thought, materials, this.#likeness.texture);
-    this.#scene.add(this.#bubble.group);
-    this.#scene.add(this.#hearts.group, this.#sparkles.group);
+    const frame = data.frames[data.hero.frame];
+    if (!frame) throw new Error(`No frame ${data.hero.frame}`);
+    // Each its own portrait layer (the first after the ranch's), so each tab shows only its own.
+    for (const [index, unicorn] of unicorns.entries()) {
+      const window = materials.colour(frame.window);
+      const texture = this.#likeness.texture;
+      const figure = new Figure(unicorn, data, materials, texture, window, this.#lights, index + 1);
+      this.#figures.set(unicorn.look, figure);
+      this.#scene.add(...figure.objects);
+    }
+    this.#scene.add(this.#hearts.group);
     this.#trough = new TroughView(data, materials);
     this.#hay = new HayView(data, materials);
     this.#scene.add(...this.#hay.objects);
@@ -305,14 +294,6 @@ export class RanchView {
     const tapSpot = data.ranch.spots.tap;
     this.#tapHose = new Hose(tapSpot, valveShape(0), data.camera.hose.hose, data, materials);
     this.#scene.add(...this.#tapHose.objects);
-    const frame = data.frames[data.hero.frame];
-    if (!frame) throw new Error(`No frame ${data.hero.frame}`);
-    this.#portrait = new Portrait(
-      scene.portrait,
-      materials.colour(frame.window),
-      unicorn,
-      this.#lights,
-    );
 
     // Her hand in the care view.
     this.#hand = new CareHand(data.camera.hand, data.hero.doll.rainbow.arcs, materials);
@@ -323,10 +304,16 @@ export class RanchView {
     this.resize();
   }
 
-  /** Builds the ranch into `host`, once the models have loaded, with her first unicorn as `look`. */
-  static async create(host: HTMLElement, data: GameData, look: string): Promise<RanchView> {
-    const traits = data.herd[look];
-    if (!traits) throw new Error(`No unicorn ${look} in the herd`);
+  /**
+   * Builds the ranch into `host`, once the models have loaded, with a unicorn for each of `looks`
+   * (names in the herd): hers, and any wild one that may come to the fence.
+   */
+  static async create(host: HTMLElement, data: GameData, looks: string[]): Promise<RanchView> {
+    const herd = [...new Set(looks)].map((look) => {
+      const traits = data.herd[look];
+      if (!traits) throw new Error(`No unicorn ${look} in the herd`);
+      return { look, traits };
+    });
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.info.autoReset = false;
     // Clipping planes cut a forkful's shadow where it falls across the manger's edge (see HayView).
@@ -334,11 +321,15 @@ export class RanchView {
     const materials = new Materials(data.palette, data.scene);
     renderer.setClearColor(materials.colour(data.scene.sky));
     host.appendChild(renderer.domElement);
-    const [unicorn, nature] = await Promise.all([
-      Unicorn.load(data.unicorn, look, traits, data.wardrobe.horns, materials),
+    const [unicorns, nature] = await Promise.all([
+      Promise.all(
+        herd.map(({ look, traits }) =>
+          Unicorn.load(data.unicorn, look, traits, data.wardrobe.horns, materials),
+        ),
+      ),
       loadNature(data.ranch.nature),
     ]);
-    unicorn.play(data.unicorn.clips[0] ?? 'Idle');
+    for (const unicorn of unicorns) unicorn.play(data.unicorn.clips[0] ?? 'Idle');
     const { spots } = data.ranch;
     const built = new Map<SpotName, Parts>([
       ['stable', stable(spots.stable)],
@@ -356,7 +347,7 @@ export class RanchView {
       .take(scenery(data.ranch, nature))
       .take(plots(data.ranch))
       .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
-    return new RanchView(host, data, renderer, materials, unicorn, built, rest);
+    return new RanchView(host, data, renderer, materials, unicorns, built, rest);
   }
 
   /** The canvas, for listening to taps on. */
@@ -366,6 +357,28 @@ export class RanchView {
 
   get mode(): CameraMode {
     return this.#mode;
+  }
+
+  /** The figure drawing a unicorn, by who it is. */
+  #figure(look: string | undefined): Figure | undefined {
+    return look === undefined ? undefined : this.#figures.get(look);
+  }
+
+  /**
+   * The unicorn she's up close with in the care view: the one she's caring for, or the wild one
+   * she's feeding at the fence.
+   */
+  #near(state: GameState | undefined): Figure | undefined {
+    if (!state) return undefined;
+    if (state.befriending) return this.#figure(state.wild?.look);
+    return state.caring === null ? undefined : this.#figure(state.unicorns[state.caring]?.look);
+  }
+
+  /** The tip of the muzzle of the unicorn she's up close with (or the camera's spot, if none). */
+  #mouth(): THREE.Vector3 {
+    const near = this.#near(this.#state);
+    const at = new THREE.Vector3();
+    return near ? near.model.nosePosition(at) : at.copy(this.#camera.position);
   }
 
   /**
@@ -385,6 +398,7 @@ export class RanchView {
     delete document.body.dataset['hoseReady'];
     delete document.body.dataset['hayReady'];
     delete document.body.dataset['treeReady'];
+    delete document.body.dataset['introReady'];
     this.#finger = null;
     this.#carry = null;
     this.#turning = null;
@@ -525,9 +539,10 @@ export class RanchView {
 
   /**
    * She lets go in the care view: an apple she carried from the tray, drawn at the unicorn's mouth,
-   * is fed to it (the rules say so; it goes the last of the way in), unless it's just had a treat:
-   * then it politely declines (a sniff and a turn of its head) and the apple goes back to her
-   * basket, still in her hand. Let go anywhere else, it goes back there too.
+   * is fed to it (the rules say so; it goes the last of the way in), unless it declines: her own
+   * unicorn when it's just had a treat, a wild one at the fence anything but its favourite. Then it
+   * politely declines (a sniff and a turn of its head, the same either way) and the apple goes back
+   * to her basket, still in her hand. Let go anywhere else, it goes back there too.
    */
   #letGo(): void {
     const state = this.#state;
@@ -537,17 +552,20 @@ export class RanchView {
     // Where it's drawn now (it rides above her finger by how far she's carried it).
     const at = finger && carrying ? this.#appleAt(finger, new THREE.Vector3()) : null;
     this.#carry = null;
-    if (this.#mode !== 'care' || !at || apple === null || state?.caring == null) return;
-    const mouth = this.#unicorn.nosePosition(new THREE.Vector3());
+    const near = this.#near(state);
+    if (this.#mode !== 'care' || !at || apple === null || !state || !near) return;
+    const mouth = this.#mouth();
     if (!atMouth(point3(at), point3(mouth), this.#data)) return;
-    if (declines(state)) this.#unicorn.decline();
+    const loved = loves(near.model.look, apple, this.#data);
+    // At the fence, befriending isn't one treat at a time: three reds in a row befriend her.
+    const declined = state.befriending ? !loved : declines(state);
+    if (declined) near.model.decline();
     else {
-      const look = state.unicorns[state.caring]?.look ?? '';
-      this.#fed = { at: mouth, loved: loves(look, apple, this.#data) };
+      this.#fed = { at: mouth, loved };
       this.#treat.gulp(apple, at, mouth);
       this.#heldApple = null;
     }
-    // The rules have the last word (they decline it too, if it's just had one).
+    // The rules have the last word (they decline it too).
     this.#input?.feed();
   }
 
@@ -559,7 +577,7 @@ export class RanchView {
    */
   #appleAt(finger: { x: number; y: number }, target: THREE.Vector3): THREE.Vector3 {
     const camera = this.#camera;
-    const mouth = this.#unicorn.nosePosition(new THREE.Vector3());
+    const mouth = this.#mouth();
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const depth = new THREE.Plane().setFromNormalAndCoplanarPoint(forward, mouth);
     const above = this.#abovePx;
@@ -585,7 +603,7 @@ export class RanchView {
    * mouth (CSS px), for the tests.
    */
   mouthFinger(): [number, number] {
-    const [x, y] = this.#screenOfPoint(this.#unicorn.nosePosition(new THREE.Vector3()));
+    const [x, y] = this.#screenOfPoint(this.#mouth());
     return [x, y + this.#abovePx];
   }
 
@@ -675,8 +693,9 @@ export class RanchView {
    * and how far under the water's surface it is (m; below zero, it's above it), for the end-to-end
    * tests.
    */
-  noseInTrough(level: number): { at: [number, number, number]; under: number } {
-    const nose = this.#unicorn.nosePosition(new THREE.Vector3());
+  noseInTrough(level: number, index = 0): { at: [number, number, number]; under: number } {
+    const figure = this.#figure(this.#state?.unicorns[index]?.look);
+    const nose = figure ? figure.model.nosePosition(new THREE.Vector3()) : new THREE.Vector3();
     const under = this.#trough.surface(level) - nose.y;
     this.#trough.group.updateMatrixWorld();
     const at = this.#trough.group.worldToLocal(nose);
@@ -914,7 +933,8 @@ export class RanchView {
       return;
     }
     const ray = this.#handRay(finger.x, finger.y).clone();
-    const hit = this.#raycaster.intersectObject(this.#unicorn.root, true)[0];
+    const near = this.#near(state);
+    const hit = near ? this.#raycaster.intersectObject(near.model.root, true)[0] : undefined;
     if (!hit?.face) {
       const at = ray.at(this.#reach, new THREE.Vector3());
       this.#hand.place(at, ray.direction.clone().negate(), up, false);
@@ -1067,10 +1087,20 @@ export class RanchView {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.#raycaster.setFromCamera(ndc, this.#camera);
-    const hits = this.#raycaster.intersectObjects([this.#unicorn.root, ...this.#spots], true);
+    // Her unicorns and the wild one at the fence, by their models.
+    const who = new Map<THREE.Object3D, Tap>();
+    const state = this.#state;
+    for (const [index, unicorn] of state?.unicorns.entries() ?? []) {
+      const figure = this.#figure(unicorn.look);
+      if (figure) who.set(figure.model.root, { kind: 'unicorn', index });
+    }
+    const wild = this.#figure(state?.wild?.look);
+    if (wild) who.set(wild.model.root, { kind: 'wild' });
+    const hits = this.#raycaster.intersectObjects([...who.keys(), ...this.#spots], true);
     for (const hit of hits) {
       for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
-        if (o === this.#unicorn.root) return { kind: 'unicorn', index: 0 };
+        const unicorn = who.get(o);
+        if (unicorn) return unicorn;
         const spot = o.userData['spot'] as SpotName | undefined;
         if (spot) return { kind: 'spot', spot };
       }
@@ -1084,7 +1114,7 @@ export class RanchView {
     // The care or water view whenever the state says she's caring or watering, and back to her
     // when she's done.
     const close =
-      state.caring !== null
+      state.caring !== null || state.befriending
         ? 'care'
         : state.watering
           ? 'water'
@@ -1095,32 +1125,20 @@ export class RanchView {
               : state.picking
                 ? 'tree'
                 : null;
-    if (close && this.#mode !== close) this.setMode(close);
-    if (!close && this.#close) this.setMode('follow');
+    // A wild one's introduction: in on it, then back to where the camera was (following her, or
+    // the map).
+    if (state.intro && this.#mode !== 'intro') {
+      this.#beforeIntro = this.#mode === 'map' ? 'map' : 'follow';
+      this.setMode('intro');
+    } else if (!state.intro && this.#mode === 'intro') this.setMode(this.#beforeIntro);
+    else if (close && this.#mode !== close) this.setMode(close);
+    else if (!close && this.#close) this.setMode('follow');
     this.#state = state;
     this.#dress(state);
     this.#timeS += dtS;
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
     this.#hero.walk(walked, dtS);
-    const unicorn = state.unicorns[0];
-    if (unicorn) {
-      const moved = this.#unicornBody.place(unicorn.at, unicorn.heading, dtS);
-      this.#unicorn.move(dtS > 0 ? moved / dtS : 0);
-      // At the trough with water, it drinks (its head down in it, lapping); at the manger with hay,
-      // it eats (its muzzle in the hay, chewing). Thirsty or hungry otherwise, it droops (waiting
-      // by an empty trough or manger too), except while she's caring for it.
-      const drinking = unicorn.drinking && state.trough > 0;
-      const eating = unicorn.eating && state.manger > 0;
-      this.#unicorn.drink(
-        drinking ? this.#trough.surface(state.trough) : eating ? this.#hay.top(state.manger) : null,
-      );
-      const needy =
-        isThirsty(unicorn, this.#data) ||
-        isHungry(unicorn, this.#data) ||
-        unicorn.drinking ||
-        unicorn.eating;
-      this.#unicorn.droop(needy && !drinking && !eating && state.caring !== 0);
-    }
+    this.#placeUnicorns(state, dtS);
     this.#trough.fill(state.trough);
     this.#hay.fill(state.manger, dtS);
     const apple = this.#data.ranch.spots.tree.apple;
@@ -1145,8 +1163,8 @@ export class RanchView {
     this.#petted(state);
     this.#hero.update(this.#timeS);
     // Up close, it leans its head to her, and holds it there as long as she stays.
-    if (state.caring !== null) this.#unicorn.lean(this.#camera.position);
-    this.#unicorn.update(dtS);
+    this.#near(state)?.model.lean(this.#camera.position);
+    for (const figure of this.#figures.values()) if (figure.shown) figure.model.update(dtS);
     this.#frame(state, dtS);
     // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
     const up = this.#close;
@@ -1155,7 +1173,10 @@ export class RanchView {
     // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork).
     // At the apple tree she taps apples and shakes it: no hand.
     const tool = this.#hoseTap !== null || this.#mode === 'hay';
-    this.#hand.group.visible = up && this.#mode !== 'tree' && (!tool || this.#finger !== null);
+    // At the fence (a wild one isn't for petting) only while she's carrying an apple.
+    const fence = state.befriending && !this.#carrying;
+    this.#hand.group.visible =
+      up && this.#mode !== 'tree' && !fence && (!tool || this.#finger !== null);
     const held = this.#mode === 'care' && state.held.kind === 'apple' ? state.held.apple : null;
     if (held !== this.#heldApple) this.#hand.jump();
     this.#heldApple = held;
@@ -1181,57 +1202,193 @@ export class RanchView {
     // Test hook: <body>'s data-sway is there while the apple tree sways (she's shaking it).
     if (this.#tree.swaying && tags['sway'] === undefined) tags['sway'] = '';
     if (!this.#tree.swaying && tags['sway'] !== undefined) delete tags['sway'];
-    // Test hooks: <body>'s data-wiggle is there while the unicorn wiggles (fed its favourite),
-    // data-decline while it politely declines a treat, and data-carry while she carries an apple.
+    // Test hooks: <body>'s data-wiggle is there while a unicorn wiggles (fed its favourite),
+    // data-decline while one politely declines a treat (or the wild one an apple it doesn't love),
+    // data-carry while she carries an apple, and data-hop while the wild one hops the fence.
     const flag = (name: string, on: boolean): void => {
       const attribute = `data-${name}`;
       if (on !== document.body.hasAttribute(attribute))
         document.body.toggleAttribute(attribute, on);
     };
-    flag('wiggle', this.#unicorn.wiggling);
-    flag('decline', this.#unicorn.declining);
+    const figures = [...this.#figures.values()];
+    flag(
+      'wiggle',
+      figures.some((figure) => figure.shown && figure.model.wiggling),
+    );
+    flag(
+      'decline',
+      figures.some((figure) => figure.shown && figure.model.declining),
+    );
     flag('carry', this.#carrying);
+    flag('hop', (state.wild?.hopS ?? -1) >= 0);
+    this.#introduce(state, dtS);
     this.#hearts.update(dtS, this.#camera);
-    this.#sparkles.update(dtS, this.#camera);
+    for (const figure of figures) figure.sparkles.update(dtS, this.#camera);
     this.#think(state, dtS);
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
     this.#renderer.render(this.#scene, this.#camera);
-    if (this.#portraitWindow) {
-      const rect = this.#portraitWindow.getBoundingClientRect();
-      this.#portrait.draw(this.#renderer, this.#scene, rect, dtS);
+    this.#drawCard(state);
+    // Each of her unicorns' portraits, in its tab's window (not over an introduction's card: the
+    // tabs step aside for it).
+    for (const [index, unicorn] of state.intro ? [] : state.unicorns.entries()) {
+      const window = this.#portraitWindows[index];
+      const figure = this.#figure(unicorn.look);
+      if (!window || !figure) continue;
+      figure.portrait.draw(this.#renderer, this.#scene, window.getBoundingClientRect(), dtS);
     }
   }
 
   /**
-   * Its thought bubble: what it needs, over its head, on for a few seconds and off for a few while
-   * its needs last (from when they began), a picture at a time, taking turns.
+   * Stands each of her unicorns where the state says, walking, drinking, eating or drooping; the
+   * wild one at the fence where it waits, or partway through its hop over (the rules say where);
+   * and puts away any unicorn that isn't out.
+   */
+  #placeUnicorns(state: GameState, dtS: number): void {
+    for (const figure of this.#figures.values()) figure.shown = false;
+    for (const [index, unicorn] of state.unicorns.entries()) {
+      const figure = this.#figure(unicorn.look);
+      if (!figure) continue;
+      figure.shown = true;
+      figure.model.hop(null);
+      const moved = figure.body.place(unicorn.at, unicorn.heading, dtS);
+      figure.model.move(dtS > 0 ? moved / dtS : 0);
+      // At the trough with water, it drinks (its head down in it, lapping); at the manger with hay,
+      // it eats (its muzzle in the hay, chewing). Thirsty or hungry otherwise, it droops (waiting
+      // by an empty trough or manger too), except while she's caring for it.
+      const drinking = unicorn.drinking && state.trough > 0;
+      const eating = unicorn.eating && state.manger > 0;
+      figure.model.drink(
+        drinking ? this.#trough.surface(state.trough) : eating ? this.#hay.top(state.manger) : null,
+      );
+      const needy =
+        isThirsty(unicorn, this.#data) ||
+        isHungry(unicorn, this.#data) ||
+        unicorn.drinking ||
+        unicorn.eating;
+      figure.model.droop(needy && !drinking && !eating && state.caring !== index);
+    }
+    const wild = state.wild;
+    const figure = this.#figure(wild?.look);
+    if (!wild || !figure) return;
+    figure.shown = true;
+    const pose = wildPose(wild, this.#data);
+    figure.model.hop(pose.t);
+    const moved = figure.body.place(pose.at, pose.heading, dtS, pose.lift);
+    figure.model.move(dtS > 0 && pose.t === null ? moved / dtS : 0);
+    figure.model.drink(null);
+    figure.model.droop(false);
+  }
+
+  /**
+   * Each unicorn's thought bubble: what it needs, over its head, on for a few seconds and off for a
+   * few while its needs last (from when they began), a picture at a time, taking turns. (A wild one
+   * at the fence needs nothing of hers yet.)
    */
   #think(state: GameState, dtS: number): void {
-    const list = thoughts(state, 0, this.#data);
-    // Timed from when it began needing anything; the pictures take turns while needs last.
-    if (list.length === 0) this.#needS = -1;
-    else if (this.#needS < 0) this.#needS = 0;
-    else this.#needS += dtS;
-    this.#thinking = thoughtAt(list, this.#needS, this.#data);
-    const head = this.#unicorn.foreheadPosition(new THREE.Vector3());
-    // Over its head in the world in every view, so it's seen only when the unicorn is; but petting,
-    // its head's a metre from the camera and anywhere above it is off the screen, so there the
-    // bubble's pinned to a set spot on the screen instead.
-    // Pinned to the screen petting it; smaller and lower over its head in the other close-up views
-    // (the unicorn's right there when it matters); full size over its head on the ranch.
-    const placement = this.#mode === 'care' ? 'pinned' : this.#close ? 'near' : 'far';
-    this.#bubble.update(this.#thinking, head, this.#camera, placement, dtS);
+    for (const [index, unicorn] of state.unicorns.entries()) {
+      const figure = this.#figure(unicorn.look);
+      if (!figure) continue;
+      const list = thoughts(state, index, this.#data);
+      // Timed from when it began needing anything; the pictures take turns while needs last.
+      if (list.length === 0) figure.needS = -1;
+      else if (figure.needS < 0) figure.needS = 0;
+      else figure.needS += dtS;
+      figure.thinking = thoughtAt(list, figure.needS, this.#data);
+      const head = figure.model.foreheadPosition(new THREE.Vector3());
+      // Over its head in the world in every view, so it's seen only when the unicorn is; but
+      // petting it, its head's a metre from the camera and anywhere above it is off the screen, so
+      // there the bubble's pinned to a set spot on the screen instead. Smaller and lower over its
+      // head in the other close-up views (the unicorn's right there when it matters); full size
+      // over its head on the ranch.
+      const pinned = this.#mode === 'care' && state.caring === index;
+      const placement = pinned ? 'pinned' : this.#close ? 'near' : 'far';
+      figure.bubble.update(figure.thinking, head, this.#camera, placement, dtS);
+    }
+    // The wild one at the fence: the apple it loves best, on the same schedule (pinned to the
+    // screen while she's feeding it, as petting her own).
+    const wild = this.#figure(state.wild?.look);
+    if (state.wild && wild) {
+      const list = wildThoughts(state);
+      if (list.length === 0) wild.needS = -1;
+      else if (wild.needS < 0) wild.needS = 0;
+      else wild.needS += dtS;
+      wild.thinking = thoughtAt(list, wild.needS, this.#data);
+      const head = wild.model.foreheadPosition(new THREE.Vector3());
+      const pinned = this.#mode === 'care' && state.befriending;
+      const placement = pinned ? 'pinned' : this.#close ? 'near' : 'far';
+      wild.bubble.update(wild.thinking, head, this.#camera, placement, dtS);
+    }
   }
 
-  /** What its thought bubble shows now, if anything (for the page's test hook). */
+  /**
+   * A wild one's introduction: its sparkles round its head every `intro.sparkleEveryS` once the
+   * camera's in on it (the frame and its name are the page's: see main.ts).
+   */
+  #introduce(state: GameState, dtS: number): void {
+    const figure = this.#figure(state.intro?.look);
+    if (!figure || this.#mode !== 'intro' || this.#swoopS < this.#data.camera.swoopS) {
+      this.#introSparkleS = Infinity;
+      return;
+    }
+    this.#introSparkleS += dtS;
+    if (this.#introSparkleS < this.#data.wild.intro.sparkleEveryS) return;
+    this.#introSparkleS = 0;
+    figure.sparkles.burst(figure.model.foreheadPosition(new THREE.Vector3()), 1.6, 6);
+  }
+
+  /**
+   * A wild one's introduction card, over the ranch just drawn, once the camera's in on it: the
+   * bands behind it, and it (and its sparkles) on top, centred on the point `card.centre` of the
+   * way from its forehead down to its hooves. Test hook: <body>'s data-intro-card while all its
+   * bands are in place.
+   */
+  #drawCard(state: GameState): void {
+    const figure = this.#figure(state.intro?.look);
+    if (!figure || !state.intro || this.#mode !== 'intro') {
+      this.#card.feature([], this.#lights);
+      delete document.body.dataset['introCard'];
+      return;
+    }
+    const { seconds, card } = this.#data.wild.intro;
+    this.#card.feature([figure.model.root, figure.sparkles.group], this.#lights);
+    const forehead = figure.model.foreheadPosition(new THREE.Vector3());
+    const hooves = figure.model.root.getWorldPosition(new THREE.Vector3());
+    const centre = forehead.lerp(hooves, card.centre);
+    const s = state.intro.s - this.#data.camera.swoopS;
+    const up = this.#card.draw(
+      this.#renderer,
+      this.#scene,
+      this.#camera,
+      centre,
+      s,
+      seconds - state.intro.s,
+    );
+    if (up) document.body.dataset['introCard'] = '';
+    else delete document.body.dataset['introCard'];
+  }
+
+  /** What the wild one at the fence's thought bubble shows now, if anything (for the test hook). */
+  get wildThinking(): Thought | null {
+    return this.#figure(this.#state?.wild?.look)?.thinking ?? null;
+  }
+
+  /** What her first unicorn's thought bubble shows now, if anything (for the page's test hook). */
   get thinking(): Thought | null {
-    return this.#thinking;
+    return this.thinkingOf(0);
   }
 
-  /** Draws the unicorn's live portrait under this element (a window in the corner tab). */
-  showPortrait(window: HTMLElement): void {
-    this.#portraitWindow = window;
+  /** What one of her unicorns' thought bubbles shows now, if anything (its index). */
+  thinkingOf(index: number): Thought | null {
+    return this.#figure(this.#state?.unicorns[index]?.look)?.thinking ?? null;
+  }
+
+  /**
+   * Draws each of her unicorns' live portraits under these elements (each a window in its tab, in
+   * the order of her unicorns).
+   */
+  showPortraits(windows: HTMLElement[]): void {
+    this.#portraitWindows = windows;
   }
 
   /**
@@ -1243,7 +1400,7 @@ export class RanchView {
     // Only an apple she's carrying from the tray is drawn: otherwise it's in her basket.
     const apple = this.#carrying ? this.#heldApple : null;
     this.#treat.hold(apple, this.#applePoint, camera);
-    const mouth = this.#unicorn.nosePosition(new THREE.Vector3());
+    const mouth = this.#mouth();
     const over =
       apple !== null &&
       this.#finger !== null &&
@@ -1265,25 +1422,30 @@ export class RanchView {
       state.caring !== null;
     if (!stroking || state.caring === null) return;
     this.#input?.stroke(dtS);
-    this.#unicorn.content();
+    const near = this.#near(state);
+    near?.model.content();
     if (!isFull(state, state.caring)) return;
     this.#sparkleS += dtS;
     if (this.#sparkleS >= this.#data.scene.sparkles.everyS) {
       this.#sparkleS = 0;
-      this.#sparkles.burst(this.#touched);
+      near?.sparkles.burst(this.#touched);
     }
   }
 
   /**
    * When a unicorn's hearts go up, hearts pop up from where her hand is on it (not for the hearts
    * it already had when the game loaded). When the one she's with becomes full of love, one big
-   * heart pops over its head and it tosses its head, happy.
+   * heart pops over its head and it tosses its head, happy. The wild one at the fence, fed its
+   * favourite, pops hearts from its mouth and wiggles.
    */
   #petted(state: GameState): void {
     // Stepping out to meet her: a happy toss of its head, as it sets off.
-    const pace = state.unicorns[0]?.pace ?? 1;
-    if (pace > 1 && this.#pace <= 1) this.#unicorn.toss();
-    this.#pace = pace;
+    for (const unicorn of state.unicorns) {
+      const figure = this.#figure(unicorn.look);
+      if (!figure) continue;
+      if (unicorn.pace > 1 && figure.pace <= 1) figure.model.toss();
+      figure.pace = unicorn.pace;
+    }
     const given = state.unicorns.map((u) => u.hearts);
     const seen = this.#heartsSeen;
     this.#heartsSeen = given;
@@ -1292,28 +1454,39 @@ export class RanchView {
     this.#fullSeen = full;
     const fed = this.#fed;
     this.#fed = null;
+    const near = this.#near(state);
+    const { care, count } = this.#data.scene.hearts;
+    // Fed an apple: hearts from its mouth, a burst for each heart it gave (its favourite's three
+    // show as more), its eyes happily shut, and for its favourite a happy wiggle.
+    const gulped = (from: { at: THREE.Vector3; loved: boolean }, hearts: number): void => {
+      this.#hearts.burst(from.at, care, count * hearts);
+      near?.model.content();
+      if (from.loved) near?.model.wiggle();
+    };
+    const wildHearts = state.wild?.hearts ?? null;
+    const wildBefore = this.#wildHeartsSeen;
+    this.#wildHeartsSeen = wildHearts;
+    if (fed && state.befriending && wildHearts !== null && wildBefore !== null) {
+      if (wildHearts > wildBefore) gulped(fed, wildHearts - wildBefore);
+    }
     if (!seen) return;
     for (const [index, hearts] of given.entries()) {
       const before = seen[index] ?? hearts;
       if (hearts <= before) continue;
-      const { care, count } = this.#data.scene.hearts;
-      if (fed && state.caring === index) {
-        // Fed an apple: hearts from its mouth, a burst for each heart it gave (its favourite's
-        // three show as more), its eyes happily shut, and for its favourite a happy wiggle.
-        this.#hearts.burst(fed.at, care, count * (hearts - before));
-        this.#unicorn.content();
-        if (fed.loved) this.#unicorn.wiggle();
-      }
+      if (fed && state.caring === index) gulped(fed, hearts - before);
       // Stroked, from her hand; otherwise (a good drink) from over its head.
       else if (state.caring === index) this.#hearts.burst(this.#touched, care);
-      else this.#hearts.burst(this.#unicorn.foreheadPosition(new THREE.Vector3()));
+      else {
+        const figure = this.#figure(state.unicorns[index]?.look);
+        if (figure) this.#hearts.burst(figure.model.foreheadPosition(new THREE.Vector3()));
+      }
     }
-    if (filled) {
+    if (filled && near) {
       const { full, fullAbove, fullToward, fullRise } = this.#data.scene.hearts;
-      const at = this.#unicorn.foreheadPosition(new THREE.Vector3());
+      const at = near.model.foreheadPosition(new THREE.Vector3());
       at.lerp(this.#camera.position, fullToward).setY(at.y + fullAbove);
       this.#hearts.burst(at, full, 1, fullRise);
-      this.#unicorn.toss();
+      near.model.toss();
     }
   }
 
@@ -1366,6 +1539,21 @@ export class RanchView {
       eye.set(ex, e[1], ez);
       look.set(lx, l[1], lz);
       this.#closeEye.copy(eye);
+    } else if (this.#mode === 'intro') {
+      // A wild one's introduction: close in on its face over the fence, from the yard.
+      const { eye: e, look: l } = camera.intro;
+      const [ex, ez] = railPoint(e[0], e[2], this.#data);
+      const [lx, lz] = railPoint(l[0], l[2], this.#data);
+      eye.set(ex, e[1], ez);
+      look.set(lx, l[1], lz);
+    } else if (this.#mode === 'care' && state.befriending) {
+      // At the fence: about her eyes, a step back from the rail, looking over it at the wild one.
+      const { eye: e, look: l } = camera.fence;
+      const [ex, ez] = railPoint(e[0], e[2], this.#data);
+      const [lx, lz] = railPoint(l[0], l[2], this.#data);
+      eye.set(ex, e[1], ez);
+      look.set(lx, l[1], lz);
+      this.#closeEye.copy(eye);
     } else if (this.#mode === 'care' && unicorn) {
       // About her eyes, a step back from her, on her side of it: looking at its face.
       const side = sideOf(unicorn, state.hero.at);
@@ -1397,6 +1585,7 @@ export class RanchView {
       if (t >= 1 && this.#mode === 'hose') document.body.dataset['hoseReady'] = '';
       if (t >= 1 && this.#mode === 'hay') document.body.dataset['hayReady'] = '';
       if (t >= 1 && this.#mode === 'tree') document.body.dataset['treeReady'] = '';
+      if (t >= 1 && this.#mode === 'intro') document.body.dataset['introReady'] = '';
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);
@@ -1450,17 +1639,23 @@ export class RanchView {
     this.#likeness.draw(this.#renderer, state.hero.hair, state.hero.shirt);
     if (state.frame !== this.#framed) {
       const frame = this.#data.frames[state.frame];
-      if (frame) this.#portrait.background = this.#materials.colour(frame.window);
+      for (const figure of this.#figures.values()) {
+        if (frame) figure.portrait.background = this.#materials.colour(frame.window);
+      }
       this.#framed = state.frame;
     }
     if (state.hero.hair !== this.#hero.hair) this.#hero.wearHair(state.hero.hair);
     if (state.hero.shirt !== this.#hero.shirt) this.#hero.wearShirt(state.hero.shirt);
-    const horn = state.unicorns[0]?.horn;
-    if (horn !== undefined && horn !== this.#unicorn.horn) this.#unicorn.wearHorn(horn);
+    for (const unicorn of state.unicorns) {
+      const model = this.#figure(unicorn.look)?.model;
+      if (model && unicorn.horn !== model.horn) model.wearHorn(unicorn.horn);
+    }
+    // Her first unicorn's, for the hooks.
+    const first = this.#figure(state.unicorns[0]?.look)?.model;
     worn['hair'] = this.#hero.hair;
     worn['shirt'] = this.#hero.shirt;
-    worn['horn'] = this.#unicorn.horn;
-    worn['look'] = this.#unicorn.look;
+    worn['horn'] = first?.horn ?? '';
+    worn['look'] = first?.look ?? '';
     worn['frame'] = this.#framed;
   }
 }

@@ -247,14 +247,15 @@ export const ranchSchema = z.object({
      */
     sign: fixtureSchema.extend({ height: positive }),
     /**
-     * The field: a fenced paddock round `at`, its width and depth (m), with a gap for a gate in
-     * its back side (-z, facing the yard), this wide. The fence is the nature kit's model, at this
-     * scale.
+     * The field: the open grass at the front of the ranch (toward the camera), beyond one long
+     * fence across its whole width, where wild unicorns come. Its middle `at`, its width and depth
+     * (m, running on past the ranch's edge); the fence runs along its yard side (-z), its whole
+     * width, with no gate: Lara stays on the yard side. The fence is the nature kit's model, at
+     * this scale.
      */
     field: z.object({
       at: vec2,
       size: vec2,
-      gate: positive,
       fence: z.object({ model: name, scale: positive }),
     }),
   }),
@@ -421,6 +422,16 @@ export const unicornSchema = z.object({
     turnDeg: z.number().min(0).max(45),
     hop: z.number().min(0),
   }),
+  /**
+   * Hopping the fence: its body pitches nose up `pitchDeg` rising, and nose down coming down, its
+   * legs going in `clip`.
+   */
+  hop: z.object({ pitchDeg: z.number().min(0).max(45), clip: z.string().min(1) }),
+  /**
+   * Its mark, on each flank: `size` m across, its middle `along` of the way from its tail end to
+   * its nose and `up` of its height off the ground, `out` m proud of its coat.
+   */
+  mark: z.object({ size: positive, along: share, up: share, out: z.number().min(0) }),
   /**
    * The model's materials (by their names in the pack) and what colours each: a part its traits
    * colour (`lookParts`; the mane takes its first colour), or a palette colour.
@@ -885,6 +896,13 @@ export const haySchema = z.object({
   hunger: z.object({ perS: positive, hungry: share }),
   eat: z.object({
     gap: z.number().min(0),
+    /**
+     * Its second eating spot (the first is at its far end from the pile): behind it, at the pile's
+     * end, `back.along` m along it from its middle, `back.gap` m out from its back. Behind it is a
+     * narrow way between it and the stable, open only at its far end from the pile: anyone going in
+     * or coming out passes `back.way` first (in its frame, m).
+     */
+    back: z.object({ along: z.number(), gap: z.number().min(0), way: vec2 }),
     perS: positive,
     mangerPerHunger: positive,
     worth: share,
@@ -955,6 +973,8 @@ export const waterSchema = z.object({
   thirst: z.object({ perS: positive, thirsty: share }),
   drink: z.object({
     gap: z.number().min(0),
+    /** Its two drinking spots, side by side behind it: this far (m) each way along it from its middle. */
+    spread: z.number().min(0),
     perS: positive,
     troughPerThirst: positive,
     worth: share,
@@ -978,6 +998,8 @@ export type Speaker = (typeof speakers)[number];
  * - unicornDrinks / unicornEats: a unicorn starts drinking from the trough / eating from the manger
  * - jobDone: the close-up job she's doing is done, the ✓ starting to pulse (`jobDone`'s rule)
  * - orchard: Lara gets to the orchard, at the end of the lane
+ * - joins: a wild unicorn she's befriended lands in the yard, one of hers now
+ * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
  */
 export const voiceTriggers = [
   'petHeart',
@@ -987,6 +1009,8 @@ export const voiceTriggers = [
   'unicornEats',
   'jobDone',
   'orchard',
+  'joins',
+  'wildArrives',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
 
@@ -1106,6 +1130,17 @@ export const cameraSchema = z.object({
    */
   care: z.object({ eye: vec3, look: vec3, hideM: positive }),
   /**
+   * The care view at the fence, feeding a wild unicorn over the rail: the camera at `eye`, looking
+   * at `look`, in the rail's frame there (m: x along it, y up, z out from it toward the yard, where
+   * she stands), so the rail is in front and it holds still as the wild one steps closer.
+   */
+  fence: z.object({ eye: vec3, look: vec3 }),
+  /**
+   * A wild unicorn's introduction, as it arrives: the camera at `eye`, looking at `look` (its face),
+   * in the frame of the rail where it waits (as `fence`).
+   */
+  intro: z.object({ eye: vec3, look: vec3 }),
+  /**
    * The hay view at the manger, likewise in the manger's frame (m: x along it, + toward the pile, y
    * up, z out its front). Her pitchfork is `fork.length` m from her hand to its tines; she carries
    * a forkful `fork.carry` m up, over where it would land: the spot on the ground `fork.aimUp` of
@@ -1175,6 +1210,74 @@ export const timingSchema = z.object({
   maxStepS: positive,
 });
 
+/**
+ * Wild unicorns at the fence. The first time she picks apples, `look` (a name in the herd) comes to
+ * the field and waits by its yard-side rail, `fence.along` m along it from the field's middle,
+ * facing the yard, its middle `fence.back[n]` m back from the rail once it's eaten n of its
+ * favourite apples: one entry for each apple short of `befriend` (each a step closer). It never
+ * comes while `most` unicorns are already out. Lara feeds it standing `fence.stand.out` m out from
+ * the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence, `hop.waitS`
+ * later (she's back on the ranch to watch for the last `hop.watchS` of that): `hop.seconds` through
+ * the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's frame: along it, out
+ * from it toward the yard), and joins her unicorns, as thirsty, hungry and lonely as `start` says.
+ *
+ * Her coming is introduced: she's due at the fence from the first pick (in the orchard), and
+ * arrives the next time Lara is on the ranch and free (not crossing, not up close), with the camera
+ * swooping in on her (`camera.intro`) for `intro.seconds`, then her card: `card.bands` slide in
+ * across the screen behind her (each from its side, `delayS` after the camera's there, taking
+ * `card.slideS`; centred `at` of the screen's height above her, `height` of it tall, `slantDeg`
+ * from level, a gradient between its `colours` from top to bottom, and halftone `dots` if any),
+ * over a soft `card.glow`, and she stands in front of them all. "Her" there is the point `centre`
+ * of the way from her forehead down to her hooves. Her name and `card.line` show over it, white and `gold`
+ * outlined in `ink` (slapped down over `intro.fadeS`), her sparkles burst every `intro.sparkleEveryS`, and the bands slide out over
+ * the last `card.outS`. Taps do nothing meanwhile; then the camera eases back.
+ */
+export const wildSchema = z.object({
+  look: name,
+  most: z.int().min(1),
+  befriend: z.int().min(1),
+  fence: z.object({
+    along: z.number(),
+    back: z.array(positive).min(1),
+    stand: z.object({ out: positive, along: z.number() }),
+  }),
+  hop: z.object({
+    waitS: z.number().min(0),
+    watchS: z.number().min(0),
+    seconds: positive,
+    height: positive,
+    land: vec2,
+  }),
+  intro: z.object({
+    seconds: positive,
+    sparkleEveryS: positive,
+    fadeS: z.number().min(0),
+    card: z.object({
+      slideS: positive,
+      outS: positive,
+      centre: share,
+      line: z.string().min(1),
+      ink: paletteKey,
+      gold: paletteKey,
+      bands: z
+        .array(
+          z.object({
+            colours: z.tuple([paletteKey, paletteKey]),
+            height: share,
+            at: z.number(),
+            slantDeg: z.number(),
+            from: z.enum(['left', 'right']),
+            delayS: z.number().min(0),
+            dots: z.object({ colour: paletteKey, px: positive, size: share }).optional(),
+          }),
+        )
+        .min(1),
+      glow: z.object({ colour: paletteKey, strength: share, size: positive, at: z.number() }),
+    }),
+  }),
+  start: z.object({ thirst: share, hunger: share, loneliness: share }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -1196,6 +1299,7 @@ export const gameDataShape = z.object({
   treats: treatsSchema,
   orchard: orchardSchema,
   attention: attentionSchema,
+  wild: wildSchema,
   voice: voiceSchema,
   save: saveSchema,
   camera: cameraSchema,

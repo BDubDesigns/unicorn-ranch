@@ -37,7 +37,8 @@ export function blobShadow(
   shadow.position.y = 0.005;
   // Not a target for taps: a tap on the grass under someone is the grass.
   shadow.raycast = () => undefined;
-  // Nor in the unicorn's portrait.
+  // Nor in the unicorn's portrait, nor over its introduction card.
   shadow.userData['portrait'] = false;
+  shadow.userData['card'] = false;
   return shadow;
 }

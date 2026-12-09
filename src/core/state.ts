@@ -1,17 +1,29 @@
 import type { GameData, SpotName } from '../data';
 import { nearHer, withHer } from './attention';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
-import { eatSpot, inManger } from './hay';
+import { eatSpots, inManger, wayRoundManger } from './hay';
+import { newUnicorn } from './herd';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
-import { drinkSpot, inTrough } from './water';
+import { drinkSpots, inTrough } from './water';
+import {
+  arrive,
+  arrivesNow,
+  callToFence,
+  fenceSpot,
+  stepIntro,
+  stepWild,
+  type Intro,
+  type WildState,
+} from './wild';
 import {
   areaAt,
   goToGround,
   goToSpot,
   goToWalker,
   headingTo,
+  tripVia,
   walkStep,
   type Point,
   type Walker,
@@ -68,11 +80,20 @@ export interface GameState {
   /** Time played (s). */
   elapsedS: number;
   hero: HeroState;
-  /** The frame round the unicorn's portrait tab (a name in the frames). */
+  /** The frame round the unicorns' portrait tabs (a name in the frames). */
   frame: string;
+  /** Her unicorns out on the ranch (at most `wild.most`): her first, and the friends who joined. */
   unicorns: UnicornState[];
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
   caring: number | null;
+  /** A wild unicorn waiting at the fence to be befriended, or null. */
+  wild: WildState | null;
+  /** Who's due at the fence (a name in the herd: she's picked apples), once she's on the ranch. */
+  wildDue: string | null;
+  /** A wild unicorn's introduction, playing as it arrives (taps do nothing), or null. */
+  intro: Intro | null;
+  /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
+  befriending: boolean;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
   held: Held;
   /** Whether she's at the trough in the water view. */
@@ -117,31 +138,23 @@ export function newGame(data: GameData): GameState {
     },
     frame: data.hero.frame,
     unicorns: [
-      {
-        look: first,
-        horn: data.herd[first]?.horn ?? '',
-        at: [unicorn.position[0], unicorn.position[2]],
-        heading: unicorn.yaw,
-        goal: null,
-        stuckS: 0,
-        slide: 0,
-        restS: data.walk.unicorn.rest[0],
-        hearts: 0,
-        strokeS: 0,
-        given: 0,
-        fullUntilS: 0,
-        pace: 1,
-        thirst: data.water.start.thirst,
-        drinking: false,
-        drunk: 0,
-        hunger: data.hay.start.hunger,
-        eating: false,
-        eaten: 0,
-        loneliness: data.attention.start.loneliness,
-        treatUntilS: 0,
-      },
+      newUnicorn(
+        first,
+        [unicorn.position[0], unicorn.position[2]],
+        unicorn.yaw,
+        {
+          thirst: data.water.start.thirst,
+          hunger: data.hay.start.hunger,
+          loneliness: data.attention.start.loneliness,
+        },
+        data,
+      ),
     ],
     caring: null,
+    wild: null,
+    wildDue: null,
+    intro: null,
+    befriending: false,
     held: bareHand,
     watering: false,
     hosing: false,
@@ -175,12 +188,18 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   };
   // A unicorn she's with, or coming to, stays put (or finishes stepping out to meet her). What it
   // needs is there to be had while the trough has water or the manger hay; she's always there.
+  // Each sees where the others are and are going (those that moved this frame as they are now),
+  // so two never pick the same spot at the trough or manger, or beside her.
   const levels = { water: state.trough, hay: state.manger, attention: 1 };
-  const moved = state.unicorns.map((unicorn, index) =>
-    going?.pet === index || state.caring === index
-      ? meet(unicorn, dt, data)
-      : wander(unicorn, dt, rng, data, levels, hero.at),
-  );
+  const moved: UnicornState[] = [];
+  for (const [index, unicorn] of state.unicorns.entries()) {
+    const others = [...moved, ...state.unicorns.slice(index + 1)];
+    moved.push(
+      going?.pet === index || state.caring === index
+        ? meet(unicorn, dt, data)
+        : wander(unicorn, dt, rng, data, levels, hero.at, others),
+    );
+  }
   // Thirst and hunger build; a unicorn at the trough drinks from it, at the manger eats from it.
   // Loneliness builds too, but not while she's with it or it's still full of love.
   let trough = state.trough;
@@ -193,16 +212,28 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     const content = state.caring === index || isFull(state, index);
     return content ? ate.unicorn : miss(ate.unicorn, dt, data);
   });
-  const next = {
-    ...state,
-    elapsedS: state.elapsedS + dt,
-    hero,
-    unicorns,
-    trough,
-    manger,
-    tree: growTree(state.tree, dt, data),
-    rng: rng.state,
-  };
+  // The wild one at the fence steps closer, or hops over and joins; its introduction plays on.
+  const next = stepIntro(
+    stepWild(
+      {
+        ...state,
+        elapsedS: state.elapsedS + dt,
+        hero,
+        unicorns,
+        trough,
+        manger,
+        tree: growTree(state.tree, dt, data),
+        rng: rng.state,
+      },
+      dt,
+      data,
+    ),
+    dt,
+    data,
+  );
+  // The wild one that's due arrives, introduced, now she's on the ranch and free (she stops where
+  // she is, so she doesn't walk into a chore mid-introduction).
+  if (arrivesNow(next, data)) return arrive(next, data);
   if (going?.spot === 'trough' && !hero.goal) {
     // At the trough: the water view.
     return { ...next, watering: true, valve: 0 };
@@ -218,6 +249,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.spot === 'tree' && !hero.goal) {
     // At the apple tree: the tree view, to pick.
     return { ...next, picking: true };
+  }
+  if (going?.befriend && !hero.goal) {
+    // At the fence: the care view, to feed the wild one over the rail.
+    return startBefriending(next);
   }
   if (going && going.pet !== null && !hero.goal) {
     // There before the unicorn (still stepping out to meet her): she waits for it.
@@ -503,7 +538,7 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
   const unicorn = was.pace > 1 && was.goal ? was : stop(was, data);
   const pose = poseAfter(unicorn);
   const withUnicorn = (u: UnicornState): GameState => ({
-    ...stopPicking(stopHaying(stopHosing(stopWatering(state)))),
+    ...stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(state))))),
     caring: null,
     held: bareHand,
     unicorns: state.unicorns.map((other, i) => (i === index ? u : other)),
@@ -512,27 +547,41 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
     ...s,
     hero: {
       ...s.hero,
-      goal: { at: spot, spot: null, face: neckOf(at, data), pet: index },
+      goal: {
+        at: spot,
+        spot: null,
+        face: neckOf(at, data),
+        pet: index,
+        via: wayRoundManger(s.hero.at, spot, data),
+      },
       stuckS: 0,
       slide: 0,
     },
   });
   const from = state.hero.at;
-  const spot = freeSpot(pose, data, from);
+  // The other unicorns are in the way too: she won't squeeze between two side by side.
+  const others = state.unicorns.filter((_, i) => i !== index).map((u) => bodyOf(u, data));
+  const spot = freeSpot(pose, data, from, others);
   if (spot) {
     const here = withUnicorn(unicorn);
     const there = Math.hypot(spot[0] - from[0], spot[1] - from[1]);
     if (there <= data.care.spots.near && !unicorn.goal) return startCare(here, index, data);
     return send(here, spot, pose);
   }
-  const out = comeOut(unicorn, from, data);
+  const out = comeOut(unicorn, from, data, others);
   if (!out) return sendToUnicorn(withUnicorn(unicorn), index, data);
   const coming: UnicornState = {
     ...unicorn,
-    goal: { at: out.at, spot: null, face: null, pet: null },
+    goal: {
+      at: out.at,
+      spot: null,
+      face: null,
+      pet: null,
+      via: wayRoundManger(unicorn.at, out.at, data),
+    },
     pace: data.care.come.pace,
   };
-  const meetAt = freeSpot(out, data, from) ?? out.at;
+  const meetAt = freeSpot(out, data, from, others) ?? out.at;
   return send(withUnicorn(coming), meetAt, out);
 }
 
@@ -551,6 +600,7 @@ function wander(
   data: GameData,
   levels: Record<Need, number>,
   her: Point,
+  others: readonly UnicornState[],
 ): UnicornState {
   const { walk } = data;
   if (unicorn.drinking || unicorn.eating) {
@@ -559,7 +609,7 @@ function wander(
     // Run dry: off to its next need, if that has something waiting; otherwise it waits here.
     const next = chooseNeed(unicorn, levels, data);
     if (!next || next === here || levels[next] <= 0) return unicorn;
-    return goFor(finishEat(finishDrink(unicorn, data), data), next, data, her);
+    return goFor(finishEat(finishDrink(unicorn, data), data), next, data, her, others);
   }
   if (unicorn.goal) {
     const moved = walkStep(unicorn, walk.unicorn.speed, walk.unicorn.radius, dt, data);
@@ -581,36 +631,83 @@ function wander(
   const restS = unicorn.restS - dt;
   if (restS > 0) return { ...unicorn, restS };
   const need = chooseNeed(unicorn, levels, data);
-  if (need) return goFor(unicorn, need, data, her);
+  if (need) return goFor(unicorn, need, data, her, others);
   const here = unicorn.at;
   const choices = walk.wander.filter((p) => Math.hypot(p[0] - here[0], p[1] - here[1]) > 1);
   const at = rng.pick(choices.length > 0 ? choices : walk.wander);
-  return { ...unicorn, restS: 0, goal: { at, spot: null, face: null, pet: null } };
+  const via = wayRoundManger(here, at, data);
+  return { ...unicorn, restS: 0, goal: { at, spot: null, face: null, pet: null, via } };
 }
 
 /**
  * A unicorn sets off to meet a need: to the trough to drink, the manger to eat, or to her (at
  * `her`) to be petted. Already with her, it stays, turning to face her, and looks again soon. It
  * stays on the ranch: while she's off in the orchard, it waits for her by the grove, where the lane
- * brings her home.
+ * brings her home. At the trough and the manger it takes the nearer spot the `others` haven't, and
+ * beside her a place clear of them.
  */
-function goFor(unicorn: UnicornState, need: Need, data: GameData, at: Point): UnicornState {
+function goFor(
+  unicorn: UnicornState,
+  need: Need,
+  data: GameData,
+  at: Point,
+  others: readonly UnicornState[],
+): UnicornState {
   const home = data.walk.lane.points[0] ?? data.walk.areas.ranch.at;
   const her = areaAt(at, data) === 'ranch' ? at : home;
   if (need === 'attention') {
-    const spot = withHer(unicorn.at, her, data) ? null : nearHer(unicorn.at, her, data);
+    const taken = others.flatMap((o) => (o.goal ? [o.at, o.goal.at] : [o.at]));
+    const spot = withHer(unicorn.at, her, data) ? null : nearHer(unicorn.at, her, data, taken);
     if (!spot) {
       const heading = headingTo(unicorn.at, her);
       return { ...unicorn, heading, restS: data.walk.unicorn.rest[0] };
     }
-    return { ...unicorn, restS: 0, goal: { at: spot.at, spot: null, face: spot.face, pet: null } };
+    const via = wayRoundManger(unicorn.at, spot.at, data);
+    return {
+      ...unicorn,
+      restS: 0,
+      goal: { at: spot.at, spot: null, face: spot.face, pet: null, via },
+    };
   }
-  const spot = need === 'water' ? drinkSpot(data) : eatSpot(data);
+  const place = need === 'water' ? 'trough' : 'feed';
+  const spots = need === 'water' ? drinkSpots(data) : eatSpots(data);
+  const spot = freePlace(spots, unicorn.at, others, place, data);
   return {
     ...unicorn,
     restS: 0,
-    goal: { at: spot.at, spot: need === 'water' ? 'trough' : 'feed', face: spot.face, pet: null },
+    goal: {
+      at: spot.at,
+      spot: place,
+      face: spot.face,
+      pet: null,
+      via: wayRoundManger(unicorn.at, spot.at, data),
+    },
   };
+}
+
+/**
+ * Of the spots at the trough or manger (`place`), the nearest one no other unicorn is at or on its
+ * way to; if every one is (more unicorns than spots), the nearest, to wait beside.
+ */
+function freePlace(
+  spots: { at: Point; face: Point }[],
+  from: Point,
+  others: readonly UnicornState[],
+  place: 'trough' | 'feed',
+  data: GameData,
+): { at: Point; face: Point } {
+  const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const taken = others.flatMap((o) => {
+    if (o.goal?.spot === place) return [o.goal.at];
+    const there = place === 'trough' ? o.drinking : o.eating;
+    return there ? [o.at] : [];
+  });
+  const free = spots.filter((s) => taken.every((t) => apart(t, s.at) > data.walk.arrive * 4));
+  const list = (free.length > 0 ? free : spots).slice();
+  list.sort((a, b) => apart(a.at, from) - apart(b.at, from));
+  const best = list[0];
+  if (!best) throw new Error('No spots at the trough or manger');
+  return best;
 }
 
 /**
@@ -688,16 +785,20 @@ export function waterTree(
 
 /**
  * At the tree, she picks an apple (a tap on it), or shakes one loose (a good shake): one off the
- * tree, into her basket.
+ * tree, into her basket. The first time she picks apples, a wild unicorn is due at the fence
+ * (Brandon, Dec 7: see `callToFence`), to arrive the next time she's on the ranch.
  */
 export function pickApple(state: GameState, data: GameData): GameState {
   if (!state.picking || state.tree.apples <= 0) return state;
   const colour = data.ranch.spots.tree.apple;
-  return {
-    ...state,
-    tree: { ...state.tree, apples: state.tree.apples - 1 },
-    basket: { ...state.basket, [colour]: (state.basket[colour] ?? 0) + 1 },
-  };
+  return callToFence(
+    {
+      ...state,
+      tree: { ...state.tree, apples: state.tree.apples - 1 },
+      basket: { ...state.basket, [colour]: (state.basket[colour] ?? 0) + 1 },
+    },
+    data,
+  );
 }
 
 /** Done at the tree: back to the ranch. */
@@ -705,12 +806,50 @@ export function stopPicking(state: GameState): GameState {
   return state.picking ? { ...state, picking: false } : state;
 }
 
+/** Done at the fence: back to the ranch (an apple in her hand goes back in the basket). */
+export function stopBefriending(state: GameState): GameState {
+  return state.befriending ? { ...state, befriending: false, held: bareHand } : state;
+}
+
 /**
- * Back to walking round from whatever she's doing up close (caring, watering, hosing, haying or
- * picking).
+ * She's at the fence: the care view, feeding the wild one over the rail, facing it, her hand
+ * empty. No wild one there (it joined while she walked over), nothing happens.
+ */
+export function startBefriending(state: GameState): GameState {
+  if (!state.wild) return state;
+  const hero = { ...state.hero, goal: null, heading: headingTo(state.hero.at, state.wild.at) };
+  return { ...state, hero, befriending: true, held: bareHand };
+}
+
+/**
+ * A tap on the wild unicorn at the fence: she goes to the rail in front of it (leaving whatever
+ * she was doing), to feed it. Once it's hopping over, there's nothing to go to.
+ */
+export function touchWild(state: GameState, data: GameData): GameState {
+  const wild = state.wild;
+  if (!wild || wild.hopS !== null || state.befriending || state.intro || crossing(state)) {
+    return state;
+  }
+  const from = state.hero.at;
+  const at = fenceSpot(data);
+  const goal = {
+    at,
+    spot: null,
+    face: wild.at,
+    pet: null,
+    befriend: true,
+    via: tripVia(from, at, data),
+    cross: areaAt(from, data) !== areaAt(at, data),
+  };
+  return { ...leave(state, data), hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
+}
+
+/**
+ * Back to walking round from whatever she's doing up close (caring, befriending, watering,
+ * hosing, haying or picking).
  */
 export function leave(state: GameState, data: GameData): GameState {
-  return stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))));
+  return stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data))))));
 }
 
 /**

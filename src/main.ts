@@ -21,9 +21,11 @@ import {
   pickApple,
   waterTree,
   touchUnicorn,
+  touchWild,
   turnValve,
   type GameState,
 } from './core/state';
+import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
 import { loadGameData } from './data';
 import { RanchView, type Tap } from './view/ranch';
@@ -102,26 +104,30 @@ if (basketLink !== null) {
 // The voice: says a line at the moments in its list (placeholder chimes till the recordings land).
 const voice = new Voice(data, state);
 
-const view = await RanchView.create(host, data, state.unicorns[0]?.look ?? data.unicorn.start);
+// Her unicorns, and the wild one that comes to the fence (ready for when it does).
+const looks = [...state.unicorns.map((u) => u.look), state.wild?.look ?? data.wild.look];
+const view = await RanchView.create(host, data, looks);
 window.addEventListener('resize', () => {
   view.resize();
 });
 
 /**
- * A tap sends Lara there: to a spot, or to that patch of grass; a tap on the unicorn walks her over
- * to care for it, up close; a tap on the trough, to water. From the map, the camera swoops back
+ * A tap sends Lara there: to a spot, or to that patch of grass; a tap on a unicorn walks her over
+ * to care for it, up close; a tap on the wild one at the fence, to the rail to feed it; a tap on
+ * the trough, to water. From the map, the camera swoops back
  * down to follow her. Up close, the view hands back her strokes, turns of the valve and the hose's
  * water. Test hook: <body>'s data-goal says what she
  * was sent to.
  */
 view.listen({
   tap: (tap: Tap) => {
-    // Crossing between the ranch and the orchard she walks the whole way: a tap does nothing till
-    // she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
-    if (crossing(state)) return;
+    // A wild unicorn's introduction: taps do nothing till it's over. Crossing between the ranch
+    // and the orchard she walks the whole way: a tap does nothing till she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
+    if (state.intro || crossing(state)) return;
     const before = state;
     if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
     else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
+    else if (tap.kind === 'wild') state = touchWild(state, data);
     else state = sendToGround(state, tap.at, data);
     if (tap.kind === 'ground' && state === before) return;
     document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
@@ -150,8 +156,9 @@ view.listen({
   shake: () => {
     state = pickApple(state, data);
   },
+  // An apple let go at a mouth: the unicorn she's caring for, or the wild one at the fence.
   feed: () => {
-    state = feedApple(state, data);
+    state = state.befriending ? feedWild(state, data) : feedApple(state, data);
   },
 });
 
@@ -175,52 +182,86 @@ const tray = new Tray(document.body, data, {
 });
 
 /**
- * The unicorn's tab, top left: its live portrait (the view draws it under the tab's window). A tap
- * opens its card (how it feels); a tap on the tab again, or anywhere else, closes it, and that tap
- * does nothing else. Test hook: <body>'s data-card is there while the card's open.
+ * Her unicorns' tabs, a row top left: each its live portrait (the view draws it under the tab's
+ * window). A tap opens its card (how it feels); a tap on that tab again, or anywhere else, closes
+ * it, and that tap does nothing else (a tap on another tab opens that one's). A friend who joins
+ * gets a tab of her own. Test hooks: <body>'s data-card is the index of the unicorn whose card is
+ * open, and data-tabs how many tabs there are.
  */
-const tab = document.getElementById('tab');
+const tabs = document.getElementById('tabs');
 const card = document.getElementById('card');
-const portraitWindow = document.getElementById('window');
-if (!tab || !card || !portraitWindow) throw new Error('Missing #tab, #card or #window');
-view.showPortrait(portraitWindow);
-const nameTag = document.getElementById('name');
-if (nameTag) nameTag.textContent = data.herd[state.unicorns[0]?.look ?? '']?.name ?? '';
+if (!tabs || !card) throw new Error('Missing #tabs or #card');
+let tabButtons: HTMLButtonElement[] = [];
+let tabLooks = '';
+/** The unicorn whose card is open (its index), or null. */
+let cardFor: number | null = null;
+function showTabs(): void {
+  if (!tabs) return;
+  const now = state.unicorns.map((unicorn) => unicorn.look).join(' ');
+  if (now === tabLooks) return;
+  tabLooks = now;
+  tabButtons = state.unicorns.map((unicorn, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tab';
+    // Her first by what she is to her (it has no name yet); the others by name.
+    const name = data.herd[unicorn.look]?.name ?? unicorn.look;
+    button.setAttribute('aria-label', index === 0 ? 'Your unicorn' : name);
+    button.setAttribute('aria-expanded', 'false');
+    const window = document.createElement('span');
+    window.className = 'window';
+    button.append(window);
+    button.addEventListener('click', () => {
+      openCard(cardFor === index ? null : index);
+    });
+    return button;
+  });
+  tabs.replaceChildren(...tabButtons);
+  view.showPortraits(tabButtons.map((button) => button.querySelector('span') ?? button));
+  document.body.dataset['tabs'] = String(tabButtons.length);
+  openCard(cardFor !== null && cardFor < tabButtons.length ? cardFor : null);
+}
 
-/** The portrait tab in its frame's colours (from the palette), whenever the frame changes. */
+/** The portrait tabs in their frame's colours (from the palette), whenever the frame changes. */
 let framed = '';
 function showFrame(): void {
-  if (!tab || state.frame === framed) return;
+  if (!tabs || state.frame === framed) return;
   const frame = data.frames[state.frame];
   if (!frame) return;
   const css = (key: string): string => `#${data.palette[key]?.toString(16).padStart(6, '0') ?? ''}`;
-  tab.style.setProperty('--frame-face', css(frame.face));
-  tab.style.setProperty('--frame-ring', css(frame.ring));
+  // On the page, for the tabs and a wild one's introduction.
+  document.body.style.setProperty('--frame-face', css(frame.face));
+  document.body.style.setProperty('--frame-ring', css(frame.ring));
   framed = state.frame;
 }
-showFrame();
-function openCard(open: boolean): void {
-  if (!card || !tab) return;
-  card.hidden = !open;
-  tab.setAttribute('aria-expanded', String(open));
-  if (open) document.body.setAttribute('data-card', '');
-  else document.body.removeAttribute('data-card');
-  // Filled in now, not on the next frame: its hooks never show the last time's.
+function openCard(index: number | null): void {
+  if (!card) return;
+  cardFor = index;
+  card.hidden = index === null;
+  for (const [i, button] of tabButtons.entries()) {
+    button.setAttribute('aria-expanded', String(i === index));
+  }
+  if (index === null) document.body.removeAttribute('data-card');
+  else document.body.setAttribute('data-card', String(index));
+  const nameTag = document.getElementById('name');
+  const look = index === null ? undefined : state.unicorns[index]?.look;
+  if (nameTag) nameTag.textContent = look === undefined ? '' : (data.herd[look]?.name ?? '');
+  // Filled in now, not on the next frame: its hooks never show the last unicorn's, or the last
+  // time's.
   shownCard = '';
   showCard();
 }
-tab.addEventListener('click', () => {
-  openCard(card.hidden !== false);
-});
+// (The tabs are made on the first frame, and again whenever a friend joins: see showTabs.)
+showFrame();
 // A tap outside the card closes it, and goes no further (it doesn't send Lara off walking).
 document.addEventListener(
   'pointerdown',
   (event) => {
     const target = event.target as Node | null;
-    if (card.hidden || !target || card.contains(target) || tab.contains(target)) return;
+    if (card.hidden || !target || card.contains(target) || tabs.contains(target)) return;
     event.stopPropagation();
     event.preventDefault();
-    openCard(false);
+    openCard(null);
   },
   { capture: true },
 );
@@ -242,13 +283,13 @@ const moodFace: Record<Mood, string> = {
  */
 let shownCard = '';
 function showCard(): void {
-  if (!card || card.hidden) return;
-  const feels = mood(state, 0, data);
-  const bars = needs(state, 0, data);
+  if (!card || card.hidden || cardFor === null) return;
+  const feels = mood(state, cardFor, data);
+  const bars = needs(state, cardFor, data);
   const water = Math.round(bars.water * 100);
   const food = Math.round(bars.food * 100);
   const love = Math.round(bars.love * 100);
-  const now = [feels, water, food, love, bars.thirsty, bars.hungry, bars.lonely].join(' ');
+  const now = [cardFor, feels, water, food, love, bars.thirsty, bars.hungry, bars.lonely].join(' ');
   if (now === shownCard) return;
   shownCard = now;
   const set = (id: string, change: (el: HTMLElement) => void): void => {
@@ -268,7 +309,7 @@ function showCard(): void {
   card.dataset['mood'] = feels;
 }
 
-/** The ✓ button: done caring, watering, hosing, haying or picking, back to walking round. */
+/** The ✓ button: done caring, befriending, watering, hosing, haying or picking, back to walking round. */
 doneButton.addEventListener('click', () => {
   state = leave(state, data);
 });
@@ -286,7 +327,7 @@ mapButton.addEventListener('click', () => {
 showMode();
 
 /**
- * Up close (caring, watering, hosing, haying or picking) the ✓ shows in place of the map button,
+ * Up close (caring, befriending, watering, hosing, haying or picking) the ✓ shows in place of the map button,
  * and pulses once the job's done (`jobDone`: full of love, a full trough or manger, no tree that
  * needs water, a tree picked bare; time to go and do something else). Test hooks, from the frame
  * the state says so: <body>'s data-caring is the unicorn she's with, data-full is there while it's
@@ -297,7 +338,10 @@ showMode();
  * tree, data-apples is how many are ripe on it, data-tree-water how watered its roots are (in
  * hundredths) and data-basket how many apples she's picked (of its colour); data-held is what's in
  * her hand in the care view ("hand", or an apple's colour); data-area is the area she's in
- * ("ranch" or "orchard"), and data-crossing is there while she walks from one to the other.
+ * ("ranch" or "orchard"), and data-crossing is there while she walks from one to the other;
+ * data-unicorns is how many unicorns she has out, data-drinkers and data-eaters how many are
+ * drinking and eating now; data-wild is how many of its favourite apples the wild one at the fence
+ * has eaten (there while one is there), and data-befriending while she's at the fence feeding it.
  */
 let shown: string | undefined;
 function showCaring(): void {
@@ -307,6 +351,9 @@ function showCaring(): void {
   const valve = Math.round(state.valve * 100);
   const manger = Math.round(state.manger * 100);
   const eating = state.unicorns[0]?.eating === true && state.manger > 0;
+  const drinkers = state.unicorns.filter((u) => u.drinking && state.trough > 0).length;
+  const eaters = state.unicorns.filter((u) => u.eating && state.manger > 0).length;
+  const wild = state.wild === null ? null : String(state.wild.fed);
   const treeWater = Math.round(state.tree.water * 100);
   const basket = state.basket[data.ranch.spots.tree.apple] ?? 0;
   const area = areaAt(state.hero.at, data);
@@ -329,11 +376,21 @@ function showCaring(): void {
     treeWater,
     basket,
     held,
+    state.unicorns.length,
+    drinkers,
+    eaters,
+    wild,
+    state.befriending,
   ].join(' ');
   if (now === shown) return;
   shown = now;
   const close =
-    state.caring !== null || state.watering || state.hosing || state.haying || state.picking;
+    state.caring !== null ||
+    state.befriending ||
+    state.watering ||
+    state.hosing ||
+    state.haying ||
+    state.picking;
   if (doneButton) {
     doneButton.hidden = !close;
     doneButton.classList.toggle('done', done);
@@ -360,22 +417,78 @@ function showCaring(): void {
   tag('tree-water', String(treeWater));
   tag('basket', String(basket));
   tag('held', held);
+  tag('unicorns', String(state.unicorns.length));
+  tag('drinkers', String(drinkers));
+  tag('eaters', String(eaters));
+  tag('wild', wild);
+  tag('befriending', state.befriending ? '' : null);
 }
 
-/** Test hook: <body>'s data-thought is what the unicorn's thought bubble shows, while it does. */
+/**
+ * Test hooks: <body>'s data-thought is what her first unicorn's thought bubble shows, while it
+ * does, and data-wild-thought what the wild one's at the fence shows ("apple": the one it loves).
+ */
 let thinkingShown: string | null = null;
+let wildThinkingShown: string | null = null;
 function showThinking(): void {
   const now = view.thinking;
-  if (now === thinkingShown) return;
-  thinkingShown = now;
-  if (now === null) document.body.removeAttribute('data-thought');
-  else document.body.setAttribute('data-thought', now);
+  if (now !== thinkingShown) {
+    thinkingShown = now;
+    if (now === null) document.body.removeAttribute('data-thought');
+    else document.body.setAttribute('data-thought', now);
+  }
+  const wild = view.wildThinking;
+  if (wild !== wildThinkingShown) {
+    wildThinkingShown = wild;
+    if (wild === null) document.body.removeAttribute('data-wild-thought');
+    else document.body.setAttribute('data-wild-thought', wild);
+  }
+}
+
+/**
+ * A wild unicorn's introduction as it arrives: its name and a line, over its card (the view swoops
+ * the camera in, slides the card's bands in behind it and sparkles it), slanted as the bands are,
+ * landing just after the last band and going as they slide out. Test hook: <body>'s data-intro is
+ * who's being introduced, from the frame it starts to the frame it ends.
+ */
+const intro = document.getElementById('intro');
+const introName = document.getElementById('intro-name');
+const introLine = document.getElementById('intro-line');
+if (!intro || !introName || !introLine) throw new Error('Missing #intro');
+{
+  const { seconds, fadeS, card } = data.wild.intro;
+  const lastBand = Math.max(...card.bands.map((band) => band.delayS));
+  const set = (name: string, value: string): void => {
+    intro.style.setProperty(name, value);
+  };
+  set('--intro-fade', `${String(fadeS)}s`);
+  set('--intro-delay', `${String(data.camera.swoopS + lastBand + card.slideS * 0.6)}s`);
+  set('--intro-out', `${String(card.outS)}s`);
+  set('--intro-out-delay', `${String(seconds - card.outS)}s`);
+  set('--intro-slant', `${String(-(card.bands[0]?.slantDeg ?? 0))}deg`);
+  const hex = (name: string): string =>
+    `#${(data.palette[name] ?? 0).toString(16).padStart(6, '0')}`;
+  set('--intro-ink', hex(card.ink));
+  set('--intro-gold', hex(card.gold));
+  introLine.textContent = card.line;
+}
+let introShown: string | null = null;
+function showIntro(): void {
+  const now = state.intro?.look ?? null;
+  if (now === introShown || !intro || !introName) return;
+  introShown = now;
+  intro.hidden = now === null;
+  introName.textContent = now === null ? '' : (data.herd[now]?.name ?? now);
+  if (now === null) document.body.removeAttribute('data-intro');
+  else document.body.setAttribute('data-intro', now);
 }
 
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
 let heartsShown = -1;
 function showHearts(): void {
-  const hearts = state.unicorns.reduce((sum, unicorn) => sum + unicorn.hearts, 0);
+  // Hers, and those her apples gave the wild one at the fence.
+  const given = state.unicorns.reduce((sum, unicorn) => sum + unicorn.hearts, 0);
+  const hearts = given + (state.wild?.hearts ?? 0);
   if (hearts === heartsShown) return;
   const first = heartsShown < 0;
   heartsShown = hearts;
@@ -398,9 +511,41 @@ if (params.has('test')) {
   Object.assign(window, {
     // Every voice line said so far: its id, when (s of play) and how it sounded.
     said: () => voice.said,
-    unicornOnScreen: () => (state.unicorns[0] ? view.screenOf(state.unicorns[0].at) : null),
+    // Where one of her unicorns is on the screen (the first, unless another's index is given).
+    unicornOnScreen: (index = 0) => {
+      const unicorn = state.unicorns[index];
+      return unicorn ? view.screenOf(unicorn.at) : null;
+    },
+    // Where the wild one at the fence is on the screen (its side, a little above its middle).
+    wildOnScreen: () => (state.wild ? view.screenOf(state.wild.at, 1.0) : null),
+    // Straight home to the ranch, by the yard's middle (so a test of something there needn't walk).
+    goHome: () => {
+      const [x, , z] = data.ranch.hero.position;
+      state = { ...leave(state, data), hero: { ...state.hero, at: [x, z], goal: null } };
+    },
+    // The wild one comes to the fence now, with no introduction (as if it had come a while ago).
+    callWild: () => {
+      state = comeToFence(state, data);
+    },
+    // The wild one at the fence with this many of its favourite apples eaten (standing where they
+    // brought it), so a test of the last needn't feed the others.
+    wildFed: (fed: number) => {
+      const wild = state.wild;
+      if (wild) state = { ...state, wild: { ...wild, fed, at: wildStand(fed, data) } };
+    },
+    // The wild one comes and joins her straight away (for a test of two unicorns on the ranch).
+    befriend: () => {
+      state = join(comeToFence(state, data), data);
+    },
+    // One of her unicorns as thirsty, hungry and lonely as this (0 to 1 each; any left out stay).
+    setNeeds: (index: number, needs: { thirst?: number; hunger?: number; loneliness?: number }) => {
+      state = {
+        ...state,
+        unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, ...needs, restS: 0 } : u)),
+      };
+    },
     strokeAt: () => {
-      const unicorn = state.unicorns[0];
+      const unicorn = state.unicorns[state.caring ?? 0];
       if (!unicorn) return null;
       // Its neck, on her side.
       const [x, y] = view.screenOf(
@@ -531,6 +676,8 @@ function frame(now: number): void {
   if (going && !state.hero.goal) {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
   }
+  showTabs();
+  showIntro();
   showHearts();
   showCaring();
   tray.show(state);

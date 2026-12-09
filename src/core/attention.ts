@@ -4,20 +4,24 @@ import type { Point } from './walk';
 
 /**
  * Where a unicorn that wants her goes to stand: `attention.near` from her, on its own side of her
- * (so it walks straight over, not round her), facing her; if that's inside something, turning
- * round her in steps to the first place it fits. Null if nowhere does (it stays where it is).
+ * (so it walks straight over, not round her), facing her; if that's inside something, or where
+ * another unicorn is or is going (`taken`), turning round her in steps to the first place it fits.
+ * Null if nowhere does (it stays where it is).
  */
 export function nearHer(
   from: Point,
   her: Point,
   data: GameData,
+  taken: readonly Point[] = [],
 ): { at: Point; face: Point } | null {
+  const apart = data.walk.unicorn.radius * 2;
   const { near } = data.attention;
   const first = Math.atan2(from[0] - her[0], from[1] - her[1]);
   for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
     const heading = first + (turn * Math.PI) / 4;
     const at: Point = [her[0] + Math.sin(heading) * near, her[1] + Math.cos(heading) * near];
-    if (fits(at, data.walk.unicorn.radius, data)) return { at, face: her };
+    const free = taken.every((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) >= apart);
+    if (free && fits(at, data.walk.unicorn.radius, data)) return { at, face: her };
   }
   return null;
 }

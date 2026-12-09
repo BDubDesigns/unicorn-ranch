@@ -77,6 +77,17 @@ describe('game data', () => {
     expect(() => parseGameData(always)).toThrow(/hay\.catch/);
   });
 
+  it("puts a wild unicorn's card all in place before its bands slide out, in colours there are", () => {
+    const intro = rawGameData.wild.intro;
+    const slow = { ...intro, card: { ...intro.card, slideS: intro.seconds } };
+    const tooSlow = { ...rawGameData, wild: { ...rawGameData.wild, intro: slow } };
+    expect(() => parseGameData(tooSlow)).toThrow(/still sliding in when they slide out/);
+    const plaid = { ...intro, card: { ...intro.card, ink: 'plaid' } };
+    expect(() =>
+      parseGameData({ ...rawGameData, wild: { ...rawGameData.wild, intro: plaid } }),
+    ).toThrow(/plaid/);
+  });
+
   it('has one puff size per mane bone', () => {
     const mane = { ...rawGameData.unicorn.mane, radius: [0.2] };
     const bad = { ...rawGameData, unicorn: { ...rawGameData.unicorn, mane } };

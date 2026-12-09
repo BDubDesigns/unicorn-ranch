@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fits } from '../src/core/care';
 import {
-  eatSpot,
+  eatSpots,
   inManger,
   landingHalf,
   mangerLanding,
@@ -159,8 +159,10 @@ describe('a forkful goes in by its footprint, not just its middle', () => {
     expect(tossHay(atManger(), at, data).manger).toBeCloseTo(hay.forkful);
   });
 
-  it('has somewhere to eat behind the manger, clear of it, the stable and the pile', () => {
-    expect(fits(eatSpot(data).at, data.walk.unicorn.radius, data)).toBe(true);
+  it('has two places to eat, one at each end of the manger, clear of it, the stable and the pile', () => {
+    const spots = eatSpots(data);
+    expect(spots).toHaveLength(2);
+    for (const spot of spots) expect(fits(spot.at, data.walk.unicorn.radius, data)).toBe(true);
   });
 });
 
@@ -181,8 +183,9 @@ describe('hunger and eating', () => {
     }
     expect(eating).toBe(true);
     // At its spot by the manger, not wherever it gave up walking.
-    const [ex, ez] = eatSpot(data).at;
-    expect(Math.hypot(unicorn(s).at[0] - ex, unicorn(s).at[1] - ez)).toBeLessThan(0.3);
+    const [x, z] = unicorn(s).at;
+    const off = Math.min(...eatSpots(data).map(({ at }) => Math.hypot(x - at[0], z - at[1])));
+    expect(off).toBeLessThan(0.3);
     const before = s.manger;
     s = run(s, 1 / hay.eat.perS + 1);
     expect(unicorn(s).eating).toBe(false);
