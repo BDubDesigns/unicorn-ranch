@@ -1,0 +1,512 @@
+import type { GameState } from '../core/state';
+import { inRowNow, rowsOf } from '../core/stickers';
+import type { GameData, Prize, Sticker } from '../data';
+import { cssColour } from './frameArt';
+
+/** What the sticker book hands back: her taps and drags, and the sounds they make. */
+export interface StickerBookInput {
+  /** She took one of the three (her finger's on it). */
+  choose: (sticker: string) => void;
+  /** She put her finger on one in the row she's filling (its index in the book), to move it. */
+  lift: (index: number) => void;
+  /** She let go of it in the row she's filling, here (shares of the row's room, 0 to 1). */
+  stick: (at: [number, number]) => void;
+  /** She let go of one she was moving away from the row: it goes back where it was. */
+  putBack: () => void;
+  /** She tapped ✓ on the prize box (it's hers already). */
+  closePrize: () => void;
+  /** She tapped ✓ to shut the book. */
+  close: () => void;
+  /** A sound to play: the peel as she takes one, the squish as it sticks, the prize box's chime. */
+  sound: (sound: 'peel' | 'squish' | 'prize') => void;
+}
+
+/**
+ * Her finger carrying a sticker: its pointer, the sticker drawn under it, and which (one of the
+ * three, or one from her row picked up again: its index in the book).
+ */
+interface Carry {
+  pointer: number;
+  held: HTMLElement;
+  /** Where it came from (its place among the three, or in the row), to float back to. */
+  home: DOMRect;
+  index: number | null;
+}
+
+/**
+ * The sticker book, over the classroom: a cream page with her rows on it, oldest at the top, every
+ * row so far (the page scrolls past a few) and the one she's filling glowing; below it (beside it
+ * on a wide screen) the three stickers to pick from, floating up one after another and bobbing.
+ * She puts her finger on one (it peels off, the others float away) and drags it: let go in the
+ * glowing row it presses down with a squish, slightly tilted, and stays where she put it; let go
+ * anywhere else it floats back to be taken again. A sticker already in the glowing row she can
+ * pick up again the same way (it peels up) and press down somewhere else in it, or let go away
+ * from the row and it floats back where it was; a full row stays as it is. The row's last one opens the prize box, a
+ * moment after its squish: the lid pops off and the prize rises out, with ✓ to take it. A big ✓
+ * shuts the book.
+ *
+ * Plain DOM over the canvas, its sizes from the data in the page's px (`calc(N * var(--u))`): it
+ * shows the state and hands her taps back, never changing the state itself. Test hooks: <body>'s
+ * data-book is what the book's doing ('pick': three to pick from, 'hold': she's taken one, 'move':
+ * she's picked one in her row up again, 'look':
+ * nothing to place, 'prize': the prize box is open), data-placed how many stickers are in it,
+ * data-offer the ids offered, data-prize the prize showing ('seed:green', 'hair:loose'…) and
+ * data-rows how many rows the page shows, each from the frame it changes; each sticker on the page
+ * has data-sticker (its id), each in the row she's filling data-index (its place in the book),
+ * and each offered one data-pick (its id).
+ */
+export class StickerBook {
+  readonly #data: GameData;
+  readonly #input: StickerBookInput;
+  readonly #root: HTMLElement;
+  readonly #rows: HTMLElement;
+  readonly #picks: HTMLElement;
+  readonly #shut: HTMLButtonElement;
+  readonly #prize: HTMLElement;
+  readonly #gift: HTMLElement;
+  /** 100 of the page's px across, unseen: to measure `--u` in screen px. */
+  readonly #probe: HTMLElement;
+  readonly #stand = new Map<string, Sticker>();
+  /** What's drawn, to redraw only when it changes. */
+  #shown = '';
+  #placedShown = -1;
+  /** The rows as drawn (how many stickers, and where those in her row are), to redraw on a move. */
+  #rowsShown = '';
+  /** Whether she can pick a sticker in her row up again just now (no new one held, no prize). */
+  #canMove = false;
+  /** The sticker she's just moved (its index in the book), to squish as it's drawn. */
+  #moved: number | null = null;
+  /** The prize box: the prize waiting for it to open (from `prizeAtS`, s of play), and if it has. */
+  #prizeFor: Prize | null = null;
+  #prizeAtS = 0;
+  #prizeOpen = false;
+  #carry: Carry | null = null;
+  /** The sticker she's just stuck (its index in the book), to squish as it's drawn. */
+  #squish = -1;
+
+  constructor(host: HTMLElement, data: GameData, input: StickerBookInput) {
+    this.#data = data;
+    this.#input = input;
+    for (const sticker of data.stickers.pool) this.#stand.set(sticker.id, sticker);
+    const { look, feel } = data.stickers;
+    const px = (n: number): string => `calc(${String(n)} * var(--u))`;
+    const colour = (key: string): string => cssColour(data.palette, key);
+    const root = document.createElement('div');
+    root.id = 'book';
+    root.hidden = true;
+    const vars: Record<string, string> = {
+      '--sticker': px(look.size),
+      '--pick': px(look.pickSize),
+      '--row-h': px(look.rowHeight),
+      '--page-w': px(look.pageWidth),
+      '--rows-shown': String(look.rowsShown),
+      '--lift': String(look.lift),
+      '--book-page': colour(look.colours.page),
+      '--book-cover': colour(look.colours.cover),
+      '--book-line': colour(look.colours.line),
+      '--book-edge': colour(look.colours.edge),
+      '--book-glow': colour(look.colours.glow),
+      '--prize-box': colour(look.colours.box),
+      '--prize-ribbon': colour(look.colours.ribbon),
+      '--book-dim': `color-mix(in srgb, ${colour(look.colours.dim)} ${String(look.dimShare * 100)}%, transparent)`,
+      '--float': `${String(feel.floatS)}s`,
+      '--bob': `${String(feel.bobS)}s`,
+      '--squish': `${String(feel.squishS)}s`,
+      '--squish-wide': String(feel.squish.wide),
+      '--squish-flat': String(feel.squish.flat),
+      '--back': `${String(feel.backS)}s`,
+      '--open': `${String(feel.openS)}s`,
+    };
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+
+    const spread = document.createElement('div');
+    spread.className = 'spread';
+    const page = document.createElement('div');
+    page.className = 'page';
+    this.#rows = document.createElement('div');
+    this.#rows.className = 'rows';
+    page.append(this.#rows);
+    this.#picks = document.createElement('div');
+    this.#picks.className = 'picks';
+    spread.append(page, this.#picks);
+
+    this.#shut = document.createElement('button');
+    this.#shut.type = 'button';
+    this.#shut.className = 'shut';
+    this.#shut.setAttribute('aria-label', 'Close the book');
+    this.#shut.textContent = '✓';
+    this.#shut.addEventListener('click', () => {
+      input.close();
+    });
+
+    // The prize box: a present whose lid pops off, the prize rising out of it.
+    this.#prize = document.createElement('div');
+    this.#prize.className = 'prize';
+    this.#prize.hidden = true;
+    const box = document.createElement('div');
+    box.className = 'box';
+    this.#gift = document.createElement('div');
+    this.#gift.className = 'gift';
+    const base = document.createElement('div');
+    base.className = 'base';
+    const lid = document.createElement('div');
+    lid.className = 'lid';
+    box.append(this.#gift, base, lid);
+    const take = document.createElement('button');
+    take.type = 'button';
+    take.className = 'take';
+    take.setAttribute('aria-label', 'Yours!');
+    take.textContent = '✓';
+    take.addEventListener('click', () => {
+      input.closePrize();
+    });
+    this.#prize.append(box, take);
+
+    this.#probe = document.createElement('span');
+    this.#probe.className = 'probe';
+    root.append(spread, this.#shut, this.#prize, this.#probe);
+    host.append(root);
+    this.#root = root;
+
+    // Her finger on one of the three takes it, and carries it from there.
+    this.#picks.addEventListener('pointerdown', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-pick]') : null;
+      if (!(target instanceof HTMLElement) || this.#carry) return;
+      const id = target.dataset['pick'];
+      if (!id) return;
+      event.preventDefault();
+      this.#input.choose(id);
+      this.#take(target, id, null, event);
+    });
+    // Her finger on one already in the row she's filling picks it up again, to move it.
+    this.#rows.addEventListener('pointerdown', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-index]') : null;
+      if (!(target instanceof HTMLElement) || this.#carry || !this.#canMove) return;
+      const index = Number(target.dataset['index']);
+      const id = target.dataset['sticker'];
+      if (!Number.isInteger(index) || !id) return;
+      event.preventDefault();
+      this.#input.lift(index);
+      this.#take(target, id, index, event);
+    });
+    root.addEventListener('pointermove', (event) => {
+      if (this.#carry?.pointer === event.pointerId) this.#follow(event.clientX, event.clientY);
+    });
+    root.addEventListener('pointerup', (event) => {
+      if (this.#carry?.pointer === event.pointerId) this.#letGo(event.clientX, event.clientY);
+    });
+    root.addEventListener('pointercancel', (event) => {
+      if (this.#carry?.pointer === event.pointerId) this.#floatBack();
+    });
+  }
+
+  /** Whether her finger's carrying a sticker just now. */
+  get carrying(): boolean {
+    return this.#carry !== null;
+  }
+
+  /** Draws the book as the state has it (only what's changed). */
+  show(state: GameState): void {
+    const book = state.book;
+    const tags = document.body.dataset;
+    if (!book) {
+      if (!this.#root.hidden) {
+        this.#root.hidden = true;
+        this.#dropCarry();
+        this.#prizeFor = null;
+        this.#prizeOpen = false;
+        this.#prize.hidden = true;
+        this.#shown = '';
+        // Drawn afresh when it opens again (scrolled to her row, nothing squishing).
+        this.#placedShown = -1;
+        this.#rowsShown = '';
+        this.#moved = null;
+        for (const tag of ['book', 'offer', 'prize', 'rows']) {
+          document.body.removeAttribute(`data-${tag}`);
+        }
+      }
+      return;
+    }
+    this.#root.hidden = false;
+    // A new prize: its box opens a moment after the row's last sticker squishes.
+    if (book.prize !== this.#prizeFor) {
+      this.#prizeFor = book.prize;
+      this.#prizeAtS = state.elapsedS + this.#data.stickers.feel.prizeAfterS;
+      this.#prizeOpen = false;
+      this.#prize.hidden = true;
+      delete tags['prize'];
+    }
+    if (book.prize && !this.#prizeOpen && state.elapsedS >= this.#prizeAtS) {
+      this.#openPrize(book.prize);
+    }
+    this.#canMove = book.chosen === null && book.prize === null;
+    const inRow = inRowNow(state.stickers, this.#data);
+    const rows = `${String(state.stickers.length)} ${inRow.map((p) => `${p.at.join(',')},${String(p.tilt)}`).join(' ')}`;
+    if (rows !== this.#rowsShown) {
+      this.#rowsShown = rows;
+      this.#drawRows(state);
+    }
+    const now = [book.offer.join(','), book.chosen ?? '', state.stickers.length].join(' ');
+    if (now !== this.#shown) {
+      this.#shown = now;
+      this.#drawPicks(book.offer, book.chosen);
+    }
+    const doing = this.#prizeOpen
+      ? 'prize'
+      : book.moving !== null
+        ? 'move'
+        : book.chosen
+          ? 'hold'
+          : book.offer.length > 0
+            ? 'pick'
+            : 'look';
+    if (tags['book'] !== doing) tags['book'] = doing;
+    const offer = book.offer.join(',');
+    if (tags['offer'] !== offer) tags['offer'] = offer;
+    // Shutting it waits while she's carrying one, or has a prize to see (its box opening).
+    const shut = this.#carry !== null || book.prize !== null;
+    if (this.#shut.hidden !== shut) this.#shut.hidden = shut;
+    // Nothing left to place: the ✓ pulses, time to shut it (as the ranch's ✓ does, a job done).
+    this.#shut.classList.toggle('ready', doing === 'look');
+  }
+
+  /** Every row so far, oldest at the top; the one she's filling glows, scrolled into view. */
+  #drawRows(state: GameState): void {
+    const grew = this.#placedShown >= 0 && state.stickers.length === this.#placedShown + 1;
+    this.#squish = grew ? state.stickers.length - 1 : (this.#moved ?? -1);
+    this.#moved = null;
+    const first = this.#placedShown < 0;
+    this.#placedShown = state.stickers.length;
+    const rows = rowsOf(state.stickers, this.#data);
+    const { perRow } = this.#data.stickers;
+    const els = rows.map((row, r) => {
+      const el = document.createElement('div');
+      const now = r === rows.length - 1;
+      el.className = now ? 'row now' : 'row';
+      el.dataset['row'] = String(r);
+      for (const [i, placed] of row.entries()) {
+        const sticker = this.#sticker(placed.sticker);
+        sticker.dataset['sticker'] = placed.sticker;
+        // In the row she's filling: hers to pick up again.
+        if (now) {
+          sticker.dataset['index'] = String(r * perRow + i);
+          sticker.classList.add('movable');
+        }
+        sticker.style.setProperty('--x', String(placed.at[0]));
+        sticker.style.setProperty('--y', String(placed.at[1]));
+        sticker.style.setProperty('--tilt', `${placed.tilt.toFixed(1)}deg`);
+        if (r * perRow + i === this.#squish) sticker.classList.add('squish');
+        el.append(sticker);
+      }
+      return el;
+    });
+    this.#rows.replaceChildren(...els);
+    document.body.dataset['rows'] = String(rows.length);
+    document.body.dataset['placed'] = String(state.stickers.length);
+    // The row she's filling in view (at once as it opens; gently as a new row starts).
+    els.at(-1)?.scrollIntoView({ block: 'nearest', behavior: first ? 'auto' : 'smooth' });
+  }
+
+  /** The three to pick from (floating up one after another), or the one she's taken. */
+  #drawPicks(offer: string[], chosen: string | null): void {
+    const { floatGapS } = this.#data.stickers.feel;
+    const picks = offer.map((id, index) => {
+      const el = this.#sticker(id);
+      el.classList.add('pick');
+      el.dataset['pick'] = id;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', id);
+      el.style.animationDelay = `${String(index * floatGapS)}s, ${String(index * floatGapS)}s`;
+      if (chosen !== null && id !== chosen) el.classList.add('gone');
+      if (id === chosen) el.classList.add('taken');
+      if (id === chosen && this.#carry) el.style.visibility = 'hidden';
+      return el;
+    });
+    this.#picks.replaceChildren(...picks);
+  }
+
+  /** A sticker: its art, or till that lands its stand-in (an emoji on a soft pastel blob). */
+  #sticker(id: string): HTMLElement {
+    const el = document.createElement('span');
+    el.className = 'sticker';
+    const sticker = this.#stand.get(id);
+    if (!sticker) return el;
+    if (sticker.art !== null) {
+      const img = document.createElement('img');
+      img.src = `${import.meta.env.BASE_URL}${sticker.art}`;
+      img.alt = '';
+      img.draggable = false;
+      el.append(img);
+      return el;
+    }
+    const face = document.createElement('span');
+    face.className = 'face';
+    face.style.setProperty('--blob', cssColour(this.#data.palette, sticker.stand.colour));
+    const emoji = document.createElement('span');
+    emoji.className = 'emoji';
+    emoji.textContent = sticker.stand.emoji;
+    if (sticker.stand.filter) emoji.style.filter = sticker.stand.filter;
+    face.append(emoji);
+    el.append(face);
+    return el;
+  }
+
+  /**
+   * Her finger takes a sticker (from the three, or from her row: `index` in the book): it peels
+   * off and lifts onto her finger.
+   */
+  #take(from: HTMLElement, id: string, index: number | null, event: PointerEvent): void {
+    this.#input.sound('peel');
+    const home = from.getBoundingClientRect();
+    const held = this.#sticker(id);
+    held.classList.add('held');
+    this.#root.append(held);
+    this.#carry = { pointer: event.pointerId, held, home, index };
+    try {
+      this.#root.setPointerCapture(event.pointerId);
+    } catch {
+      // (A synthetic pointer can't be captured; its moves still come to the book.)
+    }
+    from.style.visibility = 'hidden';
+    this.#follow(event.clientX, event.clientY);
+    this.#shut.hidden = true;
+  }
+
+  /** The sticker she's carrying, a little above her fingertip (so she sees it). */
+  #follow(x: number, y: number): void {
+    const held = this.#carry?.held;
+    if (!held) return;
+    const above = this.#data.stickers.look.aboveFingerPx * this.#unit();
+    held.style.left = `${String(x)}px`;
+    held.style.top = `${String(y - above)}px`;
+  }
+
+  /** She lets go: in the row she's filling it sticks; anywhere else it floats back. */
+  #letGo(x: number, y: number): void {
+    const carry = this.#carry;
+    if (!carry) return;
+    const row = this.#rows.querySelector('.row.now');
+    const above = this.#data.stickers.look.aboveFingerPx * this.#unit();
+    const cy = y - above;
+    const box = row?.getBoundingClientRect();
+    const size = this.#data.stickers.look.size * this.#unit();
+    // Its middle over the row (a sticker's half either side counts: it's under her finger).
+    const over =
+      box !== undefined &&
+      x >= box.left - size / 2 &&
+      x <= box.right + size / 2 &&
+      cy >= box.top - size / 2 &&
+      cy <= box.bottom + size / 2;
+    if (!box || !over) {
+      this.#floatBack();
+      return;
+    }
+    const room = (span: number): number => Math.max(1, span - size);
+    const at: [number, number] = [
+      (x - box.left - size / 2) / room(box.width),
+      (cy - box.top - size / 2) / room(box.height),
+    ];
+    // One moved squishes in its new place as the row's drawn again.
+    this.#moved = carry.index;
+    this.#dropCarry();
+    this.#input.sound('squish');
+    this.#input.stick(at);
+  }
+
+  /**
+   * Let go away from the row: it floats back to its place, to be taken again (one from her row
+   * back where it was in it).
+   */
+  #floatBack(): void {
+    const carry = this.#carry;
+    if (!carry) return;
+    this.#carry = null;
+    const { held, home, index } = carry;
+    if (index !== null) this.#input.putBack();
+    held.classList.add('back');
+    held.style.left = `${String(home.left + home.width / 2)}px`;
+    held.style.top = `${String(home.top + home.height / 2)}px`;
+    const done = (): void => {
+      held.remove();
+      const from =
+        index === null
+          ? this.#picks.querySelector('.taken')
+          : this.#rows.querySelector(`[data-index="${String(index)}"]`);
+      if (from instanceof HTMLElement) from.style.visibility = '';
+    };
+    held.addEventListener('transitionend', done, { once: true });
+    // (And in case no transition runs: a hidden tab, or reduced motion.)
+    setTimeout(done, this.#data.stickers.feel.backS * 1000 + 100);
+  }
+
+  /** Drops whatever her finger's carrying (stuck, or the book shut under it). */
+  #dropCarry(): void {
+    this.#carry?.held.remove();
+    this.#carry = null;
+  }
+
+  /** The prize box opens: the lid pops off and the prize rises out, with a chime. */
+  #openPrize(prize: Prize): void {
+    this.#prizeOpen = true;
+    this.#gift.replaceChildren(this.#picture(prize));
+    this.#prize.hidden = false;
+    const what =
+      prize.kind === 'seed' ? prize.apple : prize.kind === 'hair' ? prize.hair : prize.shirt;
+    document.body.dataset['prize'] = `${prize.kind}:${what}`;
+    this.#input.sound('prize');
+  }
+
+  /** The prize's picture: a seed in its apple's colour, a bow for a hair style, the shirt itself. */
+  #picture(prize: Prize): HTMLElement {
+    const { palette, stickers, apples, wardrobe } = this.#data;
+    const el = document.createElement('span');
+    el.className = `picture ${prize.kind}`;
+    if (prize.kind === 'hair') {
+      el.textContent = stickers.look.hairEmoji;
+      return el;
+    }
+    if (prize.kind === 'seed') {
+      const apple = cssColour(palette, apples[prize.apple]?.colour ?? stickers.look.colours.seed);
+      const seed = cssColour(palette, stickers.look.colours.seed);
+      el.innerHTML = seedPicture(seed, apple);
+      return el;
+    }
+    const shirt = wardrobe.shirts[prize.shirt];
+    const cloth = cssColour(palette, shirt?.colour ?? stickers.look.colours.page);
+    const arcs = this.#data.hero.doll.rainbow.arcs.map((key) => cssColour(palette, key));
+    el.innerHTML = shirtPicture(cloth, shirt?.patch === 'rainbow' ? arcs : []);
+    return el;
+  }
+
+  /** One of the page's px in screen px (`--u`, which shrinks on a short screen). */
+  #unit(): number {
+    const across = this.#probe.getBoundingClientRect().width / 100;
+    return across > 0 ? across : 1;
+  }
+}
+
+/** A seed: a plump brown teardrop with a little apple of its colour beside it, and a sprout. */
+function seedPicture(seed: string, apple: string): string {
+  return `<svg viewBox="-50 -50 100 100" aria-hidden="true">
+    <path d="M0,-34 C22,-14 26,16 0,34 C-26,16 -22,-14 0,-34 Z" fill="${seed}" stroke="#fff" stroke-width="5"/>
+    <ellipse cx="-8" cy="-6" rx="5" ry="11" fill="#fff" opacity="0.35"/>
+    <circle cx="26" cy="22" r="15" fill="${apple}" stroke="#fff" stroke-width="4"/>
+    <path d="M26,8 q2,-8 9,-10" stroke="#7a5236" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M0,-34 q-4,-12 -16,-14 q6,12 16,14 q4,-12 16,-14 q-6,12 -16,14" fill="#7fd48a"/>
+  </svg>`;
+}
+
+/** A shirt in its colour, with her rainbow patch if it has one. */
+function shirtPicture(cloth: string, arcs: string[]): string {
+  const rings = arcs
+    .map(
+      (c, i) =>
+        `<path d="M${String(-16 + i * 2.6)},8 a${String(16 - i * 2.6)},${String(16 - i * 2.6)} 0 0 1 ${String(32 - i * 5.2)},0" stroke="${c}" stroke-width="2.6" fill="none"/>`,
+    )
+    .join('');
+  return `<svg viewBox="-50 -50 100 100" aria-hidden="true">
+    <path d="M-18,-36 L-42,-24 L-34,-4 L-24,-8 L-24,38 L24,38 L24,-8 L34,-4 L42,-24 L18,-36 Q0,-24 -18,-36 Z"
+      fill="${cloth}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    ${rings}
+  </svg>`;
+}

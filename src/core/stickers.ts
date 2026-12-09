@@ -1,0 +1,182 @@
+import type { GameData, Prize } from '../data';
+import { Rng } from './rng';
+
+/**
+ * The sticker book (queue item 9): the rules only, no drawing. Gold stars are never spent: each
+ * becomes a sticker. She picks 1 of 3 at random from the pool, minus any already in the row she's
+ * filling (they repeat on later rows), and drags it anywhere in that row, where it stays. While
+ * that row's still filling she can pick any sticker in it up again and put it somewhere else in
+ * the row (Brandon, Dec 9: "if she doesn't like where it lands"); a full row stays as it is. A row
+ * holds `stickers.perRow`; each full row gives the next prize on the list (a seed for her to plant,
+ * or a hair style or shirt she's unlocked), once, the moment its last sticker sticks; past the end
+ * of the list rows still fill, with no prize.
+ */
+
+/**
+ * A sticker in her book: which (an id in the pool), where in its row (shares of the room it has
+ * there, 0 to 1 across and down, so it lands in the same place on any screen) and its tilt (deg).
+ * The row is from its place in the list: `perRow` to a row, oldest first.
+ */
+export interface Placed {
+  sticker: string;
+  at: [number, number];
+  tilt: number;
+}
+
+/**
+ * What she's unlocked to wear (names in the wardrobe): her first hair and shirt, and those rows
+ * have given her. Wearing them is Lara's house's mirror (queue item 21).
+ */
+export interface Closet {
+  hair: string[];
+  shirts: string[];
+}
+
+/**
+ * The book open (in the schoolhouse): the stickers offered to pick from (none when she has no star
+ * to place: she's looking), the one she's taken (or null), the one in her row she's picked up
+ * again to move (its index in the book, or null), and the prize of a row she's just filled, its
+ * box open (or null). Never saved: a game opens with the book shut.
+ */
+export interface Book {
+  offer: string[];
+  chosen: string | null;
+  moving: number | null;
+  prize: Prize | null;
+}
+
+/** Her first closet: what she starts in. */
+export function newCloset(data: GameData): Closet {
+  return { hair: [data.hero.hair], shirts: [data.hero.shirt] };
+}
+
+/** How many stars she has that aren't stickers yet. */
+export function toPlace(stars: number, placed: readonly Placed[]): number {
+  return Math.max(0, stars - placed.length);
+}
+
+/** Which row the next sticker goes in (from 0): the first that isn't full. */
+export function rowNow(placed: readonly Placed[], data: GameData): number {
+  return Math.floor(placed.length / data.stickers.perRow);
+}
+
+/** The stickers in the row she's filling. */
+export function inRowNow(placed: readonly Placed[], data: GameData): Placed[] {
+  return placed.slice(rowNow(placed, data) * data.stickers.perRow);
+}
+
+/**
+ * The book's rows so far, oldest first: every full one and the one she's filling (empty if she's
+ * not started it), so the book always has a row to put the next in.
+ */
+export function rowsOf(placed: readonly Placed[], data: GameData): Placed[][] {
+  const { perRow } = data.stickers;
+  const rows: Placed[][] = [];
+  for (let start = 0; start <= placed.length; start += perRow) {
+    rows.push(placed.slice(start, start + perRow));
+  }
+  return rows;
+}
+
+/**
+ * The stickers to pick from: `stickers.choices` different ones at random from the pool, none
+ * already in the row she's filling (fewer only if the pool's too small, which the data's checks
+ * rule out). In the pool's order, so the same three always line up the same.
+ */
+export function offerFor(placed: readonly Placed[], rng: Rng, data: GameData): string[] {
+  const { pool, choices } = data.stickers;
+  const inRow = new Set(inRowNow(placed, data).map((p) => p.sticker));
+  const free = pool.map((s) => s.id).filter((id) => !inRow.has(id));
+  const picked = new Set<string>();
+  while (picked.size < choices && picked.size < free.length) {
+    const left = free.filter((id) => !picked.has(id));
+    picked.add(rng.pick(left));
+  }
+  return free.filter((id) => picked.has(id));
+}
+
+/** The prize for filling a row (from 0), or null once the list's run out. */
+export function prizeFor(row: number, data: GameData): Prize | null {
+  return data.stickers.prizes[row] ?? null;
+}
+
+/** A sticker pressed down `at` where she let go (kept inside the row's room), at a random tilt. */
+function pressed(sticker: string, at: [number, number], rng: Rng, data: GameData): Placed {
+  const { tiltDeg } = data.stickers.look;
+  const clamp = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.5);
+  const tilt = rng.range(-tiltDeg, tiltDeg);
+  return { sticker, at: [clamp(at[0]), clamp(at[1])], tilt };
+}
+
+/**
+ * A sticker stuck in the row she's filling, `at` where she let go (shares of the row's room,
+ * kept inside it), at a slight random tilt. If it fills the row, that row's prize (null if none),
+ * given this once: no other sticker fills that row.
+ */
+export function stick(
+  placed: readonly Placed[],
+  sticker: string,
+  at: [number, number],
+  rng: Rng,
+  data: GameData,
+): { placed: Placed[]; prize: Prize | null } {
+  const row = rowNow(placed, data);
+  const next = [...placed, pressed(sticker, at, rng, data)];
+  const full = next.length % data.stickers.perRow === 0;
+  return { placed: next, prize: full ? prizeFor(row, data) : null };
+}
+
+/**
+ * Whether the sticker at `index` in the book can be picked up again: it's in the row she's still
+ * filling (a full row, its prize given, stays as it is).
+ */
+export function movable(placed: readonly Placed[], index: number, data: GameData): boolean {
+  const first = rowNow(placed, data) * data.stickers.perRow;
+  return Number.isInteger(index) && index >= first && index < placed.length;
+}
+
+/**
+ * A sticker in the row she's filling picked up and pressed down again `at` where she let go,
+ * at a new slight random tilt. The same stickers, in the same order: no row fills or empties, so
+ * no prize is given or taken. One she can't move (see `movable`) stays where it is.
+ */
+export function moveSticker(
+  placed: readonly Placed[],
+  index: number,
+  at: [number, number],
+  rng: Rng,
+  data: GameData,
+): Placed[] {
+  const was = placed[index];
+  if (!was || !movable(placed, index, data)) return [...placed];
+  return placed.map((p, i) => (i === index ? pressed(was.sticker, at, rng, data) : p));
+}
+
+/**
+ * Her closet with a prize given: a hair style or shirt unlocked (once: never twice in it). A seed
+ * prize isn't for the closet: it goes in her seeds to plant, by planting's rule (`giveSeed`).
+ */
+export function award(closet: Closet, prize: Prize | null): Closet {
+  if (!prize || prize.kind === 'seed') return closet;
+  const add = (list: string[], item: string): string[] =>
+    list.includes(item) ? list : [...list, item];
+  if (prize.kind === 'hair') return { ...closet, hair: add(closet.hair, prize.hair) };
+  return { ...closet, shirts: add(closet.shirts, prize.shirt) };
+}
+
+/**
+ * Whether a book's stickers fit the data: each in the pool, and none twice in one row. Null if so,
+ * else why not.
+ */
+export function bookProblem(placed: readonly Placed[], data: GameData): string | null {
+  const ids = new Set(data.stickers.pool.map((s) => s.id));
+  for (const [index, row] of rowsOf(placed, data).entries()) {
+    const seen = new Set<string>();
+    for (const p of row) {
+      if (!ids.has(p.sticker)) return `no sticker ${p.sticker}`;
+      if (seen.has(p.sticker)) return `${p.sticker} twice in row ${String(index)}`;
+      seen.add(p.sticker);
+    }
+  }
+  return null;
+}

@@ -1,0 +1,137 @@
+import type { GameDataInput } from './schema';
+
+// The sticker book (M3, queue item 9; Brandon, Dec 9). No store: gold stars are never spent. Each
+// lesson's star becomes a sticker: she picks 1 of 3 at random from the pool, minus any already in
+// the row she's filling (they repeat on later rows), and drags it anywhere in the row, where it
+// presses down with a squish and stays. 3 to a row (Brandon, Dec 9: "I meant 3 stickers to earn a
+// prize"); each full row gives the next prize on the list.
+export const stickers = {
+  perRow: 3,
+  choices: 3,
+  // The pool agreed Dec 9 (The Owl's School → Sticker prompts): the reference sheet's four, then
+  // sheets 2 to 4. Brandon's felt stickers come as a zip, cut into transparent PNGs; until then
+  // each is a stand-in drawn in code (an emoji on a soft pastel blob with a white sticker edge).
+  // Swapping one in is this list only: set its `art` to the PNG's path under public/, e.g.
+  // 'stickers/apple.png'. Where an emoji's not quite it (no golden apple, no horseshoe or hay bale
+  // emoji), `filter` tints the stand-in.
+  pool: [
+    { id: 'apple', art: null, stand: { emoji: '🍎', colour: 'stickerPink' } },
+    { id: 'unicorn', art: null, stand: { emoji: '🦄', colour: 'stickerLilac' } },
+    { id: 'owl', art: null, stand: { emoji: '🦉', colour: 'stickerPeach' } },
+    { id: 'rainbow', art: null, stand: { emoji: '🌈', colour: 'stickerSky' } },
+    {
+      id: 'golden-apple',
+      art: null,
+      stand: {
+        emoji: '🍎',
+        colour: 'stickerMint',
+        filter: 'hue-rotate(38deg) saturate(1.8) brightness(1.25)',
+      },
+    },
+    { id: 'star', art: null, stand: { emoji: '⭐', colour: 'stickerSky' } },
+    { id: 'heart', art: null, stand: { emoji: '💗', colour: 'stickerLemon' } },
+    { id: 'hay-bale', art: null, stand: { emoji: '🌾', colour: 'stickerPeach' } },
+    {
+      id: 'horseshoe',
+      art: null,
+      stand: {
+        emoji: '🧲',
+        colour: 'stickerMint',
+        filter: 'sepia(1) saturate(3) hue-rotate(5deg)',
+      },
+    },
+    { id: 'kitten', art: null, stand: { emoji: '🐱', colour: 'stickerPink' } },
+    { id: 'butterfly', art: null, stand: { emoji: '🦋', colour: 'stickerLemon' } },
+    { id: 'flower', art: null, stand: { emoji: '🌸', colour: 'stickerMint' } },
+    { id: 'cupcake', art: null, stand: { emoji: '🧁', colour: 'stickerSky' } },
+    { id: 'snowflake', art: null, stand: { emoji: '❄️', colour: 'stickerLilac' } },
+    { id: 'christmas-tree', art: null, stand: { emoji: '🎄', colour: 'stickerPink' } },
+    { id: 'moon', art: null, stand: { emoji: '🌙', colour: 'stickerLilac' } },
+  ],
+  // The row prizes, in order (agreed Dec 9): a green apple seed, a hair style, a shirt, a golden
+  // apple seed, then hair and shirts in turn as the wardrobe grows (add them here). Past the end,
+  // rows still fill with stickers but give no prize, and no box opens (Claude's reading, easy to
+  // change).
+  prizes: [
+    { kind: 'seed', apple: 'green' },
+    { kind: 'hair', hair: 'loose' },
+    { kind: 'shirt', shirt: 'sunny' },
+    { kind: 'seed', apple: 'golden' },
+  ],
+  // The book's look and feel: guesses, for Brandon's feel test of the drag and the squish. Sizes
+  // in the page's px (drawn for a 360 px wide phone).
+  look: {
+    // A placed sticker, and one of the three to pick from (bigger: easy to grab).
+    size: 68,
+    pickSize: 84,
+    // A row on the page: its height (a sticker's, with room to put it a little up or down), and
+    // the page's width (three in a row with plenty of room between them, to put each where she
+    // likes).
+    rowHeight: 92,
+    pageWidth: 330,
+    // How many rows show on the page at once (more scroll; the row she's filling is in view).
+    rowsShown: 3.5,
+    // Each sticker sits at a slight random tilt, up to this either way (degrees).
+    tiltDeg: 12,
+    // Her finger holds a sticker this much bigger, lifted, a little above her fingertip so she
+    // sees it.
+    lift: 1.12,
+    aboveFingerPx: 26,
+    // The prize box's picture of a hair style (till Lara's house shows her wearing it).
+    hairEmoji: '🎀',
+    colours: {
+      page: 'bookPage',
+      cover: 'bookCover',
+      line: 'bookLine',
+      edge: 'trim',
+      glow: 'bookGlow',
+      box: 'prizeBox',
+      ribbon: 'prizeRibbon',
+      seed: 'bark',
+      dim: 'cardInk',
+    },
+    dimShare: 0.45,
+  },
+  feel: {
+    // The three float up one after another, then bob gently till she takes one.
+    floatS: 0.5,
+    floatGapS: 0.12,
+    bobS: 2.2,
+    // Let go in the row, it presses down: squashed flat and wide, then springs back.
+    squishS: 0.42,
+    squish: { wide: 1.22, flat: 0.74 },
+    // Let go anywhere else, it floats back to where she took it from.
+    backS: 0.3,
+    // The prize box opens this long after the row's last sticker sticks (after its squish), its
+    // lid popping off over `openS`.
+    prizeAfterS: 0.75,
+    openS: 0.6,
+  },
+  // Synthesized stand-ins (Brandon may record real ones): the peel as she takes a sticker off its
+  // backing, a soft rising rasp; the squish as it presses down, a muffled pat with a low thud; and
+  // the prize box's chime.
+  sounds: {
+    peel: { seconds: 0.26, attackS: 0.03, from: 1800, to: 5200, q: 1.4, volume: 0.35 },
+    squish: {
+      noise: { seconds: 0.14, attackS: 0.008, from: 900, to: 260, q: 0.9, volume: 0.45 },
+      thud: {
+        wave: 'sine',
+        notes: [170],
+        noteS: 0.12,
+        attackS: 0.006,
+        ringS: 0.16,
+        bend: 0.55,
+        volume: 0.5,
+      },
+    },
+    prize: {
+      wave: 'triangle',
+      notes: [784, 988, 1175, 1568],
+      noteS: 0.1,
+      attackS: 0.01,
+      ringS: 0.5,
+      bend: 1,
+      volume: 0.22,
+    },
+  },
+} satisfies GameDataInput['stickers'];

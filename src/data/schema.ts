@@ -1312,8 +1312,9 @@ export type Speaker = (typeof speakers)[number];
  * class), sumHave (the first apples of a story sum come), sumMore (more come, in an adding sum),
  * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
  * askAdd / askTake (the owl asks how many), sumRight (she tapped the right number), tryAgain (a
- * wrong one), goldStar (the lesson's gold star), anotherAsk (the owl asks if she'd like another
- * lesson) and lessonBye (she's going out of the door).
+ * wrong one), goldStar (the lesson's gold star), tapStar (she hasn't tapped her star yet: the
+ * owl nudges her), anotherAsk (the owl asks if she'd like another lesson, once her sticker book's
+ * shut) and lessonBye (she's going out of the door).
  * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
 export const voiceTriggers = [
@@ -1338,6 +1339,7 @@ export const voiceTriggers = [
   'sumRight',
   'tryAgain',
   'goldStar',
+  'tapStar',
   'anotherAsk',
   'lessonBye',
   'nameAsk',
@@ -1382,6 +1384,7 @@ export const lessonTriggers = [
   'sumRight',
   'tryAgain',
   'goldStar',
+  'tapStar',
   'anotherAsk',
   'lessonBye',
 ] as const satisfies readonly VoiceTrigger[];
@@ -1584,13 +1587,42 @@ const mathsSchema = z.object({
 });
 
 /**
+ * A synthesized sound, a short run of notes (a placeholder till a recording): each of `notes` (Hz)
+ * `noteS` after the last, in a `wave`, swelling in over `attackS` and ringing away over `ringS`,
+ * its pitch bending by `bend` (times) over the note; all at `volume`.
+ */
+export const chimeSchema = z.object({
+  wave: z.enum(['sine', 'triangle']),
+  notes: z.array(positive).min(1),
+  noteS: positive,
+  attackS: positive,
+  ringS: positive,
+  bend: positive,
+  volume: share,
+});
+
+/**
+ * A synthesized rasp or pat (a placeholder till a recording): a burst of noise `seconds` long,
+ * swelling in over `attackS`, through a filter that sweeps from `from` to `to` (Hz) with
+ * sharpness `q`; at `volume`.
+ */
+export const noiseSchema = z.object({
+  seconds: positive,
+  attackS: positive,
+  from: positive,
+  to: positive,
+  q: positive,
+  volume: share,
+});
+
+/**
  * How a lesson's paced (s of play, so a pause stops it): the owl's hello; in a story sum, each
  * apple comes `appleS` after the last, the first `firstS` into its line, with `afterS` once the
  * last is there; a take-away's hungry line takes `hungryS`, then her unicorn eats them one at a
  * time (Brandon, Dec 9: "aim its head at the apples it's eating"): for each, its muzzle reaches
  * down to it (`munch.reachS`), it munches (`munch.chewS`) and the apple shrinks into its mouth
  * (`munch.gulpS`), then the next (`afterS` after the last); a right answer is cheered for
- * `rightS`, and the gold star shows for `starS` before the owl asks if she wants another.
+ * `rightS`, then the gold star (see `starSchema`).
  */
 const paceSchema = z.object({
   helloS: positive,
@@ -1600,7 +1632,48 @@ const paceSchema = z.object({
   hungryS: positive,
   munch: z.object({ reachS: positive, chewS: positive, gulpS: positive }),
   rightS: positive,
-  starS: positive,
+});
+
+/**
+ * The gold star at the end of a lesson, hers to collect with a tap (Brandon, Dec 9: "Tapping the
+ * screen should collect the gold star in a fun way"; it lands in her sticker book). It pops in
+ * over `readyS` (a tap counts from then: anywhere on the screen, she's 5), then waits for her,
+ * never going on by itself: if she hasn't tapped after `nudgeS`, the owl nudges her (`tapStar`),
+ * and again every `nudgeS` after.
+ *
+ * Tapped, it swoops into the 📖: it squashes (`look.squash.wide` times as wide, `flat` as tall)
+ * and spins over `squashS`, flies to the 📖 over `flyS` on an arc bowing up `look.arc` of the way
+ * there (a share of the distance), turning `look.spinTurns` times and shrinking to `look.endScale`
+ * of its size, leaving a trail of sparkles (one every `look.sparkles.everyS`, `px` across, each
+ * fading over `lifeS`, in its `colours` in turn: palette); then the 📖 bounces (to `look.bounce` times its size) over `landS` and the
+ * book opens. The rising `chime` rings as she taps.
+ *
+ * Waiting, it pulses (to `look.pulse` times its size) and wiggles (`look.wiggleDeg` either way),
+ * once every `look.pulseS`. Sizes are the page's px.
+ */
+const starSchema = z.object({
+  readyS: z.number().min(0),
+  nudgeS: positive,
+  squashS: positive,
+  flyS: positive,
+  landS: positive,
+  look: z.object({
+    pulse: positive,
+    wiggleDeg: z.number().min(0).max(45),
+    pulseS: positive,
+    squash: z.object({ wide: positive, flat: positive }),
+    arc: z.number().min(0).max(2),
+    spinTurns: z.number().min(0),
+    endScale: share,
+    bounce: positive,
+    sparkles: z.object({
+      everyS: positive,
+      px: positive,
+      lifeS: positive,
+      colours: z.array(paletteKey).min(1),
+    }),
+  }),
+  chime: chimeSchema,
 });
 
 /**
@@ -1698,6 +1771,7 @@ export const schoolSchema = z.object({
   upAfter: z.int().min(1),
   maths: mathsSchema,
   pace: paceSchema,
+  star: starSchema,
   room: roomSchema,
   owl: owlSchema,
   waits: vec2,
@@ -1977,15 +2051,7 @@ export const levelsSchema = z.object({
     burst: z.object({ everyS: positive, count: z.int().min(1), scale: positive }),
     swap: z.object({ count: z.int().min(1), scale: positive }),
     rainbow: z.array(paletteKey).min(2),
-    chime: z.object({
-      wave: z.enum(['sine', 'triangle']),
-      notes: z.array(positive).min(1),
-      noteS: positive,
-      attackS: positive,
-      ringS: positive,
-      bend: positive,
-      volume: share,
-    }),
+    chime: chimeSchema,
   }),
   card: z.object({
     popS: positive,
@@ -2012,6 +2078,93 @@ export const levelsSchema = z.object({
     saturation: share,
     lightness: share,
     glow: share,
+  }),
+});
+
+/**
+ * A sticker in the book's pool: its `id`, its `art` (a transparent PNG's path under public/, or
+ * null till the felt art lands) and its stand-in, drawn in code meanwhile: an `emoji` on a soft
+ * blob of a palette `colour` with a white sticker edge, `filter` (CSS) tinting the emoji if need be.
+ */
+const stickerSchema = z.object({
+  id: z.string().min(1),
+  art: z.string().min(1).nullable(),
+  stand: z.object({
+    emoji: z.string().min(1),
+    colour: paletteKey,
+    filter: z.string().min(1).optional(),
+  }),
+});
+
+/** A full row's prize: an apple tree's seed (a name in the apples), a hair style or a shirt. */
+export const prizeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('seed'), apple: name }),
+  z.object({ kind: z.literal('hair'), hair: name }),
+  z.object({ kind: z.literal('shirt'), shirt: name }),
+]);
+
+/**
+ * The sticker book (queue item 9). Each gold star becomes a sticker: she picks 1 of `choices` from
+ * the `pool` (never one already in the row she's filling) and drags it anywhere in that row;
+ * `perRow` fill a row, and each full row gives the next of `prizes` (none once they've run out).
+ *
+ * Its `look` (in the page's px): a placed sticker `size` across, one to pick `pickSize`; a row
+ * `rowHeight` tall on a page `pageWidth` wide, `rowsShown` rows tall (more scroll); each sticker
+ * tilted at random up to `tiltDeg` either way; one held `lift` times bigger, `aboveFingerPx`
+ * above her fingertip; the prize box's picture of a hair style (`hairEmoji`); palette colours
+ * for its parts; the game dimmed behind it by `dim` at
+ * `dimShare`.
+ *
+ * Its `feel` (s): the three float up over `floatS`, `floatGapS` apart, then bob every `bobS`; one
+ * let go in the row squishes (`squish.wide` times as wide, `flat` as tall) over `squishS`, one let
+ * go elsewhere floats back over `backS`. A full row's prize box opens `prizeAfterS` after its last
+ * sticker sticks, its lid popping off over `openS`.
+ *
+ * Its `sounds`: the `peel` as she takes one, the `squish` (a pat and a thud) as it sticks, and the
+ * `prize` box's chime.
+ */
+export const stickersSchema = z.object({
+  perRow: z.int().min(1),
+  choices: z.int().min(1),
+  pool: z.array(stickerSchema).min(1),
+  prizes: z.array(prizeSchema),
+  look: z.object({
+    size: positive,
+    pickSize: positive,
+    rowHeight: positive,
+    pageWidth: positive,
+    rowsShown: positive,
+    tiltDeg: z.number().min(0).max(45),
+    lift: positive,
+    aboveFingerPx: z.number().min(0),
+    hairEmoji: z.string().min(1),
+    colours: z.object({
+      page: paletteKey,
+      cover: paletteKey,
+      line: paletteKey,
+      edge: paletteKey,
+      glow: paletteKey,
+      box: paletteKey,
+      ribbon: paletteKey,
+      seed: paletteKey,
+      dim: paletteKey,
+    }),
+    dimShare: share,
+  }),
+  feel: z.object({
+    floatS: positive,
+    floatGapS: z.number().min(0),
+    bobS: positive,
+    squishS: positive,
+    squish: z.object({ wide: positive, flat: positive }),
+    backS: positive,
+    prizeAfterS: z.number().min(0),
+    openS: positive,
+  }),
+  sounds: z.object({
+    peel: noiseSchema,
+    squish: z.object({ noise: noiseSchema, thud: chimeSchema }),
+    prize: chimeSchema,
   }),
 });
 
@@ -2193,6 +2346,7 @@ export const gameDataShape = z.object({
   voice: voiceSchema,
   school: schoolSchema,
   naming: namingSchema,
+  stickers: stickersSchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,
@@ -2225,6 +2379,11 @@ export type Door = School['door'];
 export type MathsRung = School['maths']['ladder'][number];
 export type Naming = GameData['naming'];
 export type NameChoice = Naming['names'][number];
+export type Stickers = GameData['stickers'];
+export type Sticker = Stickers['pool'][number];
+export type Prize = z.output<typeof prizeSchema>;
+export type Chime = z.output<typeof chimeSchema>;
+export type Noise = z.output<typeof noiseSchema>;
 /** The ranch's spots, by name. */
 export type SpotName = keyof Ranch['spots'];
 export const spotNames = [

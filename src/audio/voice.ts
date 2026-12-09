@@ -11,7 +11,7 @@ import {
 } from '../core/voice';
 import { counted, countsOf, recordingOf } from '../core/recordings';
 import type { GameState } from '../core/state';
-import type { GameData, Speaker, VoiceLine, VoiceTrigger } from '../data';
+import type { Chime, GameData, Noise, Speaker, VoiceLine, VoiceTrigger } from '../data';
 import { Speech } from './speech';
 
 /**
@@ -20,8 +20,6 @@ import { Speech } from './speech';
  */
 export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 
-/** A placeholder sound: a short run of notes (see the voice's placeholders). */
-type Chime = GameData['voice']['placeholders']['narrator'];
 /** A stand-in sound made on the spot: a wobbling, filtered tone (a door's creak, its bump). */
 export type Creak = GameData['stable']['door']['sounds']['open'];
 
@@ -284,6 +282,42 @@ export class VoicePlayer {
   }
 
   /**
+   * A burst of noise through a sweeping filter (a sticker's peel, its squish), alongside whatever
+   * line is playing: made on the spot, nothing loaded.
+   */
+  rustle(sound: Noise): void {
+    const context = this.context;
+    if (context?.state !== 'running') return;
+    const { seconds, attackS, from, to, q, volume } = sound;
+    const start = context.currentTime;
+    const length = Math.max(1, Math.ceil(seconds * context.sampleRate));
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    // White noise from a seeded little generator of its own: a sound, not a rule, so it needs no
+    // replaying, and never Math.random (all randomness in the game is seeded).
+    const samples = buffer.getChannelData(0);
+    let seed = 0x9e3779b9;
+    for (let i = 0; i < length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      samples[i] = seed / 2147483648 - 1;
+    }
+    const noise = context.createBufferSource();
+    noise.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, start);
+    filter.frequency.exponentialRampToValueAtTime(to, start + seconds);
+    const quiet = 0.0001;
+    const swell = context.createGain();
+    swell.gain.setValueAtTime(quiet, start);
+    swell.gain.exponentialRampToValueAtTime(volume, start + attackS);
+    swell.gain.exponentialRampToValueAtTime(quiet, start + seconds);
+    noise.connect(filter).connect(swell).connect(context.destination);
+    noise.start(start);
+    noise.stop(start + seconds);
+  }
+
+  /**
    * A creak (or a bump): one tone sliding from `hz` to `bend` times it, its pitch wobbling, through
    * a resonant low-pass filter, swelling in and dying away over `lengthS`.
    */
@@ -362,6 +396,16 @@ export class Voice {
   ) {
     this.player = new VoicePlayer(data, Speech.browser(data), undefined, new Set(shipped));
     this.player.listen(window);
+  }
+
+  /** A sound of its own, apart from the lines (a chime, see `VoicePlayer.ring`). */
+  ring(sound: Chime): void {
+    this.player.ring(sound);
+  }
+
+  /** A burst of noise of its own, apart from the lines (see `VoicePlayer.rustle`). */
+  rustle(sound: Noise): void {
+    this.player.rustle(sound);
   }
 
   /** A sound of the game's own (a door's creak), alongside whatever line is playing. */

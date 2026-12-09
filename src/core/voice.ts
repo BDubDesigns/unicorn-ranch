@@ -101,7 +101,7 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
 export function moments(before: GameState, after: GameState, data: GameData): Moment[] {
   if (after.lesson) {
     const classmate = after.lesson.classmate;
-    return lessonMoments(before.lesson, after.lesson).map(({ on, n }) => ({
+    return lessonMoments(before.lesson, after.lesson, data).map(({ on, n }) => ({
       on,
       by: on === 'sumMunch' ? classmate : null,
       ...(n !== undefined && { n }),

@@ -86,7 +86,38 @@ export const school = {
     // Each apple her unicorn eats: its muzzle down to it, a munch, and it's gone into its mouth.
     munch: { reachS: 0.45, chewS: 0.5, gulpS: 0.3 },
     rightS: 2.4,
-    starS: 3.5,
+  },
+  // The gold star is hers to tap (Brandon, Dec 9: "Tapping the screen should collect the gold star
+  // in a fun way"), and it swoops into her sticker book. First guesses for his feel test: the owl
+  // nudges after 6 s of waiting; the swoop is about 1.4 s from her tap to the book opening.
+  star: {
+    readyS: 0.7,
+    nudgeS: 6,
+    squashS: 0.22,
+    flyS: 0.85,
+    landS: 0.35,
+    look: {
+      pulse: 1.1,
+      wiggleDeg: 7,
+      pulseS: 1.1,
+      squash: { wide: 1.3, flat: 0.72 },
+      arc: 0.45,
+      spinTurns: 1.25,
+      endScale: 0.2,
+      bounce: 1.35,
+      // The star's own gold, a paler gold, and a bright pink, in turn.
+      sparkles: { everyS: 0.03, px: 34, lifeS: 0.6, colours: ['cardGold', 'sparkle', 'heart'] },
+    },
+    // Up an arpeggio as it flies (G5, B5, D6, G6): a music box's sparkle.
+    chime: {
+      wave: 'triangle',
+      notes: [784, 988, 1175, 1568],
+      noteS: 0.12,
+      attackS: 0.01,
+      ringS: 0.45,
+      bend: 1,
+      volume: 0.22,
+    },
   },
   room: {
     // Far off past the field: the camera sees 72 m at most (fog.far + 10), and the ranch's ground

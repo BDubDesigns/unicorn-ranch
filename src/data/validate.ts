@@ -703,6 +703,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     colour(key, ['school', 'owl', 'colours', part]);
   colour(room.background, ['school', 'room', 'background']);
   colour(room.bounce, ['school', 'room', 'bounce']);
+  for (const [index, key] of data.school.star.look.sparkles.colours.entries()) {
+    colour(key, ['school', 'star', 'look', 'sparkles', 'colours', index]);
+  }
   for (const part of ['wall', 'floor', 'board', 'chalk', 'desk', 'deskTop', 'apple'] as const) {
     if (!(part in room.colours)) issue(['school', 'room', 'colours'], `No colour for its ${part}`);
   }
@@ -726,6 +729,56 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const roomOff = Math.hypot(...room.at) - Math.hypot(room.size[0], room.size[2]) / 2;
   if (roomOff < data.scene.groundRadius + data.scene.fog.far + 10) {
     issue(['school', 'room', 'at'], 'Close enough to the ranch to be seen from it (or it from in)');
+  }
+
+  // The sticker book: every sticker's id its own; enough in the pool that the pick always has its
+  // three even with a row all but full (none already in the row); every prize something there is
+  // (a seed one planting grows), never what she starts in and never the same twice; every colour
+  // in the palette.
+  const { stickers } = data;
+  const stickerIds = new Set<string>();
+  for (const [index, sticker] of stickers.pool.entries()) {
+    const at = (...path: Path): Path => ['stickers', 'pool', index, ...path];
+    if (stickerIds.has(sticker.id)) issue(at('id'), `Two stickers called "${sticker.id}"`);
+    stickerIds.add(sticker.id);
+    colour(sticker.stand.colour, at('stand', 'colour'));
+    if (sticker.art !== null && (sticker.art.startsWith('/') || sticker.art.includes('..'))) {
+      issue(at('art'), `"${sticker.art}" isn't a path under public/`);
+    }
+  }
+  if (stickers.pool.length < stickers.perRow - 1 + stickers.choices) {
+    issue(
+      ['stickers', 'pool'],
+      `${String(stickers.pool.length)} stickers can't always offer ${String(stickers.choices)} ` +
+        `with ${String(stickers.perRow - 1)} already in the row`,
+    );
+  }
+  const prizesSeen = new Set<string>();
+  for (const [index, prize] of stickers.prizes.entries()) {
+    const at = (...path: Path): Path => ['stickers', 'prizes', index, ...path];
+    const what =
+      prize.kind === 'seed' ? prize.apple : prize.kind === 'hair' ? prize.hair : prize.shirt;
+    const key = `${prize.kind}:${what}`;
+    if (prizesSeen.has(key)) issue(at(), `The ${prize.kind} "${what}" is a prize twice`);
+    prizesSeen.add(key);
+    if (prize.kind === 'seed') {
+      known(data.apples, prize.apple, at('apple'), 'apple');
+      // Hers to plant: one of the orchard's seeds.
+      if (!data.planting.seeds.includes(prize.apple)) {
+        issue(at('apple'), `There's no planting a ${prize.apple} seed (planting.seeds)`);
+      }
+    }
+    if (prize.kind === 'hair') {
+      known(wardrobe.hair, prize.hair, at('hair'), 'hairstyle');
+      if (prize.hair === data.hero.hair) issue(at('hair'), 'She starts with that hair style');
+    }
+    if (prize.kind === 'shirt') {
+      known(wardrobe.shirts, prize.shirt, at('shirt'), 'shirt');
+      if (prize.shirt === data.hero.shirt) issue(at('shirt'), 'She starts in that shirt');
+    }
+  }
+  for (const [part, key] of Object.entries(stickers.look.colours)) {
+    colour(key, ['stickers', 'look', 'colours', part]);
   }
 
   // The horn roots on the forehead, behind where the face's line is measured to.

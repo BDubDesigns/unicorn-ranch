@@ -11,6 +11,7 @@ import { planting } from './planting';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
 import { school } from './school';
+import { stickers } from './stickers';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { voice } from './voice';
@@ -47,6 +48,7 @@ export const rawGameData: GameDataInput = {
   voice,
   school,
   naming,
+  stickers,
   save,
   camera,
   scene,

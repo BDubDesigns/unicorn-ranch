@@ -18,6 +18,7 @@ import { fullHeaps, heapAngle, type PlotPoint } from '../src/core/hole';
 import { fromSave, toSave } from '../src/core/save';
 import {
   atPlot,
+  closeBook,
   holdShovel,
   coverPlot,
   digPlot,
@@ -27,6 +28,7 @@ import {
   newGame,
   pickApple,
   plotStand,
+  placeSticker,
   plotWelcomes,
   sendToPlot,
   sowSeed,
@@ -246,6 +248,33 @@ function planted(): GameState {
 }
 
 describe('planting in the orchard', () => {
+  it("plants the green seed her sticker book's first full row gives", () => {
+    const { perRow, pool } = data.stickers;
+    const ids = pool.map((sticker) => sticker.id);
+    // A row all but full, and her finger on its last sticker.
+    let s = newGame(data);
+    s = {
+      ...s,
+      stickers: ids.slice(0, perRow - 1).map((sticker) => ({ sticker, at: [0.5, 0.5], tilt: 0 })),
+      school: { ...s.school, stars: perRow },
+      book: { offer: [], chosen: ids[perRow - 1] ?? '', moving: null, prize: null },
+    };
+    s = placeSticker(s, [0.5, 0.5], data);
+    expect(s.book?.prize).toEqual({ kind: 'seed', apple: 'green' });
+    expect(s.seeds).toEqual({ green: 1 });
+    s = closeBook(s);
+    // In the orchard, a bare plot welcomes her now she has a seed; dug, sown and covered.
+    const at = plotStand(0, data);
+    if (!at) throw new Error('No first seed plot');
+    expect(plotWelcomes(s, 0)).toBe(true);
+    s = atPlot({ ...s, hero: { ...s.hero, at } }, 0);
+    expect(s.planting).toBe(true);
+    s = coverIt(sowSeed(digIt(holdShovel(s)), 'green', data));
+    expect(s.seeds['green']).toBe(0);
+    expect(s.plots[0]).toMatchObject({ seed: 'green' });
+    expect(s.plots[0]?.stage).not.toBe('bare');
+  });
+
   it('has a bare plot for each seed, out of everything’s way, with room to stand', () => {
     expect(seedPlots(data)).toHaveLength(data.ranch.plots.at.length - 1);
     expect(newGame(data).plots.every((plot) => plot.stage === 'bare')).toBe(true);

@@ -65,6 +65,22 @@ interface Gap {
   m: number;
 }
 
+/**
+ * Her gold star, collected: a tap anywhere once it's ready, its swoop into the 📖, and the sticker
+ * book open (its own tests place stickers); shut, the owl asks if she'd like another.
+ */
+async function collectStar(page: Page): Promise<void> {
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-star', 'ready', { timeout: storyMs });
+  await page.mouse.click(40, 300);
+  await expect(body).not.toHaveAttribute('data-star');
+  await expect(body).toHaveAttribute('data-lesson', /swoop|book/);
+  await expect(body).toHaveAttribute('data-lesson', 'book', { timeout: storyMs });
+  await expect(body).toHaveAttribute('data-book', 'pick');
+  await page.getByRole('button', { name: 'Close the book' }).click();
+  await expect(body).not.toHaveAttribute('data-book');
+}
+
 /** A number button. */
 const button = (page: Page, n: number) => page.locator(`#answers .answer[data-n="${String(n)}"]`);
 
@@ -120,15 +136,18 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
     await expect(body).toHaveAttribute('data-lesson', 'right');
     await expect(button(page, now.answer)).toHaveClass(/right/);
   }
-  // The gold star, saved; then the door pulses.
+  // The gold star, saved; it waits for her tap, and goes into her sticker book.
   await expect(body).toHaveAttribute('data-lesson', 'star', { timeout: storyMs });
   await expect(page.locator('#star')).toBeVisible();
   await expect(body).toHaveAttribute('data-stars', '1');
   await expect
     .poll(() => said(page))
     .toContainEqual(expect.stringMatching(/^owl-(gold-star|star-work)/));
-  // Then the owl asks if she'd like another, and two big picture buttons: another, or out.
-  await expect(body).toHaveAttribute('data-lesson', 'done', { timeout: storyMs });
+  await expect(page.getByRole('button', { name: 'Go out' })).toBeHidden();
+  await collectStar(page);
+  // The book shut, the owl asks if she'd like another, and two big picture buttons: another, or
+  // out.
+  await expect(body).toHaveAttribute('data-lesson', 'done');
   await expect(page.getByRole('button', { name: 'Another lesson' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Out the door' })).toBeVisible();
   await expect
@@ -272,7 +291,9 @@ test('after the gold star, another lesson starts in class, where she is on the l
     await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
     await button(page, (await sum(page)).answer).click();
   }
-  await expect(body).toHaveAttribute('data-lesson', 'done', { timeout: storyMs });
+  await expect(body).toHaveAttribute('data-lesson', 'star', { timeout: storyMs });
+  await collectStar(page);
+  await expect(body).toHaveAttribute('data-lesson', 'done');
   // Three right: up a rung.
   await expect(body).toHaveAttribute('data-rung', '1');
   await expect(body).toHaveAttribute('data-stars', '1');

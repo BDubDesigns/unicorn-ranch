@@ -143,4 +143,19 @@ export const palette = {
   chalk: 0xf7f3ea,
   deskTop: 0xf4d6ae,
   classDark: 0x6b4a36,
+  // The sticker book: a cream page in a soft raspberry cover with faint ruled rows, the row she's
+  // filling glowing butter yellow; pastel blobs behind the stand-in stickers (till the felt art);
+  // the prize box a pink present with a gold ribbon.
+  bookPage: 0xfffaf0,
+  bookCover: 0xe58fb0,
+  bookLine: 0xf1dcc8,
+  bookGlow: 0xffe27a,
+  stickerPink: 0xffd3e2,
+  stickerLilac: 0xe3d4fb,
+  stickerPeach: 0xffdcc2,
+  stickerSky: 0xcdeafc,
+  stickerMint: 0xcff2dc,
+  stickerLemon: 0xfff2b8,
+  prizeBox: 0xff9ec4,
+  prizeRibbon: 0xffcf40,
 } satisfies GameDataInput['palette'];
