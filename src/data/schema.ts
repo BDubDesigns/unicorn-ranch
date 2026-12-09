@@ -1000,6 +1000,7 @@ export type Speaker = (typeof speakers)[number];
  * - orchard: Lara gets to the orchard, at the end of the lane
  * - joins: a wild unicorn she's befriended lands in the yard, one of hers now
  * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
+ * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
 export const voiceTriggers = [
   'petHeart',
@@ -1011,8 +1012,26 @@ export const voiceTriggers = [
   'orchard',
   'joins',
   'wildArrives',
+  'thirsty',
+  'hungry',
+  'lonely',
+  'wantsApple',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
+
+/**
+ * The moments a unicorn asks for what it needs, in its own voice: it's thirsty, hungry or lonely
+ * (one of her unicorns), or it wants its favourite apple (a wild one at the fence). It asks as the
+ * need starts, and now and then while it lasts (`voice.asking`). A new need is one more here, its
+ * lines, and the one rule line in src/core/voice.ts that says which need asks with which.
+ */
+export const askTriggers = [
+  'thirsty',
+  'hungry',
+  'lonely',
+  'wantsApple',
+] as const satisfies readonly VoiceTrigger[];
+export type AskTrigger = (typeof askTriggers)[number];
 
 /**
  * A speaker's placeholder, for a line with no recording yet: a short soft run of `notes` (Hz) in a
@@ -1044,20 +1063,36 @@ const speechVoiceSchema = z.object({
 });
 
 /**
+ * One unicorn's own voice: the unicorn speaker's, with any of these changed (so each sounds like
+ * itself; recordings of each come later).
+ */
+const unicornVoiceSchema = z.object({
+  pitch: z.number().min(0).max(2).optional(),
+  rate: z.number().min(0.1).max(10).optional(),
+  volume: share.optional(),
+  voices: z.array(z.string().trim().min(1)).optional(),
+});
+
+/**
  * Text-to-speech for lines with no recording yet (`enabled` false: the placeholder chimes
  * instead), in voices whose language starts with `lang` (a language code such as "en"), each
- * speaker in its own.
+ * speaker in its own, and each unicorn in the herd in its own (`unicorns`, by name: its line
+ * changes the unicorn speaker's voice).
  */
 const speechSchema = z.object({
   enabled: z.boolean(),
   lang: z.string().regex(/^[a-z]{2,3}$/, 'a language code, like "en"'),
   speakers: z.record(z.enum(speakers), speechVoiceSchema),
+  unicorns: z.record(z.string(), unicornVoiceSchema),
 });
 
 /**
  * One voice line: its `id` (also its recording's file name, so lower case, digits and dashes), who
  * says it, its `words` (what Brandon reads when recording, and the caption), the moment it plays
- * `on`, and how long (s of play) before it can play again (so petting doesn't chatter).
+ * `on`, and how long (s of play) before it can play again (so petting doesn't chatter). `{name}`
+ * in the words is the hero's name, filled in as it's said, and only ever first or last, set off by
+ * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
+ * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?").
  */
 const lineSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
@@ -1065,6 +1100,19 @@ const lineSchema = z.object({
   words: z.string().trim().min(1),
   on: z.enum(voiceTriggers),
   cooldownS: z.number().min(0),
+  likes: z.string().min(1).optional(),
+});
+
+/**
+ * How a unicorn asks for what it needs (`askTriggers`): as a need starts, and again every `againS`
+ * (s of play) while it lasts (its cooldown: never sooner, even when the need goes and comes back);
+ * one thing at a time, nothing more from the same unicorn for `quietS` after it asks; and only
+ * where she'd hear it: within `nearM` (m) of her, or on the screen.
+ */
+const askingSchema = z.object({
+  againS: positive,
+  quietS: z.number().min(0),
+  nearM: positive,
 });
 
 /**
@@ -1080,6 +1128,7 @@ export const voiceSchema = z.object({
   gapS: z.number().min(0),
   placeholders: z.record(z.enum(speakers), placeholderSchema),
   speech: speechSchema,
+  asking: askingSchema,
   lines: z.array(lineSchema).min(1),
 });
 

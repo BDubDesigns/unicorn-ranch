@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gameDataShape, lookParts, type GameData } from './schema';
+import { askTriggers, gameDataShape, lookParts, type GameData } from './schema';
 
 type Path = (string | number)[];
 
@@ -230,6 +230,58 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, line] of data.voice.lines.entries()) {
     if (ids.has(line.id)) issue(['voice', 'lines', index, 'id'], `Two lines called "${line.id}"`);
     ids.add(line.id);
+  }
+  // The hero's name only first or last in a line, set off by a comma (so a recorded name can be
+  // spliced on), and no other blanks to fill in.
+  const named = /^(\{name\}, [^{}]+|[^{}]+, \{name\}[.!?]?|[^{}]+)$/;
+  for (const [index, line] of data.voice.lines.entries()) {
+    const at: Path = ['voice', 'lines', index];
+    if (!named.test(line.words)) {
+      issue([...at, 'words'], 'Only {name}, first or last and set off by a comma, is filled in');
+    }
+    if (line.likes !== undefined) known(data.apples, line.likes, [...at, 'likes'], 'apple');
+  }
+  // Each thing a unicorn asks for has lines, said by a unicorn; every unicorn has one to ask for
+  // its favourite apple.
+  const asks: readonly string[] = askTriggers;
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (asks.includes(line.on) && line.who !== 'unicorn') {
+      issue(['voice', 'lines', index, 'who'], `A unicorn asks when it's ${line.on}`);
+    }
+  }
+  for (const trigger of askTriggers) {
+    if (!data.voice.lines.some((line) => line.on === trigger)) {
+      issue(['voice', 'lines'], `No line for a unicorn to say when it's ${trigger}`);
+    }
+  }
+  for (const [who, traits] of Object.entries(data.herd)) {
+    const asksForIt = data.voice.lines.some(
+      (line) =>
+        line.on === 'wantsApple' && (line.likes === undefined || line.likes === traits.favourite),
+    );
+    if (!asksForIt) {
+      issue(['voice', 'lines'], `No line for ${who} to ask for a ${traits.favourite} apple`);
+    }
+  }
+  // Every unicorn in the herd has its own voice, and no two sound the same.
+  const { speech } = data.voice;
+  const heard = new Map<string, string>();
+  for (const who of Object.keys(data.herd)) {
+    const own = speech.unicorns[who];
+    if (!own) {
+      issue(['voice', 'speech', 'unicorns'], `No voice for ${who}`);
+      continue;
+    }
+    const base = speech.speakers.unicorn;
+    const sound = `${String(own.pitch ?? base.pitch)} ${String(own.rate ?? base.rate)}`;
+    const same = heard.get(sound);
+    if (same !== undefined) {
+      issue(['voice', 'speech', 'unicorns', who], `Sounds just like ${same} (pitch and rate)`);
+    }
+    heard.set(sound, who);
+  }
+  for (const who of Object.keys(speech.unicorns)) {
+    known(data.herd, who, ['voice', 'speech', 'unicorns', who], 'unicorn in the herd');
   }
 
   // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
