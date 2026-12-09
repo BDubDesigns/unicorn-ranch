@@ -263,6 +263,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   for (const [shirtName, look] of Object.entries(wardrobe.shirts)) {
     colour(look.colour, ['wardrobe', 'shirts', shirtName, 'colour']);
+    // A mark sewn on the front is one of the marks (the unicorns' drawings), in a palette colour.
+    if (typeof look.patch === 'object') {
+      const at: Path = ['wardrobe', 'shirts', shirtName, 'patch'];
+      known(
+        Object.fromEntries(data.marks.map((m) => [m, true])),
+        look.patch.mark,
+        [...at, 'mark'],
+        'mark',
+      );
+      colour(look.patch.colour, [...at, 'colour']);
+    }
   }
   for (const [index, key] of data.hero.doll.rainbow.arcs.entries()) {
     colour(key, ['hero', 'doll', 'rainbow', 'arcs', index]);

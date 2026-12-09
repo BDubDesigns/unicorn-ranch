@@ -1,0 +1,157 @@
+/**
+ * The shapes of the marks (a unicorn's flank, a patch sewn on her shirt, the prize box's picture of
+ * that shirt), as flat outlines with no three.js in them, so one drawing serves the 3D marks and
+ * the page's pictures alike. Each is a list of closed polygons (points x, y, up positive) inside a
+ * square `size` wide centred on the origin; where they overlap they're one shape (drawn in one
+ * colour, so the overlap never shows).
+ */
+export type Outline = [number, number][][];
+
+/** The shapes there are; a mark in the data must be one of these (a unit test checks). */
+export const markShapes = ['heart', 'star', 'snowflake'] as const;
+
+/** Whether there's a drawing of this shape. */
+export function isMarkShape(shape: string): shape is (typeof markShapes)[number] {
+  return (markShapes as readonly string[]).includes(shape);
+}
+
+/** A mark's outline, `size` across. Throws for a shape with no drawing (the data's checked). */
+export function markOutline(shape: string, size: number): Outline {
+  const s = size / 2;
+  if (shape === 'heart') return [heart(s)];
+  if (shape === 'star') return [star(s)];
+  if (shape === 'snowflake') return snowflake(s);
+  throw new Error(`No drawing of a ${shape} mark`);
+}
+
+/** The outline as an SVG path (y flipped: the page's y runs down). */
+export function markPath(shape: string, size: number): string {
+  return markOutline(shape, size)
+    .map(
+      (ring) =>
+        ring
+          .map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${(-y).toFixed(2)}`)
+          .join('') + 'Z',
+    )
+    .join('');
+}
+
+/** A heart: four soft curves, its point down. */
+function heart(s: number): [number, number][] {
+  type Point = [number, number];
+  const curves: [Point, Point, Point, Point][] = [
+    [
+      [0, -s],
+      [-s * 0.2, -s * 0.55],
+      [-s, -s * 0.25],
+      [-s, s * 0.25],
+    ],
+    [
+      [-s, s * 0.25],
+      [-s, s * 0.8],
+      [-s * 0.2, s * 0.9],
+      [0, s * 0.4],
+    ],
+    [
+      [0, s * 0.4],
+      [s * 0.2, s * 0.9],
+      [s, s * 0.8],
+      [s, s * 0.25],
+    ],
+    [
+      [s, s * 0.25],
+      [s, -s * 0.25],
+      [s * 0.2, -s * 0.55],
+      [0, -s],
+    ],
+  ];
+  const points: [number, number][] = [];
+  for (const [a, b, c, d] of curves) {
+    // Ten steps a curve (each curve's last point is the next one's first).
+    for (let i = 0; i < 10; i++) points.push(bezier(a, b, c, d, i / 10));
+  }
+  return centred(points);
+}
+
+/** A five-pointed star, a point straight up. */
+function star(s: number): [number, number][] {
+  const points: [number, number][] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? s : s * 0.45;
+    const a = (i * Math.PI) / 5;
+    points.push([Math.sin(a) * r, Math.cos(a) * r]);
+  }
+  return centred(points);
+}
+
+/**
+ * A snowflake, chunky enough to read small: six arms from a hexagon in the middle, each with a
+ * pair of branches in a V partway out (pieces that overlap, drawn as one).
+ */
+function snowflake(s: number): [number, number][][] {
+  const arm = s * 0.17;
+  const branch = s * 0.14;
+  const pieces: [number, number][][] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    // The arm: a bar from the middle to the tip, its end rounded off a little.
+    pieces.push(turned(bar(0, 0, 0, s * 0.94, arm), a));
+    // Its V of branches, from 55% out, angled back toward the middle.
+    for (const side of [-1, 1]) {
+      const from: [number, number] = [0, s * 0.5];
+      const to: [number, number] = [side * s * 0.33, s * 0.5 + s * 0.3];
+      pieces.push(turned(bar(...from, ...to, branch), a));
+    }
+  }
+  const hub: [number, number][] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3 + Math.PI / 6;
+    hub.push([Math.sin(a) * s * 0.3, Math.cos(a) * s * 0.3]);
+  }
+  pieces.push(hub);
+  return pieces;
+}
+
+/** A bar `width` wide from one point to another, its ends cut square (anticlockwise). */
+function bar(x0: number, y0: number, x1: number, y1: number, width: number): [number, number][] {
+  const length = Math.hypot(x1 - x0, y1 - y0);
+  const nx = (-(y1 - y0) / length) * (width / 2);
+  const ny = ((x1 - x0) / length) * (width / 2);
+  return [
+    [x0 - nx, y0 - ny],
+    [x1 - nx, y1 - ny],
+    [x1 + nx, y1 + ny],
+    [x0 + nx, y0 + ny],
+  ];
+}
+
+/** Points turned clockwise by `a` (radians) about the origin. */
+function turned(points: [number, number][], a: number): [number, number][] {
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  return points.map(([x, y]) => [x * c + y * s, -x * s + y * c]);
+}
+
+/** A point on a cubic Bézier curve. */
+function bezier(
+  a: [number, number],
+  b: [number, number],
+  c: [number, number],
+  d: [number, number],
+  t: number,
+): [number, number] {
+  const u = 1 - t;
+  const [ka, kb, kc, kd] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+  return [
+    ka * a[0] + kb * b[0] + kc * c[0] + kd * d[0],
+    ka * a[1] + kb * b[1] + kc * c[1] + kd * d[1],
+  ];
+}
+
+/** Moved so its bounding box is centred on the origin (as the flank's marks always were). */
+function centred(points: [number, number][]): [number, number][] {
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return points.map(([x, y]) => [x - cx, y - cy]);
+}

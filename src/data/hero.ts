@@ -27,5 +27,8 @@ export const hero = {
       thickness: 0.0135,
       centreY: 0.37,
     },
+    // A mark sewn on instead (the hearts, stars and snowflake shirts): a guess, sized to read on a
+    // phone from the ranch's camera.
+    patch: { size: 0.14, centreY: 0.42 },
   },
 } satisfies GameDataInput['hero'];

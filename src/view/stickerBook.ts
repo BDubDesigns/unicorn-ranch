@@ -2,6 +2,8 @@ import type { GameState } from '../core/state';
 import { inRowNow, rowsOf } from '../core/stickers';
 import type { GameData, Prize, Sticker } from '../data';
 import { cssColour } from './frameArt';
+import { hairPicture } from './hairArt';
+import { markPath } from './markShape';
 
 /** What the sticker book hands back: her taps and drags, and the sounds they make. */
 export interface StickerBookInput {
@@ -456,13 +458,28 @@ export class StickerBook {
     this.#input.sound('prize');
   }
 
-  /** The prize's picture: a seed in its apple's colour, a bow for a hair style, the shirt itself. */
+  /**
+   * The prize's picture: a seed in its apple's colour, her head with the hair style (as the doll
+   * wears it), the shirt itself with what's sewn on it.
+   */
   #picture(prize: Prize): HTMLElement {
-    const { palette, stickers, apples, wardrobe } = this.#data;
+    const { palette, stickers, apples, wardrobe, hero } = this.#data;
     const el = document.createElement('span');
     el.className = `picture ${prize.kind}`;
     if (prize.kind === 'hair') {
-      el.textContent = stickers.look.hairEmoji;
+      const style = wardrobe.hair[prize.hair];
+      const c = (key: string): string => cssColour(palette, key);
+      const shirt = wardrobe.shirts[hero.shirt]?.colour ?? stickers.look.colours.page;
+      if (style) {
+        el.innerHTML = hairPicture(style, {
+          hair: c('hair'),
+          skin: c('skin'),
+          tie: c('shoes'),
+          eye: c('eyeBrown'),
+          cheeks: c('cheeks'),
+          shirt: c(shirt),
+        });
+      }
       return el;
     }
     if (prize.kind === 'seed') {
@@ -473,8 +490,14 @@ export class StickerBook {
     }
     const shirt = wardrobe.shirts[prize.shirt];
     const cloth = cssColour(palette, shirt?.colour ?? stickers.look.colours.page);
-    const arcs = this.#data.hero.doll.rainbow.arcs.map((key) => cssColour(palette, key));
-    el.innerHTML = shirtPicture(cloth, shirt?.patch === 'rainbow' ? arcs : []);
+    const patch = shirt?.patch ?? 'none';
+    const arcs =
+      patch === 'rainbow' ? hero.doll.rainbow.arcs.map((k) => cssColour(palette, k)) : [];
+    const mark =
+      typeof patch === 'object'
+        ? { path: markPath(patch.mark, 34), colour: cssColour(palette, patch.colour) }
+        : null;
+    el.innerHTML = shirtPicture(cloth, arcs, mark);
     return el;
   }
 
@@ -496,8 +519,15 @@ function seedPicture(seed: string, apple: string): string {
   </svg>`;
 }
 
-/** A shirt in its colour, with her rainbow patch if it has one. */
-function shirtPicture(cloth: string, arcs: string[]): string {
+/**
+ * A shirt in its colour, with her rainbow patch if it has one, or a mark sewn on (its outline, the
+ * same drawing as the doll's, centred on the shirt's chest).
+ */
+function shirtPicture(
+  cloth: string,
+  arcs: string[],
+  mark: { path: string; colour: string } | null,
+): string {
   const rings = arcs
     .map(
       (c, i) =>
@@ -508,5 +538,6 @@ function shirtPicture(cloth: string, arcs: string[]): string {
     <path d="M-18,-36 L-42,-24 L-34,-4 L-24,-8 L-24,38 L24,38 L24,-8 L34,-4 L42,-24 L18,-36 Q0,-24 -18,-36 Z"
       fill="${cloth}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
     ${rings}
+    ${mark ? `<path d="${mark.path}" transform="translate(0,6)" fill="${mark.colour}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>` : ''}
   </svg>`;
 }

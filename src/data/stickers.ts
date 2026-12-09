@@ -49,14 +49,19 @@ export const stickers = {
     { id: 'moon', art: null, stand: { emoji: '🌙', colour: 'stickerLilac' } },
   ],
   // The row prizes, in order (agreed Dec 9): a green apple seed, a hair style, a shirt, a golden
-  // apple seed, then hair and shirts in turn as the wardrobe grows (add them here). Past the end,
-  // rows still fill with stickers but give no prize, and no box opens (Claude's reading, easy to
-  // change).
+  // apple seed, then shirts and hair in turn (rows 5 to 9, queue item 23: Brandon, Dec 9, "Yes
+  // please"). Past the end, rows still fill with stickers but give no prize, and no box opens
+  // (Claude's reading, easy to change).
   prizes: [
     { kind: 'seed', apple: 'green' },
     { kind: 'hair', hair: 'loose' },
     { kind: 'shirt', shirt: 'sunny' },
     { kind: 'seed', apple: 'golden' },
+    { kind: 'shirt', shirt: 'hearts' },
+    { kind: 'hair', hair: 'buns' },
+    { kind: 'shirt', shirt: 'stars' },
+    { kind: 'hair', hair: 'braid' },
+    { kind: 'shirt', shirt: 'snowflake' },
   ],
   // The book's look and feel: guesses, for Brandon's feel test of the drag and the squish. Sizes
   // in the page's px (drawn for a 360 px wide phone).
@@ -77,8 +82,6 @@ export const stickers = {
     // sees it.
     lift: 1.12,
     aboveFingerPx: 26,
-    // The prize box's picture of a hair style (till Lara's house shows her wearing it).
-    hairEmoji: '🎀',
     colours: {
       page: 'bookPage',
       cover: 'bookCover',
