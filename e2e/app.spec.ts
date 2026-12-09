@@ -765,52 +765,50 @@ test("the orchard's hose waters a thirsty tree's roots, the soil glows, and ✓ 
   expect(errors).toEqual([]);
 });
 
-test(
-  'shaking the apple tree sways it, and each good shake drops an apple into the basket',
-  { tag: '@wide' },
-  async ({ page }) => {
-    const errors = watchErrors(page);
-    await page.goto('/?test');
-    const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
-    await call(page, 'atTree');
-    await expect(body).toHaveAttribute('data-tree-ready', '');
-    await expect(body).toHaveAttribute('data-apples', '3');
-    // Back and forth across its trunk (clear of the apples, so no tap picks one), at a finger's
-    // pace: two fifths of the screen each way, two moves a stroke. (Drawing in software, each move
-    // lands a frame later, about 0.3 s with two browsers at once: two moves a stroke stays quick
-    // enough to be a shake, not a drag.)
-    const [tx, ty] = await hook(page, 'treeAt');
-    const box = await page.locator('#app canvas').boundingBox();
-    const width = box?.width ?? 400;
-    const y = ty + (box?.height ?? 800) * 0.17;
-    const step = (width * 0.4) / 2;
-    let x = tx - width * 0.2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    // It sways while she shakes it, so that's when to look: it springs back even with her finger
-    // held still, and by the time the last apple's down it may have settled (on CI it had, 0.9 s
-    // after the last good shake).
-    let swayed = false;
-    for (let i = 0; i < 40; i++) {
-      if (i % 2 === 0) {
-        swayed ||= (await body.getAttribute('data-sway')) !== null;
-        if ((await body.getAttribute('data-apples')) === '0') break;
-      }
-      x += (Math.floor(i / 2) % 2 === 0 ? 1 : -1) * step;
-      await page.mouse.move(x, y);
-      await page.waitForTimeout(30);
+test('shaking the apple tree sways it, and each good shake drops an apple into the basket', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'atTree');
+  await expect(body).toHaveAttribute('data-tree-ready', '');
+  await expect(body).toHaveAttribute('data-apples', '3');
+  // Back and forth across its trunk (clear of the apples, so no tap picks one), at a finger's
+  // pace: two fifths of the screen each way, two moves a stroke. (Drawing in software, each move
+  // lands a frame later, about 0.3 s with two browsers at once: two moves a stroke stays quick
+  // enough to be a shake, not a drag.)
+  const [tx, ty] = await hook(page, 'treeAt');
+  const box = await page.locator('#app canvas').boundingBox();
+  const width = box?.width ?? 400;
+  const y = ty + (box?.height ?? 800) * 0.17;
+  const step = (width * 0.4) / 2;
+  let x = tx - width * 0.2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // It sways while she shakes it, so that's when to look: it springs back even with her finger
+  // held still, and by the time the last apple's down it may have settled (on CI it had, 0.9 s
+  // after the last good shake).
+  let swayed = false;
+  for (let i = 0; i < 40; i++) {
+    if (i % 2 === 0) {
+      swayed ||= (await body.getAttribute('data-sway')) !== null;
+      if ((await body.getAttribute('data-apples')) === '0') break;
     }
-    expect(swayed).toBe(true);
-    await page.mouse.up();
-    await expect(body).toHaveAttribute('data-apples', '0');
-    await expect(body).toHaveAttribute('data-basket', '3');
-    await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
-    // Let go, it springs back and settles.
-    await expect(body).not.toHaveAttribute('data-sway');
-    expect(errors).toEqual([]);
-  },
-);
+    x += (Math.floor(i / 2) % 2 === 0 ? 1 : -1) * step;
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(30);
+  }
+  expect(swayed).toBe(true);
+  await page.mouse.up();
+  await expect(body).toHaveAttribute('data-apples', '0');
+  await expect(body).toHaveAttribute('data-basket', '3');
+  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
+  // Let go, it springs back and settles.
+  await expect(body).not.toHaveAttribute('data-sway');
+  expect(errors).toEqual([]);
+});
 
 test('a lonely unicorn thinks of Lara, and petting it full of love fills its love bar', async ({
   page,

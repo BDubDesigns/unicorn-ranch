@@ -44,7 +44,9 @@ export default defineConfig({
   // And a wide screen with a mouse and no touch screen (a Chromebook): the tests tagged @wide (a
   // walk through every view, its aiming and its cards) and wide.spec.ts. Not all of them: drawn in
   // software on CI, 1280 × 800 is nearly three times the phone's pixels, and the whole suite again
-  // would more than double the e2e time.
+  // would more than double the e2e time. (Not the tree shake: drawn in software at this size its
+  // moves land 0.4 to 0.6 s apart, as long as a finger held still, so a shake would start over.
+  // Its swipe is measured in shares of the screen's short side, the same on any screen.)
   projects: [
     {
       name: 'mobile-chromium',
