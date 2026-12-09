@@ -61,7 +61,7 @@ export class Portrait {
     const forehead = this.#unicorn.foreheadPosition(target);
     const face = forehead.lerp(this.#unicorn.nosePosition(new THREE.Vector3()), this.#config.below);
     const local = this.#unicorn.root.worldToLocal(face);
-    local.y -= this.#config.drop;
+    local.add(new THREE.Vector3(...this.#config.aim));
     return local;
   }
 

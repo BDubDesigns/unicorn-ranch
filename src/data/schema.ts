@@ -543,7 +543,7 @@ const portraitSchema = z.object({
   from: vec3,
   fov: z.number().min(5).max(90),
   below: share,
-  drop: z.number().default(0),
+  aim: vec3.default([0, 0, 0]),
   followS: positive,
   ride: share,
 });
@@ -652,8 +652,8 @@ export const sceneSchema = z.object({
    * body, `from` away (m, in its body's frame: x to its side, y up, z ahead) from the middle of its
    * face in its resting pose (`below` of the way from its forehead to its muzzle), looking at its
    * face, over its frame's `window` colour. It eases after its face (most of the way in `followS`), and
-   * rides `ride` of the way with it when its head moves, so its head moves in the frame. With a
-   * `drop` (m), it looks that far below its face instead (to take in more of its body).
+   * rides `ride` of the way with it when its head moves, so its head moves in the frame. With an
+   * `aim` (m, in its body's frame), it looks that far from its face instead (to take in its body).
    */
   portrait: portraitSchema,
   /**

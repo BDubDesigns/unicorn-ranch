@@ -44,8 +44,16 @@ export const levels = {
     framePx: 250,
     dim: 'cardInk',
     dimShare: 0.45,
-    // Farther back than the tab's headshot, so its rear-up and its new horn both show.
-    camera: { from: [1.7, 0.15, 2.6], fov: 29, below: 0.9, drop: 0.4, followS: 0.5, ride: 0.3 },
+    // Farther back than the tab's headshot and more from its side, so its rear-up and its new
+    // horn both show.
+    camera: {
+      from: [2.9, 0.1, 1.6],
+      fov: 30,
+      below: 0.9,
+      aim: [0, -0.35, -0.45],
+      followS: 0.5,
+      ride: 0.3,
+    },
   },
   // Seen from the ranch's camera (about 7 m off): 20 cm sparkles, a new one every 0.06 s, each
   // lasting 1.5 s, so about two dozen are always in the air round it (14 cm every 0.12 s was easy
@@ -61,15 +69,15 @@ export const levels = {
     pool: 40,
   },
   // A gleam every 3 s, taking most of a second from its forehead to the tip of its tail: each puff
-  // goes vivid, glows and swells 60% bigger as it passes (a white glow alone hardly showed on a
+  // goes vivid, glows and swells 90% bigger as it passes (a white glow alone hardly showed on a
   // pastel mane from the ranch's camera).
   shimmer: {
     everyS: 3,
     sweepS: 1.1,
-    width: 2.5,
+    width: 3,
     vivid: 1,
     colour: 'gleam',
     strength: 0.35,
-    swell: 0.6,
+    swell: 0.9,
   },
 } satisfies GameDataInput['levels'];
