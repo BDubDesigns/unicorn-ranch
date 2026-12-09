@@ -932,9 +932,16 @@ export const careSchema = z.object({
   body: z.object({ half: vec2, forward: z.number() }),
   /**
    * When neither side is free, the unicorn comes to her: it steps out this far (m) into the open,
-   * this many times its usual pace, with a happy toss of its head.
+   * this many times its usual pace, with a happy toss of its head, only somewhere it can walk
+   * straight to. Held up on the way for more than `heldS` (another unicorn wandered into its
+   * way), it stops where it is and she comes to it there.
    */
-  come: z.object({ distance: positive, pace: positive }),
+  come: z.object({ distance: positive, pace: positive, heldS: positive }),
+  /**
+   * A side of a unicorn is free only if she can get there: she's walked there in the rules first,
+   * as she'd walk, `stepS` at a time, for at most `withinS` seconds of walking.
+   */
+  reach: z.object({ stepS: positive, withinS: positive }),
 });
 
 /**
