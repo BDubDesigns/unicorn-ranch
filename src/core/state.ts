@@ -30,6 +30,21 @@ import {
   type Placed,
 } from './stickers';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
+import { barePlot, cover, dig, sow } from './farm';
+import type { PlotPoint } from './hole';
+import {
+  growPlot,
+  growTree,
+  needsWater,
+  onPlot,
+  onRoots,
+  plotThirsty,
+  seedPlots,
+  treeThirsty,
+  waterPlot,
+  type PlotState,
+  type TreeState,
+} from './orchard';
 import {
   doorOpen,
   doorSoundsBetween,
@@ -39,7 +54,6 @@ import {
   type DoorSound,
   type Passage,
 } from './door';
-import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
 import { drinkSpots, inTrough } from './water';
@@ -175,11 +189,6 @@ export interface GameState {
   stickers: Placed[];
   /** The sticker book open (in the schoolhouse), or null. */
   book: Book | null;
-  /**
-   * Her seeds to plant, by apple colour (names in the apples): sticker book prizes. Planting
-   * (queue item 20) takes one from here.
-   */
-  seeds: Record<string, number>;
   /** What she's unlocked to wear: her first hair and shirt, and sticker book prizes. */
   closet: Closet;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
@@ -196,6 +205,20 @@ export interface GameState {
   picking: boolean;
   /** The apple tree. */
   tree: TreeState;
+  /**
+   * The orchard's other plots (see `seedPlots`), in order: bare, being planted, growing, or grown
+   * into a tree of their seed's colour.
+   */
+  plots: PlotState[];
+  /** Seeds she has to plant (from the sticker book), by colour (names in the apples). */
+  seeds: Record<string, number>;
+  /** Whether she's at a bare plot (`plot`) in the planting view: dig, seed, cover. */
+  planting: boolean;
+  /**
+   * The plot she's at, planting it or picking its tree (an index in `plots`), or null at the red
+   * apple tree.
+   */
+  plot: number | null;
   /** The apples she's picked and not yet given, by colour (names in the apples). */
   basket: Record<string, number>;
   /**
@@ -257,7 +280,6 @@ export function newGame(data: GameData): GameState {
     lastCared: first,
     stickers: [],
     book: null,
-    seeds: {},
     closet: newCloset(data),
     held: bareHand,
     watering: false,
@@ -271,6 +293,10 @@ export function newGame(data: GameData): GameState {
       apples: data.orchard.start.apples,
       harvests: 0,
     },
+    plots: seedPlots(data).map(() => barePlot),
+    seeds: {},
+    planting: false,
+    plot: null,
     basket: {},
     valve: 0,
     trough: data.water.start.level,
@@ -355,6 +381,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
           trough,
           manger,
           tree: growTree(state.tree, dt, data),
+          plots: state.plots.map((plot) => growPlot(plot, dt, data)),
           rng: rng.state,
         },
         dt,
@@ -396,7 +423,11 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   }
   if (going?.spot === 'tree' && !hero.goal) {
     // At the apple tree: the tree view, to pick.
-    return { ...next, picking: true };
+    return { ...next, picking: true, plot: null };
+  }
+  if (going?.plot !== undefined && !hero.goal) {
+    // At a plot: its tree's view to pick, or the planting view.
+    return atPlot(next, going.plot);
   }
   if (going?.befriend && !hero.goal) {
     // At the fence: the care view, to feed the wild one over the rail.
@@ -657,7 +688,8 @@ export function isFull(state: GameState, index: number): boolean {
  * else): the unicorn she's caring for is full of love (which is also when it's had all the
  * attention it wants: see `stroke`), or it's brushed smooth with the brush in her hand (nothing
  * left to brush; not with her hand, or petting a smooth one would pulse it), the trough she's filling is full, no tree in the orchard
- * needs water, the manger she's forking hay into is full, or she's picked the apple tree bare. One
+ * needs water, the manger she's forking hay into is full, she's picked the apple tree bare, or the
+ * seed she's planting is in and covered (time to water it). One
  * rule for every close-up chore, so a new one only adds its own line here.
  */
 export function jobDone(state: GameState): boolean {
@@ -667,9 +699,13 @@ export function jobDone(state: GameState): boolean {
     return isFull(state, state.caring) || brushed;
   }
   if (state.watering) return state.trough >= 1;
-  if (state.hosing) return !needsWater([state.tree]);
+  if (state.hosing) return !needsWater([state.tree]) && !state.plots.some(plotThirsty);
   if (state.haying) return state.manger >= 1;
-  if (state.picking) return state.tree.apples === 0;
+  if (state.picking) return (pickingTree(state)?.apples ?? 0) === 0;
+  if (state.planting) {
+    const stage = state.plot === null ? undefined : state.plots[state.plot]?.stage;
+    return stage === 'planted' || stage === 'tree';
+  }
   return false;
 }
 
@@ -999,8 +1035,9 @@ export function stopHaying(state: GameState): GameState {
 
 /**
  * At the orchard's tap, its hose runs for `seconds`, its water landing at `at`: on the apple
- * tree's roots, while it needs watering, it waters them, as fast as the valve is open. (The
- * trough's hose is for the unicorns: it waters no tree.)
+ * tree's roots, or a plot's soil (a planted seed's, or a grown tree's), while it needs watering, it
+ * waters them, as fast as the valve is open. (The trough's hose is for the unicorns: it waters no
+ * tree.)
  */
 export function waterTree(
   state: GameState,
@@ -1008,10 +1045,17 @@ export function waterTree(
   seconds: number,
   data: GameData,
 ): GameState {
-  if (!state.hosing || state.valve <= 0 || !at || !onRoots(at, data)) return state;
-  if (!treeThirsty(state.tree)) return state;
+  if (!state.hosing || state.valve <= 0 || !at) return state;
+  // A planted seed's soil, or a grown tree's roots, in another plot.
+  const plots = state.plots.map((plot, index) =>
+    onPlot(at, index, data) ? waterPlot(plot, seconds, state.valve, data) : plot,
+  );
+  const watered = plots.some((plot, index) => plot !== state.plots[index])
+    ? { ...state, plots }
+    : state;
+  if (!onRoots(at, data) || !treeThirsty(state.tree)) return watered;
   const water = Math.min(1, state.tree.water + data.orchard.fillPerS * state.valve * seconds);
-  return { ...state, tree: { ...state.tree, water } };
+  return { ...watered, tree: { ...state.tree, water } };
 }
 
 /**
@@ -1020,21 +1064,181 @@ export function waterTree(
  * (Brandon, Dec 7: see `callToFence`), to arrive the next time she's on the ranch.
  */
 export function pickApple(state: GameState, data: GameData): GameState {
-  if (!state.picking || state.tree.apples <= 0) return state;
-  const colour = data.ranch.spots.tree.apple;
+  const tree = pickingTree(state);
+  if (!state.picking || !tree || tree.apples <= 0) return state;
+  const colour = pickingColour(state, data);
+  const picked = { ...tree, apples: tree.apples - 1 };
+  const index = state.plot;
+  const plots =
+    index === null
+      ? state.plots
+      : state.plots.map((plot, i) =>
+          i === index && plot.stage === 'tree' ? { ...plot, tree: picked } : plot,
+        );
   return callToFence(
     {
       ...state,
-      tree: { ...state.tree, apples: state.tree.apples - 1 },
+      tree: index === null ? picked : state.tree,
+      plots,
       basket: { ...state.basket, [colour]: (state.basket[colour] ?? 0) + 1 },
     },
     data,
   );
 }
 
+/** The tree she's picking: the red one, or a grown one in the plot she's at. */
+export function pickingTree(state: GameState): TreeState | null {
+  if (state.plot === null) return state.tree;
+  const plot = state.plots[state.plot];
+  return plot?.stage === 'tree' ? plot.tree : null;
+}
+
+/** The colour of the apples on the tree she's picking (a name in the apples). */
+export function pickingColour(state: GameState, data: GameData): string {
+  const plot = state.plot === null ? undefined : state.plots[state.plot];
+  return plot?.stage === 'tree' ? plot.seed : data.ranch.spots.tree.apple;
+}
+
 /** Done at the tree: back to the ranch. */
 export function stopPicking(state: GameState): GameState {
   return state.picking ? { ...state, picking: false } : state;
+}
+
+/**
+ * A seed for her to plant (a sticker book prize, or the ?seed= link): one of each colour in
+ * `planting.seeds`, and none of a colour she has already, or has planted (one tree of each).
+ */
+export function giveSeed(state: GameState, seed: string, data: GameData): GameState {
+  if (!data.planting.seeds.includes(seed) || (state.seeds[seed] ?? 0) > 0) return state;
+  const planted = state.plots.some((plot) => 'seed' in plot && plot.seed === seed);
+  return planted ? state : { ...state, seeds: { ...state.seeds, [seed]: 1 } };
+}
+
+/** Whether she has a seed to plant. */
+export function hasSeed(state: GameState): boolean {
+  return Object.values(state.seeds).some((n) => n > 0);
+}
+
+/**
+ * Whether a tap on a plot is for it (her going there): its tree, to pick; one on its way to
+ * planted, to carry on; a bare one while she has a seed, to plant it. A plot that's planted and
+ * growing has nothing to do there (the hose waters it): a tap there is a tap on the grass.
+ */
+export function plotWelcomes(state: GameState, index: number): boolean {
+  const plot = state.plots[index];
+  if (!plot) return false;
+  if (plot.stage === 'bare') return hasSeed(state);
+  return plot.stage !== 'planted' && plot.stage !== 'grown';
+}
+
+/** Where she stands at a plot: in front of it, toward the path, `standGap` clear of its edge. */
+export function plotStand(index: number, data: GameData): Point | null {
+  const at = seedPlots(data)[index];
+  if (!at) return null;
+  return [at[0], at[1] + data.ranch.plots.size[1] / 2 + data.walk.standGap];
+}
+
+/** Lara heads for a plot (a tap on it), facing it: to plant it, or pick its tree. */
+export function sendToPlot(state: GameState, index: number, data: GameData): GameState {
+  const at = plotStand(index, data);
+  const face = seedPlots(data)[index];
+  if (crossing(state) || !at || !face || !plotWelcomes(state, index)) return state;
+  const from = state.hero.at;
+  const goal = {
+    at,
+    spot: null,
+    face,
+    pet: null,
+    plot: index,
+    via: tripVia(from, at, data),
+    cross: areaAt(from, data) !== areaAt(at, data),
+  };
+  return { ...leave(state, data), hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
+}
+
+/**
+ * She's at a plot: a grown tree's, the tree view to pick it; otherwise, the planting view, while
+ * there's something to do there (a bare one needs a seed in her basket).
+ */
+export function atPlot(state: GameState, index: number): GameState {
+  const plot = state.plots[index];
+  if (!plot) return state;
+  if (plot.stage === 'tree') return { ...state, picking: true, plot: index };
+  if (!plotWelcomes(state, index)) return state;
+  return { ...state, planting: true, plot: index, held: bareHand };
+}
+
+/** The plot she's planting now, if she is. */
+function plantingPlot(state: GameState): PlotState | undefined {
+  return state.planting && state.plot !== null ? state.plots[state.plot] : undefined;
+}
+
+/** A plot she's planting, changed: the rest stay as they are. */
+function withPlot(state: GameState, plot: PlotState): GameState {
+  const index = state.plot;
+  if (index === null || plot === state.plots[index]) return state;
+  return { ...state, plots: state.plots.map((p, i) => (i === index ? plot : p)) };
+}
+
+/**
+ * She takes the shovel from the tray, at a plot she's digging (a bare one only with a seed to
+ * plant): her swipes down the plot dig with it from now on.
+ */
+export function holdShovel(state: GameState): GameState {
+  const plot = plantingPlot(state);
+  if (state.held.kind === 'shovel' || !diggable(state, plot)) return state;
+  return { ...state, held: { kind: 'shovel' } };
+}
+
+/** Whether a plot is one to dig: bare (with a seed to plant) or dug part way. */
+function diggable(state: GameState, plot: PlotState | undefined): boolean {
+  return plot?.stage === 'digging' || (plot?.stage === 'bare' && hasSeed(state));
+}
+
+/**
+ * Her shovel's blade moved from `from` to `to` over the plot she's planting (m from its middle: x
+ * across, z toward the path; see core/hole): dragged toward her, it digs. Dug all the way, she puts
+ * the shovel down (the tray's basket opens with her seeds).
+ */
+export function digPlot(
+  state: GameState,
+  from: PlotPoint,
+  to: PlotPoint,
+  data: GameData,
+): GameState {
+  const plot = plantingPlot(state);
+  if (state.held.kind !== 'shovel' || !plot || plot.stage === 'tree') return state;
+  if (!diggable(state, plot)) return state;
+  const dug = withPlot(state, dig(plot, from, to, data.planting));
+  return dug.plots[state.plot ?? 0]?.stage === 'dug' ? { ...dug, held: bareHand } : dug;
+}
+
+/** She drops a seed of this colour from her basket into the hole she's dug. */
+export function sowSeed(state: GameState, seed: string, data: GameData): GameState {
+  const plot = plantingPlot(state);
+  if (!plot || plot.stage !== 'dug' || (state.seeds[seed] ?? 0) <= 0) return state;
+  const sown = withPlot(state, sow(plot, seed, data.planting));
+  return { ...sown, seeds: { ...state.seeds, [seed]: (state.seeds[seed] ?? 0) - 1 } };
+}
+
+/**
+ * Her hand moved from `from` to `to` over the plot she's planting (as `digPlot`'s): inward over the
+ * dirt round the hole, it pushes it back in over the seed.
+ */
+export function coverPlot(
+  state: GameState,
+  from: PlotPoint,
+  to: PlotPoint,
+  data: GameData,
+): GameState {
+  const plot = plantingPlot(state);
+  if (!plot || plot.stage === 'tree') return state;
+  return withPlot(state, cover(plot, from, to, data.planting));
+}
+
+/** Done at the plot: back to walking round the orchard (how far she got stays; the shovel's put down). */
+export function stopPlanting(state: GameState): GameState {
+  return state.planting ? { ...state, planting: false, held: bareHand } : state;
 }
 
 /** Done at the fence: back to the ranch (an apple in her hand goes back in the basket). */
@@ -1077,11 +1281,13 @@ export function touchWild(state: GameState, data: GameData): GameState {
 
 /**
  * Back to walking round from whatever she's doing up close (caring, befriending, watering,
- * hosing, haying or picking), or from inside the stable.
+ * hosing, haying, picking or planting), or from inside the stable.
  */
 export function leave(state: GameState, data: GameData): GameState {
   return stopStable(
-    stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))))),
+    stopPlanting(
+      stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))))),
+    ),
   );
 }
 

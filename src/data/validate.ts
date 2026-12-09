@@ -318,6 +318,59 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, plot] of ranch.plots.at.entries()) {
     if (!inArea(plot, 'orchard')) issue(['ranch', 'plots', 'at', index], 'Not in the orchard');
   }
+  // Planting: each seed grows apples there are, none the red tree's, one tree of each (so each
+  // needs a bare plot), and the looks it grows through come in order, from the start.
+  const { planting } = data;
+  const bare = ranch.plots.at.length - 1;
+  for (const [index, seed] of planting.seeds.entries()) {
+    known(data.apples, seed, ['planting', 'seeds', index], 'apple');
+    if (seed === ranch.spots.tree.apple) {
+      issue(['planting', 'seeds', index], `The red tree already grows ${seed} apples`);
+    }
+    if (planting.seeds.indexOf(seed) !== index) {
+      issue(['planting', 'seeds', index], `${seed} is listed twice: one tree of each`);
+    }
+  }
+  if (planting.seeds.length > bare) {
+    issue(
+      ['planting', 'seeds'],
+      `${String(planting.seeds.length)} seeds, ${String(bare)} bare plots`,
+    );
+  }
+  planting.stages.forEach((stage, index) => {
+    const before = planting.stages[index - 1];
+    if (index === 0 ? stage.from !== 0 : !before || stage.from <= before.from) {
+      issue(['planting', 'stages', index, 'from'], 'The looks start at 0 and go up in order');
+    }
+  });
+  const { plot } = data.scene;
+  for (const [part, key] of Object.entries(plot.soil.colours)) {
+    colour(key, ['scene', 'plot', 'soil', 'colours', part]);
+  }
+  colour(plot.sprout.colour, ['scene', 'plot', 'sprout', 'colour']);
+  for (const [part, key] of Object.entries(plot.shovel.colours)) {
+    colour(key, ['scene', 'plot', 'shovel', 'colours', part]);
+  }
+  // The hole, its heaps and the mound fit in the plot's bed (inside its edge), and the work
+  // reaches the heaps; the smallest clod's no bigger than the biggest, the quickest no slower.
+  const bed = Math.min(...ranch.plots.size) / 2;
+  const heapsOut = plot.hole.radius * (1 + plot.heaps.width * 2);
+  if (heapsOut > bed) issue(['scene', 'plot', 'heaps'], "The heaps spill past the plot's edge");
+  if (plot.mound.radius > bed) issue(['scene', 'plot', 'mound', 'radius'], 'Past the edge');
+  if (planting.cover.reach < plot.hole.radius * (1 + plot.heaps.width)) {
+    issue(['planting', 'cover', 'reach'], "A push from the heaps wouldn't count");
+  }
+  // A stroke anywhere on the plot digs (Brandon, Dec 9), its corners too.
+  if (planting.dig.reach < Math.hypot(...ranch.plots.size) / 2) {
+    issue(['planting', 'dig', 'reach'], "Digging at the plot's corners wouldn't count");
+  }
+  if (plot.clods.size[0] > plot.clods.size[1]) issue(['scene', 'plot', 'clods', 'size'], 'Order');
+  if (plot.clods.flightS[0] > plot.clods.flightS[1]) {
+    issue(['scene', 'plot', 'clods', 'flightS'], 'Shortest first');
+  }
+  if (planting.roots > Math.min(...ranch.plots.size) / 2) {
+    issue(['planting', 'roots'], "Water landing past the plot's edge would water it");
+  }
   // The lane runs from the ranch to the orchard.
   const first = lane.points[0];
   const last = lane.points[lane.points.length - 1];

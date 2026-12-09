@@ -7,15 +7,26 @@ import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
 import { areaAt, standPoint } from './core/walk';
+import { growPlot, growTree } from './core/orchard';
 import {
   anotherLesson,
+  atPlot,
+  coverPlot,
   chooseSticker,
   closeBook,
   closePrize,
   crossing,
+  digPlot,
   doorOf,
   doorSoundsOf,
   dress,
+  giveSeed,
+  pickingColour,
+  pickingTree,
+  plotStand,
+  sendToPlot,
+  sowSeed,
+  holdShovel,
   isFull,
   jobDone,
   leave,
@@ -159,6 +170,17 @@ if (basketLink !== null) {
   if (filled.unknown.length > 0) console.warn(`No such apples: ${filled.unknown.join(', ')}`);
 }
 
+// ?seed=green (or ?seed=green,golden) gives her those seeds to plant, as the sticker book's row
+// prizes will (one of each colour, none she's planted already). Seeds that aren't in the data are
+// left out with a warning.
+const seedLink = params.get('seed');
+if (seedLink !== null) {
+  for (const seed of seedLink.split(',').filter((s) => s !== '')) {
+    if (!data.planting.seeds.includes(seed)) console.warn(`No such seed: ${seed}`);
+    state = giveSeed(state, seed, data);
+  }
+}
+
 // ?hearts=34 gives her first unicorn that many hearts, at the level they reach and wearing all it's
 // earned (no celebrations), so the levels near the top can be tried straight away: one more heart
 // and it goes up.
@@ -215,9 +237,10 @@ view.listen({
     if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
     else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
     else if (tap.kind === 'wild') state = touchWild(state, data);
+    else if (tap.kind === 'plot') state = sendToPlot(state, tap.index, data);
     else if (tap.kind === 'ground') state = sendToGround(state, tap.at, data);
     else return;
-    if (tap.kind === 'ground' && state === before) return;
+    if ((tap.kind === 'ground' || tap.kind === 'plot') && state === before) return;
     document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
     view.setMode('follow');
     showMode();
@@ -252,6 +275,17 @@ view.listen({
   brush: (metres: number) => {
     state = brush(state, metres, data);
   },
+  // At a seed plot: the shovel's blade through the soil, a seed let go over the hole, her hand
+  // pushing the dug dirt back in.
+  dig: (from, to) => {
+    state = digPlot(state, from, to, data);
+  },
+  sow: (seed: string) => {
+    state = sowSeed(state, seed, data);
+  },
+  cover: (from, to) => {
+    state = coverPlot(state, from, to, data);
+  },
 });
 
 /** The care view's tool tray: what's in her hand (her hand, the brush, or an apple from her basket). */
@@ -262,8 +296,14 @@ const tray = new Tray(document.body, data, {
   brush: () => {
     state = holdBrush(state);
   },
+  shovel: () => {
+    state = holdShovel(state);
+  },
   apple: (apple: string) => {
     state = holdApple(state, apple);
+  },
+  seed: (seed: string) => {
+    view.carrySeed(seed);
   },
   grab: (x: number, y: number) => {
     view.grab(x, y);
@@ -548,7 +588,10 @@ document.addEventListener(
   { capture: true },
 );
 
-/** The ✓ button: done caring, befriending, watering, hosing, haying or picking, back to walking round. */
+/**
+ * The ✓ button: done caring, befriending, watering, hosing, haying, picking or planting, back to
+ * walking round.
+ */
 doneButton.addEventListener('click', () => {
   // In the stable it's the door: from the mirror back to the room, from the room out.
   state = state.stable ? stepOut(state) : leave(state, data);
@@ -603,7 +646,12 @@ function showCaring(): void {
   const eaters = state.unicorns.filter((u) => u.eating && state.manger > 0).length;
   const wild = state.wild === null ? null : String(state.wild.fed);
   const treeWater = Math.round(state.tree.water * 100);
-  const basket = state.basket[data.ranch.spots.tree.apple] ?? 0;
+  // At a tree, its apples and the basket's of its colour; walking round, the red tree's.
+  const picking = state.picking ? pickingTree(state) : state.tree;
+  const apples = picking?.apples ?? 0;
+  const colour = state.picking ? pickingColour(state, data) : data.ranch.spots.tree.apple;
+  const basket = state.basket[colour] ?? 0;
+  const seeds = Object.values(state.seeds).reduce((sum, n) => sum + n, 0);
   const area = areaAt(state.hero.at, data);
   const held = state.held.kind === 'apple' ? state.held.apple : state.held.kind;
   const caredFor = state.caring === null ? undefined : state.unicorns[state.caring];
@@ -622,7 +670,10 @@ function showCaring(): void {
     manger,
     eating,
     state.picking,
-    state.tree.apples,
+    state.planting,
+    state.plot,
+    apples,
+    seeds,
     treeWater,
     basket,
     held,
@@ -645,6 +696,7 @@ function showCaring(): void {
     state.hosing ||
     state.haying ||
     state.picking ||
+    state.planting ||
     isInside(state);
   if (doneButton) {
     doneButton.hidden = !close;
@@ -674,7 +726,9 @@ function showCaring(): void {
   tag('manger', String(manger));
   tag('eating', eating ? '' : null);
   tag('picking', state.picking ? '' : null);
-  tag('apples', String(state.tree.apples));
+  tag('apples', String(apples));
+  tag('planting', state.planting ? String(state.plot ?? '') : null);
+  tag('seeds', String(seeds));
   tag('tree-water', String(treeWater));
   tag('basket', String(basket));
   tag('held', held);
@@ -1145,6 +1199,41 @@ if (params.has('test')) {
     },
     // Where the apple tree's canopy is on the screen (to shake it across).
     treeAt: () => view.treeOnScreen(),
+    // Straight to a seed plot (its index), as if she'd walked there: its planting view, or its
+    // tree's to pick.
+    atPlot: (index: number) => {
+      const at = plotStand(index, data);
+      if (!at) return;
+      state = { ...leave(state, data), hero: { ...state.hero, at, goal: null } };
+      state = atPlot(state, index);
+    },
+    // Where a seed plot's middle is on the screen (to tap it, or swipe over it).
+    plotAt: (index: number, cornerX?: number, cornerZ?: number, up?: number) =>
+      view.plotOnScreen(index, cornerX, cornerZ, up),
+    // What a tap at a point on the screen (CSS px) would land on.
+    tapAt: (x: number, y: number) => view.tapOnScreen(x, y),
+    // Where to put a finger for her shovel's tip (or her hand) to be on a plot's soil at (x, z) m
+    // from its middle (its hole's middle by default), and where a heap round its hole is (m).
+    workAt: (index: number, x?: number, z?: number) => view.workFinger(index, x, z),
+    heapSpot: (index: number, heap: number) => view.heapSpot(index, heap),
+    // Where to put a finger carrying a seed for it to be over a plot's hole.
+    holeAt: (index: number) => view.holeFinger(index),
+    // Where to put a finger to aim the orchard's hose at a seed plot's soil.
+    plotWaterAt: (index: number) => view.plotWaterFinger(index),
+    // Fast growth: every tree and planted seed grows on this many seconds of play at once (a
+    // second at a time, as the frames would), so a test needn't wait five minutes for apples.
+    grow: (seconds: number) => {
+      for (let s = 0; s < seconds; s++) {
+        state = {
+          ...state,
+          tree: growTree(state.tree, 1, data),
+          plots: state.plots.map((plot) => growPlot(plot, 1, data)),
+        };
+      }
+    },
+    // What's in her basket, by colour, and her seeds.
+    basket: () => state.basket,
+    seeds: () => state.seeds,
     // Where Lara is on the ground (x, z), and a walk to a point there as a tap on it would send her.
     heroAt: () => state.hero.at,
     walkTo: (x: number, z: number) => {

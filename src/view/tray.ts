@@ -1,5 +1,6 @@
 import type { GameState } from '../core/state';
 import type { GameData } from '../data';
+import { shovelIcon } from './shovel';
 
 /** What the tool tray hands back: what she takes into her hand, and a finger carrying an apple. */
 export interface TrayInput {
@@ -7,8 +8,12 @@ export interface TrayInput {
   hand: () => void;
   /** The brush (to brush it). */
   brush: () => void;
+  /** At a seed plot, the shovel (to dig). */
+  shovel: () => void;
   /** An apple of this colour (a name in the apples), lifted from her basket. */
   apple: (apple: string) => void;
+  /** At a seed plot, a seed of this colour (a name in the apples), lifted from her basket. */
+  seed: (seed: string) => void;
   /**
    * A finger dragged an apple out of the row: it's on her finger from here (see RanchView.grab),
    * till `release`.
@@ -25,13 +30,15 @@ export interface TrayInput {
  */
 interface Slot {
   button: HTMLButtonElement;
-  kind: 'hand' | 'brush' | 'basket';
+  kind: 'hand' | 'brush' | 'shovel' | 'basket';
 }
 
 /** A press on an apple in the row: where it started, and whether it's been dragged out yet. */
 interface Press {
   pointer: number;
   apple: string;
+  /** Whether it's a seed (at a seed plot), not an apple. */
+  seed: boolean;
   x: number;
   y: number;
   out: boolean;
@@ -51,6 +58,11 @@ interface Press {
  * Plain DOM over the canvas, drawn from the data's palette: it shows the state and hands taps back,
  * never changing the state itself. Test hooks: each apple in the row has data-count, the tray
  * data-row while the row's open, and the apple lifted has data-lifted.
+ *
+ * At a seed plot to dig, her hand and the shovel (Brandon, Dec 9: "she selects the shovel and then
+ * swipes down in the dirt to dig"): a tap on the shovel takes it in her hand, as the brush. With
+ * its hole dug, the basket holds her seeds instead: no hand or shovel, its row open with the seeds
+ * she has (each data-seed), to drag one into the hole.
  */
 export class Tray {
   readonly #root: HTMLElement;
@@ -59,6 +71,7 @@ export class Tray {
   readonly #basketButton: HTMLButtonElement;
   readonly #handButton: HTMLButtonElement;
   readonly #brushButton: HTMLButtonElement;
+  readonly #shovelButton: HTMLButtonElement;
   /**
    * Whether it's the fence's tray (feeding a wild unicorn, which isn't for petting or brushing):
    * no hand or brush, only the basket, its row open.
@@ -66,6 +79,11 @@ export class Tray {
   #wild = false;
   readonly #basketCount: HTMLElement;
   readonly #chips = new Map<string, { button: HTMLButtonElement; count: HTMLElement }>();
+  readonly #seedChips = new Map<string, { button: HTMLButtonElement; count: HTMLElement }>();
+  /** Whether it's a seed plot's tray (her seeds in the basket's row). */
+  #sowing = false;
+  /** The seed lifted from the row, if any. */
+  #liftedSeed: string | null = null;
   readonly #data: GameData;
   #shown = '';
   #open = false;
@@ -113,6 +131,14 @@ export class Tray {
       input.brush();
     });
 
+    // The shovel, at a seed plot: a pink spade, as it looks in her hand.
+    const shovel = button('tool shovel', 'Shovel');
+    const { shovel: spade } = data.scene.plot;
+    shovel.innerHTML = shovelIcon(css(spade.colours.blade), css(spade.colours.handle));
+    shovel.addEventListener('click', () => {
+      input.shovel();
+    });
+
     // The basket: a tap opens its row of apples (her hand slides away), and again closes it.
     this.#basketButton = button('tool basket', 'Apples');
     this.#basketButton.innerHTML = basket(css(tray.colours.basket), css(tray.colours.weave));
@@ -153,6 +179,35 @@ export class Tray {
         this.#press = {
           pointer: event.pointerId,
           apple: name,
+          seed: false,
+          x: event.clientX,
+          y: event.clientY,
+          out: false,
+        };
+      });
+    }
+    // Her seeds, for a seed plot: a pip in its apple's colour, picked up and dragged as an apple is.
+    for (const name of data.planting.seeds) {
+      const look = data.apples[name];
+      const chip = button('chip seed', `${name} seed`);
+      chip.dataset['seed'] = name;
+      chip.innerHTML = seedIcon(css(look?.colour ?? 'soil'));
+      const count = document.createElement('span');
+      count.className = 'count';
+      chip.append(count);
+      chip.hidden = true;
+      this.#seedChips.set(name, { button: chip, count });
+      this.#row.append(chip);
+      chip.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        input.seed(name);
+        this.#liftedSeed = name;
+        this.#shown = '';
+        bounce(chip);
+        this.#press = {
+          pointer: event.pointerId,
+          apple: name,
+          seed: true,
           x: event.clientX,
           y: event.clientY,
           out: false,
@@ -167,7 +222,7 @@ export class Tray {
         const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
         if (moved <= tray.dragPx) return;
         press.out = true;
-        this.#chips.get(press.apple)?.button.classList.add('out');
+        (press.seed ? this.#seedChips : this.#chips).get(press.apple)?.button.classList.add('out');
         input.grab(event.clientX, event.clientY);
       }
       input.drag(event.clientX, event.clientY);
@@ -176,7 +231,11 @@ export class Tray {
       const press = this.#press;
       if (event.pointerId !== press?.pointer) return;
       this.#press = null;
-      this.#chips.get(press.apple)?.button.classList.remove('out');
+      (press.seed ? this.#seedChips : this.#chips).get(press.apple)?.button.classList.remove('out');
+      if (press.seed) {
+        this.#liftedSeed = null;
+        this.#shown = '';
+      }
       // A tap only lifts it: only an apple she carried out can be fed.
       if (press.out) input.release(feed);
     };
@@ -187,14 +246,16 @@ export class Tray {
       lift(event, false);
     });
 
-    root.append(hand, brush, this.#basketButton, this.#row);
+    root.append(hand, brush, shovel, this.#basketButton, this.#row);
     this.#handButton = hand;
     this.#brushButton = brush;
+    this.#shovelButton = shovel;
     host.append(root);
     this.#root = root;
     this.#slots = [
       { button: hand, kind: 'hand' },
       { button: brush, kind: 'brush' },
+      { button: shovel, kind: 'shovel' },
       { button: this.#basketButton, kind: 'basket' },
     ];
   }
@@ -207,16 +268,37 @@ export class Tray {
    * start.
    */
   show(state: GameState): void {
-    const caring = state.caring !== null || state.befriending;
-    const counts = Object.keys(this.#data.apples).map((name) => state.basket[name] ?? 0);
-    const held = state.held.kind === 'apple' ? state.held.apple : state.held.kind;
-    const now = [caring, state.befriending, held, this.#open, ...counts].join(' ');
+    const plot = state.planting && state.plot !== null ? state.plots[state.plot] : undefined;
+    const sowing = plot?.stage === 'dug';
+    const digging = plot?.stage === 'bare' || plot?.stage === 'digging';
+    const caring = state.caring !== null || state.befriending || sowing || digging;
+    // Digging, there's no basket (her seed comes out once the hole's dug).
+    const counts = sowing
+      ? this.#data.planting.seeds.map((name) => state.seeds[name] ?? 0)
+      : digging
+        ? []
+        : Object.keys(this.#data.apples).map((name) => state.basket[name] ?? 0);
+    const held = sowing
+      ? (this.#liftedSeed ?? 'seed')
+      : state.held.kind === 'apple'
+        ? state.held.apple
+        : state.held.kind;
+    const now = [caring, state.befriending, sowing, digging, held, this.#open, ...counts].join(' ');
     if (now === this.#shown) return;
     this.#shown = now;
     this.#root.hidden = !caring;
-    this.#wild = state.befriending;
+    // At the fence and at a seed plot, only the basket, its row open.
+    this.#wild = state.befriending || sowing;
+    this.#sowing = sowing;
     this.#handButton.hidden = this.#wild;
-    this.#brushButton.hidden = this.#wild;
+    this.#brushButton.hidden = this.#wild || digging;
+    this.#shovelButton.hidden = !digging;
+    for (const [name, chip] of this.#seedChips) {
+      const count = state.seeds[name] ?? 0;
+      chip.button.hidden = !sowing || count === 0;
+      chip.count.textContent = String(count);
+      chip.button.classList.toggle('lifted', sowing && name === this.#liftedSeed);
+    }
     const total = counts.reduce((sum, n) => sum + n, 0);
     this.#basketButton.hidden = total === 0;
     if (!caring || total === 0) this.#close();
@@ -227,7 +309,7 @@ export class Tray {
     this.#basketCount.textContent = String(total);
     for (const [name, chip] of this.#chips) {
       const count = state.basket[name] ?? 0;
-      chip.button.hidden = count === 0;
+      chip.button.hidden = this.#sowing || count === 0;
       chip.count.textContent = String(count);
       chip.button.dataset['count'] = String(count);
       const lifted = name === held;
@@ -323,4 +405,9 @@ function appleIcon(colour: string, stem: string, leaf: string): string {
 /** A woven basket: wider at its rim, with a handle and a weave. */
 function basket(wood: string, weave: string): string {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M16 30 C16 8 48 8 48 30" fill="none" stroke="${weave}" stroke-width="4"/><path d="M8 30 H56 L50 54 Q49 57 46 57 H18 Q15 57 14 54 Z" fill="${wood}"/><path d="M11 38 H53 M13 46 H51" stroke="${weave}" stroke-width="2.5"/><path d="M24 30 V57 M32 30 V57 M40 30 V57" stroke="${weave}" stroke-width="2" opacity="0.6"/><rect x="6" y="27" width="52" height="6" rx="3" fill="${weave}"/></svg>`;
+}
+
+/** An apple pip, its point up, in its apple's colour, with a shine: a seed to plant. */
+function seedIcon(colour: string): string {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 10 C44 18 46 32 46 40 A14 14 0 0 1 18 40 C18 32 20 18 32 10 Z" fill="${colour}" stroke="#0003" stroke-width="2.5"/><ellipse cx="26" cy="34" rx="3.5" ry="7" transform="rotate(-20 26 34)" fill="#fff" opacity="0.6"/></svg>`;
 }

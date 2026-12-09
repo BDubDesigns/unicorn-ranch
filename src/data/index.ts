@@ -7,6 +7,7 @@ import { levels } from './levels';
 import { naming } from './naming';
 import { stable } from './stable';
 import { palette } from './palette';
+import { planting } from './planting';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
 import { school } from './school';
@@ -40,6 +41,7 @@ export const rawGameData: GameDataInput = {
   hay,
   treats,
   orchard,
+  planting,
   attention,
   brush,
   wild,

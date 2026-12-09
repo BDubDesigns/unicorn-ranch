@@ -16,7 +16,7 @@ function shakes(points: readonly Point[], stepS: number): number {
   let shake: Shake = shakeStart(first, 0);
   let good = 0;
   for (const [i, at] of rest.entries()) {
-    const moved = shakeMove(shake, at, (i + 1) * stepS, data);
+    const moved = shakeMove(shake, at, (i + 1) * stepS, data.orchard.shake);
     shake = moved.shake;
     if (moved.good) good++;
   }
@@ -76,9 +76,9 @@ describe('shaking the apple tree', () => {
 
   it('starts over after the finger rests a while', () => {
     let shake = shakeStart([0.2, 0.5], 0);
-    shake = shakeMove(shake, [0.6, 0.5], 0.1, data).shake;
+    shake = shakeMove(shake, [0.6, 0.5], 0.1, data.orchard.shake).shake;
     // Still past `gapS`, then back: the stroke before the rest doesn't count.
-    const after = shakeMove(shake, [0.3, 0.5], 0.1 + gapS * 2, data);
+    const after = shakeMove(shake, [0.3, 0.5], 0.1 + gapS * 2, data.orchard.shake);
     expect(after.good).toBe(false);
     expect(after.shake.from).toEqual([0.3, 0.5]);
   });

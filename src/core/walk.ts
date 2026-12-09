@@ -17,6 +17,8 @@ export interface Goal {
   cross?: boolean;
   /** Going to the fence, to feed the wild unicorn waiting there on arriving. */
   befriend?: boolean;
+  /** Going to one of the orchard's seed plots (its index), to plant it or pick its tree. */
+  plot?: number;
 }
 
 /** Someone walking on the ranch. `heading` is their yaw (radians; 0 faces +z, the camera). */
@@ -87,6 +89,15 @@ export function obstacles(data: GameData): Obstacle[] {
     { spot: 'field', at: field.at, yaw: 0, half: [field.size[0] / 2, field.size[1] / 2] },
     box('tap'),
     box('sign'),
+    // The seed plots: what grows in them stands where the red tree's trunk does, as big a box.
+    ...data.ranch.plots.at
+      .filter(([x, z]) => Math.hypot(x - spots.tree.at[0], z - spots.tree.at[1]) >= 1e-6)
+      .map((at): Obstacle => ({
+        spot: null,
+        at,
+        yaw: 0,
+        half: [spots.tree.size[0] / 2, spots.tree.size[2] / 2],
+      })),
     ...solidScenery(data),
   ];
   cache.set(data, list);

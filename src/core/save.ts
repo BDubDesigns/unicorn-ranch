@@ -5,6 +5,7 @@ import { earned, levelOf, topLevel } from './levels';
 import { bookProblem } from './stickers';
 import { bareHand } from './treats';
 import { buildings, doorwayPoint } from './door';
+import { seedPlots } from './orchard';
 import { onGround, spotAt, standPoint, type Point } from './walk';
 import { join, wildFacing, wildStand } from './wild';
 
@@ -13,10 +14,36 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 15: the sticker book, her seeds and what she's unlocked to wear (main, with the lessons, is 14).
-const version = 15;
+// 16: the sticker book and what she's unlocked to wear; its seed prizes go in planting's seeds
+// (15 is planting's: the orchard's seed plots and her seeds).
+const version = 16;
 
 const point = z.tuple([z.number(), z.number()]);
+const treeSchema = z.object({
+  water: z.number().min(0).max(1),
+  grownS: z.number().min(0),
+  apples: z.int().min(0),
+  harvests: z.int().min(0),
+});
+/** A seed plot, step by step (see core/farm), or the tree grown in it. */
+const plotSchema = z.discriminatedUnion('stage', [
+  z.object({ stage: z.literal('bare') }),
+  z.object({ stage: z.literal('digging'), dug: z.number().min(0).max(1) }),
+  z.object({ stage: z.literal('dug') }),
+  z.object({
+    stage: z.literal('sown'),
+    seed: z.string(),
+    heaps: z.array(z.number().min(0).max(1)),
+  }),
+  z.object({
+    stage: z.literal('planted'),
+    seed: z.string(),
+    water: z.number().min(0).max(1),
+    grownS: z.number().min(0),
+  }),
+  z.object({ stage: z.literal('grown'), seed: z.string() }),
+  z.object({ stage: z.literal('tree'), seed: z.string(), tree: treeSchema }),
+]);
 const walker = {
   at: point,
   heading: z.number(),
@@ -28,12 +55,10 @@ const savedSchema = z.object({
     rng: z.int().min(0),
     trough: z.number().min(0).max(1),
     manger: z.number().min(0).max(1),
-    tree: z.object({
-      water: z.number().min(0).max(1),
-      grownS: z.number().min(0),
-      apples: z.int().min(0),
-      harvests: z.int().min(0),
-    }),
+    tree: treeSchema,
+    // The seed plots and her seeds to plant (Brandon, Dec 9: plots and growth saved).
+    plots: z.array(plotSchema),
+    seeds: z.record(z.string(), z.int().min(0)),
     basket: z.record(z.string(), z.int().min(0)),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
     frame: z.string(),
@@ -76,7 +101,7 @@ const savedSchema = z.object({
     }),
     lastCared: z.string(),
     // Her sticker book, each sticker where she put it (Brandon, Dec 9: positions saved per
-    // sticker); her seeds to plant; what she's unlocked to wear.
+    // sticker); what she's unlocked to wear (its seed prizes are in `seeds`, planting's).
     stickers: z.array(
       z.object({
         sticker: z.string(),
@@ -84,7 +109,6 @@ const savedSchema = z.object({
         tilt: z.number(),
       }),
     ),
-    seeds: z.record(z.string(), z.int().min(0)),
     closet: z.object({ hair: z.array(z.string()), shirts: z.array(z.string()) }),
   }),
 });
@@ -104,6 +128,8 @@ export function toSave(state: GameState): string {
       trough: state.trough,
       manger: state.manger,
       tree: state.tree,
+      plots: state.plots,
+      seeds: state.seeds,
       basket: state.basket,
       hero: { ...state.hero, ...still },
       frame: state.frame,
@@ -118,7 +144,6 @@ export function toSave(state: GameState): string {
       school: state.school,
       lastCared: state.lastCared,
       stickers: state.stickers,
-      seeds: state.seeds,
       closet: state.closet,
       wild: state.wild && {
         look: state.wild.look,
@@ -150,6 +175,22 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
   for (const apple of Object.keys(saved.basket)) {
     if (!(apple in data.apples)) return { problem: `no apple ${apple}` };
+  }
+  // One plot each for the orchard's seed plots as they are now, and seeds there are.
+  if (saved.plots.length !== seedPlots(data).length) {
+    return { problem: `${String(saved.plots.length)} seed plots saved` };
+  }
+  const { seeds } = data.planting;
+  for (const seed of Object.keys(saved.seeds)) {
+    if (!seeds.includes(seed)) return { problem: `no seed ${seed}` };
+  }
+  const { sectors } = data.planting.cover;
+  for (const plot of saved.plots) {
+    if ('seed' in plot && !seeds.includes(plot.seed)) return { problem: `no seed ${plot.seed}` };
+    // The dug dirt round a sown seed's hole, in as many heaps as the data has.
+    if (plot.stage === 'sown' && plot.heaps.length !== sectors) {
+      return { problem: `${String(plot.heaps.length)} heaps round a hole (${String(sectors)})` };
+    }
   }
   if (saved.unicorns.length > data.wild.most) {
     return {
@@ -198,9 +239,6 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       problem: `${String(saved.stickers.length)} stickers from ${String(saved.school.stars)} stars`,
     };
   }
-  for (const apple of Object.keys(saved.seeds)) {
-    if (!(apple in data.apples)) return { problem: `no seed ${apple}` };
-  }
   for (const hair of saved.closet.hair) {
     if (!(hair in wardrobe.hair)) return { problem: `no hairstyle ${hair}` };
   }
@@ -234,6 +272,10 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     trough: saved.trough,
     manger: saved.manger,
     tree: saved.tree,
+    plots: saved.plots,
+    seeds: saved.seeds,
+    planting: false,
+    plot: null,
     basket: saved.basket,
     hero: { ...saved.hero, ...still },
     frame: saved.frame,
@@ -269,7 +311,6 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     stickers: saved.stickers,
     // Saved with the book open, it opens shut (a star not placed yet is still hers).
     book: null,
-    seeds: saved.seeds,
     closet: saved.closet,
     paused: false,
   };

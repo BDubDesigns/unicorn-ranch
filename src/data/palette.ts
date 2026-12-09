@@ -91,6 +91,8 @@ export const palette = {
   // The apple tree: the soil round its roots (darker once watered).
   soil: 0xc9a07e,
   soilWet: 0x8f6a50,
+  // Freshly dug soil, round a hole and heaped by it: richer than the plot's dry top.
+  soilDug: 0xa87a56,
   // The orchard's tilled plots: their ridges catch the light.
   furrow: 0xdbb795,
   // The sign home: a soft cream board.
