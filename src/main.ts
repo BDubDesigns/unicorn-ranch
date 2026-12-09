@@ -48,6 +48,15 @@ if (!host || !mapButton || !heartBadge || !doneButton) {
   throw new Error('Missing #app, #map, #hearts or #done');
 }
 const params = new URLSearchParams(location.search);
+// The page's px as drawn for a phone held upright, shrinking together on a screen too short for
+// them (scene.page); index.html sizes everything in these.
+{
+  const { shortPx, tallPx } = data.scene.page;
+  document.documentElement.style.setProperty(
+    '--u',
+    `min(1px, 100svmin / ${String(shortPx)}, 100svh / ${String(tallPx)})`,
+  );
+}
 
 /**
  * The game this device was playing, or a fresh one: ?new starts over (and clears the save). A save
@@ -268,8 +277,8 @@ function showFrame(): void {
   const set = (name: string, value: string): void => {
     document.body.style.setProperty(name, value);
   };
-  const px = (n: number): string => `${String(n)}px`;
-  // On the page, for the tabs and the cards.
+  const px = (n: number): string => `calc(${String(n)} * var(--u))`;
+  // On the page, for the tabs and the cards (in the page's px: see index.html).
   set('--frame-art', frameImage(frame, data.palette));
   set('--tab-size', px(frame.size));
   set('--window-px', px(frame.windowPx));
