@@ -30,7 +30,7 @@ test("after her first tap the phone's back pauses the game; ▶ plays on, and ba
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   const game = page.url();
@@ -64,7 +64,7 @@ test("after her first tap the phone's back pauses the game; ▶ plays on, and ba
 });
 
 test('before her first tap, back leaves as it always does', async ({ page }) => {
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
   await page.goBack();
   await expect(page).toHaveURL('about:blank');
@@ -73,7 +73,7 @@ test('before her first tap, back leaves as it always does', async ({ page }) => 
 test('a drag can never pull to refresh or pinch-zoom: the page leaves no touch gesture to the browser', async ({
   page,
 }) => {
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
   // The browser handles no touch gesture of its own (touch-action: none on the page round
   // everything, so on whatever a drag starts on), and the page never pulls to refresh.

@@ -41,10 +41,30 @@ import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { brush, holdBrush } from './core/brush';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
+import {
+  keepName,
+  nameAll,
+  nameChoice,
+  nameOf,
+  openNaming,
+  pickName,
+  unnamed,
+} from './core/naming';
+import {
+  chooseAtMirror,
+  doorSounds,
+  insideStable,
+  isInside,
+  stepOut,
+  touchMirror,
+  wearAtMirror,
+} from './core/stable';
 import { loadGameData } from './data';
 import { BackGuard } from './view/backGuard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
+import { NamingCard } from './view/namingCard';
+import { MirrorTools } from './view/mirrorTools';
 import { RanchView, type Tap } from './view/ranch';
 import { brushIcon, Tray } from './view/tray';
 
@@ -155,6 +175,11 @@ if (params.has('hearts') && Number.isInteger(heartsLink) && heartsLink >= 0) {
   };
 }
 
+// ?named (or ?named=clover, an id in naming.names): her first unicorn already named, with no naming
+// card (the list's first name if that's not in it), for tests and screenshots. A real new game
+// shows the card.
+if (params.has('named')) state = nameAll(state, params.get('named') || null, data);
+
 // The voice: says a line at the moments in its list, and the unicorns ask for what they need
 // (text-to-speech or placeholder chimes till the recordings land).
 const voice = new Voice(data, state);
@@ -178,13 +203,25 @@ view.listen({
   tap: (tap: Tap) => {
     // A wild unicorn's introduction: taps do nothing till it's over. Crossing between the ranch
     // and the orchard she walks the whole way: a tap does nothing till she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
-    if (state.intro || crossing(state)) return;
+    // Nor while she's naming one (the card's over everything).
+    if (state.intro || state.naming || crossing(state)) return;
+    // Inside the stable: a tap on the mirror, or on the unicorn at it (it stands in front of it),
+    // goes up to the mirror; a tap on another unicorn brings it there.
+    const inStable = state.stable;
+    if (inStable) {
+      if (tap.kind === 'mirror') state = touchMirror(state);
+      if (tap.kind === 'unicorn') {
+        state = tap.index === inStable.who ? touchMirror(state) : chooseAtMirror(state, tap.index);
+      }
+      return;
+    }
     const before = state;
     if (tap.kind === 'spot') state = sendToSpot(state, tap.spot, data);
     else if (tap.kind === 'unicorn') state = touchUnicorn(state, tap.index, data);
     else if (tap.kind === 'wild') state = touchWild(state, data);
     else if (tap.kind === 'plot') state = sendToPlot(state, tap.index, data);
-    else state = sendToGround(state, tap.at, data);
+    else if (tap.kind === 'ground') state = sendToGround(state, tap.at, data);
+    else return;
     if ((tap.kind === 'ground' || tap.kind === 'plot') && state === before) return;
     document.body.dataset['goal'] = tap.kind === 'spot' ? tap.spot : tap.kind;
     view.setMode('follow');
@@ -273,16 +310,17 @@ let tabLooks = '';
 let cardFor: number | null = null;
 function showTabs(): void {
   if (!tabs) return;
-  const now = state.unicorns.map((unicorn) => unicorn.look).join(' ');
+  const now = state.unicorns.map((unicorn) => `${unicorn.look}:${nameOf(unicorn, data)}`).join(' ');
   if (now === tabLooks) return;
   tabLooks = now;
   tabButtons = state.unicorns.map((unicorn, index) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'tab';
-    // Her first by what she is to her (it has no name yet); the others by name.
-    const name = data.herd[unicorn.look]?.name ?? unicorn.look;
-    button.setAttribute('aria-label', index === 0 ? 'Your unicorn' : name);
+    // Her first by what she is to her (and its name, once she's named it); the others by name.
+    const name = nameOf(unicorn, data);
+    const label = index === 0 ? ['Your unicorn', name].filter(Boolean).join(', ') : name;
+    button.setAttribute('aria-label', label || unicorn.look);
     button.setAttribute('aria-expanded', 'false');
     const window = document.createElement('span');
     window.className = 'window';
@@ -291,9 +329,16 @@ function showTabs(): void {
     ring.className = 'meter';
     const level = document.createElement('span');
     level.className = 'level';
-    button.append(ring, window, level);
+    // Its name on a little plate under it (none till she's named it).
+    const plate = document.createElement('span');
+    plate.className = 'plate';
+    plate.textContent = name;
+    plate.hidden = name === '';
+    button.append(ring, window, level, plate);
     button.addEventListener('click', () => {
-      openCard(cardFor === index ? null : index);
+      // In the stable, its tab brings it to the mirror; elsewhere it opens its card.
+      if (state.stable) state = chooseAtMirror(state, index);
+      else openCard(cardFor === index ? null : index);
     });
     return button;
   });
@@ -358,8 +403,8 @@ function openCard(index: number | null): void {
   if (index === null) document.body.removeAttribute('data-card');
   else document.body.setAttribute('data-card', String(index));
   const nameTag = document.getElementById('name');
-  const look = index === null ? undefined : state.unicorns[index]?.look;
-  if (nameTag) nameTag.textContent = look === undefined ? '' : (data.herd[look]?.name ?? '');
+  const unicorn = index === null ? undefined : state.unicorns[index];
+  if (nameTag) nameTag.textContent = unicorn ? nameOf(unicorn, data) : '';
   // Filled in now, not on the next frame: its hooks never show the last unicorn's, or the last
   // time's.
   shownCard = '';
@@ -479,11 +524,62 @@ const levelCard = new LevelCard(levelRoot, data, {
 view.showLevelCard(levelCard.window);
 
 /**
+ * Naming (Brandon, Dec 9): on a new game, her first tap (it turns the sound on) brings up the naming
+ * card, and goes no further. A tap on a name says it (Dad, through the voice) and her unicorn
+ * perks up; ✓ keeps the last one tapped, saved at once, and the card never comes up for it again.
+ */
+const namingRoot = document.getElementById('naming');
+if (!namingRoot) throw new Error('Missing #naming');
+const namingCard = new NamingCard(namingRoot, data, {
+  pick: (id: string) => {
+    const naming = state.naming;
+    if (!naming) return;
+    state = pickName(state, id, data);
+    const line = nameChoice(id, data)?.line;
+    if (line !== undefined) voice.say(line, state.elapsedS);
+    view.perk(state.unicorns[naming.index]?.look);
+  },
+  keep: () => {
+    state = keepName(state);
+    save();
+  },
+});
+view.showNamingCard(namingCard.window);
+/** Whether Dad's asked her what to call the unicorn on the card that's up (once there's sound). */
+let namingAsked = false;
+function askName(): void {
+  if (!state.naming) namingAsked = false;
+  else if (!namingAsked && voice.on) {
+    namingAsked = true;
+    voice.say(data.naming.ask, state.elapsedS);
+  }
+}
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (state.naming || state.paused || unnamed(state, data) === null) return;
+    state = openNaming(state, data);
+    namingCard.show(state);
+    event.stopPropagation();
+    event.preventDefault();
+  },
+  { capture: true },
+);
+
+/**
  * The ✓ button: done caring, befriending, watering, hosing, haying, picking or planting, back to
  * walking round.
  */
 doneButton.addEventListener('click', () => {
-  state = leave(state, data);
+  // In the stable it's the door: from the mirror back to the room, from the room out.
+  state = state.stable ? stepOut(state) : leave(state, data);
+});
+
+/** The stable mirror's buttons: put on a horn or sparkle the unicorn at it has earned. */
+const mirrorRoot = document.getElementById('mirror-tools');
+if (!mirrorRoot) throw new Error('Missing #mirror-tools');
+const mirrorTools = new MirrorTools(mirrorRoot, data, (choice) => {
+  state = wearAtMirror(state, choice, data);
 });
 
 /** The map button: the whole of the area she's in to tap on, or back to following Lara. */
@@ -565,6 +661,9 @@ function showCaring(): void {
     eaters,
     wild,
     state.befriending,
+    state.stable?.mirror,
+    state.stable?.who,
+    state.stable?.way,
   ].join(' ');
   if (now === shown) return;
   shown = now;
@@ -575,12 +674,19 @@ function showCaring(): void {
     state.hosing ||
     state.haying ||
     state.picking ||
-    state.planting;
+    state.planting ||
+    isInside(state);
   if (doneButton) {
     doneButton.hidden = !close;
     doneButton.classList.toggle('done', done);
+    // In the stable, a door out (at the mirror, ✓ back to the room).
+    const door = isInside(state) && state.stable?.mirror === false;
+    doneButton.classList.toggle('door', door);
+    doneButton.textContent = door ? '🚪' : '✓';
+    doneButton.setAttribute('aria-label', door ? 'Go out' : 'Done');
   }
-  if (mapButton) mapButton.hidden = close;
+  // Going in or out of the stable's doors, neither (she's on her way).
+  if (mapButton) mapButton.hidden = close || state.stable !== null;
   const tag = (name: string, value: string | null): void => {
     if (value === null) document.body.removeAttribute(`data-${name}`);
     else document.body.setAttribute(`data-${name}`, value);
@@ -610,6 +716,10 @@ function showCaring(): void {
   tag('eaters', String(eaters));
   tag('wild', wild);
   tag('befriending', state.befriending ? '' : null);
+  // "in" and "out" while she's going through its doors, "room" or "mirror" inside.
+  const way = state.stable?.way;
+  tag('stable', way === 'inside' ? (state.stable?.mirror ? 'mirror' : 'room') : (way ?? null));
+  tag('at-mirror', state.stable ? String(state.stable.who) : null);
 }
 
 /**
@@ -767,6 +877,11 @@ if (params.has('test')) {
         unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, hearts } : u)),
       };
     },
+    // Where one of her unicorns is on the screen inside the stable (its middle), and the mirror.
+    unicornInside: (index = 0) => view.insideOnScreen(index),
+    mirrorOnScreen: () => view.mirrorOnScreen(),
+    // How far round (radians) the barn's left door has swung in, as drawn.
+    doorAngle: () => view.doorAngle,
     // Where a level-up's card frames the new thing: the part, where its middle lands in the window
     // (0, 0 is centred) and how far out its farthest corner does (the round window is 1).
     levelFraming: () => view.levelFraming(state),
@@ -827,6 +942,14 @@ if (params.has('test')) {
     // The manger this full (0 to 1).
     setManger: (level: number) => {
       state = { ...state, manger: level };
+    },
+    // Straight into the stable, at its door (so a test of the mirror needn't walk there).
+    atStable: () => {
+      state = {
+        ...leave(state, data),
+        hero: { ...state.hero, at: standPoint('stable', data), goal: null },
+      };
+      state = insideStable(state);
     },
     // Straight to the apple tree, in the tree view.
     atTree: () => {
@@ -944,8 +1067,10 @@ function frame(now: number): void {
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
   last = now;
   const going = state.hero.goal;
+  const before = state;
   state = step(state, dtS, data);
-
+  // The barn's doors creak as they swing, and bump as they meet.
+  for (const sound of doorSounds(before, state, data)) voice.sound(data.stable.sounds[sound]);
   // Test hook: data-arrived names the spot she got to (or the kind of place), the frame she does.
   if (going && !state.hero.goal) {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
@@ -953,6 +1078,9 @@ function frame(now: number): void {
   showTabs();
   showLevels();
   levelCard.show(state);
+  namingCard.show(state);
+  askName();
+  mirrorTools.show(state);
   showIntro();
   showHearts();
   showCaring();

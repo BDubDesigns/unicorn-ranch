@@ -15,6 +15,7 @@ export function newUnicorn(
 ): UnicornState {
   return {
     look,
+    name: null,
     horn: data.herd[look]?.horn ?? '',
     at,
     heading,
