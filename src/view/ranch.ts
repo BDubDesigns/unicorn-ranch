@@ -636,8 +636,8 @@ export class RanchView {
    * For the tests: where to put a finger (CSS px) for her hand to be on each of the unicorn she's
    * with's brushing zones (in `brush.zones`' order; null for a zone it can't reach), between `top`
    * and `bottom` px down the screen (clear of the buttons). Found the honest way, by aiming her
-   * hand all over the screen at what's drawn: for each zone, the spot nearest the middle of all
-   * the spots on it.
+   * hand all over the screen at what's drawn: for each zone, the spot with the most of it round
+   * it.
    */
   brushZonesOnScreen(top: number, bottom: number): ([number, number] | null)[] {
     const near = this.#near(this.#state);
@@ -656,12 +656,17 @@ export class RanchView {
         if (zone !== null) zones[zone]?.push([x, y]);
       }
     }
+    // The spot with the most of its zone round it: well inside it, so a stroke there stays on it.
     return zones.map((spots) => {
-      if (spots.length === 0) return null;
-      const mx = spots.reduce((sum, [x]) => sum + x, 0) / spots.length;
-      const my = spots.reduce((sum, [, y]) => sum + y, 0) / spots.length;
-      const away = ([x, y]: [number, number]): number => Math.hypot(x - mx, y - my);
-      return spots.reduce((best, spot) => (away(spot) < away(best) ? spot : best));
+      const round = ([x, y]: [number, number]): number =>
+        spots.filter(([sx, sy]) => Math.hypot(sx - x, sy - y) <= step * 3).length;
+      const counted = spots.map((spot) => ({ spot, round: round(spot) }));
+      return (
+        counted.reduce<(typeof counted)[number] | null>(
+          (best, c) => (best === null || c.round > best.round ? c : best),
+          null,
+        )?.spot ?? null
+      );
     });
   }
 
@@ -1511,8 +1516,8 @@ export class RanchView {
    * Her brush moving on the unicorn is brushing: how far it went over which zone of it is handed to
    * the rules (which fill the zones, smooth its tangles and give the hearts), and its sparkles fly
    * off where it touches, every `brush.sparkles.everyS`, whether it needs it or not (it's fun). It
-   * leans into it, eyes happily shut. Only where she sees it touching counts: a hand that jumped
-   * (`brush.jumpM` or more in a frame) didn't stroke the coat between. Brushing is how far it went
+   * leans into it, eyes happily shut. Only where she sees it touching counts, and a frame counts
+   * at most `brush.jumpM` (a hand that jumped didn't stroke the coat between). Brushing is how far it went
    * from one frame to the next, however long that frame took (on a slow phone, or drawn in
    * software, a third of a second), so a slow phone brushes as much for the same strokes.
    */
@@ -1538,7 +1543,7 @@ export class RanchView {
     const zone = this.#touchedZone;
     if (!from || zone === null) return;
     const metres = from.distanceTo(this.#touched);
-    if (metres < this.#data.brush.jumpM) this.#input?.brush(zone, metres);
+    this.#input?.brush(zone, Math.min(metres, this.#data.brush.jumpM));
   }
 
   /**

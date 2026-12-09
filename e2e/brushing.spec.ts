@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { nextFrames } from '@qcfailed/kit/hit-map';
 import { hero } from '../src/data/hero';
 import { brush } from '../src/data/walk';
 
@@ -50,12 +51,13 @@ async function zonesAt(page: Page): Promise<([number, number] | null)[]> {
 
 /**
  * Brushes each of the unicorn's zones (`zones`, where to put a finger on each) in turn, round and
- * round in small circles over it at a finger's pace (a move every 30 ms, 26 px apart), till one
- * more zone is full, then the next, till the ✓ pulses or `most` moves are up. Returns how many
- * moves it took. Circles, not back and forth: brushing counts how far her brush went from one
- * frame to the next, and drawn in software a frame can take a third of a second, so moves back
- * and forth within one would cancel out (round a circle, they never do). (The zones are found
- * once: finding them aims her hand all over the screen, which takes a few seconds.)
+ * round in circles over it at a finger's pace (a move every 30 ms, 30 px apart, each waiting for a
+ * frame), till one more zone is full, then the next, till the ✓ pulses or `most` moves are up.
+ * Returns how many moves it took. Each move gets a frame of its own: brushing counts how far her
+ * brush went from one frame to the next, and drawn in software a frame can take half a second, so
+ * several moves in one frame would partly cancel out (a whole circle in a frame, entirely). (The
+ * zones are found once: finding them aims her hand all over the screen, which takes a few
+ * seconds.)
  */
 async function brushAll(
   page: Page,
@@ -73,9 +75,10 @@ async function brushAll(
       await page.mouse.move(x, y);
       await page.mouse.down();
       for (let i = 0; i < 24 && moves < most; i++) {
-        const turn = (i * Math.PI * 2) / 7;
-        await page.mouse.move(x + Math.cos(turn) * 30, y + Math.sin(turn) * 30);
+        const turn = (i * Math.PI * 2) / 8;
+        await page.mouse.move(x + Math.cos(turn) * 40, y + Math.sin(turn) * 40);
         await page.waitForTimeout(30);
+        await nextFrames(page, 1);
         moves++;
         if (i % 4 === 3 && (await full()) > before) break;
       }

@@ -1010,8 +1010,8 @@ export const attentionSchema = z.object({
  * (its hair) or its `coat` between two points `along` its length (m in its own frame, its middle 0,
  * toward its head +): each fills as her brush travels `strokeM` over it (more over a full one
  * doesn't count twice), and each that fills brushes away an equal share of the tangles left, so
- * brushing every zone brushes it to full. Her hand jumping more than `jumpM` in a frame isn't a
- * stroke. Brushed to full with `worth` or more brushed away this time, it gives `hearts`.
+ * brushing every zone brushes it to full. One frame's brushing counts at most `jumpM` (her hand
+ * can jump, from its neck to the mane behind it, say). Brushed to full with `worth` or more brushed away this time, it gives `hearts`.
  */
 export const brushSchema = z.object({
   start: z.object({ tangles: share }),

@@ -225,7 +225,9 @@ export const brush = {
   // swipe of a hundred-odd px on a phone is 40 cm on its neck), so about 15 from tangled to full. A
   // first guess, for Brandon's feel test.
   strokeM: 0.6,
-  // A hand moving more than this in a frame jumped (from its mane to its nose, say): not a stroke.
+  // One frame's brushing counts at most this: her hand can jump (from its neck to the mane behind
+  // it, say), and that's not 25 cm of stroke. Capped, not dropped: on a slow phone a quick stroke
+  // really can go this far in a frame.
   jumpM: 0.25,
   // As much as a good drink: brushing it again a minute after it's full gives nothing.
   worth: 0.25,
