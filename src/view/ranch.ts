@@ -1372,7 +1372,7 @@ export class RanchView {
 
   /**
    * In class: the owl and the apples on her desk as the lesson goes, her unicorn's head down to the
-   * desk while it munches, and looking at her while the owl asks. Test hook: <body>'s data-apples
+   * desk while it munches, and looking at her while the owl asks. Test hook: <body>'s data-desk
    * is how many apples are on her desk, from the frame they come (or go).
    */
   #inClass(state: GameState, dtS: number): void {
@@ -1387,8 +1387,8 @@ export class RanchView {
     this.#classroom.update(lesson, mouth, dtS);
     const count = String(this.#classroom.count);
     const tags = document.body.dataset;
-    if (!lesson) delete tags['apples'];
-    else if (tags['apples'] !== count) tags['apples'] = count;
+    if (!lesson) delete tags['desk'];
+    else if (tags['desk'] !== count) tags['desk'] = count;
   }
 
   /**

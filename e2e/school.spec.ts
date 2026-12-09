@@ -81,10 +81,10 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
     await expect(body).toHaveAttribute('data-lesson', now.kind === 'add' ? 'more' : 'hungry', {
       timeout: storyMs,
     });
-    await expect(body).toHaveAttribute('data-apples', String(now.have));
+    await expect(body).toHaveAttribute('data-desk', String(now.have));
     // Then he asks, the apples on the desk the answer, and the buttons come up.
     await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
-    await expect(body).toHaveAttribute('data-apples', String(now.answer));
+    await expect(body).toHaveAttribute('data-desk', String(now.answer));
     await expect(page.locator('#answers .answer')).toHaveCount(3);
     expect(now.choices).toContain(now.answer);
     if (question === 0) {
@@ -142,7 +142,7 @@ test('a take-away: her unicorn in class munches the apples away one at a time', 
   await expect(body).toHaveAttribute('data-lesson', 'hungry', { timeout: storyMs });
   const now = await sum(page);
   expect(now.kind).toBe('take');
-  await expect(body).toHaveAttribute('data-apples', String(now.have));
+  await expect(body).toHaveAttribute('data-desk', String(now.have));
   await expect(body).toHaveAttribute('data-lesson', 'munch', { timeout: storyMs });
   await expect.poll(() => said(page)).toContain('munch');
   // Every count from all of them down to what's left, one at a time.
@@ -150,7 +150,7 @@ test('a take-away: her unicorn in class munches the apples away one at a time', 
   await expect
     .poll(
       async () => {
-        seen.add(Number(await body.getAttribute('data-apples')));
+        seen.add(Number(await body.getAttribute('data-desk')));
         return seen.has(now.answer);
       },
       { timeout: storyMs, intervals: [50] },
@@ -161,7 +161,7 @@ test('a take-away: her unicorn in class munches the apples away one at a time', 
     expect(n).toBeLessThanOrEqual(now.have);
   }
   await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
-  await expect(body).toHaveAttribute('data-apples', String(now.answer));
+  await expect(body).toHaveAttribute('data-desk', String(now.answer));
   await button(page, now.answer).click();
   await expect(body).toHaveAttribute('data-lesson', 'right');
   expect(errors).toEqual([]);
