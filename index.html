@@ -685,20 +685,20 @@
       #paused button {
         display: grid;
         place-items: center;
-        width: 120px;
-        height: 120px;
-        padding: 0 0 0 10px;
-        border: 6px solid #fff;
+        width: calc(120 * var(--u));
+        height: calc(120 * var(--u));
+        padding: 0 0 0 calc(10 * var(--u));
+        border: calc(6 * var(--u)) solid #fff;
         border-radius: 50%;
         background: #7fd48a;
-        box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+        box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 25%);
         cursor: pointer;
         touch-action: manipulation;
       }
       /* The ▶ drawn, not a character (a phone may draw that as an emoji). */
       #paused button span {
-        width: 44px;
-        height: 50px;
+        width: calc(44 * var(--u));
+        height: calc(50 * var(--u));
         background: #fff;
         clip-path: polygon(0 0, 100% 50%, 0 100%);
         pointer-events: none;
