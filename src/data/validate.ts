@@ -116,6 +116,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       );
     }
   }
+  // The page's tallest stack holds at least the level-up card's frame and the star poking over it
+  // (else a phone on its side cuts its star off).
+  const overStar = Math.max(0, star.px / 2 - star.at[1] * framePx);
+  if (data.scene.page.tallPx < framePx + overStar) {
+    issue(
+      ['scene', 'page', 'tallPx'],
+      `Shorter than the level-up card and its star (${String(framePx + overStar)} px)`,
+    );
+  }
 
   // Every colour named anywhere must be in the palette.
   for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);

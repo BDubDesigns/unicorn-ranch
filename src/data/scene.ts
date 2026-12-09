@@ -8,6 +8,12 @@ export const scene = {
   groundRadius: 55,
   fog: { near: 30, far: 62 },
   fit: { verticalDeg: 54, horizontalDeg: 34 },
+  // The page's sizes are drawn for a 360 px wide phone. The level-up card is the tallest stack:
+  // its 250 px frame, a 26 px gap and the 96 px ✓ and ✗ (372 px), centred over all but 6% of the
+  // screen, with room for its star poking 12 px over the frame (372 + 2 × 12 px over 94%: 421). A
+  // phone on its side (about 340 to 410 px tall in the browser) shrinks them to fit; held upright
+  // it never does.
+  page: { shortPx: 360, tallPx: 425 },
   maxPixelRatio: 2,
   hemi: { sky: 0xffffff, ground: 0xb7d99a, strength: 1.4 },
   sun: { from: [2.5, 5, 4], strength: 2.2 },
