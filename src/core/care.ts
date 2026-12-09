@@ -62,34 +62,63 @@ export function bodyOf(pose: Pose, data: GameData): Obstacle {
 
 /**
  * The spot she'll care for it from: of the two at its shoulders that she fits in (clear of the
- * `others`' bodies too: another unicorn standing beside it), the one nearer her (`from`), so she
- * never walks round it to the far side. Null if neither fits.
+ * `others`' bodies too: another unicorn standing beside it) and that are `open` to her (she can
+ * get there: see `touchUnicorn`), the one nearer her (`from`), so she never walks round it to the
+ * far side. Null if neither will do.
  */
 export function freeSpot(
   pose: Pose,
   data: GameData,
   from: Point,
   others: readonly Obstacle[] = [],
+  open: (spot: Point) => boolean = () => true,
 ): Point | null {
   const radius = data.walk.hero.radius;
   const away = (p: Point): number => Math.hypot(p[0] - from[0], p[1] - from[1]);
   const free = petSpots(pose, data).filter((p) => fits(p, radius, data, others));
   free.sort((a, b) => away(a) - away(b));
-  return free[0] ?? null;
+  return free.find(open) ?? null;
+}
+
+/**
+ * Whether someone this wide can walk straight from one point to another without bumping anything
+ * (every footprint, these `others`, the ground's edge): it fits all along the way, checked every
+ * half its radius, so nothing it could bump fits between two checks (at most a corner's tip).
+ * Where it starts doesn't count: it's already there.
+ */
+export function clearWay(
+  from: Point,
+  to: Point,
+  radius: number,
+  data: GameData,
+  others: readonly Obstacle[] = [],
+): boolean {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const steps = Math.max(1, Math.ceil(length / (radius / 2)));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const p: Point = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+    if (!fits(p, radius, data, others)) return false;
+  }
+  return true;
 }
 
 /**
  * Where a unicorn hemmed in on both sides steps out to, to meet her: `come.distance` away, toward
- * her if it can, otherwise turning further round in steps, to the first place it fits with a pet
- * spot free beside it. It faces the way it walked. Null if nowhere will do.
+ * her if it can, otherwise turning further round in steps, to the first place it can walk straight
+ * to (bumping nothing: no footprint, none of the `others`) with a pet spot beside it that's free
+ * and `open` to her there. It faces the way it walked. Null if nowhere will do: then it stays where
+ * it is.
  */
 export function comeOut(
   pose: Pose,
   toward: Point,
   data: GameData,
   others: readonly Obstacle[] = [],
-): Pose | null {
+  open: (spot: Point, there: Pose) => boolean = () => true,
+): { there: Pose; spot: Point } | null {
   const { distance } = data.care.come;
+  const { radius } = data.walk.unicorn;
   const first = Math.atan2(toward[0] - pose.at[0], toward[1] - pose.at[1]);
   for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
     const heading = first + (turn * Math.PI) / 4;
@@ -97,9 +126,10 @@ export function comeOut(
       pose.at[0] + Math.sin(heading) * distance,
       pose.at[1] + Math.cos(heading) * distance,
     ];
+    if (!clearWay(pose.at, at, radius, data, others)) continue;
     const there = { at, heading };
-    const room = fits(at, data.walk.unicorn.radius, data, others);
-    if (room && freeSpot(there, data, toward, others)) return there;
+    const spot = freeSpot(there, data, toward, others, (p) => open(p, there));
+    if (spot) return { there, spot };
   }
   return null;
 }

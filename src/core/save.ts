@@ -198,6 +198,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     levelUp: null,
     stable: null,
     befriending: false,
+    paused: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };
 }

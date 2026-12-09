@@ -147,23 +147,27 @@ async function framing(
 // unicorn was off to one side and the horn cut off). One test per level, so they split across
 // machines.
 for (const [index, { reward }] of levels.ladder.entries()) {
-  test(`the level ${String(index + 2)} card centres its ${reward.kind}, all of it in the window`, async ({
-    page,
-  }) => {
-    const errors = watchErrors(page);
-    const body = page.locator('body');
-    await page.goto(`/?new&test&hearts=${String(rung(index) - 1)}`);
-    await expect(body).toHaveAttribute('data-view', 'ready');
-    await setHearts(page, 0, rung(index));
-    // Once it's still and wearing the new thing, at the offer.
-    await expect(body).toHaveAttribute('data-offer', '', { timeout: offerWaitMs });
-    const framed = await framing(page);
-    expect(framed?.part).toBe(levels.card.focus[reward.kind].part);
-    // Near the middle: the camera eases after its head as it moves (its idle nods), a little
-    // behind, so never exactly.
-    expect(Math.abs(framed?.centre[0] ?? 1)).toBeLessThan(0.2);
-    expect(Math.abs(framed?.centre[1] ?? 1)).toBeLessThan(0.2);
-    expect(framed?.reach).toBeLessThan(1);
-    expect(errors).toEqual([]);
-  });
+  // The horn's card (level 3) on a wide screen too: its camera frames by its window, any screen.
+  const wide = index === 1 ? { tag: '@wide' } : {};
+  test(
+    `the level ${String(index + 2)} card centres its ${reward.kind}, all of it in the window`,
+    wide,
+    async ({ page }) => {
+      const errors = watchErrors(page);
+      const body = page.locator('body');
+      await page.goto(`/?new&test&hearts=${String(rung(index) - 1)}`);
+      await expect(body).toHaveAttribute('data-view', 'ready');
+      await setHearts(page, 0, rung(index));
+      // Once it's still and wearing the new thing, at the offer.
+      await expect(body).toHaveAttribute('data-offer', '', { timeout: offerWaitMs });
+      const framed = await framing(page);
+      expect(framed?.part).toBe(levels.card.focus[reward.kind].part);
+      // Near the middle: the camera eases after its head as it moves (its idle nods), a little
+      // behind, so never exactly.
+      expect(Math.abs(framed?.centre[0] ?? 1)).toBeLessThan(0.2);
+      expect(Math.abs(framed?.centre[1] ?? 1)).toBeLessThan(0.2);
+      expect(framed?.reach).toBeLessThan(1);
+      expect(errors).toEqual([]);
+    },
+  );
 }

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Thought } from '../core/mood';
 import type { GameData } from '../data';
 import { brushTexture } from './brush';
+import { acrossScreen } from './fit';
 import type { Materials } from './materials';
 
 /** The big cloud's puffs round its middle one: [x, y, radius], in shares of its middle's radius. */
@@ -29,6 +30,8 @@ const overshoot = 1.7;
 export class ThoughtBubble {
   readonly group = new THREE.Group();
   readonly #config: GameData['scene']['thought'];
+  /** What a phone held upright shows across (degrees: `scene.fit`), for its spot while petting. */
+  readonly #acrossDeg: number;
   readonly #puffs: THREE.Mesh[] = [];
   readonly #cloud: THREE.Mesh;
   readonly #icon: THREE.Sprite;
@@ -46,16 +49,19 @@ export class ThoughtBubble {
   /**
    * `her` is the picture of Lara as she looks now, for when it wants her (a `Likeness`); `apple`
    * the colours of the apple it loves best (palette colours), for when it's wild and wants one;
-   * `brush` the brush's (as she holds it), for when it wants brushing.
+   * `brush` the brush's (as she holds it), for when it wants brushing. `acrossDeg` is what a phone
+   * held upright shows across (`scene.fit.horizontalDeg`).
    */
   constructor(
     config: GameData['scene']['thought'],
+    acrossDeg: number,
     materials: Materials,
     her: THREE.Texture,
     apple: { colour: number; stem: number; leaf: number },
     brush: { back: number; bristles: number },
   ) {
     this.#config = config;
+    this.#acrossDeg = acrossDeg;
     const white = materials.get(config.colour);
     for (const radius of config.puffs) {
       const puff = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 10), white);
@@ -99,7 +105,7 @@ export class ThoughtBubble {
   update(
     what: Thought | null,
     head: THREE.Vector3,
-    camera: THREE.Camera,
+    camera: THREE.PerspectiveCamera,
     placement: 'pinned' | 'near' | 'far',
     dtS: number,
   ): void {
@@ -167,10 +173,14 @@ export class ThoughtBubble {
     this.#icon.scale.setScalar(icon);
   }
 
-  /** Petting it: the cloud's spot, `close.at` across and down the screen, `close.depth` m away. */
-  #onScreen(camera: THREE.Camera): THREE.Vector3 {
+  /**
+   * Petting it: the cloud's spot, `close.at` across and down the screen (across as a phone held
+   * upright puts it: on a wide screen, as near its head), `close.depth` m away.
+   */
+  #onScreen(camera: THREE.PerspectiveCamera): THREE.Vector3 {
     const { at, depth } = this.#config.close;
-    const ndc = new THREE.Vector3(at[0] * 2 - 1, 1 - at[1] * 2, 0.5).unproject(camera);
+    const across = acrossScreen(at[0], camera, this.#acrossDeg);
+    const ndc = new THREE.Vector3(across, 1 - at[1] * 2, 0.5).unproject(camera);
     const eye = camera.getWorldPosition(new THREE.Vector3());
     return eye.clone().addScaledVector(ndc.sub(eye).normalize(), depth);
   }
