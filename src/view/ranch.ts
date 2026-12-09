@@ -151,6 +151,11 @@ export class RanchView {
   readonly #lights: THREE.Object3D[];
   /** The elements on the page each unicorn's live portrait is drawn behind (its tab's window). */
   #portraitWindows: HTMLElement[] = [];
+  /** The element on the page a level-up's unicorn is drawn behind (its card's big window). */
+  #levelWindow: HTMLElement | null = null;
+  /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
+  #levelSeen: string | null = null;
+  #burstS = 0;
   /** Turning the valve wheel: the finger's last angle round its middle on the screen. */
   #turning: { angle: number } | null = null;
   /** Where she aims the hose's water, while she holds it. */
@@ -1139,6 +1144,7 @@ export class RanchView {
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
     this.#hero.walk(walked, dtS);
     this.#placeUnicorns(state, dtS);
+    this.#levels(state, dtS);
     this.#trough.fill(state.trough);
     this.#hay.fill(state.manger, dtS);
     const apple = this.#data.ranch.spots.tree.apple;
@@ -1237,6 +1243,78 @@ export class RanchView {
       if (!window || !figure) continue;
       figure.portrait.draw(this.#renderer, this.#scene, window.getBoundingClientRect(), dtS);
     }
+    // A level-up's unicorn, in its card's big window (over the game, dimmed behind it).
+    const levelUp = state.levelUp;
+    const stage = levelUp ? this.#figure(state.unicorns[levelUp.index]?.look) : undefined;
+    if (stage && this.#levelWindow) {
+      const rect = this.#levelWindow.getBoundingClientRect();
+      // Its sparkles turned to face the card's camera (they face the ranch's till next frame).
+      stage.stage.draw(this.#renderer, this.#scene, rect, dtS, (camera) => {
+        stage.sparkles.face(camera);
+        stage.rainbow.face(camera);
+        stage.trail.face(camera);
+      });
+    }
+  }
+
+  /** Draws a level-up's unicorn under this element (its card's window). */
+  showLevelCard(window: HTMLElement): void {
+    this.#levelWindow = window;
+  }
+
+  /**
+   * What levels show on each unicorn: the sparkles it wears (drifting off it, twinkling at its
+   * hooves as it walks) and its mane's shimmer, while it has them on. A level-up's celebration: as
+   * it begins, a rear-up and a toss of its head, and bursts of its sparkle colour (a rainbow's, for
+   * a rung with `rainbow`) round it till the offer. Test hooks: <body>'s data-rear is there while a
+   * unicorn rears up, and data-gleam while a gleam sweeps through a mane.
+   */
+  #levels(state: GameState, dtS: number): void {
+    const wearing = new Map(state.unicorns.map((u) => [u.look, u]));
+    for (const figure of this.#figures.values()) {
+      const unicorn = figure.shown ? wearing.get(figure.model.look) : undefined;
+      figure.trail.update(figure.model, unicorn?.sparkles === true, dtS, this.#camera);
+      if (!figure.shown) figure.trail.clear();
+      figure.model.shimmer(unicorn?.shimmer ? this.#data.levels.shimmer : null);
+      figure.rainbow.update(dtS, this.#camera);
+    }
+    const up = state.levelUp;
+    const seen = up ? `${String(up.index)}:${String(up.level)}` : null;
+    const figure = up ? this.#figure(state.unicorns[up.index]?.look) : undefined;
+    const { burst, offerS } = this.#data.levels.celebration;
+    const fresh = seen !== this.#levelSeen;
+    this.#levelSeen = seen;
+    if (up && figure) {
+      const rung = this.#data.levels.ladder[up.level - 2];
+      const pops = rung?.rainbow ? figure.rainbow : figure.sparkles;
+      if (fresh) {
+        figure.model.rear();
+        figure.model.toss();
+        this.#burstS = burst.everyS;
+      }
+      this.#burstS += dtS;
+      if (up.s < offerS && this.#burstS >= burst.everyS) {
+        this.#burstS = 0;
+        // Round its head and its middle by turns, so the whole of it sparkles.
+        const head = figure.model.foreheadPosition(new THREE.Vector3());
+        const middle = figure.model.root.localToWorld(new THREE.Vector3(0, 0.9, 0));
+        const at = Math.floor(up.s / burst.everyS) % 2 === 0 ? head : middle;
+        pops.burst(at, burst.scale, burst.count);
+      }
+    }
+    const flag = (name: string, on: boolean): void => {
+      if (on !== document.body.hasAttribute(`data-${name}`))
+        document.body.toggleAttribute(`data-${name}`, on);
+    };
+    const figures = [...this.#figures.values()].filter((f) => f.shown);
+    flag(
+      'rear',
+      figures.some((f) => f.model.rearing),
+    );
+    flag(
+      'gleam',
+      figures.some((f) => f.model.gleaming),
+    );
   }
 
   /**

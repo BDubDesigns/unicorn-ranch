@@ -97,10 +97,16 @@
         pointer-events: none;
       }
       /*
-       * Her unicorns' tabs, a row top left: each a white rounded square with a round window, its
-       * unicorn's live portrait drawn on the canvas under it. The white paints over all but the
-       * window.
+       * Her unicorns' tabs, a row top left: each its frame's art (a ring of glossy beads round a
+       * ring its hearts fill, drawn by src/view/frameArt.ts from the data's frame), its unicorn's
+       * live portrait drawn on the canvas under the round window in the middle, and its level in a
+       * star at the bottom right. Sizes and colours come from the frame, set by main.ts.
        */
+      @property --meter {
+        syntax: '<number>';
+        inherits: true;
+        initial-value: 0;
+      }
       #tabs {
         position: fixed;
         top: max(12px, env(safe-area-inset-top));
@@ -111,38 +117,92 @@
       #tabs .tab {
         position: relative;
         flex: none;
-        width: 84px;
-        height: 84px;
+        width: var(--tab-size);
+        height: var(--tab-size);
         padding: 0;
         border: none;
-        border-radius: 22px;
-        /* Its frame's colours come from the data (src/data/herd.ts, frames), set by main.ts. */
-        background: radial-gradient(circle at center, transparent 32px, var(--frame-face) 33px);
-        box-shadow: 0 3px 10px rgb(0 0 0 / 18%);
+        border-radius: 50%;
+        background: var(--frame-art) center / 100% 100% no-repeat;
+        filter: drop-shadow(0 3px 5px rgb(0 0 0 / 22%));
         cursor: pointer;
         touch-action: manipulation;
+        transition: --meter 0.6s ease-out;
       }
       #tabs .tab:active {
         transform: scale(0.94);
       }
-      /* The tab whose card is open. */
+      /* The tab whose card is open: it lifts a little. */
       #tabs .tab[aria-expanded='true'] {
-        box-shadow:
-          0 0 0 4px var(--frame-ring),
-          0 3px 10px rgb(0 0 0 / 18%);
+        transform: scale(1.08);
       }
       /* The window the portrait shows through (the canvas draws it exactly here). */
       #tabs .window {
         position: absolute;
-        inset: 10px;
+        left: calc((var(--tab-size) - var(--window-px)) / 2);
+        top: calc((var(--tab-size) - var(--window-px)) / 2);
+        width: var(--window-px);
+        height: var(--window-px);
         border-radius: 50%;
-        box-shadow: inset 0 0 0 3px var(--frame-ring);
         pointer-events: none;
+      }
+      /* Its meter: the ring round its window filling with its hearts toward its next level. */
+      #tabs .meter {
+        position: absolute;
+        inset: calc((var(--tab-size) - var(--window-px)) / 2 - var(--ring-px));
+        border-radius: 50%;
+        background: conic-gradient(
+          var(--meter-colour) calc(var(--meter) * 1turn),
+          transparent calc(var(--meter) * 1turn)
+        );
+        -webkit-mask: radial-gradient(
+          closest-side,
+          transparent calc(100% - var(--ring-px)),
+          #000 calc(100% - var(--ring-px) + 0.5px)
+        );
+        mask: radial-gradient(
+          closest-side,
+          transparent calc(100% - var(--ring-px)),
+          #000 calc(100% - var(--ring-px) + 0.5px)
+        );
+        pointer-events: none;
+      }
+      /* Its level, in a star (on its tab at the bottom right, and on its card). */
+      #tabs .level,
+      #card .star {
+        display: grid;
+        place-items: center;
+        width: var(--badge-px);
+        height: var(--badge-px);
+        background: var(--badge);
+        clip-path: polygon(
+          50% 0%,
+          61% 34%,
+          98% 35%,
+          68% 56%,
+          79% 91%,
+          50% 70%,
+          21% 91%,
+          32% 56%,
+          2% 35%,
+          39% 34%
+        );
+        color: var(--ink);
+        font:
+          900 calc(var(--badge-px) * 0.42) / 1 system-ui,
+          sans-serif;
+        padding-top: calc(var(--badge-px) * 0.08);
+        box-sizing: border-box;
+        pointer-events: none;
+      }
+      #tabs .level {
+        position: absolute;
+        right: calc(var(--badge-px) * -0.18);
+        bottom: calc(var(--badge-px) * -0.14);
       }
       /* Its card: how it feels, under the tab. */
       #card {
         position: fixed;
-        top: calc(max(12px, env(safe-area-inset-top)) + 94px);
+        top: calc(max(12px, env(safe-area-inset-top)) + var(--tab-size) + 14px);
         left: max(12px, env(safe-area-inset-left));
         width: 220px;
         padding: 12px 14px;
@@ -199,6 +259,24 @@
       }
       #love-bar {
         background: #ff7fb0;
+      }
+      /* Its level and its own hearts: the star, its meter toward the next level, its hearts. */
+      #card .level-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      #card .star {
+        flex: none;
+      }
+      #level-bar {
+        width: calc(var(--meter) * 100%);
+        background: var(--meter-colour);
+      }
+      #card .own {
+        flex: none;
+        font-size: 18px;
       }
       /* A need that's low: its bar turns red and a red ring pulses round its picture. */
       #card .need span {
@@ -435,6 +513,144 @@
           translate: -120vw 0;
         }
       }
+      /*
+       * A level-up (src/view/levelCard.ts; timing and sizes from the data, src/data/levels.ts):
+       * the unicorn in a big window framed as its tab is, everything else dimmed (the window's
+       * shadow), its new level's number slamming in over its head in a big star, then the offer:
+       * ✗ to put the old one back, ✓ to keep it. It covers the whole screen, over everything.
+       */
+      #levelup {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+        padding-bottom: 6vh;
+      }
+      #levelup[hidden] {
+        display: none;
+      }
+      #levelup .stage {
+        position: relative;
+        width: var(--level-frame-px);
+        height: var(--level-frame-px);
+        isolation: isolate;
+      }
+      /* The frame's art, over the dimming (its window's a hole, so the unicorn shows through). */
+      #levelup .stage::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: var(--level-frame) center / 100% 100% no-repeat;
+        pointer-events: none;
+      }
+      #levelup.play .stage {
+        animation: level-pop var(--level-pop) cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #levelup .window {
+        position: absolute;
+        left: calc((var(--level-frame-px) - var(--level-window-px)) / 2);
+        top: calc((var(--level-frame-px) - var(--level-window-px)) / 2);
+        width: var(--level-window-px);
+        height: var(--level-window-px);
+        border-radius: 50%;
+        /* Dims the game round the card, not the window the unicorn is drawn in. */
+        box-shadow: 0 0 0 200vmax var(--level-dim);
+      }
+      #levelup .number {
+        z-index: 2;
+        position: absolute;
+        left: 50%;
+        top: -58px;
+        width: 116px;
+        height: 116px;
+        margin-left: -58px;
+        display: grid;
+        place-items: center;
+        background: var(--level-star);
+        clip-path: polygon(
+          50% 0%,
+          61% 34%,
+          98% 35%,
+          68% 56%,
+          79% 91%,
+          50% 70%,
+          21% 91%,
+          32% 56%,
+          2% 35%,
+          39% 34%
+        );
+        opacity: 0;
+      }
+      #levelup.play .number {
+        animation: level-slam 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) var(--level-number-at) forwards;
+      }
+      #levelup .number span {
+        padding-top: 14px;
+        color: #fff;
+        font:
+          900 52px/1 system-ui,
+          sans-serif;
+        -webkit-text-stroke: 7px var(--level-ink);
+        paint-order: stroke fill;
+      }
+      #levelup .choices {
+        display: flex;
+        gap: 40px;
+        visibility: hidden;
+      }
+      #levelup.offer .choices {
+        visibility: visible;
+        animation: level-pop 0.3s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #levelup .choices button {
+        width: 96px;
+        height: 96px;
+        border: 5px solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+        color: #fff;
+        font:
+          900 54px/1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #levelup .keep {
+        background: #7fd48a;
+      }
+      #levelup .back {
+        background: #ff8f9c;
+      }
+      #levelup .choices button:active {
+        transform: scale(0.92);
+      }
+      @keyframes level-pop {
+        from {
+          opacity: 0;
+          scale: 0.3;
+        }
+        to {
+          opacity: 1;
+          scale: 1;
+        }
+      }
+      @keyframes level-slam {
+        from {
+          opacity: 0;
+          scale: 2.2;
+          rotate: -25deg;
+        }
+        to {
+          opacity: 1;
+          scale: 1;
+          rotate: 0deg;
+        }
+      }
       /* ?debug: tools for testing (not in her game). */
       #salt {
         position: fixed;
@@ -455,7 +671,7 @@
       /* ?hud: the frame-rate readout, under the tabs. */
       #hud {
         position: fixed;
-        top: 104px;
+        top: 112px;
         left: 12px;
         padding: 4px 8px;
         border-radius: 6px;
@@ -478,8 +694,23 @@
     <div id="intro" hidden>
       <div class="name"><span id="intro-name"></span><span id="intro-line"></span></div>
     </div>
+    <div id="levelup" hidden>
+      <div class="stage">
+        <span class="window"></span>
+        <div class="number"><span></span></div>
+      </div>
+      <div class="choices">
+        <button class="back" type="button" aria-label="Put the old one back">✗</button>
+        <button class="keep" type="button" aria-label="Keep it">✓</button>
+      </div>
+    </div>
     <div id="card" role="dialog" aria-label="How your unicorn feels" hidden>
       <div class="who"><span class="face" id="face">😊</span><span id="name"></span></div>
+      <div class="level-row" title="Level">
+        <span class="star" id="card-level">1</span>
+        <div class="bar"><div id="level-bar"></div></div>
+        <span class="own" id="card-hearts">❤️ 0</span>
+      </div>
       <div class="need" id="water-need" title="Water">
         <span>💧</span>
         <div class="bar"><div id="water-bar"></div></div>

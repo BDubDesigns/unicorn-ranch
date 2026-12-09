@@ -32,7 +32,15 @@ export class Pops {
 
   readonly #tumble: boolean;
 
-  constructor(config: PopLook, shape: 'heart' | 'sparkle' | 'straw', materials: Materials) {
+  /**
+   * `colours`: palette names to take turns through (a rainbow burst), instead of the one colour.
+   */
+  constructor(
+    config: PopLook,
+    shape: 'heart' | 'sparkle' | 'straw',
+    materials: Materials,
+    colours: readonly string[] = [config.colour],
+  ) {
     this.#config = config;
     this.#tumble = shape === 'straw';
     const geometry =
@@ -41,9 +49,9 @@ export class Pops {
         : shape === 'sparkle'
           ? sparkle(config.size)
           : straw(config.size);
-    const material = materials.get(config.colour);
+    const looks = colours.map((key) => materials.get(key));
     for (let i = 0; i < config.count * 4; i++) {
-      const mesh = new THREE.Mesh(geometry, material);
+      const mesh = new THREE.Mesh(geometry, looks[i % looks.length]);
       mesh.visible = false;
       this.#pool.push(mesh);
       this.group.add(mesh);
@@ -67,6 +75,19 @@ export class Pops {
       this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale, rise, spin });
       mesh.visible = true;
       mesh.scale.setScalar(0);
+    }
+  }
+
+  /** Shows them to a camera that sees only this 3D layer too (a unicorn's portrait). */
+  layer(layer: number): void {
+    for (const mesh of this.#pool) mesh.layers.enable(layer);
+  }
+
+  /** Turns every one in the air to face this camera (for a second view of them: a portrait). */
+  face(camera: THREE.Camera): void {
+    for (const heart of this.#flying) {
+      heart.mesh.quaternion.copy(camera.quaternion);
+      if (heart.spin !== 0) heart.mesh.rotateZ(heart.spin + Math.max(0, heart.t) * 2);
     }
   }
 
@@ -130,7 +151,7 @@ function straw(size: number): THREE.BufferGeometry {
   return new THREE.CapsuleGeometry(size * 0.07, size, 3, 6);
 }
 
-function sparkle(size: number): THREE.BufferGeometry {
+export function sparkle(size: number): THREE.BufferGeometry {
   const s = size / 2;
   const shape = new THREE.Shape();
   shape.moveTo(0, s);

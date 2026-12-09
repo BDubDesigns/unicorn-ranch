@@ -9,6 +9,9 @@ import { Speech } from './speech';
  */
 export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 
+/** A placeholder sound: a short run of notes (see the voice's placeholders). */
+type Chime = GameData['voice']['placeholders']['narrator'];
+
 /** One line the game said: which, when (s of play) and how it sounded. */
 export interface Said {
   id: string;
@@ -99,10 +102,20 @@ export class VoicePlayer {
     return 'placeholder';
   }
 
-  /** The speaker's placeholder: its notes one after another, each swelling in and ringing away. */
+  /** The speaker's placeholder for a line. */
   private chime(context: AudioContext, line: VoiceLine): void {
-    const { wave, notes, noteS, attackS, ringS, bend, volume } =
-      this.data.voice.placeholders[line.who];
+    this.notes(context, this.data.voice.placeholders[line.who]);
+  }
+
+  /** A sound of its own (a level-up's chime), alongside whatever line is playing. */
+  ring(sound: Chime): void {
+    const context = this.context;
+    if (context?.state === 'running') this.notes(context, sound);
+  }
+
+  /** A run of notes one after another, each swelling in and ringing away. */
+  private notes(context: AudioContext, sound: Chime): void {
+    const { wave, notes, noteS, attackS, ringS, bend, volume } = sound;
     const out = context.createGain();
     out.gain.value = volume;
     out.connect(context.destination);
@@ -147,6 +160,8 @@ export class Voice {
   hear(state: GameState): void {
     const triggers = moments(this.last, state, this.data);
     this.last = state;
+    // Going up a level: its chime rings with its whinny.
+    if (triggers.includes('levelUp')) this.player.ring(this.data.levels.celebration.chime);
     const { line, voice } = pickLine(this.rules, triggers, state.elapsedS, this.data);
     this.rules = voice;
     if (!line) return;

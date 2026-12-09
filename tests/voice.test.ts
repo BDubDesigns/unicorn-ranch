@@ -58,7 +58,9 @@ describe('the voice lines as data', () => {
   const line = rawGameData.voice.lines[0];
 
   it('checks every line: unique ids, a known speaker and moment, a cooldown of 0 or more', () => {
-    expect(() => withLines([line, line])).toThrow(/Two lines called "full-of-love"/);
+    expect(() => withLines([line, line])).toThrow(
+      new RegExp(`Two lines called "${line?.id ?? ''}"`),
+    );
     expect(() => withLines([{ ...line, who: 'dragon' }])).toThrow(/voice\.lines\[0\]\.who/);
     expect(() => withLines([{ ...line, on: 'sneeze' }])).toThrow(/voice\.lines\[0\]\.on/);
     expect(() => withLines([{ ...line, cooldownS: -1 }])).toThrow(/voice\.lines\[0\]\.cooldownS/);

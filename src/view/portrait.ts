@@ -60,14 +60,23 @@ export class Portrait {
   #face(target: THREE.Vector3): THREE.Vector3 {
     const forehead = this.#unicorn.foreheadPosition(target);
     const face = forehead.lerp(this.#unicorn.nosePosition(new THREE.Vector3()), this.#config.below);
-    return this.#unicorn.root.worldToLocal(face);
+    const local = this.#unicorn.root.worldToLocal(face);
+    local.y -= this.#config.drop;
+    return local;
   }
 
   /**
    * Draws the portrait into `rect` (CSS px on the canvas, which fills the window), after the frame
-   * itself is drawn.
+   * itself is drawn; `before` is handed its camera, placed, just before it draws (to turn sparkles
+   * to face it).
    */
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, rect: DOMRect, dtS: number): void {
+  draw(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    rect: DOMRect,
+    dtS: number,
+    before?: (camera: THREE.Camera) => void,
+  ): void {
     if (rect.width < 1 || rect.height < 1) return;
     // Eased after its face (all the way at once the first time), in its body's frame.
     const { followS, ride } = this.#config;
@@ -81,6 +90,7 @@ export class Portrait {
     this.#camera.lookAt(root.localToWorld(this.#looking.clone()));
     this.#camera.aspect = rect.width / rect.height;
     this.#camera.updateProjectionMatrix();
+    before?.(this.#camera);
     const size = renderer.getSize(new THREE.Vector2());
     // WebGL counts the viewport up from the bottom of the canvas.
     const bottom = size.y - rect.bottom;

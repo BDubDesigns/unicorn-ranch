@@ -98,8 +98,34 @@ export const traitsSchema = z.object({
   favourite: name,
 });
 
-/** A frame for the portrait tab: its face, the ring round its window, and behind the portrait. */
-export const frameSchema = z.object({ face: paletteKey, ring: paletteKey, window: paletteKey });
+/**
+ * A frame for the portrait tabs (and the level-up card's big window: the same art, bigger): a
+ * round window `windowPx` across (`window` colour behind the portrait), a `ring` round it
+ * (`ringPx` wide; the unicorn's hearts toward its next level fill it in `meter`), and round that
+ * `scallops.count` puffy scallops like beads (touching, out to the tab's edges), in turn through
+ * `scallops.colours`, each with a little `shine` (a dot `shinePx` across), and an `edge` round the
+ * lot, `edgePx` wide, like a sticker's. The tab is `size` px square; its level's number sits in a
+ * `badge` star `badgePx` across at its bottom right, in `ink`. Colours are palette names.
+ */
+export const frameSchema = z.object({
+  size: positive,
+  window: paletteKey,
+  windowPx: positive,
+  ring: paletteKey,
+  ringPx: positive,
+  meter: paletteKey,
+  scallops: z.object({
+    count: z.int().min(3),
+    colours: z.array(paletteKey).min(1),
+  }),
+  shine: paletteKey,
+  shinePx: z.number().min(0),
+  edge: paletteKey,
+  edgePx: z.number().min(0),
+  badge: paletteKey,
+  badgePx: positive,
+  ink: paletteKey,
+});
 
 export const wardrobeSchema = z.object({
   /** Every horn there is. Each unicorn starts with its traits' horn. */
@@ -400,6 +426,17 @@ export const unicornSchema = z.object({
   /** A happy toss of its head (when it steps out to meet her): up by `liftDeg`, over `seconds`. */
   toss: z.object({ liftDeg: z.number().min(0).max(60), seconds: positive }),
   /**
+   * A little rear-up (it's gone up a level): its body tips nose up `liftDeg` about its hind hooves
+   * (`hindShare` of its height behind its middle), up and back down over `seconds`, starting
+   * `delayS` in.
+   */
+  rear: z.object({
+    delayS: z.number().min(0),
+    seconds: positive,
+    liftDeg: z.number().min(0).max(60),
+    hindShare: share,
+  }),
+  /**
    * A happy wiggle (fed its favourite apple): its body rocks side to side `rollDeg` and swings
    * `turnDeg` round, `hz` times a second, with a little hop `hop` m high each way, for `seconds`,
    * easing out.
@@ -501,6 +538,16 @@ export const unicornSchema = z.object({
 });
 
 /** How the scene is drawn. Looks only: none of it changes the rules. */
+/** A camera on a unicorn for a portrait of it: see `scene.portrait`. */
+const portraitSchema = z.object({
+  from: vec3,
+  fov: z.number().min(5).max(90),
+  below: share,
+  drop: z.number().default(0),
+  followS: positive,
+  ride: share,
+});
+
 export const sceneSchema = z.object({
   /** Palette names for the sky, the ground and the soft shadows under characters. */
   sky: paletteKey,
@@ -605,15 +652,10 @@ export const sceneSchema = z.object({
    * body, `from` away (m, in its body's frame: x to its side, y up, z ahead) from the middle of its
    * face in its resting pose (`below` of the way from its forehead to its muzzle), looking at its
    * face, over its frame's `window` colour. It eases after its face (most of the way in `followS`), and
-   * rides `ride` of the way with it when its head moves, so its head moves in the frame.
+   * rides `ride` of the way with it when its head moves, so its head moves in the frame. With a
+   * `drop` (m), it looks that far below its face instead (to take in more of its body).
    */
-  portrait: z.object({
-    from: vec3,
-    fov: z.number().min(5).max(90),
-    below: share,
-    followS: positive,
-    ride: share,
-  }),
+  portrait: portraitSchema,
   /**
    * Hay in the manger: the heap stands `heap.over` m above the walls when full, its top lumpy by
    * `heap.lumps` m. A forkful landing kicks it into a squash (`bounce.kick`, in shares of its
@@ -1000,8 +1042,12 @@ export type Speaker = (typeof speakers)[number];
  * - orchard: Lara gets to the orchard, at the end of the lane
  * - joins: a wild unicorn she's befriended lands in the yard, one of hers now
  * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
+ * - levelUp: one of her unicorns goes up a level, its celebration beginning
+ * - offer: a level-up's celebration is over, and its reward is offered (✓ keep, ✗ put back)
  */
 export const voiceTriggers = [
+  'levelUp',
+  'offer',
   'petHeart',
   'treat',
   'fullOfLove',
@@ -1278,6 +1324,91 @@ export const wildSchema = z.object({
   start: z.object({ thirst: share, hunger: share, loneliness: share }),
 });
 
+/** A reward a level gives: its sparkles, its mane's shimmer, or a horn (a name in the wardrobe). */
+export const rewardSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('sparkles') }),
+  z.object({ kind: z.literal('shimmer') }),
+  z.object({ kind: z.literal('horn'), horn: name }),
+]);
+
+/**
+ * Levels (Unicorns & Foals → Levels; Brandon, Dec 7 and 8). A unicorn's own hearts fill its meter:
+ * it starts at level 1, and each rung of the `ladder` is the next level, reached at that many
+ * hearts in all, with its `reward`. A rung with `rainbow` bursts in the `celebration.rainbow`
+ * colours instead of its own sparkle colour (the rainbow horn's); its own colour comes back after.
+ *
+ * Levelling up (wherever she is, even mid-chore) plays a celebration over the game: a card pops in
+ * over `card.popS` with the unicorn in a big window (the frame's art, `card.framePx` across, seen
+ * by a camera like its tab portrait's, `card.camera`, but farther back), bursts of sparkles
+ * (`celebration.burst`: `count` at a time, `scale` times their size, every `everyS`), a rear-up,
+ * and its new level's number slamming in over its head at `numberAtS` (no words). At `offerS` the
+ * offer comes: it's already wearing the reward; a big ✓ keeps it and a ✗ puts back what it had.
+ * The card dims the game behind it (`card.dim`, a palette colour, at `card.dimShare`), and a
+ * `chime` (a placeholder sound, like the voice's) rings as it starts, with its whinny.
+ *
+ * Its `sparkles` (level 2): one drifts up off it every `everyS`, from along its back (`spread` m
+ * either side of its middle, `up` m above it), `size` m across, rising `rise` m over `seconds`;
+ * walking, one twinkles at a hoof every `hoofEveryS` (at most `pool` at once). Big enough to see
+ * from the ranch's camera (Brandon: "it has to be noticeable").
+ *
+ * Its `shimmer` (level 4): every `everyS` a gleam sweeps through its mane, from its forehead to the
+ * tip of its tail, over `sweepS`, about `width` puffs at a time: each turns `vivid` of the way to
+ * its own colour at its most vivid, glows `strength` of the way toward `colour` and swells `swell`
+ * bigger as it passes.
+ */
+export const levelsSchema = z.object({
+  ladder: z
+    .array(
+      z.object({
+        hearts: z.int().min(1),
+        reward: rewardSchema,
+        rainbow: z.boolean().default(false),
+      }),
+    )
+    .min(1),
+  celebration: z.object({
+    offerS: positive,
+    numberAtS: z.number().min(0),
+    burst: z.object({ everyS: positive, count: z.int().min(1), scale: positive }),
+    rainbow: z.array(paletteKey).min(2),
+    chime: z.object({
+      wave: z.enum(['sine', 'triangle']),
+      notes: z.array(positive).min(1),
+      noteS: positive,
+      attackS: positive,
+      ringS: positive,
+      bend: positive,
+      volume: share,
+    }),
+  }),
+  card: z.object({
+    popS: positive,
+    framePx: positive,
+    dim: paletteKey,
+    dimShare: share,
+    camera: portraitSchema,
+  }),
+  sparkles: z.object({
+    everyS: positive,
+    hoofEveryS: positive,
+    size: positive,
+    rise: positive,
+    seconds: positive,
+    spread: z.number().min(0),
+    up: z.number(),
+    pool: z.int().min(1),
+  }),
+  shimmer: z.object({
+    everyS: positive,
+    sweepS: positive,
+    width: positive,
+    vivid: share,
+    colour: paletteKey,
+    strength: share,
+    swell: z.number().min(0),
+  }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -1290,6 +1421,7 @@ export const gameDataShape = z.object({
   apples: z.record(z.string(), z.object({ colour: paletteKey })),
   /** The portrait tab's frames. */
   frames: z.record(z.string(), frameSchema),
+  levels: levelsSchema,
   unicorn: unicornSchema,
   ranch: ranchSchema,
   walk: walkSchema,
@@ -1320,6 +1452,8 @@ export type ShirtLook = z.output<typeof shirtLookSchema>;
 export type UnicornData = GameData['unicorn'];
 export type Traits = GameData['herd'][string];
 export type Frame = GameData['frames'][string];
+export type Levels = GameData['levels'];
+export type Reward = z.output<typeof rewardSchema>;
 export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
 export type Voice = GameData['voice'];

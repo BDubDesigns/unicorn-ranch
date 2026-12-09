@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { GameData } from '../data';
 import type { GameState } from './state';
+import { earned, levelOf, topLevel } from './levels';
 import { bareHand } from './treats';
 import { onGround, spotAt } from './walk';
 import { join, wildFacing, wildStand } from './wild';
@@ -10,7 +11,7 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 10;
+const version = 11;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -41,6 +42,10 @@ const savedSchema = z.object({
           horn: z.string(),
           restS: z.number(),
           hearts: z.int().min(0),
+          // Its level, and which of its rewards it has on (Brandon, Dec 8: levels and choices saved).
+          level: z.int().min(1),
+          sparkles: z.boolean(),
+          shimmer: z.boolean(),
           given: z.int().min(0),
           thirst: z.number().min(0).max(1),
           hunger: z.number().min(0).max(1),
@@ -130,10 +135,20 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     if (!onGround(who.at, data)) return { problem: `(${x}, ${z}) is off the ground` };
     if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
   }
+  const still = { goal: null, stuckS: 0, slide: 0 };
   for (const unicorn of saved.unicorns) {
     if (unicorn.given >= data.care.pet.fill) return { problem: `${unicorn.given} hearts given` };
+    // A level its hearts reach (one they've reached and it hasn't been given yet plays as it loads),
+    // and only rewards it's earned on.
+    const { level, hearts } = unicorn;
+    if (level > Math.min(levelOf(hearts, data), topLevel(data))) {
+      return { problem: `level ${String(level)} with ${String(hearts)} hearts` };
+    }
+    const has = earned(unicorn, data);
+    if ((unicorn.sparkles && !has.sparkles) || (unicorn.shimmer && !has.shimmer)) {
+      return { problem: `${unicorn.look} wears what level ${String(level)} hasn't given it` };
+    }
   }
-  const still = { goal: null, stuckS: 0, slide: 0 };
   const loaded: GameState = {
     elapsedS: saved.elapsedS,
     rng: saved.rng,
@@ -169,6 +184,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     },
     wildDue: saved.wildDue !== null && saved.wildDue in data.herd ? saved.wildDue : null,
     intro: null,
+    levelUp: null,
     befriending: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };

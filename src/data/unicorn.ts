@@ -24,6 +24,9 @@ export const unicorn = {
     lid: 'coat',
   },
   toss: { liftDeg: 22, seconds: 0.7 },
+  // Gone up a level: a little rear-up, about its hind hooves, just after the card pops in (a first
+  // guess, for Brandon's feel test).
+  rear: { delayS: 0.25, seconds: 1.3, liftDeg: 24, hindShare: 0.3 },
   // Fed its favourite: a happy wiggle, rocking side to side three times a second for a second and
   // a bit, with little hops (a first guess, for Brandon's feel test).
   wiggle: { seconds: 1.3, hz: 3, rollDeg: 7, turnDeg: 9, hop: 0.05 },

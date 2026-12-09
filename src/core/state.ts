@@ -3,6 +3,7 @@ import { nearHer, withHer } from './attention';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
+import { stepLevels, type LevelUp } from './levels';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
@@ -43,8 +44,13 @@ export interface UnicornState extends Walker {
   horn: string;
   /** How much longer (s) it rests before wandering on. */
   restS: number;
-  /** The hearts it's been given by being cared for. */
+  /** The hearts it's been given by being cared for (its own: they fill its level's meter). */
   hearts: number;
+  /** The level it's been given (from 1): its hearts may have reached the next, about to play. */
+  level: number;
+  /** Whether it has its sparkles on (level 2's reward), and its mane's shimmer (level 4's). */
+  sparkles: boolean;
+  shimmer: boolean;
   /** How long (s) she's stroked it toward its next heart. */
   strokeS: number;
   /** The hearts it's given since it was last full of love. */
@@ -92,6 +98,8 @@ export interface GameState {
   wildDue: string | null;
   /** A wild unicorn's introduction, playing as it arrives (taps do nothing), or null. */
   intro: Intro | null;
+  /** One of her unicorns going up a level (its celebration, then the offer), or null. */
+  levelUp: LevelUp | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
@@ -154,6 +162,7 @@ export function newGame(data: GameData): GameState {
     wild: null,
     wildDue: null,
     intro: null,
+    levelUp: null,
     befriending: false,
     held: bareHand,
     watering: false,
@@ -212,19 +221,24 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     const content = state.caring === index || isFull(state, index);
     return content ? ate.unicorn : miss(ate.unicorn, dt, data);
   });
-  // The wild one at the fence steps closer, or hops over and joins; its introduction plays on.
-  const next = stepIntro(
-    stepWild(
-      {
-        ...state,
-        elapsedS: state.elapsedS + dt,
-        hero,
-        unicorns,
-        trough,
-        manger,
-        tree: growTree(state.tree, dt, data),
-        rng: rng.state,
-      },
+  // The wild one at the fence steps closer, or hops over and joins; its introduction plays on. A
+  // unicorn whose hearts have reached its next level goes up (or the level-up playing plays on).
+  const next = stepLevels(
+    stepIntro(
+      stepWild(
+        {
+          ...state,
+          elapsedS: state.elapsedS + dt,
+          hero,
+          unicorns,
+          trough,
+          manger,
+          tree: growTree(state.tree, dt, data),
+          rng: rng.state,
+        },
+        dt,
+        data,
+      ),
       dt,
       data,
     ),

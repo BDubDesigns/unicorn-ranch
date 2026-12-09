@@ -48,8 +48,39 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     colour(key, ['apples', apple, 'colour']);
   }
   for (const [frame, look] of Object.entries(data.frames)) {
-    for (const part of ['face', 'ring', 'window'] as const)
-      colour(look[part], ['frames', frame, part]);
+    const at = (...path: Path): Path => ['frames', frame, ...path];
+    for (const part of ['window', 'ring', 'meter', 'shine', 'edge', 'badge', 'ink'] as const)
+      colour(look[part], at(part));
+    for (const [index, key] of look.scallops.colours.entries()) {
+      colour(key, at('scallops', 'colours', index));
+    }
+    // The scallops show past the ring (a few px at least), inside the tab with their edge.
+    const past = look.size / 2 - look.edgePx - (look.windowPx / 2 + look.ringPx);
+    if (past < 3) issue(at('size'), `Its scallops show only ${String(past)} px past its ring`);
+  }
+
+  // Levels: each rung takes more hearts than the last, and gives something there is.
+  const { levels } = data;
+  for (const [index, rung] of levels.ladder.entries()) {
+    const at = (...path: Path): Path => ['levels', 'ladder', index, ...path];
+    const before = levels.ladder[index - 1];
+    if (before && rung.hearts <= before.hearts) {
+      issue(at('hearts'), 'Each level takes more hearts than the one before');
+    }
+    if (rung.reward.kind === 'horn')
+      known(wardrobe.horns, rung.reward.horn, at('reward', 'horn'), 'horn');
+  }
+  for (const [index, key] of levels.celebration.rainbow.entries()) {
+    colour(key, ['levels', 'celebration', 'rainbow', index]);
+  }
+  colour(levels.card.dim, ['levels', 'card', 'dim']);
+  colour(levels.shimmer.colour, ['levels', 'shimmer', 'colour']);
+  if (levels.celebration.numberAtS >= levels.celebration.offerS) {
+    issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the offer');
+  }
+  const { rear } = data.unicorn;
+  if (rear.delayS + rear.seconds > levels.celebration.offerS) {
+    issue(['unicorn', 'rear'], 'Its rear-up is over before the offer comes');
   }
 
   // Every colour named anywhere must be in the palette.

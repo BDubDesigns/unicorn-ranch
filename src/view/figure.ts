@@ -7,6 +7,7 @@ import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { blobShadow } from './shadow';
 import { ThoughtBubble } from './thought';
+import { SparkleTrail } from './trail';
 import type { Unicorn } from './unicorn';
 
 /** Someone on the ranch as drawn: their model and soft shadow, turning smoothly to their heading. */
@@ -33,7 +34,9 @@ export class Character {
 
 /**
  * One unicorn as drawn on the ranch: its model, standing and turning where the state says, its
- * shadow, its thought bubble, its sparkles (its own colour), and its live portrait for its tab.
+ * shadow, its thought bubble, its sparkles (bursts in its own colour, and a rainbow's for its
+ * rainbow horn; the trail of them it wears from level 2), its live portrait for its tab, and the
+ * bigger one for its level-up card.
  * Each of the (at most two) unicorns out has one, and so does a wild one at the fence (the same one,
  * once it joins: it's the same unicorn).
  */
@@ -41,7 +44,13 @@ export class Figure {
   readonly body: Character;
   readonly bubble: ThoughtBubble;
   readonly sparkles: Pops;
+  /** A burst in rainbow colours (going up to the level that gives the rainbow horn). */
+  readonly rainbow: Pops;
+  /** The sparkles it wears from level 2, drifting off it all the time. */
+  readonly trail: SparkleTrail;
   readonly portrait: Portrait;
+  /** Its level-up card's view of it: like its portrait, but farther back. */
+  readonly stage: Portrait;
   /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
   needS = -1;
   /** What its thought bubble shows now. */
@@ -68,6 +77,15 @@ export class Figure {
     const traits = data.herd[model.look];
     if (!traits) throw new Error(`No unicorn ${model.look} in the herd`);
     this.sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
+    const { rainbow } = data.levels.celebration;
+    this.rainbow = new Pops(
+      { ...scene.sparkles, colour: rainbow[0] ?? traits.sparkle },
+      'sparkle',
+      materials,
+      rainbow,
+    );
+    this.trail = new SparkleTrail(data.levels.sparkles, traits.sparkle, materials);
+    model.gleamColour = materials.colour(data.levels.shimmer.colour);
     // The apple it loves best, for its bubble while it's wild (as the tray draws apples).
     const favourite = data.apples[traits.favourite];
     if (!favourite) throw new Error(`No apple ${traits.favourite}`);
@@ -78,11 +96,22 @@ export class Figure {
     };
     this.bubble = new ThoughtBubble(scene.thought, materials, her, apple);
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
+    this.stage = new Portrait(data.levels.card.camera, window, model, lights, layer);
+    // Its sparkles show in its portrait and on its card too.
+    this.sparkles.layer(layer);
+    this.rainbow.layer(layer);
+    this.trail.layer(layer);
   }
 
   /** Everything of it to add to the scene. */
   get objects(): THREE.Object3D[] {
-    return [this.model.root, this.bubble.group, this.sparkles.group];
+    return [
+      this.model.root,
+      this.bubble.group,
+      this.sparkles.group,
+      this.rainbow.group,
+      this.trail.mesh,
+    ];
   }
 
   /** Whether it's on the ranch (or at the fence) now. */

@@ -47,6 +47,19 @@ export class Materials {
   }
 
   /**
+   * A palette colour's material of its own (not shared, so its own glow can change: a puff of a
+   * shimmering mane), in the plush shader with the rim (the same program as the shared ones).
+   */
+  plain(key: string): THREE.MeshToonMaterial {
+    const material = new THREE.MeshToonMaterial({
+      color: this.colour(key),
+      gradientMap: this.#gradient,
+    });
+    material.onBeforeCompile = this.#addRim;
+    return material;
+  }
+
+  /**
    * A one-off material in the plush shader with the rim, changed further by `extend` (a horn's
    * rainbow, say). Not cached: each call makes its own, with its own uniforms.
    */

@@ -1,5 +1,6 @@
 import type { GameData, VoiceLine, VoiceTrigger } from '../data';
 import { crossing, isFull, jobDone, type GameState, type UnicornState } from './state';
+import { offering } from './levels';
 import { applesInBasket } from './treats';
 import { areaAt } from './walk';
 
@@ -51,6 +52,8 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
  * - orchard: she's just finished crossing, in the orchard
  * - joins: a wild unicorn has just joined her unicorns (one more of them)
  * - wildArrives: a wild unicorn has just arrived at the fence, its introduction beginning
+ * - levelUp: one of her unicorns has just started going up a level (its celebration beginning)
+ * - offer: a level-up's celebration has just ended, its reward offered
  */
 export function moments(before: GameState, after: GameState, data: GameData): VoiceTrigger[] {
   const found = new Set<VoiceTrigger>();
@@ -65,6 +68,10 @@ export function moments(before: GameState, after: GameState, data: GameData): Vo
   if (fedWild && applesInBasket(after) < applesInBasket(before)) found.add('treat');
   if (after.unicorns.length > before.unicorns.length) found.add('joins');
   if (after.intro && !before.intro) found.add('wildArrives');
+  const up = after.levelUp;
+  const was = before.levelUp;
+  if (up && (!was || was.index !== up.index || was.level !== up.level)) found.add('levelUp');
+  if (offering(after, data) && !offering(before, data)) found.add('offer');
   for (const [i, unicorn] of after.unicorns.entries()) {
     const was = before.unicorns[i];
     if (isFull(after, i) && !isFull(before, i)) found.add('fullOfLove');

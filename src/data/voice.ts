@@ -81,6 +81,16 @@ export const voice = {
   // In priority order: when two moments come at once (the last heart that fills it with love), the
   // line higher up wins.
   lines: [
+    // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
+    // with the reward on it, Dad asks if she likes it (placeholders for Brandon to rewrite).
+    {
+      id: 'level-up',
+      who: 'unicorn',
+      words: 'Neigh-hee-hee! (a happy whinny)',
+      on: 'levelUp',
+      cooldownS: 0,
+    },
+    { id: 'keep-it', who: 'narrator', words: 'Do you like it?', on: 'offer', cooldownS: 0 },
     {
       id: 'full-of-love',
       who: 'narrator',

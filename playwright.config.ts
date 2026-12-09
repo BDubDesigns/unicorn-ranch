@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 4173;
+const port = Number(process.env.PW_PORT ?? 4173);
 const origin = `http://localhost:${String(port)}`;
 
 export default defineConfig({
