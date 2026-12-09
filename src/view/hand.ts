@@ -15,6 +15,12 @@ import type { Materials } from './materials';
  */
 export class CareHand {
   readonly group = new THREE.Group();
+  /**
+   * Where it was last aimed: the way along her fingers (the brush's head is that way from her
+   * hand), and the way the back of her hand faces (out from the coat), in the world.
+   */
+  readonly fingers = new THREE.Vector3(0, 1, 0);
+  readonly back = new THREE.Vector3(0, 0, 1);
   readonly #config: GameData['camera']['hand'];
   readonly #materials: Materials;
   readonly #sleeve: THREE.Mesh;
@@ -113,6 +119,8 @@ export class CareHand {
     if (y.lengthSq() < 1e-6) y = new THREE.Vector3(0, 0, -1).addScaledVector(z, z.z);
     y.normalize();
     const x = new THREE.Vector3().crossVectors(y, z);
+    this.fingers.copy(y);
+    this.back.copy(z);
     this.#turnTo.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
     // Its palm just on the coat: the mitten's half-thickness out from the point. Holding the brush,
     // the brush's bristles there instead: her hand back from them along her fingers, and out.
