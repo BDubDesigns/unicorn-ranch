@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { TreeStage } from '../core/orchard';
+import type { Point } from '../core/walk';
 import type { GameData } from '../data';
 import { appleMiddle, appleSpots, canopyPuffs, type AppleSpot } from './canopy';
 import { RimGlow } from './glow';
@@ -43,6 +44,9 @@ export interface TreeLook {
  * it while it's thirsty, and the basket at its foot, filling as she picks. A picked apple drops
  * into the basket with a bounce; one shaken loose falls to the grass, bounces and hops in. In the
  * tree's own frame (x across, y up, z out its front).
+ *
+ * The red tree's, or (`at` and `apple` given) a tree grown from a seed in another plot: the same
+ * tree, its apples of its seed's colour. Growing up (see `young`), only its crown shows, smaller.
  */
 export class TreeView {
   readonly group = new THREE.Group();
@@ -78,13 +82,20 @@ export class TreeView {
   #leanV = 0;
   /** The height of the ground its apples fall on (its plot's soil). */
   readonly #ground: number;
+  /** What shows only once it's grown: its soil, its basket and the apples in it. */
+  readonly #grownParts: THREE.Object3D[] = [];
+  #grown = true;
 
-  constructor(data: GameData, materials: Materials) {
+  constructor(
+    data: GameData,
+    materials: Materials,
+    place: { at: Point; apple: string } = data.ranch.spots.tree,
+  ) {
     const spot = data.ranch.spots.tree;
     const colour = (part: string): string => spot.colours[part] ?? 'trim';
     this.#config = data.scene.tree;
     this.#canopy = spot.canopy;
-    this.group.position.set(spot.at[0], 0, spot.at[1]);
+    this.group.position.set(place.at[0], 0, place.at[1]);
     this.group.rotation.y = spot.yaw;
     this.group.add(this.crown);
 
@@ -102,7 +113,7 @@ export class TreeView {
 
     // Its apples: hung on the canopy as each harvest comes (see #place). Growing, they share a
     // material of their own, its colour filling in as they ripen.
-    const appleColour = data.apples[spot.apple]?.colour ?? 'appleRed';
+    const appleColour = data.apples[place.apple]?.colour ?? 'appleRed';
     this.#colour = materials.colour(appleColour);
     this.#ripe = materials.get(appleColour);
     this.#growing = materials.custom(this.#colour, () => undefined);
@@ -157,6 +168,7 @@ export class TreeView {
     holder.position.set(...at);
     holder.add(basket, floor, rim);
     this.group.add(holder);
+    this.#grownParts.push(this.#soil, holder);
     // Up to eight apples heaped in it.
     const size = this.#config.apple;
     for (let i = 0; i < 8; i++) {
@@ -234,9 +246,21 @@ export class TreeView {
       appleMiddle(spot, size, this.#config.grow.sink, fruit.position);
     }
     for (const [i, mesh] of this.#basketApples.entries())
-      mesh.visible = i < basket - this.#dropping.length;
+      mesh.visible = this.#grown && i < basket - this.#dropping.length;
     this.#showThirsty(thirsty);
     this.#updateDrops(dtS);
+  }
+
+  /**
+   * Growing up from a seed (`size`, a share of its full size), only its crown shows (its trunk and
+   * leaves, no apples), that much smaller, standing in its plot's soil; null once it's grown (its
+   * soil, basket and apples show, full size). Hidden with nothing growing yet (`size` 0).
+   */
+  young(size: number | null): void {
+    this.group.visible = size !== 0;
+    this.crown.scale.setScalar(size ?? 1);
+    for (const part of this.#grownParts) part.visible = size === null;
+    this.#grown = size === null;
   }
 
   /** The soil round its roots glows green while the hose waters it. */

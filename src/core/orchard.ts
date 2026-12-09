@@ -1,4 +1,5 @@
 import type { GameData } from '../data';
+import { grow, thirsty, water, type Plot } from './farm';
 import type { Point } from './walk';
 
 /** The apple tree's state: how watered its roots are, how long it's grown, the apples on it. */
@@ -55,4 +56,61 @@ export function growTree(tree: TreeState, dt: number, data: GameData): TreeState
   const grownS = tree.grownS + dt;
   if (grownS < data.orchard.growS) return { ...tree, grownS };
   return { water: 0, grownS: 0, apples: data.orchard.harvest, harvests: tree.harvests + 1 };
+}
+
+/**
+ * One of the orchard's bare plots, waiting for a seed from the sticker book: a plot on its way
+ * (see core/farm: dug, sown, planted and growing), or a grown tree, its apples of its seed's colour
+ * growing and ripening as the red tree's do.
+ */
+export type PlotState = Plot | { stage: 'tree'; seed: string; tree: TreeState };
+
+/** The middles of the orchard's plots that wait for seeds (all but the red tree's), in order. */
+export function seedPlots(data: GameData): Point[] {
+  const [tx, tz] = data.ranch.spots.tree.at;
+  return data.ranch.plots.at.filter(([x, z]) => Math.hypot(x - tx, z - tz) >= 1e-6);
+}
+
+/** A fresh tree, just grown from a seed: watered, its first harvest about to grow. */
+const sapling: TreeState = { water: 1, grownS: 0, apples: 0, harvests: 0 };
+
+/**
+ * A moment of play for a plot: planted and watered, it grows (see core/farm), and once it's grown
+ * it's a tree, its first harvest growing straight away (it was watered when it was planted); a
+ * tree grows as the red one does.
+ */
+export function growPlot(plot: PlotState, dtS: number, data: GameData): PlotState {
+  if (plot.stage === 'tree') {
+    const tree = growTree(plot.tree, dtS, data);
+    return tree === plot.tree ? plot : { ...plot, tree };
+  }
+  const grown = grow(plot, dtS, data.planting);
+  return grown.stage === 'grown' ? { stage: 'tree', seed: grown.seed, tree: sapling } : grown;
+}
+
+/** Whether a plot needs watering: planted and not watered yet, or a tree picked bare. */
+export function plotThirsty(plot: PlotState): boolean {
+  return plot.stage === 'tree' ? treeThirsty(plot.tree) : thirsty(plot);
+}
+
+/** Whether water landing here lands on a plot's soil (within `planting.roots` of its middle). */
+export function onPlot(p: Point, index: number, data: GameData): boolean {
+  const at = seedPlots(data)[index];
+  return at !== undefined && Math.hypot(p[0] - at[0], p[1] - at[1]) <= data.planting.roots;
+}
+
+/** Water on a plot's soil for `seconds`, the valve `open` this far: a seed's soil, or a tree's. */
+export function waterPlot(
+  plot: PlotState,
+  seconds: number,
+  open: number,
+  data: GameData,
+): PlotState {
+  if (!plotThirsty(plot)) return plot;
+  if (plot.stage !== 'tree') return water(plot, data.planting.fillPerS * open * seconds);
+  const tree = plot.tree;
+  return {
+    ...plot,
+    tree: { ...tree, water: Math.min(1, tree.water + data.orchard.fillPerS * open * seconds) },
+  };
 }

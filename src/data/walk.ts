@@ -69,6 +69,9 @@ export const camera = {
   },
   // A step back from the tree, a little above her eyes, its apples and the basket both in view.
   tree: { eye: [0.4, 2.0, 3.6], look: [0, 1.05, 0] },
+  // Above a bare plot and a step back toward the path, looking down into it: the hole, the heap
+  // of dug soil beside it and her shovel all in view, clear of the tray along the bottom.
+  plant: { eye: [0.2, 2.5, 2.4], look: [0, 0.05, -0.1] },
   water: {
     eye: [1.9, 2.1, 2.1],
     look: [0.4, 0.35, 0],

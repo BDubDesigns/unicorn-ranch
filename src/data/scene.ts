@@ -73,6 +73,30 @@ export const scene = {
     // A shaken-loose apple drops to the grass, bounces twice, and hops into the basket.
     knock: { fall: 9.8, bounce: 0.35, bounces: 2, hop: 0.35, hopS: 0.45 },
   },
+  // A seed plot as she plants it: a hole 40 cm across dug all the way, its soil heaped beside it
+  // (on the side away from the path's camera, so it never hides the hole), a few clods flicking out
+  // with each dig. A seed an apple's pip, big (8 cm) so she sees it go in; a little mound once it's
+  // covered. Over a bare plot while she has a seed, a seed picture bobbing like the tree's water
+  // drop. Growing: a 30 cm sprout, a 90 cm sapling, then the tree's own crown, from 55% of its
+  // size. A child's shovel: a pink blade on a wooden handle. First guesses, from screenshots.
+  plot: {
+    hole: { radius: 0.2, colour: 'soilWet' },
+    heap: { at: [0.34, 0, -0.18], radius: 0.17, height: 0.13 },
+    clods: { count: 5, size: 0.035, speed: 0.9, up: 1.6, fall: 9.8, seconds: 0.8 },
+    seed: { size: 0.08 },
+    mound: { radius: 0.24, height: 0.09 },
+    marker: { size: 0.6, above: 0.45, bob: 0.06, hz: 0.7 },
+    sprout: { height: 0.3, leaf: 0.13, colour: 'leaf' },
+    sapling: { height: 0.9, puff: 0.42 },
+    tree: { from: 0.55 },
+    shovel: {
+      blade: [0.16, 0.2],
+      handle: 0.5,
+      colours: { blade: 'valve', handle: 'wood', grip: 'woodDark' },
+      aimUp: 0.12,
+      dip: 0.08,
+    },
+  },
   // An aiming target's glow (the manger's and the trough's rims) while her aim is good and there's
   // room: see-through green (Brandon: gold was the hay's own colour; no red, as missing isn't
   // doing it wrong).

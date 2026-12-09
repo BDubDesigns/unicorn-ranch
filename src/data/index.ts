@@ -5,6 +5,7 @@ import { hero } from './hero';
 import { apples, frames, herd, marks } from './herd';
 import { levels } from './levels';
 import { palette } from './palette';
+import { planting } from './planting';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
 import type { GameData, GameDataInput } from './schema';
@@ -35,6 +36,7 @@ export const rawGameData: GameDataInput = {
   hay,
   treats,
   orchard,
+  planting,
   attention,
   brush,
   wild,

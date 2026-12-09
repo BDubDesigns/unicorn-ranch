@@ -817,6 +817,50 @@ export const sceneSchema = z.object({
     }),
   }),
   /**
+   * A seed plot as she plants it (see core/farm), in its own frame (m: x across, y up, z toward the
+   * path). The `hole`, `radius` across dug all the way, in its `colour`, the soil dug out of it in
+   * a `heap` beside it (`at`, `radius`, `height` dug all the way); each dig throws `clods` of soil
+   * (`count`, `size` m, flying out at `speed` m/s and up at `up`, falling at `fall`, gone after
+   * `seconds`). The `seed` she drops in is `size` m long, in its apple's colour; covered, a little
+   * `mound`. While she has a seed and a plot is bare, a picture of a seed (`marker`) floats `above`
+   * m over it, `size` m across, bobbing `bob` m `hz` times a second. Growing: a `sprout` (a stem
+   * `height` m tall with two leaves `leaf` m long, in `colour`), a `sapling` (a trunk `height` m
+   * tall under a leafy puff `puff` m across) and then the tree, its crown growing from `tree.from`
+   * of its size to full. Her `shovel`: a `blade` (width, length) on a `handle` m long, in its
+   * `colours`; she points it `aimUp` of the screen above her finger, and it dips `dip` m with each
+   * dig.
+   */
+  plot: z.object({
+    hole: z.object({ radius: positive, colour: paletteKey }),
+    heap: z.object({ at: vec3, radius: positive, height: positive }),
+    clods: z.object({
+      count: z.int().min(1),
+      size: positive,
+      speed: positive,
+      up: positive,
+      fall: positive,
+      seconds: positive,
+    }),
+    seed: z.object({ size: positive }),
+    mound: z.object({ radius: positive, height: positive }),
+    marker: z.object({
+      size: positive,
+      above: positive,
+      bob: z.number().min(0),
+      hz: positive,
+    }),
+    sprout: z.object({ height: positive, leaf: positive, colour: paletteKey }),
+    sapling: z.object({ height: positive, puff: positive }),
+    tree: z.object({ from: share }),
+    shovel: z.object({
+      blade: z.tuple([positive, positive]),
+      handle: positive,
+      colours: coloursSchema,
+      aimUp: share,
+      dip: positive,
+    }),
+  }),
+  /**
    * An aiming target's "yes, it'll go in" glow (the manger's and the trough's rims): a `colour`
    * band `width` m wide and `opacity` see-through, unlit so it reads as a glow, pulsing `hz` times
    * a second. A yes, never a no: there's no red for a miss.
@@ -1075,6 +1119,28 @@ export const orchardSchema = z.object({
     wobble: positive,
     gapS: positive,
   }),
+});
+
+/**
+ * Planting (see core/farm): the seeds she can plant (`seeds`, names in the apples: one tree of each,
+ * each growing apples of its colour) in the orchard's bare plots. `digs` downward swipes dig the
+ * hole (each at least `dig.travel` down the screen, in shares of its shorter side; a finger still
+ * for `dig.gapS` starts over), then she drops the seed in, and `covers` side-to-side strokes (a
+ * good stroke as a shake's, by `cover`'s numbers) push the soil back. Its soil is watered by the
+ * hose landing within `roots` m of the plot's middle, `fillPerS` a second all the way open. Watered,
+ * it grows for `growS` of play through its `stages` (sprout, sapling and tree, each from that share
+ * of `growS` on), and is a grown tree, its first harvest growing as the red tree's do.
+ */
+export const plantingSchema = z.object({
+  seeds: z.array(name).min(1),
+  digs: z.int().min(1),
+  covers: z.int().min(1),
+  dig: z.object({ travel: positive, gapS: positive }),
+  cover: z.object({ travel: positive, speed: positive, wobble: positive, gapS: positive }),
+  fillPerS: positive,
+  roots: positive,
+  growS: positive,
+  stages: z.array(z.object({ name: z.enum(['sprout', 'sapling', 'tree']), from: share })).length(3),
 });
 
 /**
@@ -1380,6 +1446,8 @@ export const cameraSchema = z.object({
   }),
   /** The tree view at the apple tree, in the tree's frame (m: x across, y up, z out its front). */
   tree: z.object({ eye: vec3, look: vec3 }),
+  /** The planting view at a bare plot, from its middle (m: x across, y up, z toward the path). */
+  plant: z.object({ eye: vec3, look: vec3 }),
   /**
    * The water view at the trough (see hoseViewSchema), in the trough's own frame (m: x along it
    * toward the valve, y up, z out its front, where she stands).
@@ -1633,6 +1701,7 @@ export const gameDataShape = z.object({
   hay: haySchema,
   treats: treatsSchema,
   orchard: orchardSchema,
+  planting: plantingSchema,
   attention: attentionSchema,
   brush: brushSchema,
   wild: wildSchema,
