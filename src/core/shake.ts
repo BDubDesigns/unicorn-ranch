@@ -1,5 +1,17 @@
-import type { GameData } from '../data';
-import type { Point } from './walk';
+/** A point on the screen, in shares of its shorter side (x across, y down). */
+export type Point = readonly [number, number];
+
+/**
+ * What makes a good stroke: at least `travel` (shares of the screen's shorter side) at `speed` or
+ * faster (those a second), a turn back of less than `wobble` being no turn; a finger still for
+ * `gapS` starts over.
+ */
+export interface StrokeRules {
+  travel: number;
+  speed: number;
+  wobble: number;
+  gapS: number;
+}
 
 /**
  * Her finger shaking the apple tree, swiping back and forth across the screen: the stroke it's
@@ -33,9 +45,9 @@ export function shakeMove(
   shake: Shake,
   at: Point,
   tS: number,
-  data: GameData,
+  rules: StrokeRules,
 ): { shake: Shake; good: boolean } {
-  const { travel, speed, wobble, gapS } = data.orchard.shake;
+  const { travel, speed, wobble, gapS } = rules;
   if (tS - shake.lastS > gapS) return { shake: shakeStart(at, tS), good: false };
   const reach = apart(shake.far, shake.from);
   if (apart(at, shake.from) >= reach) {

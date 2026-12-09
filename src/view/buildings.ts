@@ -624,26 +624,23 @@ export function signpost(f: Sign): Parts {
 }
 
 /**
- * The orchard's plots: each a low bed of soil with a wooden edge, tilled into ridges while it's
- * waiting for a tree (the planted one is smooth, its tree's soil mound in the middle).
+ * The orchard's plots: each a low bed with a wooden edge. The red tree's is soil, smooth, its
+ * tree's soil mound in the middle; the seed plots' soil is their own (tilled into ridges, then dug
+ * and planted: see PlotView), so here they're only the edge round a gap in the grass.
  */
 export function plots(ranch: Ranch): Parts {
-  const { at, size, furrows, colours } = ranch.plots;
+  const { at, size, colours } = ranch.plots;
   const c = (part: string): string => colours[part] ?? 'soil';
   const [w, d] = size;
   const parts = new Parts();
   const [tx, tz] = ranch.spots.tree.at;
   for (const [x, z] of at) {
     const plot = new Parts();
-    plot.add(box(w, 0.03, d, 0.01), c('soil'), [0, 0.015, 0]);
+    const planted = Math.hypot(x - tx, z - tz) < 1e-6;
+    if (planted) plot.add(box(w, 0.03, d, 0.01), c('soil'), [0, 0.015, 0]);
     for (const side of [-1, 1]) {
       plot.add(box(w + 0.1, 0.1, 0.08, 0.03), c('edge'), [0, 0.05, (side * (d + 0.02)) / 2]);
       plot.add(box(0.08, 0.1, d, 0.03), c('edge'), [(side * (w + 0.02)) / 2, 0.05, 0]);
-    }
-    const planted = Math.hypot(x - tx, z - tz) < 1e-6;
-    for (let i = 0; i < (planted ? 0 : furrows); i++) {
-      const row = -d / 2 + (d * (i + 0.5)) / furrows;
-      plot.add(box(w * 0.86, 0.06, (d / furrows) * 0.5, 0.025), c('furrow'), [0, 0.03, row]);
     }
     parts.take(plot.place([x, z], 0));
   }

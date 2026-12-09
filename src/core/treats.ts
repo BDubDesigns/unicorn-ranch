@@ -2,10 +2,12 @@ import type { GameData } from '../data';
 import type { GameState } from './state';
 
 /**
- * What's in her hand in the care view, from the tool tray: just her hand (to pet), the brush (to
- * brush it), or an apple from her basket (a name in the apples). More tools are more kinds here.
+ * What's in her hand up close, from the tool tray: just her hand (to pet), the brush (to brush
+ * it), an apple from her basket (a name in the apples), or at a seed plot the shovel (to dig).
+ * More tools are more kinds here.
  */
-export type Held = { kind: 'hand' } | { kind: 'brush' } | { kind: 'apple'; apple: string };
+export type Held =
+  { kind: 'hand' } | { kind: 'brush' } | { kind: 'apple'; apple: string } | { kind: 'shovel' };
 
 /** Her bare hand: what she holds whenever she isn't holding anything else. */
 export const bareHand: Held = { kind: 'hand' };

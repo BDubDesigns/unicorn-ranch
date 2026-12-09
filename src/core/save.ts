@@ -4,6 +4,7 @@ import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bareHand } from './treats';
 import { buildings, doorwayPoint } from './door';
+import { seedPlots } from './orchard';
 import { onGround, spotAt, standPoint, type Point } from './walk';
 import { join, wildFacing, wildStand } from './wild';
 
@@ -12,9 +13,35 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 14;
+// 15: the orchard's seed plots and her seeds (planting). (14 is the school's, #40.)
+const version = 15;
 
 const point = z.tuple([z.number(), z.number()]);
+const treeSchema = z.object({
+  water: z.number().min(0).max(1),
+  grownS: z.number().min(0),
+  apples: z.int().min(0),
+  harvests: z.int().min(0),
+});
+/** A seed plot, step by step (see core/farm), or the tree grown in it. */
+const plotSchema = z.discriminatedUnion('stage', [
+  z.object({ stage: z.literal('bare') }),
+  z.object({ stage: z.literal('digging'), dug: z.number().min(0).max(1) }),
+  z.object({ stage: z.literal('dug') }),
+  z.object({
+    stage: z.literal('sown'),
+    seed: z.string(),
+    heaps: z.array(z.number().min(0).max(1)),
+  }),
+  z.object({
+    stage: z.literal('planted'),
+    seed: z.string(),
+    water: z.number().min(0).max(1),
+    grownS: z.number().min(0),
+  }),
+  z.object({ stage: z.literal('grown'), seed: z.string() }),
+  z.object({ stage: z.literal('tree'), seed: z.string(), tree: treeSchema }),
+]);
 const walker = {
   at: point,
   heading: z.number(),
@@ -26,12 +53,10 @@ const savedSchema = z.object({
     rng: z.int().min(0),
     trough: z.number().min(0).max(1),
     manger: z.number().min(0).max(1),
-    tree: z.object({
-      water: z.number().min(0).max(1),
-      grownS: z.number().min(0),
-      apples: z.int().min(0),
-      harvests: z.int().min(0),
-    }),
+    tree: treeSchema,
+    // The seed plots and her seeds to plant (Brandon, Dec 9: plots and growth saved).
+    plots: z.array(plotSchema),
+    seeds: z.record(z.string(), z.int().min(0)),
     basket: z.record(z.string(), z.int().min(0)),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
     frame: z.string(),
@@ -91,6 +116,8 @@ export function toSave(state: GameState): string {
       trough: state.trough,
       manger: state.manger,
       tree: state.tree,
+      plots: state.plots,
+      seeds: state.seeds,
       basket: state.basket,
       hero: { ...state.hero, ...still },
       frame: state.frame,
@@ -134,6 +161,22 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
   for (const apple of Object.keys(saved.basket)) {
     if (!(apple in data.apples)) return { problem: `no apple ${apple}` };
+  }
+  // One plot each for the orchard's seed plots as they are now, and seeds there are.
+  if (saved.plots.length !== seedPlots(data).length) {
+    return { problem: `${String(saved.plots.length)} seed plots saved` };
+  }
+  const { seeds } = data.planting;
+  for (const seed of Object.keys(saved.seeds)) {
+    if (!seeds.includes(seed)) return { problem: `no seed ${seed}` };
+  }
+  const { sectors } = data.planting.cover;
+  for (const plot of saved.plots) {
+    if ('seed' in plot && !seeds.includes(plot.seed)) return { problem: `no seed ${plot.seed}` };
+    // The dug dirt round a sown seed's hole, in as many heaps as the data has.
+    if (plot.stage === 'sown' && plot.heaps.length !== sectors) {
+      return { problem: `${String(plot.heaps.length)} heaps round a hole (${String(sectors)})` };
+    }
   }
   if (saved.unicorns.length > data.wild.most) {
     return {
@@ -201,6 +244,10 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     trough: saved.trough,
     manger: saved.manger,
     tree: saved.tree,
+    plots: saved.plots,
+    seeds: saved.seeds,
+    planting: false,
+    plot: null,
     basket: saved.basket,
     hero: { ...saved.hero, ...still },
     frame: saved.frame,
