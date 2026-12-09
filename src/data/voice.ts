@@ -85,6 +85,9 @@ export const voice = {
   speech: {
     enabled: true,
     lang: 'en',
+    // No line is this long: a browser that loses one mid-line never says it's over, and the owl's
+    // beak would go on for ever.
+    longestS: 8,
     // Voices differ by device: the names are the nicest of each kind on Apple (Aaron, Daniel,
     // Samantha), Windows and Edge (Microsoft ... Online), and Chrome (Google ...). Android names its
     // voices by language only, so there it's the phone's default voice, told apart by pitch and
