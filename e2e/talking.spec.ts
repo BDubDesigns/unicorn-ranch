@@ -49,7 +49,7 @@ test('a thirsty unicorn far off the screen is quiet, and asks for water by her n
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&new');
+  await page.goto('/?named&test&new');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // A tap starts the sound (the unicorns ask only once there is some), while it needs nothing.
@@ -79,7 +79,7 @@ test('a wild unicorn at the fence asks for its favourite apple, in its own name'
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&new');
+  await page.goto('/?named&test&new');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await setNeeds(page, calm);

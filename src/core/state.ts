@@ -4,6 +4,7 @@ import { brushedFull, isMessy, tangle, unbrushed } from './brush';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
+import type { Naming } from './naming';
 import { stepLevels, type LevelUp } from './levels';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
@@ -44,6 +45,11 @@ export interface HeroState extends Walker {
 export interface UnicornState extends Walker {
   /** Who it is: its traits (a name in the herd). */
   look: string;
+  /**
+   * The name she gave it (an id in `naming.names`), or null: it goes by its name in the herd, or
+   * if it has none there, it's hers to name (see naming.ts).
+   */
+  name: string | null;
   /** Its horn (a name in the wardrobe's horns): its traits' to start with, a reward later. */
   horn: string;
   /** How much longer (s) it rests before wandering on. */
@@ -121,6 +127,8 @@ export interface GameState {
   intro: Intro | null;
   /** One of her unicorns going up a level (its celebration, then the offer), or null. */
   levelUp: LevelUp | null;
+  /** The naming card, while it's up (she's naming one of her unicorns), or null. Never saved. */
+  naming: Naming | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
@@ -190,6 +198,7 @@ export function newGame(data: GameData): GameState {
     wildDue: null,
     intro: null,
     levelUp: null,
+    naming: null,
     befriending: false,
     held: bareHand,
     watering: false,

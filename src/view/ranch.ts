@@ -159,6 +159,8 @@ export class RanchView {
   #portraitWindows: HTMLElement[] = [];
   /** The element on the page a level-up's unicorn is drawn behind (its card's big window). */
   #levelWindow: HTMLElement | null = null;
+  /** The naming card's window, where the unicorn she's naming is drawn. */
+  #namingWindow: HTMLElement | null = null;
   /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
   #levelSeen: string | null = null;
   #burstS = 0;
@@ -1378,11 +1380,37 @@ export class RanchView {
         stage.trail.face(camera);
       });
     }
+    // The unicorn she's naming, its head up close in the naming card's window.
+    const naming = state.naming;
+    const named = naming ? this.#figure(state.unicorns[naming.index]?.look) : undefined;
+    if (naming && named && this.#namingWindow && !levelUp) {
+      named.stage.focus = this.#data.naming.card.focus;
+      named.stage.draw(
+        this.#renderer,
+        this.#scene,
+        this.#namingWindow.getBoundingClientRect(),
+        dtS,
+        (camera) => {
+          named.sparkles.face(camera);
+          named.trail.face(camera);
+        },
+      );
+    }
   }
 
   /** Draws a level-up's unicorn under this element (its card's window). */
   showLevelCard(window: HTMLElement): void {
     this.#levelWindow = window;
+  }
+
+  /** Draws the unicorn she's naming under this element (the naming card's window). */
+  showNamingCard(window: HTMLElement): void {
+    this.#namingWindow = window;
+  }
+
+  /** One of her unicorns perks up (a name tapped for it): a happy toss of its head. Looks only. */
+  perk(look: string | undefined): void {
+    this.#figure(look)?.model.toss();
   }
 
   /** Where a level-up's card frames its unicorn's new thing, as last drawn (for the tests). */

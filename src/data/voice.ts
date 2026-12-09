@@ -138,6 +138,27 @@ export const voice = {
       on: 'fullOfLove',
       cooldownS: 30,
     },
+    // The naming card: Dad asks as it comes up, then says each name she taps (naming.ts; the names
+    // a draft for Brandon to swap for the family's list, and record, Dec 13).
+    {
+      id: 'name-ask',
+      who: 'narrator',
+      words: 'What will you call your unicorn?',
+      on: 'nameAsk',
+      cooldownS: 0,
+    },
+    { id: 'name-twinkle', who: 'narrator', words: 'Twinkle!', on: 'name', cooldownS: 0 },
+    { id: 'name-sprinkles', who: 'narrator', words: 'Sprinkles!', on: 'name', cooldownS: 0 },
+    { id: 'name-clover', who: 'narrator', words: 'Clover!', on: 'name', cooldownS: 0 },
+    { id: 'name-daisy', who: 'narrator', words: 'Daisy!', on: 'name', cooldownS: 0 },
+    { id: 'name-honey', who: 'narrator', words: 'Honey!', on: 'name', cooldownS: 0 },
+    { id: 'name-marshmallow', who: 'narrator', words: 'Marshmallow!', on: 'name', cooldownS: 0 },
+    { id: 'name-biscuit', who: 'narrator', words: 'Biscuit!', on: 'name', cooldownS: 0 },
+    { id: 'name-juniper', who: 'narrator', words: 'Juniper!', on: 'name', cooldownS: 0 },
+    { id: 'name-maple', who: 'narrator', words: 'Maple!', on: 'name', cooldownS: 0 },
+    { id: 'name-pudding', who: 'narrator', words: 'Pudding!', on: 'name', cooldownS: 0 },
+    { id: 'name-willow', who: 'narrator', words: 'Willow!', on: 'name', cooldownS: 0 },
+    { id: 'name-pebble', who: 'narrator', words: 'Pebble!', on: 'name', cooldownS: 0 },
     // A wild unicorn arrives at the fence: its name (a placeholder for Brandon to rewrite and record).
     {
       id: 'midnight-arrives',

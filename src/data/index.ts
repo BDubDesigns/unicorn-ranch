@@ -4,6 +4,7 @@
 import { hero } from './hero';
 import { apples, frames, herd, marks } from './herd';
 import { levels } from './levels';
+import { naming } from './naming';
 import { palette } from './palette';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
@@ -39,6 +40,7 @@ export const rawGameData: GameDataInput = {
   brush,
   wild,
   voice,
+  naming,
   save,
   camera,
   scene,

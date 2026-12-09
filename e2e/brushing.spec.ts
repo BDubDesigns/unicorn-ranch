@@ -93,7 +93,7 @@ test('a tangled unicorn shows the brush in its bubble and on its card, and asks 
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await setNeeds(page, messy);
@@ -124,7 +124,7 @@ test('brushing it all over with the brush from the tray: sparkles, 3 hearts, a s
   // PW_SOFTWARE=1) each takes a third of a second or more: half a minute of brushing.
   test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await setNeeds(page, messy);
@@ -159,7 +159,7 @@ test('brushing it all over with the brush from the tray: sparkles, 3 hearts, a s
 
 test('a tap on her hand on the tray puts the brush down', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await goCare(page);

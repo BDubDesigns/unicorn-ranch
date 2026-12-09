@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { askTriggers, gameDataShape, lookParts, type GameData } from './schema';
+import { askTriggers, gameDataShape, lookParts, type GameData, type VoiceLine } from './schema';
 
 type Path = (string | number)[];
 
@@ -381,10 +381,49 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     known(data.herd, who, ['voice', 'speech', 'unicorns', who], 'unicorn in the herd');
   }
 
+  // Naming: every name its own (id, name and picture), in a palette colour, said with a line of
+  // its own said on a tap of a name; every such line is a name's; and Dad asks with a line said as
+  // the card comes up.
+  const { naming } = data;
+  const lineCalled = (id: string): VoiceLine | undefined =>
+    data.voice.lines.find((line) => line.id === id);
+  for (const key of ['id', 'name', 'icon', 'line'] as const) {
+    const seen = new Set<string>();
+    for (const [index, choice] of naming.names.entries()) {
+      if (seen.has(choice[key])) {
+        issue(['naming', 'names', index, key], `Two names with the ${key} "${choice[key]}"`);
+      }
+      seen.add(choice[key]);
+    }
+  }
+  for (const [index, choice] of naming.names.entries()) {
+    const at = (...path: Path): Path => ['naming', 'names', index, ...path];
+    colour(choice.colour, at('colour'));
+    const line = lineCalled(choice.line);
+    if (!line) issue(at('line'), `No voice line called "${choice.line}"`);
+    else if (line.on !== 'name')
+      issue(at('line'), `Its line "${choice.line}" isn't said on a name`);
+  }
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (line.on === 'name' && !naming.names.some((choice) => choice.line === line.id)) {
+      issue(['voice', 'lines', index, 'id'], `No name is said with "${line.id}"`);
+    }
+  }
+  const ask = lineCalled(naming.ask);
+  if (!ask) issue(['naming', 'ask'], `No voice line called "${naming.ask}"`);
+  else if (ask.on !== 'nameAsk')
+    issue(['naming', 'ask'], `Its line "${naming.ask}" isn't said as the card comes up`);
+  colour(naming.card.dim, ['naming', 'card', 'dim']);
+  colour(naming.card.ink, ['naming', 'card', 'ink']);
+
   // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
   const { wild } = data;
   const { field } = ranch.spots;
   known(data.herd, wild.look, ['wild', 'look'], 'unicorn in the herd');
+  // It comes with its own name (her introduction shows it); only hers are hers to name.
+  if (data.herd[wild.look] && data.herd[wild.look]?.name === undefined) {
+    issue(['herd', wild.look, 'name'], 'A wild unicorn comes with its name');
+  }
   if (wild.fence.back.length !== wild.befriend) {
     issue(['wild', 'fence', 'back'], `One place for each apple short of ${String(wild.befriend)}`);
   }
