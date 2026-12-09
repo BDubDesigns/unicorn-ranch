@@ -1125,6 +1125,11 @@ export type Speaker = (typeof speakers)[number];
  * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
  * - levelUp: one of her unicorns goes up a level, its celebration beginning
  * - offer: a level-up's celebration is over, and its reward is offered (✓ keep, ✗ put back)
+ * And the owl's lesson (`lessonTriggers`), in its script's order: lessonHello (she's sat down in
+ * class), sumHave (the first apples of a story sum come), sumMore (more come, in an adding sum),
+ * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
+ * askAdd / askTake (the owl asks how many), sumRight (she tapped the right number), tryAgain (a
+ * wrong one), goldStar (the lesson's gold star) and lessonBye (she's going out of the door).
  * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
 export const voiceTriggers = [
@@ -1139,6 +1144,17 @@ export const voiceTriggers = [
   'orchard',
   'joins',
   'wildArrives',
+  'lessonHello',
+  'sumHave',
+  'sumMore',
+  'sumHungry',
+  'sumMunch',
+  'askAdd',
+  'askTake',
+  'sumRight',
+  'tryAgain',
+  'goldStar',
+  'lessonBye',
   'thirsty',
   'hungry',
   'lonely',
@@ -1161,6 +1177,27 @@ export const askTriggers = [
   'wantsApple',
 ] as const satisfies readonly VoiceTrigger[];
 export type AskTrigger = (typeof askTriggers)[number];
+
+/**
+ * The owl's lesson, said in its script's order as the lesson goes (src/core/lesson.ts): never held
+ * back by the gap between lines (a scripted line always plays, cutting off whatever's playing), and
+ * all by the owl but `sumMunch`, which her unicorn in class says. A sum's lines can fill in `{n}`,
+ * the number of apples that line is about (`one` is the line's words for just one apple).
+ */
+export const lessonTriggers = [
+  'lessonHello',
+  'sumHave',
+  'sumMore',
+  'sumHungry',
+  'sumMunch',
+  'askAdd',
+  'askTake',
+  'sumRight',
+  'tryAgain',
+  'goldStar',
+  'lessonBye',
+] as const satisfies readonly VoiceTrigger[];
+export type LessonTrigger = (typeof lessonTriggers)[number];
 
 /**
  * A speaker's placeholder, for a line with no recording yet: a short soft run of `notes` (Hz) in a
@@ -1221,12 +1258,15 @@ const speechSchema = z.object({
  * `on`, and how long (s of play) before it can play again (so petting doesn't chatter). `{name}`
  * in the words is the hero's name, filled in as it's said, and only ever first or last, set off by
  * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
- * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?").
+ * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"). A story sum's
+ * line (`lessonTriggers`) may have `{n}` in its words instead, the number of apples it's about, and
+ * its words for just one apple in `one` ("You have one apple.").
  */
 const lineSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
   who: z.enum(speakers),
   words: z.string().trim().min(1),
+  one: z.string().trim().min(1).optional(),
   on: z.enum(voiceTriggers),
   cooldownS: z.number().min(0),
   likes: z.string().min(1).optional(),
@@ -1259,6 +1299,135 @@ export const voiceSchema = z.object({
   speech: speechSchema,
   asking: askingSchema,
   lines: z.array(lineSchema).min(1),
+});
+
+/** The kinds of story sum: adding (more apples come) and taking away (her unicorn eats some). */
+export const sumKinds = ['add', 'take'] as const;
+export type SumKind = (typeof sumKinds)[number];
+
+/** The school's subjects, each with its own ladder and its own step on it (saved per subject). */
+export const subjects = ['maths'] as const;
+export type Subject = (typeof subjects)[number];
+
+/**
+ * One step of the maths ladder: story sums of these `kinds` (one picked at random each time, from
+ * the seeded random numbers), never more than `most` apples on the desk at once (an adding sum's
+ * total, a take-away's apples to start with).
+ */
+const mathsRungSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
+  kinds: z.array(z.enum(sumKinds)).min(1),
+  most: z.int().min(2),
+});
+
+/**
+ * The maths: its `ladder`, easiest first. Every sum starts with at least `fewest` apples and adds
+ * or takes at least `fewest`, and a take-away leaves at least `fewestLeft`. She answers by tapping
+ * one of `choices` big number buttons, in order, the others never more than `near` from the
+ * answer, never below 0 or above `highest`, and never the same twice.
+ */
+const mathsSchema = z.object({
+  ladder: z.array(mathsRungSchema).min(1),
+  fewest: z.int().min(1),
+  fewestLeft: z.int().min(0),
+  choices: z.int().min(2),
+  near: z.int().min(1),
+  highest: z.int().min(2),
+});
+
+/**
+ * How a lesson's paced (s of play, so a pause stops it): the fade through the door each way
+ * (`fadeS` out, then `fadeS` back in), the owl's hello; in a story sum, each apple comes `appleS`
+ * after the last, the first `firstS` into its line, with `afterS` once the last is there; a
+ * take-away's hungry line takes `hungryS`, then her unicorn eats one every `munchS` (`afterS`
+ * after the last); a right answer is cheered for `rightS`, and the gold star shows for `starS`
+ * before the door pulses.
+ */
+const paceSchema = z.object({
+  fadeS: positive,
+  helloS: positive,
+  firstS: z.number().min(0),
+  appleS: positive,
+  afterS: z.number().min(0),
+  hungryS: positive,
+  munchS: positive,
+  rightS: positive,
+  starS: positive,
+});
+
+/**
+ * The classroom, built far off the ranch at `at` (x, z: past the camera's reach, so from inside
+ * nothing of the ranch is drawn), its floor at the ground's height. In its own frame (m: x across,
+ * z toward her seat at the back, the owl at the front): `size` is its width, height and depth.
+ * The camera is at her eyes in her seat (`eye`, looking at `look`). Her `desk` (its middle on the
+ * floor, its width, height and depth); the `board` on the front wall (its middle, width and
+ * height); the teacher's `perch`, a stool the owl stands on (its middle, height and radius); the
+ * `windows` down each side wall (how many, their width and height, and how high their middles
+ * are). Her unicorn in class stands at `unicorn.at` facing `unicorn.heading` (radians, 0 toward
+ * her). The apples on her desk: each `size` across, `apart` between middles, in rows of
+ * `perRow[kind]` going back from `front` (z, on the desk top), an adding sum's two lots `gap`
+ * apart either side of the desk's middle; a new one pops up over `popS`, an eaten one shrinks away
+ * over `popS`. `background` is behind everything (instead of the sky), and `bounce` the light up
+ * from its floor.
+ */
+const roomSchema = z.object({
+  at: vec2,
+  size: vec3,
+  eye: vec3,
+  look: vec3,
+  desk: z.object({ at: vec2, size: vec3 }),
+  board: z.object({ at: vec3, size: vec2 }),
+  perch: z.object({ at: vec2, height: positive, radius: positive }),
+  windows: z.object({ count: z.int().min(0), size: vec2, at: positive }),
+  unicorn: z.object({ at: vec2, heading: z.number() }),
+  apples: z.object({
+    size: positive,
+    apart: positive,
+    gap: z.number().min(0),
+    front: z.number(),
+    perRow: z.record(z.enum(sumKinds), z.int().min(1)),
+    popS: positive,
+  }),
+  colours: coloursSchema,
+  background: paletteKey,
+  bounce: paletteKey,
+});
+
+/**
+ * John Owliver, the teacher, from round shapes: his body `radius` (m; everything else is in
+ * proportion to it), bobbing `bob` m `bobHz` times a second as he stands; talking, his head nods
+ * `nod` radians `nodHz` times a second; at a wrong answer his head tilts `tilt` radians, kindly;
+ * at a right one or the gold star he flaps his wings `flap` radians `flapHz` times a second, for
+ * `flapS`; he talks (nodding) for the first `talkS` of each of his lines. A palette name for
+ * each part (`body`, `belly`, `face`, `eye`, `pupil`, `beak`, `glasses`, `tie`, `feet`).
+ */
+const owlSchema = z.object({
+  radius: positive,
+  bob: z.number().min(0),
+  bobHz: positive,
+  nod: z.number().min(0),
+  nodHz: positive,
+  tilt: z.number().min(0),
+  flap: z.number().min(0),
+  flapHz: positive,
+  flapS: positive,
+  talkS: positive,
+  colours: coloursSchema,
+});
+
+/**
+ * The owl's school: a lesson is `questions` story sums. Quietly adaptive: `upAfter` right in a row
+ * (each first time) steps up the subject's ladder, a miss steps down one. Her unicorn in class, as
+ * she comes back out, stands at `waits` on the ranch (x, z), beside the schoolhouse door.
+ */
+export const schoolSchema = z.object({
+  questions: z.int().min(1),
+  upAfter: z.int().min(1),
+  maths: mathsSchema,
+  pace: paceSchema,
+  room: roomSchema,
+  owl: owlSchema,
+  waits: vec2,
 });
 
 /**
@@ -1596,6 +1765,7 @@ export const gameDataShape = z.object({
   brush: brushSchema,
   wild: wildSchema,
   voice: voiceSchema,
+  school: schoolSchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,
@@ -1623,6 +1793,8 @@ export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
 export type Voice = GameData['voice'];
 export type VoiceLine = Voice['lines'][number];
+export type School = GameData['school'];
+export type MathsRung = School['maths']['ladder'][number];
 /** The ranch's spots, by name. */
 export type SpotName = keyof Ranch['spots'];
 export const spotNames = [

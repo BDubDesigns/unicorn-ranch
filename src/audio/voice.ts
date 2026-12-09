@@ -103,9 +103,9 @@ export class VoicePlayer {
 
   /**
    * Plays a line now (cutting off any line still speaking), said by a unicorn in the herd (`by`)
-   * if it's a unicorn's line; how it sounded.
+   * if it's a unicorn's line, with a story sum's number (`n`) in it; how it sounded.
    */
-  play(line: VoiceLine, by: string | null = null): Sound {
+  play(line: VoiceLine, by: string | null = null, n?: number): Sound {
     const context = this.context;
     if (!context || context.state !== 'running') return 'silent';
     this.speech.hush();
@@ -117,9 +117,14 @@ export class VoicePlayer {
       source.start();
       return 'recording';
     }
-    const spoken = this.speech.say(line, by, () => {
-      this.chime(context, line, by);
-    });
+    const spoken = this.speech.say(
+      line,
+      by,
+      () => {
+        this.chime(context, line, by);
+      },
+      n,
+    );
     if (spoken) return 'speech';
     this.chime(context, line, by);
     return 'placeholder';
@@ -198,11 +203,11 @@ export class Voice {
     if (this.player.on) said.push(...asks(state, this.rules, now, seen, this.data));
     // Going up a level: its chime rings with its whinny.
     if (said.some((m) => m.on === 'levelUp')) this.player.ring(this.data.levels.celebration.chime);
-    const { line, by, voice } = pickLine(this.rules, said, now, this.data);
+    const { line, by, n, voice } = pickLine(this.rules, said, now, this.data);
     this.rules = voice;
     if (!line) return;
-    const sound = this.player.play(line, by);
-    const words = wordsOf(line, this.data);
+    const sound = this.player.play(line, by, n);
+    const words = wordsOf(line, this.data, n);
     this.said.push({ id: line.id, on: line.on, by, words, atS: now, sound });
     document.body.dataset['said'] = line.id;
   }

@@ -7,6 +7,7 @@ import { levels } from './levels';
 import { palette } from './palette';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
+import { school } from './school';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { voice } from './voice';
@@ -39,6 +40,7 @@ export const rawGameData: GameDataInput = {
   brush,
   wild,
   voice,
+  school,
   save,
   camera,
   scene,

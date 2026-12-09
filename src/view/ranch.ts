@@ -5,6 +5,7 @@ import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { rewardOf } from '../core/levels';
+import { doorway } from '../core/lesson';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
@@ -24,6 +25,7 @@ import {
   trough,
   valveShape,
 } from './buildings';
+import { Classroom } from './classroom';
 import { CareHand } from './hand';
 import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
@@ -64,9 +66,10 @@ export type Tap =
  * Which view the camera is in: following Lara, the whole of the area she's in (the map), or up
  * close at her eyes: caring for a unicorn (the care view), at the trough (the water view), at the
  * orchard's tap (the hose view), at the manger (the hay view) or at the apple tree (the tree
- * view), whenever the state says she's doing that.
+ * view), whenever the state says she's doing that; or in the schoolhouse, at her desk in class.
  */
-export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree' | 'intro';
+export type CameraMode =
+  'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree' | 'intro' | 'school';
 
 /** A tap with a hose she can be at: its spot, its view's camera, and its moving parts. */
 interface HoseTap {
@@ -123,6 +126,10 @@ export class RanchView {
    * to the fence (drawn, once it joins, by the same figure: it's the same unicorn).
    */
   readonly #figures = new Map<string, Figure>();
+  /** Inside the schoolhouse: the classroom, the owl and the apples on her desk. */
+  readonly #classroom: Classroom;
+  /** Whether the light and what's behind everything are the classroom's, as last set. */
+  #litInside = false;
   /** Each spot's pieces in a group of its own, so a tap can tell which was hit. */
   readonly #spots: THREE.Group[] = [];
   /** The trough (its walls, post and hose), for where the hose's water lands. */
@@ -348,6 +355,8 @@ export class RanchView {
     this.#scene.add(this.#hand.group);
     this.#treat = new TreatView(data, materials);
     this.#scene.add(this.#treat.group);
+    this.#classroom = new Classroom(data, materials);
+    this.#scene.add(this.#classroom.group);
 
     this.resize();
   }
@@ -1234,9 +1243,16 @@ export class RanchView {
               : state.picking
                 ? 'tree'
                 : null;
+    // In through the schoolhouse door: the camera cuts inside at the darkest of the fade, and back
+    // out again (no swoop: the screen's dark).
+    const inClass = doorway(state.lesson, this.#data).inside;
+    if (inClass !== (this.#mode === 'school')) {
+      this.setMode(inClass ? 'school' : 'follow');
+      this.#placed = false;
+    }
     // A wild one's introduction: in on it, then back to where the camera was (following her, or
     // the map).
-    if (state.intro && this.#mode !== 'intro') {
+    else if (state.intro && this.#mode !== 'intro') {
       this.#beforeIntro = this.#mode === 'map' ? 'map' : 'follow';
       this.setMode('intro');
     } else if (!state.intro && this.#mode === 'intro') this.setMode(this.#beforeIntro);
@@ -1274,12 +1290,16 @@ export class RanchView {
     this.#hero.update(this.#timeS);
     // Up close, it leans its head to her, and holds it there as long as she stays.
     this.#near(state)?.model.lean(this.#camera.position);
+    this.#lightInside();
+    this.#inClass(state, dtS);
     for (const figure of this.#figures.values()) if (figure.shown) figure.model.update(dtS);
     this.#frame(state, dtS);
     // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
+    // At her desk in class she's the camera too.
     const up = this.#close;
     this.#hero.root.visible =
-      !up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM;
+      this.#mode !== 'school' &&
+      (!up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM);
     // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork).
     // At the apple tree she taps apples and shakes it: no hand.
     const tool = this.#hoseTap !== null || this.#mode === 'hay';
@@ -1348,6 +1368,45 @@ export class RanchView {
     }
     this.#think(state, dtS);
     this.#draw(state, dtS);
+  }
+
+  /**
+   * In class: the owl and the apples on her desk as the lesson goes, her unicorn's head down to the
+   * desk while it munches, and looking at her while the owl asks. Test hook: <body>'s data-apples
+   * is how many apples are on her desk, from the frame they come (or go).
+   */
+  #inClass(state: GameState, dtS: number): void {
+    const lesson = this.#mode === 'school' ? state.lesson : null;
+    const figure = this.#figure(lesson?.classmate);
+    const munching = lesson?.phase === 'munch';
+    figure?.model.drink(munching ? this.#classroom.deskTop : null);
+    if (figure && lesson && (lesson.phase === 'ask' || lesson.phase === 'right')) {
+      figure.model.lean(this.#camera.position);
+    }
+    const mouth = figure ? figure.model.nosePosition(new THREE.Vector3()) : null;
+    this.#classroom.update(lesson, mouth, dtS);
+    const count = String(this.#classroom.count);
+    const tags = document.body.dataset;
+    if (!lesson) delete tags['apples'];
+    else if (tags['apples'] !== count) tags['apples'] = count;
+  }
+
+  /**
+   * In class, the classroom's warm dark behind everything instead of the sky, and the light from
+   * below warm (off its floor) instead of the grass's green; back to the ranch's outside.
+   */
+  #lightInside(): void {
+    const inside = this.#mode === 'school';
+    if (inside === this.#litInside) return;
+    this.#litInside = inside;
+    const { scene, school } = this.#data;
+    this.#renderer.setClearColor(
+      this.#materials.colour(inside ? school.room.background : scene.sky),
+    );
+    const hemi = this.#lights[0];
+    if (hemi instanceof THREE.HemisphereLight) {
+      hemi.groundColor.set(inside ? this.#materials.colour(school.room.bounce) : scene.hemi.ground);
+    }
   }
 
   /** Draws the frame: the ranch, an introduction's card, the tabs' portraits, a level-up's card. */
@@ -1465,11 +1524,20 @@ export class RanchView {
    */
   #placeUnicorns(state: GameState, dtS: number): void {
     for (const figure of this.#figures.values()) figure.shown = false;
+    const classmate = this.#mode === 'school' ? state.lesson?.classmate : undefined;
     for (const [index, unicorn] of state.unicorns.entries()) {
       const figure = this.#figure(unicorn.look);
       if (!figure) continue;
       figure.shown = true;
       figure.model.hop(null);
+      if (unicorn.look === classmate) {
+        // In class, beside her desk (where the rules keep it, it's waiting on the ranch).
+        const { at, heading } = this.#classroom.unicornPlace;
+        figure.body.place(at, heading, dtS);
+        figure.model.move(0);
+        figure.model.droop(false);
+        continue;
+      }
       const moved = figure.body.place(unicorn.at, unicorn.heading, dtS);
       figure.model.move(dtS > 0 ? moved / dtS : 0);
       // At the trough with water, it drinks (its head down in it, lapping); at the manger with hay,
@@ -1508,7 +1576,8 @@ export class RanchView {
     for (const [index, unicorn] of state.unicorns.entries()) {
       const figure = this.#figure(unicorn.look);
       if (!figure) continue;
-      const list = thoughts(state, index, this.#data);
+      // In class, it's listening to the owl: no bubbles.
+      const list = this.#mode === 'school' ? [] : thoughts(state, index, this.#data);
       // Timed from when it began needing anything; the pictures take turns while needs last.
       if (list.length === 0) figure.needS = -1;
       else if (figure.needS < 0) figure.needS = 0;
@@ -1820,7 +1889,12 @@ export class RanchView {
     const look = new THREE.Vector3();
     const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
     const tapAt = this.#hoseTap;
-    if (this.#mode === 'map') {
+    if (this.#mode === 'school') {
+      // At her desk in class, looking at the owl over her desk.
+      const { eye: e, look: l } = this.#data.school.room;
+      this.#classroom.world(...e, eye);
+      this.#classroom.world(...l, look);
+    } else if (this.#mode === 'map') {
       // The whole of the area she's in.
       this.#mapArea = areaAt(state.hero.at, this.#data);
       const map = camera.map[this.#mapArea];

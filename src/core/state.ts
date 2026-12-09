@@ -5,6 +5,15 @@ import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import { stepLevels, type LevelUp } from './levels';
+import {
+  answer,
+  goOut,
+  newLesson,
+  newSchool,
+  stepLesson,
+  type LessonState,
+  type SchoolState,
+} from './lesson';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
@@ -123,6 +132,12 @@ export interface GameState {
   levelUp: LevelUp | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
+  /** A lesson in the schoolhouse she's in (through its door, with her unicorn), or null. */
+  lesson: LessonState | null;
+  /** Her school: where she is on each subject's ladder, and her gold stars. */
+  school: SchoolState;
+  /** The unicorn she last cared for (a name in the herd): it comes to class with her. */
+  lastCared: string;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
   held: Held;
   /** Whether she's at the trough in the water view. */
@@ -191,6 +206,9 @@ export function newGame(data: GameData): GameState {
     intro: null,
     levelUp: null,
     befriending: false,
+    lesson: null,
+    school: newSchool(),
+    lastCared: first,
     held: bareHand,
     watering: false,
     hosing: false,
@@ -249,7 +267,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   for (const [index, unicorn] of state.unicorns.entries()) {
     const others = [...moved, ...state.unicorns.slice(index + 1)];
     moved.push(
-      going?.pet === index || state.caring === index
+      going?.pet === index || state.caring === index || inClass(state, unicorn)
         ? meet(
             unicorn,
             dt,
@@ -298,9 +316,15 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     dt,
     data,
   );
+  // In the schoolhouse: the lesson goes on (and nothing else starts till she's out).
+  if (state.lesson) return withLesson(next, dt, data);
   // The wild one that's due arrives, introduced, now she's on the ranch and free (she stops where
   // she is, so she doesn't walk into a chore mid-introduction).
   if (arrivesNow(next, data)) return arrive(next, data);
+  if (going?.spot === 'school' && !hero.goal) {
+    // At the schoolhouse door: in she goes, with her unicorn, for a lesson.
+    return startLesson(next, data);
+  }
   if (going?.spot === 'trough' && !hero.goal) {
     // At the trough: the water view.
     return { ...next, watering: true, valve: 0 };
@@ -568,7 +592,7 @@ export function startCare(state: GameState, index: number, data: GameData): Game
     combed: 0,
   });
   const unicorns = state.unicorns.map((u, i) => (i === index ? fresh(u) : u));
-  return { ...state, hero, unicorns, caring: index, held: bareHand };
+  return { ...state, hero, unicorns, caring: index, held: bareHand, lastCared: unicorn.look };
 }
 
 /** Whether a unicorn is full of love just now (it gives no hearts till it's had a rest). */
@@ -1084,4 +1108,59 @@ export function dress(
   });
   const frame = pick(data.frames, outfit.frame, state.frame);
   return { state: { ...state, hero, frame, unicorns }, unknown };
+}
+
+/** Whether a unicorn is in class with her just now (it stays put on the ranch, out of the way). */
+function inClass(state: GameState, unicorn: UnicornState): boolean {
+  return state.lesson !== null && state.lesson.classmate === unicorn.look;
+}
+
+/**
+ * She goes into the schoolhouse for a lesson (she's at its door), with the unicorn she last cared
+ * for (her first, if that one isn't out on the ranch): it stops where it is and waits for her.
+ */
+export function startLesson(state: GameState, data: GameData): GameState {
+  const looks = state.unicorns.map((u) => u.look);
+  const classmate = looks.includes(state.lastCared)
+    ? state.lastCared
+    : (looks[0] ?? data.unicorn.start);
+  const rng = new Rng(state.rng);
+  const lesson = newLesson(state.school, classmate, rng, data);
+  return {
+    ...leave(state, data),
+    hero: { ...state.hero, goal: null, stuckS: 0, slide: 0 },
+    unicorns: state.unicorns.map((u) => (u.look === classmate ? stop(u, data) : u)),
+    lesson,
+    rng: rng.state,
+  };
+}
+
+/** The lesson goes on by `dt`. */
+function withLesson(state: GameState, dt: number, data: GameData): GameState {
+  if (!state.lesson) return state;
+  const { lesson, school, rng } = stepLesson(state.lesson, state.school, state.rng, dt, data);
+  return { ...state, lesson, school, rng };
+}
+
+/** She taps a number on one of the big buttons, answering the owl (see `answer`). */
+export function tapAnswer(state: GameState, choice: number, data: GameData): GameState {
+  if (!state.lesson) return state;
+  const tapped = answer(state.lesson, state.school, choice, data);
+  return { ...state, lesson: tapped.lesson, school: tapped.school };
+}
+
+/**
+ * She taps the door in class: out she goes (a fade), back to the ranch, and her unicorn in class
+ * comes out with her, standing beside the door (`school.waits`) facing her.
+ */
+export function leaveSchool(state: GameState, data: GameData): GameState {
+  const lesson = state.lesson;
+  if (!lesson) return state;
+  const going = goOut(lesson);
+  if (going === lesson) return state;
+  const at = data.school.waits;
+  const heading = headingTo(at, state.hero.at);
+  const out = (u: UnicornState): UnicornState =>
+    u.look === lesson.classmate ? { ...stop(u, data), at: [at[0], at[1]], heading } : u;
+  return { ...state, lesson: going, unicorns: state.unicorns.map(out) };
 }

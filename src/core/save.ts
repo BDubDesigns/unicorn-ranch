@@ -12,7 +12,7 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 12;
+const version = 13;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -62,12 +62,21 @@ const savedSchema = z.object({
     wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
     // Who's due at the fence (she's picked apples; it comes when she's next on the ranch).
     wildDue: z.string().nullable(),
+    // Her school: where she is on each subject's ladder (saved per subject, Dec 6), and her gold
+    // stars; and the unicorn she last cared for (it comes to class with her).
+    school: z.object({
+      progress: z.object({
+        maths: z.object({ rung: z.int().min(0), streak: z.int().min(0) }),
+      }),
+      stars: z.int().min(0),
+    }),
+    lastCared: z.string(),
   }),
 });
 
 /**
  * The state as a save. Where anyone was walking to isn't kept, nor the care view (nor how much of
- * a unicorn she's brushed this visit): they start standing, on the ranch.
+ * a unicorn she's brushed this visit), nor a lesson: they start standing, on the ranch.
  */
 export function toSave(state: GameState): string {
   const still = { goal: null, stuckS: 0, slide: 0 };
@@ -91,6 +100,8 @@ export function toSave(state: GameState): string {
         combed: undefined,
       })),
       wildDue: state.wildDue,
+      school: state.school,
+      lastCared: state.lastCared,
       wild: state.wild && {
         look: state.wild.look,
         fed: state.wild.fed,
@@ -144,6 +155,12 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     if (!onGround(who.at, data)) return { problem: `(${x}, ${z}) is off the ground` };
     if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
   }
+  const { maths } = saved.school.progress;
+  if (maths.rung >= data.school.maths.ladder.length) {
+    return { problem: `maths rung ${String(maths.rung)} isn't on the ladder` };
+  }
+  if (maths.streak >= data.school.upAfter)
+    return { problem: `${String(maths.streak)} right in a row` };
   const still = { goal: null, stuckS: 0, slide: 0 };
   for (const unicorn of saved.unicorns) {
     if (unicorn.given >= data.care.pet.fill) return { problem: `${unicorn.given} hearts given` };
@@ -197,6 +214,11 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     intro: null,
     levelUp: null,
     befriending: false,
+    // Saved mid-lesson, she's back outside the schoolhouse (as anywhere else up close).
+    lesson: null,
+    school: saved.school,
+    // One that's not out on the ranch any more: her first goes to class instead.
+    lastCared: saved.lastCared,
     paused: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };

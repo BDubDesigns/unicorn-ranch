@@ -27,6 +27,7 @@ import { troughPoint } from '../src/core/water';
 import { feedApple, holdApple } from '../src/core/treats';
 import {
   askTriggers,
+  lessonTriggers,
   loadGameData,
   parseGameData,
   rawGameData,
@@ -78,20 +79,25 @@ const askLines = rawGameData.voice.lines.filter((line) =>
   (askTriggers as readonly string[]).includes(line.on),
 );
 
+/** The owl's lesson lines, as shipped (every moment of a lesson must have one). */
+const lessonLines = rawGameData.voice.lines.filter((line) =>
+  (lessonTriggers as readonly string[]).includes(line.on),
+);
+
 /** The lines offering each level's reward, as shipped (each level names its own). */
 const offerLines = rawGameData.voice.lines.filter((line) => line.on === 'offer');
 
 /**
- * The data with these voice lines, then the asking and offering lines (and the rest of the voice
- * as shipped).
+ * The data with these voice lines, then the asking, offering and lesson lines (and the rest of the
+ * voice as shipped).
  */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  const all = [...lines, ...askLines, ...offerLines];
+  const all = [...lines, ...askLines, ...offerLines, ...lessonLines];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 
 describe('the voice lines as data', () => {
-  const line = rawGameData.voice.lines[0];
+  const line = rawGameData.voice.lines.find((l) => l.on === 'levelUp');
 
   it('checks every line: unique ids, a known speaker and moment, a cooldown of 0 or more', () => {
     expect(() => withLines([line, line])).toThrow(
@@ -208,7 +214,9 @@ describe('which line a moment says', () => {
     const { line } = pickLine(newVoice(), said('jobDone', 'petHeart', 'fullOfLove'), 0, data);
     expect(line?.on).toBe('fullOfLove');
     const flipped = withLines(
-      rawGameData.voice.lines.filter((l) => !askLines.includes(l) && l.on !== 'offer').reverse(),
+      rawGameData.voice.lines
+        .filter((l) => !askLines.includes(l) && !lessonLines.includes(l) && l.on !== 'offer')
+        .reverse(),
     );
     expect(pickLine(newVoice(), said('petHeart', 'fullOfLove'), 0, flipped).line?.on).toBe(
       'petHeart',

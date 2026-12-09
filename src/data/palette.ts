@@ -103,4 +103,21 @@ export const palette = {
   trayCount: 0x6b2d4a,
   // The brush: a bright bubblegum pink, to stand out against a white coat and the lilac tray.
   brush: 0xff8fc8,
+  // John Owliver, the owl teacher: soft cocoa feathers, a cream belly and face, an orange beak and
+  // feet, round dark glasses and a red bow tie (the sticker sheet's owl).
+  owlBody: 0xb88866,
+  owlBelly: 0xf8e6c8,
+  owlFace: 0xfdf1de,
+  owlBeak: 0xf5a944,
+  owlGlasses: 0x4a3328,
+  bowTie: 0xe2454f,
+  // The classroom: warm cream walls, a honey board floor, a green chalkboard in a wooden frame,
+  // chalk, and the warm brown behind everything instead of the sky.
+  classWall: 0xfff0db,
+  classFloor: 0xe0b487,
+  classDado: 0xf7c9b0,
+  chalkboard: 0x3f6f5a,
+  chalk: 0xf7f3ea,
+  deskTop: 0xf4d6ae,
+  classDark: 0x6b4a36,
 } satisfies GameDataInput['palette'];

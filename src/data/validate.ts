@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { askTriggers, gameDataShape, lookParts, type GameData } from './schema';
+import { askTriggers, gameDataShape, lessonTriggers, lookParts, type GameData } from './schema';
 
 type Path = (string | number)[];
 
@@ -330,11 +330,22 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   // The hero's name only first or last in a line, set off by a comma (so a recorded name can be
   // spliced on), and no other blanks to fill in.
+  // A story sum's line has its number, {n}, once, and its words for one apple; no other line has
+  // either.
   const named = /^(\{name\}, [^{}]+|[^{}]+, \{name\}[.!?]?|[^{}]+)$/;
+  const counted: readonly string[] = ['sumHave', 'sumMore', 'sumHungry'];
   for (const [index, line] of data.voice.lines.entries()) {
     const at: Path = ['voice', 'lines', index];
-    if (!named.test(line.words)) {
+    const numbers = line.words.split('{n}').length - 1;
+    if (!named.test(line.words.replace('{n}', '3'))) {
       issue([...at, 'words'], 'Only {name}, first or last and set off by a comma, is filled in');
+    }
+    if (counted.includes(line.on)) {
+      if (numbers !== 1) issue([...at, 'words'], 'A story sum’s line says its number, {n}, once');
+      if (line.one === undefined) issue([...at, 'one'], 'No words for just one apple');
+      else if (!named.test(line.one)) issue([...at, 'one'], 'Nothing to fill in, for one apple');
+    } else if (numbers > 0 || line.one !== undefined) {
+      issue([...at, 'words'], `Only a story sum’s line has a number in it, not one ${line.on}`);
     }
     if (line.likes !== undefined) known(data.apples, line.likes, [...at, 'likes'], 'apple');
   }
@@ -436,6 +447,61 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const land: [number, number] = [rail[0] + wild.hop.land[0], rail[1] - wild.hop.land[1]];
   if (!inArea(land, 'ranch') || wild.hop.land[1] <= data.walk.unicorn.radius) {
     issue(['wild', 'hop', 'land'], `(${land[0]}, ${land[1]}) isn't in the yard`);
+  }
+
+  // The owl's school: a line for every moment of a lesson, each said by the owl but the munching
+  // (her unicorn's); the ladder's sums fit its bounds, and there are always enough numbers near an
+  // answer for the buttons; every colour's in the palette.
+  for (const trigger of lessonTriggers) {
+    const lines = data.voice.lines.filter((line) => line.on === trigger);
+    if (lines.length === 0) issue(['voice', 'lines'], `No line for the lesson's ${trigger}`);
+    const who = trigger === 'sumMunch' ? 'unicorn' : 'owl';
+    for (const line of lines) {
+      if (line.who !== who) {
+        const index = data.voice.lines.indexOf(line);
+        issue(['voice', 'lines', index, 'who'], `The lesson's ${trigger} is said by the ${who}`);
+      }
+    }
+  }
+  const { maths, room, owl } = data.school;
+  const rungIds = new Set<string>();
+  for (const [index, rung] of maths.ladder.entries()) {
+    const at = (...path: Path): Path => ['school', 'maths', 'ladder', index, ...path];
+    if (rungIds.has(rung.id)) issue(at('id'), `Two rungs called "${rung.id}"`);
+    rungIds.add(rung.id);
+    if (rung.most > maths.highest) {
+      issue(at('most'), `More apples (${String(rung.most)}) than the buttons go up to`);
+    }
+    if (rung.kinds.includes('add') && rung.most < maths.fewest * 2) {
+      issue(at('most'), `No adding sum fits in ${String(rung.most)} apples`);
+    }
+    if (rung.kinds.includes('take') && rung.most < maths.fewest + maths.fewestLeft) {
+      issue(at('most'), `No take-away fits in ${String(rung.most)} apples`);
+    }
+  }
+  // An answer at either end (0 or the highest) still has a button's worth of others near it.
+  if (maths.near < maths.choices - 1) {
+    issue(
+      ['school', 'maths', 'near'],
+      `Too few numbers near an answer for ${String(maths.choices)} buttons`,
+    );
+  }
+  for (const [part, key] of Object.entries(room.colours))
+    colour(key, ['school', 'room', 'colours', part]);
+  for (const [part, key] of Object.entries(owl.colours))
+    colour(key, ['school', 'owl', 'colours', part]);
+  colour(room.background, ['school', 'room', 'background']);
+  colour(room.bounce, ['school', 'room', 'bounce']);
+  for (const part of ['wall', 'floor', 'board', 'chalk', 'desk', 'deskTop', 'apple'] as const) {
+    if (!(part in room.colours)) issue(['school', 'room', 'colours'], `No colour for its ${part}`);
+  }
+  for (const part of ['body', 'belly', 'face', 'eye', 'pupil', 'beak', 'glasses', 'tie'] as const) {
+    if (!(part in owl.colours)) issue(['school', 'owl', 'colours'], `No colour for his ${part}`);
+  }
+  // Built past the camera's reach from anywhere on the ranch's ground.
+  const roomOff = Math.hypot(...room.at) - Math.hypot(room.size[0], room.size[2]) / 2;
+  if (roomOff < data.scene.groundRadius + data.scene.fog.far + 10) {
+    issue(['school', 'room', 'at'], 'Close enough to the ranch to be seen from it (or it from in)');
   }
 
   // The horn roots on the forehead, behind where the face's line is measured to.
