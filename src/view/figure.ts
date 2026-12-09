@@ -34,9 +34,9 @@ export class Character {
 
 /**
  * One unicorn as drawn on the ranch: its model, standing and turning where the state says, its
- * shadow, its thought bubble, its sparkles (bursts in its own colour, and a rainbow's for its
- * rainbow horn; the trail of them it wears from level 2), its live portrait for its tab, and the
- * bigger one for its level-up card.
+ * shadow, its thought bubble, its sparkles (bursts in its own colour: petting it full of love, and
+ * brushing it; a rainbow's for its rainbow horn; the trail of them it wears from level 2), its live
+ * portrait for its tab, and the bigger one for its level-up card.
  * Each of the (at most two) unicorns out has one, and so does a wild one at the fence (the same one,
  * once it joins: it's the same unicorn).
  */
@@ -48,6 +48,8 @@ export class Figure {
   readonly rainbow: Pops;
   /** The sparkles it wears from level 2, drifting off it all the time. */
   readonly trail: SparkleTrail;
+  /** The sparkles brushing it throws (its own colour too), and its shimmer brushed full. */
+  readonly brushed: Pops;
   readonly portrait: Portrait;
   /** Its level-up card's view of it: like its portrait, but farther back. */
   readonly stage: Portrait;
@@ -94,7 +96,22 @@ export class Figure {
       stem: materials.colour(scene.treat.stem),
       leaf: materials.colour(scene.treat.leaf),
     };
-    this.bubble = new ThoughtBubble(scene.thought, materials, her, apple);
+    const brush = {
+      back: materials.colour(scene.brush.back),
+      bristles: materials.colour(scene.brush.bristles),
+    };
+    this.bubble = new ThoughtBubble(scene.thought, materials, her, apple, brush);
+    // Brushing throws them thick and fast, and a shimmer of them sweeps through it when it's
+    // brushed full: room for both at once.
+    const { sparkles, shimmer } = scene.brush;
+    const room = sparkles.count * Math.ceil(sparkles.seconds / sparkles.everyS + 1);
+    this.brushed = new Pops(
+      { ...sparkles, colour: traits.sparkle },
+      'sparkle',
+      materials,
+      [traits.sparkle],
+      room + shimmer.count * (shimmer.path.length + 2),
+    );
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
     this.stage = new Portrait(data.levels.card.camera, window, model, lights, layer);
     // Its sparkles show in its portrait and on its card too.
@@ -109,6 +126,7 @@ export class Figure {
       this.model.root,
       this.bubble.group,
       this.sparkles.group,
+      this.brushed.group,
       this.rainbow.group,
       this.trail.mesh,
     ];

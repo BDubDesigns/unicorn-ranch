@@ -278,6 +278,9 @@
         flex: none;
         font-size: 18px;
       }
+      #brush-bar {
+        background: #c19af0;
+      }
       /* A need that's low: its bar turns red and a red ring pulses round its picture. */
       #card .need span {
         border-radius: 50%;
@@ -353,7 +356,8 @@
           0 0 18px 6px color-mix(in srgb, var(--tray-glow) 45%, transparent);
       }
       /* The row open: her hand slides away to the left, and the basket takes its place. */
-      #tray.open .tool.hand {
+      #tray.open .tool.hand,
+      #tray.open .tool.brush {
         width: 0;
         margin-right: 0;
         padding: 0;
@@ -721,6 +725,10 @@
       <div class="need" id="love-need" title="Love">
         <span>💗</span>
         <div class="bar"><div id="love-bar"></div></div>
+      </div>
+      <div class="need" id="brush-need" title="Brushed">
+        <span>✨</span>
+        <div class="bar"><div id="brush-bar"></div></div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

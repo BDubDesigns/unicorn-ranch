@@ -188,6 +188,8 @@ export class Unicorn {
       const eye = key === 'eyeDark' || key === 'eyeLight';
       if (eye) eyes.push(mesh);
       mesh.material = materials.get(key, { rim: !eye });
+      // Its hair (the model's own forelock), for brushing: its mane, not its coat.
+      mesh.userData['hair'] = part === 'mane';
       // Smooth the facets away (welding the pack's split normals): plush, not low-poly.
       const welded = mergeVertices(mesh.geometry.clone().deleteAttribute('normal'), 1e-4);
       welded.computeVertexNormals();
@@ -882,6 +884,8 @@ function addFluff(
     const material = materials.plain(key);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), material);
     mesh.position.copy(at);
+    // Brushing it counts as its mane (see RanchView's brushing).
+    mesh.userData['hair'] = true;
     b.attach(mesh);
     made.push({ mesh, material, order });
     return mesh;

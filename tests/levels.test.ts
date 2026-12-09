@@ -149,10 +149,11 @@ describe('going up a level', () => {
   it('says its whinny as it starts and asks as the offer comes', () => {
     const before = withGiven(rung(0));
     const up = stepLevels(before, 0.1, data);
-    expect(moments(before, up, data)).toContain('levelUp');
+    const on = (a: GameState, b: GameState) => moments(a, b, data).map((m) => m.on);
+    expect(moments(before, up, data)).toContainEqual({ on: 'levelUp', by: first(before).look });
     const offer = toOffer(up);
-    expect(moments(up, offer, data)).toContain('offer');
-    expect(moments(offer, stepLevels(offer, 0.1, data), data)).not.toContain('offer');
+    expect(on(up, offer)).toContain('offer');
+    expect(on(offer, stepLevels(offer, 0.1, data))).not.toContain('offer');
   });
 
   it('lists what it has earned: its own horn first, then each horn a level gave', () => {

@@ -103,4 +103,6 @@ export const palette = {
   // counts on its apples in a deep plum, easy to read.
   trayFace: 0xc9a8e8,
   trayCount: 0x6b2d4a,
+  // The brush: a bright bubblegum pink, to stand out against a white coat and the lilac tray.
+  brush: 0xff8fc8,
 } satisfies GameDataInput['palette'];

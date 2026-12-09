@@ -77,7 +77,19 @@ export const voice = {
         voices: ['Samantha', 'Microsoft Ana Online', 'Microsoft Aria Online', 'Google US English'],
       },
     },
+    // Each unicorn in the herd in its own voice (the unicorn's above, with these changed), so she
+    // can tell who's asking with her eyes shut: her first as the unicorn's, Midnight lower and
+    // calmer (Brandon, Dec 8). A guess, to tune by ear; recordings of each come later.
+    unicorns: {
+      first: {},
+      midnight: { pitch: 1.1, rate: 0.95 },
+    },
   },
+  // A unicorn asks for what it needs as the need starts (its bubble appearing), then again every
+  // 40 s while it lasts; after asking, it says nothing more for 10 s (so a unicorn with three needs
+  // doesn't reel them off); and only within 4 m of her (a few steps) or on the screen. First
+  // guesses, for Brandon's feel test of how chatty it is.
+  asking: { againS: 40, quietS: 10, nearM: 4 },
   // In priority order: when two moments come at once (the last heart that fills it with love), the
   // line higher up wins.
   lines: [
@@ -133,5 +145,80 @@ export const voice = {
     { id: 'eat', who: 'unicorn', words: 'Yum, hay!', on: 'unicornEats', cooldownS: 20 },
     { id: 'good-job', who: 'narrator', words: 'Good job!', on: 'jobDone', cooldownS: 5 },
     { id: 'orchard', who: 'narrator', words: 'Here’s the orchard!', on: 'orchard', cooldownS: 30 },
+    // A unicorn asking for what it needs, its lines taking turns (Brandon, Dec 8). Below the rest,
+    // so a moment that's just happened wins. The timing is `asking`'s (per unicorn and need), so
+    // these have no cooldown of their own. {name} is the hero's, always first or last.
+    { id: 'thirsty', who: 'unicorn', words: '{name}, I’m thirsty!', on: 'thirsty', cooldownS: 0 },
+    {
+      id: 'thirsty-water',
+      who: 'unicorn',
+      words: 'Can I have some water?',
+      on: 'thirsty',
+      cooldownS: 0,
+    },
+    {
+      id: 'thirsty-drink',
+      who: 'unicorn',
+      words: 'I need a drink, {name}!',
+      on: 'thirsty',
+      cooldownS: 0,
+    },
+    { id: 'hungry', who: 'unicorn', words: 'I’m hungry, {name}!', on: 'hungry', cooldownS: 0 },
+    {
+      id: 'hungry-tummy',
+      who: 'unicorn',
+      words: 'My tummy is rumbling!',
+      on: 'hungry',
+      cooldownS: 0,
+    },
+    { id: 'hungry-hay', who: 'unicorn', words: 'Can I have some hay?', on: 'hungry', cooldownS: 0 },
+    { id: 'lonely', who: 'unicorn', words: 'Come pet me!', on: 'lonely', cooldownS: 0 },
+    {
+      id: 'lonely-missed',
+      who: 'unicorn',
+      words: 'I missed you, {name}!',
+      on: 'lonely',
+      cooldownS: 0,
+    },
+    {
+      id: 'lonely-cuddle',
+      who: 'unicorn',
+      words: '{name}, can I have a cuddle?',
+      on: 'lonely',
+      cooldownS: 0,
+    },
+    // Wanting a brush (Brandon's queue, Dec 8: "Can you brush me, Lara?").
+    { id: 'messy', who: 'unicorn', words: 'Can you brush me, {name}?', on: 'messy', cooldownS: 0 },
+    {
+      id: 'messy-tangled',
+      who: 'unicorn',
+      words: 'My mane is all tangled!',
+      on: 'messy',
+      cooldownS: 0,
+    },
+    {
+      id: 'messy-feel',
+      who: 'unicorn',
+      words: '{name}, I feel messy!',
+      on: 'messy',
+      cooldownS: 0,
+    },
+    // A wild one at the fence, asking for the apple it loves best (it doesn't know her name yet).
+    {
+      id: 'wants-red',
+      who: 'unicorn',
+      words: 'Do you have a red apple?',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'red',
+    },
+    {
+      id: 'wants-red-favourite',
+      who: 'unicorn',
+      words: 'Red apples are my favourite!',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'red',
+    },
   ],
 } satisfies GameDataInput['voice'];

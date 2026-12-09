@@ -248,6 +248,22 @@ describe('how a line sounds', () => {
     expect(audio.notes()).toBe(0);
   });
 
+  it('says a unicorn’s line in that unicorn’s own voice, with the hero’s name filled in', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const synth = new FakeSynth(desktop);
+    const audio = await player(synth);
+    const thirsty = data.voice.lines.find((l) => l.id === 'thirsty');
+    if (!thirsty) throw new Error('No thirsty line');
+    expect(audio.voices.play(thirsty, 'first')).toBe('speech');
+    expect(audio.voices.play(thirsty, 'midnight')).toBe('speech');
+    const [first, midnight] = synth.said;
+    const { unicorn } = data.voice.speech.speakers;
+    expect(first).toMatchObject({ text: `${data.hero.name}, I’m thirsty!`, pitch: unicorn.pitch });
+    expect(midnight?.text).toBe(first?.text);
+    expect(midnight?.pitch).toBe(data.voice.speech.unicorns['midnight']?.pitch);
+    expect(midnight?.pitch).not.toBe(first?.pitch);
+  });
+
   it('chimes while the device has no voices, and speaks once they load', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const synth = new FakeSynth([]);

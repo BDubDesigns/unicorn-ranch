@@ -85,13 +85,15 @@ export const scene = {
   // Carried, it rides 12% of the screen's height above her fingertip (Brandon's Dec 8 playtest:
   // her finger hid it and the mouth), rising there over the first half of that as she drags.
   treat: { apple: 0.11, stem: 'bark', leaf: 'leaf', aboveUp: 0.12, riseShare: 0.5, gulpS: 0.22 },
-  // The tool tray along the bottom: as big as the map button, clear of the ✓ (84 px across, and a
-  // gap). The basket's apples open in a row beside it, 68 px across while they fit (one or two
-  // colours on any phone; all three shrink to about 50 px on a 360 px wide one); 40 px of drag takes
-  // one out (more than a wobbly tap, less than a small hand's swipe up).
+  // The tool tray along the bottom, clear of the ✓ (84 px across, and a gap): her hand, the brush
+  // and the basket, 66 px across and 10 apart so all three fit beside the ✓ on a 360 px wide phone
+  // (72 and 12 overflowed it once the brush joined). The basket's apples open in a row beside it,
+  // 68 px across while they fit (one or two colours on any phone; all three shrink to about 50 px on
+  // a 360 px wide one); 40 px of drag takes one out (more than a wobbly tap, less than a small
+  // hand's swipe up).
   tray: {
-    button: 72,
-    gap: 12,
+    button: 66,
+    gap: 10,
     edge: 16,
     clear: 96,
     held: 1.15,
@@ -133,6 +135,33 @@ export const scene = {
     drop: 'water',
     hay: 'hay',
     twine: 'woodDark',
+  },
+  // The brush: a plush pink paddle brush with white bristles, its head about as big as her mitten
+  // and just past her fingertips (in her palm, behind her mitten, it didn't show). Its sparkles
+  // come thick and fast while it brushes (more than petting a unicorn full of love throws, so
+  // brushing feels sparkly), and brushed to full a shimmer of them sweeps through it from its
+  // nose, up its face and along its mane to its back, in a second and a half. First guesses, for
+  // Brandon's feel test.
+  brush: {
+    length: 0.13,
+    width: 0.105,
+    depth: 0.03,
+    bristle: 0.02,
+    reach: 0.16,
+    back: 'brush',
+    bristles: 'trim',
+    sparkles: { count: 4, size: 0.07, rise: 0.3, seconds: 0.7, everyS: 0.12 },
+    shimmer: {
+      seconds: 1.5,
+      count: 4,
+      size: 1,
+      path: [
+        [0.6, 1.2],
+        [0.3, 1.05],
+        [0.0, 0.95],
+        [-0.35, 0.95],
+      ],
+    },
   },
 } satisfies GameDataInput['scene'];
 

@@ -202,6 +202,39 @@ export const attention = {
   far: 2.8,
 } satisfies GameDataInput['attention'];
 
+export const brush = {
+  // A new game starts it a little tangled, so brushing it gives hearts straight away (it's past
+  // `worth`), and it first asks about five minutes in, after thirst, hunger and loneliness.
+  start: { tangles: 0.45 },
+  // Brandon, Dec 8: three times as slow as hunger and loneliness (1/300 a second), and it asks only
+  // once it's down to 25% left: about eleven minutes after a full brush.
+  tangles: { perS: 1 / 900, messy: 0.75 },
+  // What she can see of it in the care view, from its shoulder (its head and neck in front of
+  // her): its mane in two (the big puff by its head, and down its neck), and its coat in three (its
+  // face, its cheek and throat, and its neck and chest). Measured on the model in the care view (its
+  // nose is 1.2 m along, its forehead 1.0); a guess at the split. Its tail and back are out of
+  // sight, so they're in no zone.
+  zones: [
+    { part: 'mane', along: [0.8, 2] },
+    { part: 'mane', along: [-1, 0.8] },
+    { part: 'coat', along: [0.95, 2] },
+    { part: 'coat', along: [0.6, 0.95] },
+    { part: 'coat', along: [-1, 0.6] },
+  ],
+  // Each zone fills with 60 cm of brushing over it: about three strokes across its face (a hand's
+  // swipe of a hundred-odd px on a phone is 40 cm on its neck), so about 15 from tangled to full. A
+  // first guess, for Brandon's feel test.
+  strokeM: 0.6,
+  // One frame's brushing counts at most this: her hand can jump (from its neck to the mane behind
+  // it, say), and that's not 25 cm of stroke. Capped, not dropped: on a slow phone a quick stroke
+  // really can go this far in a frame.
+  jumpM: 0.25,
+  // As much as a good drink: brushing it again a minute after it's full gives nothing.
+  worth: 0.25,
+  // Brandon, Dec 8: "brushing to full gives 3" ("Yeah hearts sorry").
+  hearts: 3,
+} satisfies GameDataInput['brush'];
+
 export const save = {
   key: 'unicorn-ranch.save',
   everyS: 5,

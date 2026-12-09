@@ -34,12 +34,14 @@ export class Pops {
 
   /**
    * `colours`: palette names to take turns through (a rainbow burst), instead of the one colour.
+   * `pool`: how many can be flying at once (four bursts' worth, unless it's given).
    */
   constructor(
     config: PopLook,
     shape: 'heart' | 'sparkle' | 'straw',
     materials: Materials,
     colours: readonly string[] = [config.colour],
+    pool = config.count * 4,
   ) {
     this.#config = config;
     this.#tumble = shape === 'straw';
@@ -50,7 +52,7 @@ export class Pops {
           ? sparkle(config.size)
           : straw(config.size);
     const looks = colours.map((key) => materials.get(key));
-    for (let i = 0; i < config.count * 4; i++) {
+    for (let i = 0; i < pool; i++) {
       const mesh = new THREE.Mesh(geometry, looks[i % looks.length]);
       mesh.visible = false;
       this.#pool.push(mesh);
