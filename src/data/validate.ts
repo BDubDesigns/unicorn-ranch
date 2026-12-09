@@ -263,6 +263,24 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       'Too short to swoop in and hold on her before swooping out',
     );
   }
+  const card = data.wild.intro.card;
+  // Her card's colours: its ink and gold, and each band's (and its dots').
+  colour(card.ink, ['wild', 'intro', 'card', 'ink']);
+  colour(card.gold, ['wild', 'intro', 'card', 'gold']);
+  colour(card.glow.colour, ['wild', 'intro', 'card', 'glow', 'colour']);
+  for (const [index, band] of card.bands.entries()) {
+    const at: Path = ['wild', 'intro', 'card', 'bands', index];
+    band.colours.forEach((key, i) => {
+      colour(key, [...at, 'colours', i]);
+    });
+    if (band.dots) colour(band.dots.colour, [...at, 'dots', 'colour']);
+  }
+  // Her card is all in place (every band, after the camera's there) before its bands slide out.
+  const allIn =
+    data.camera.swoopS + Math.max(...card.bands.map((band) => band.delayS)) + card.slideS;
+  if (allIn > data.wild.intro.seconds - card.outS) {
+    issue(['wild', 'intro', 'card'], 'Its bands are still sliding in when they slide out');
+  }
   if (wild.hop.watchS > wild.hop.waitS) {
     issue(['wild', 'hop', 'watchS'], 'She can only watch from the ranch for as long as it waits');
   }

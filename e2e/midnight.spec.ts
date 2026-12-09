@@ -104,13 +104,17 @@ test('after her first pick Midnight arrives, introduced, once Lara is home, and 
   await expect(body).not.toHaveAttribute('data-wild');
   await page.getByRole('button', { name: 'Done' }).click();
   await call(page, 'goHome');
-  // Her introduction, checked while it plays: the camera in on her, a frame and her name, and a
-  // tap meanwhile does nothing.
+  // Her introduction, checked while it plays: the camera in on her, her card's bands in place
+  // behind her, her name and its line over them, the corner buttons out of its way, and a tap
+  // meanwhile does nothing.
   await expect(body).toHaveAttribute('data-intro', 'midnight');
   await expect(body).toHaveAttribute('data-camera', 'intro');
   await expect(page.locator('#intro')).toBeVisible();
   await expect(page.locator('#intro-name')).toHaveText('Midnight');
+  await expect(page.locator('#intro-line')).toHaveText(wild.intro.card.line);
   await expect(body).toHaveAttribute('data-intro-ready', '');
+  await expect(body).toHaveAttribute('data-intro-card', '');
+  await expect(page.getByRole('button', { name: 'Map' })).toBeHidden();
   await expect(body).toHaveAttribute('data-intro', 'midnight');
   await page.mouse.click(180, 200);
   await expect(body).not.toHaveAttribute('data-goal');
@@ -121,6 +125,8 @@ test('after her first pick Midnight arrives, introduced, once Lara is home, and 
   // Then back to Lara; she waits at the fence, none eaten, thinking of the apple she loves.
   await expect(body).not.toHaveAttribute('data-intro', { timeout: 20_000 });
   await expect(page.locator('#intro')).toBeHidden();
+  await expect(body).not.toHaveAttribute('data-intro-card');
+  await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
   await expect(body).toHaveAttribute('data-camera', 'follow');
   await expect(body).toHaveAttribute('data-wild', '0');
   await expect(body).toHaveAttribute('data-wild-thought', 'apple');

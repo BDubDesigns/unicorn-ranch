@@ -1223,9 +1223,14 @@ export const timingSchema = z.object({
  *
  * Her coming is introduced: she's due at the fence from the first pick (in the orchard), and
  * arrives the next time Lara is on the ranch and free (not crossing, not up close), with the camera
- * swooping in on her (`camera.intro`) for `intro.seconds`: a frame `intro.ringPx` across round her
- * face, her name under it, fading in over `intro.fadeS` once the camera's there, and her sparkles
- * every `intro.sparkleEveryS`. Taps do nothing meanwhile; then the camera eases back.
+ * swooping in on her (`camera.intro`) for `intro.seconds`, then her card: `card.bands` slide in
+ * across the screen behind her (each from its side, `delayS` after the camera's there, taking
+ * `card.slideS`; centred `at` of the screen's height above her, `height` of it tall, `slantDeg`
+ * from level, a gradient between its `colours` from top to bottom, and halftone `dots` if any),
+ * over a soft `card.glow`, and she stands in front of them all. "Her" there is the point `centre`
+ * of the way from her forehead down to her hooves. Her name and `card.line` show over it, white and `gold`
+ * outlined in `ink` (slapped down over `intro.fadeS`), her sparkles burst every `intro.sparkleEveryS`, and the bands slide out over
+ * the last `card.outS`. Taps do nothing meanwhile; then the camera eases back.
  */
 export const wildSchema = z.object({
   look: name,
@@ -1246,8 +1251,29 @@ export const wildSchema = z.object({
   intro: z.object({
     seconds: positive,
     sparkleEveryS: positive,
-    ringPx: positive,
     fadeS: z.number().min(0),
+    card: z.object({
+      slideS: positive,
+      outS: positive,
+      centre: share,
+      line: z.string().min(1),
+      ink: paletteKey,
+      gold: paletteKey,
+      bands: z
+        .array(
+          z.object({
+            colours: z.tuple([paletteKey, paletteKey]),
+            height: share,
+            at: z.number(),
+            slantDeg: z.number(),
+            from: z.enum(['left', 'right']),
+            delayS: z.number().min(0),
+            dots: z.object({ colour: paletteKey, px: positive, size: share }).optional(),
+          }),
+        )
+        .min(1),
+      glow: z.object({ colour: paletteKey, strength: share, size: positive, at: z.number() }),
+    }),
   }),
   start: z.object({ thirst: share, hunger: share, loneliness: share }),
 });

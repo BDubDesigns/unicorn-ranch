@@ -25,10 +25,55 @@ export const wild = {
   // frame: along it, out from it toward the yard).
   hop: { waitS: 2.4, watchS: 1.0, seconds: 1.3, height: 1.0, land: [-1.3, 1.4] },
   // Her introduction, the first time she comes (Brandon's Dec 8 playtest): the camera swoops in
-  // on her at the fence, a frame round her with her name, her sparkles every half second and a
-  // soft glow, for four seconds; then it eases back. The frame is this big (CSS px), at the
-  // middle of the screen, where the camera puts her face, fading in once it's there.
-  intro: { seconds: 4, sparkleEveryS: 0.5, ringPx: 210, fadeS: 0.4 },
+  // on her at the fence, then her card, like a fighting game's new character (Brandon, Dec 8: "some
+  // backgrounds with a cool little gradient or design slides from the side or top, maybe 2 or 3 of
+  // them stack on each other and frames just the unicorn"): three slanted bands slap in behind her
+  // a beat apart, light ones so a dark unicorn stands out, a soft light behind her, her name and a
+  // line, and her sparkles every half second; then the bands slide out and the camera eases back.
+  intro: {
+    seconds: 4,
+    sparkleEveryS: 0.5,
+    fadeS: 0.3,
+    card: {
+      slideS: 0.35,
+      outS: 0.3,
+      centre: 0.3,
+      line: 'came to visit!',
+      ink: 'cardInk',
+      gold: 'cardGold',
+      bands: [
+        // The wide one behind her: violet to pink.
+        {
+          colours: ['cardViolet', 'cardPink'],
+          height: 0.3,
+          at: 0,
+          slantDeg: -8,
+          from: 'left',
+          delayS: 0,
+        },
+        // A thin ink stripe along its top edge.
+        {
+          colours: ['cardInk', 'cardInk'],
+          height: 0.022,
+          at: 0.165,
+          slantDeg: -8,
+          from: 'right',
+          delayS: 0.08,
+        },
+        // A sky-blue strip under it, its dots growing toward one end.
+        {
+          colours: ['cardSky', 'cardSkyDeep'],
+          height: 0.085,
+          at: -0.19,
+          slantDeg: -8,
+          from: 'right',
+          delayS: 0.16,
+          dots: { colour: 'silverLight', px: 9, size: 0.9 },
+        },
+      ],
+      glow: { colour: 'silverLight', strength: 0.85, size: 0.75, at: 0.02 },
+    },
+  },
   // Joining, she isn't thirsty, hungry or lonely yet (they build from here, as the first one's do).
   start: { thirst: 0.2, hunger: 0.15, loneliness: 0 },
 } satisfies GameDataInput['wild'];

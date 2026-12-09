@@ -32,6 +32,7 @@ import { Character, Figure } from './figure';
 import { Likeness } from './likeness';
 import { Materials } from './materials';
 import { Parts } from './parts';
+import { IntroCard } from './introCard';
 import { Pops } from './pops';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
@@ -183,6 +184,8 @@ export class RanchView {
   #beforeIntro: CameraMode = 'follow';
   /** How long (s) since the introduction's last sparkles. */
   #introSparkleS = 0;
+  /** A wild one's introduction card: the bands behind it, and it drawn over them. */
+  readonly #card: IntroCard;
   /** The wild one's hearts as last drawn (null with none at the fence): her apples pop hearts. */
   #wildHeartsSeen: number | null = null;
   /** The view's own clock (s): breathing, blinking and swinging hair. Looks only. */
@@ -270,6 +273,7 @@ export class RanchView {
     this.#scene.add(this.#hero.root);
 
     this.#hearts = new Pops(scene.hearts, 'heart', materials);
+    this.#card = new IntroCard(data.wild.intro.card, materials);
     this.#likeness = new Likeness(data, materials);
     const frame = data.frames[data.hero.frame];
     if (!frame) throw new Error(`No frame ${data.hero.frame}`);
@@ -1224,8 +1228,10 @@ export class RanchView {
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
     this.#renderer.render(this.#scene, this.#camera);
-    // Each of her unicorns' portraits, in its tab's window.
-    for (const [index, unicorn] of state.unicorns.entries()) {
+    this.#drawCard(state);
+    // Each of her unicorns' portraits, in its tab's window (not over an introduction's card: the
+    // tabs step aside for it).
+    for (const [index, unicorn] of state.intro ? [] : state.unicorns.entries()) {
       const window = this.#portraitWindows[index];
       const figure = this.#figure(unicorn.look);
       if (!window || !figure) continue;
@@ -1329,6 +1335,37 @@ export class RanchView {
     if (this.#introSparkleS < this.#data.wild.intro.sparkleEveryS) return;
     this.#introSparkleS = 0;
     figure.sparkles.burst(figure.model.foreheadPosition(new THREE.Vector3()), 1.6, 6);
+  }
+
+  /**
+   * A wild one's introduction card, over the ranch just drawn, once the camera's in on it: the
+   * bands behind it, and it (and its sparkles) on top, centred on the point `card.centre` of the
+   * way from its forehead down to its hooves. Test hook: <body>'s data-intro-card while all its
+   * bands are in place.
+   */
+  #drawCard(state: GameState): void {
+    const figure = this.#figure(state.intro?.look);
+    if (!figure || !state.intro || this.#mode !== 'intro') {
+      this.#card.feature([], this.#lights);
+      delete document.body.dataset['introCard'];
+      return;
+    }
+    const { seconds, card } = this.#data.wild.intro;
+    this.#card.feature([figure.model.root, figure.sparkles.group], this.#lights);
+    const forehead = figure.model.foreheadPosition(new THREE.Vector3());
+    const hooves = figure.model.root.getWorldPosition(new THREE.Vector3());
+    const centre = forehead.lerp(hooves, card.centre);
+    const s = state.intro.s - this.#data.camera.swoopS;
+    const up = this.#card.draw(
+      this.#renderer,
+      this.#scene,
+      this.#camera,
+      centre,
+      s,
+      seconds - state.intro.s,
+    );
+    if (up) document.body.dataset['introCard'] = '';
+    else delete document.body.dataset['introCard'];
   }
 
   /** What the wild one at the fence's thought bubble shows now, if anything (for the test hook). */

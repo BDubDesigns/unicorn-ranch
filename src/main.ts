@@ -446,16 +446,32 @@ function showThinking(): void {
 }
 
 /**
- * A wild unicorn's introduction as it arrives: the frame round it and its name (the view swoops the
- * camera in, and sparkles it). Test hook: <body>'s data-intro is who's being introduced, from the
- * frame it starts to the frame it ends.
+ * A wild unicorn's introduction as it arrives: its name and a line, over its card (the view swoops
+ * the camera in, slides the card's bands in behind it and sparkles it), slanted as the bands are,
+ * landing just after the last band and going as they slide out. Test hook: <body>'s data-intro is
+ * who's being introduced, from the frame it starts to the frame it ends.
  */
 const intro = document.getElementById('intro');
 const introName = document.getElementById('intro-name');
-if (!intro || !introName) throw new Error('Missing #intro');
-intro.style.setProperty('--intro-ring', `${String(data.wild.intro.ringPx)}px`);
-intro.style.setProperty('--intro-fade', `${String(data.wild.intro.fadeS)}s`);
-intro.style.setProperty('--intro-delay', `${String(data.camera.swoopS)}s`);
+const introLine = document.getElementById('intro-line');
+if (!intro || !introName || !introLine) throw new Error('Missing #intro');
+{
+  const { seconds, fadeS, card } = data.wild.intro;
+  const lastBand = Math.max(...card.bands.map((band) => band.delayS));
+  const set = (name: string, value: string): void => {
+    intro.style.setProperty(name, value);
+  };
+  set('--intro-fade', `${String(fadeS)}s`);
+  set('--intro-delay', `${String(data.camera.swoopS + lastBand + card.slideS * 0.6)}s`);
+  set('--intro-out', `${String(card.outS)}s`);
+  set('--intro-out-delay', `${String(seconds - card.outS)}s`);
+  set('--intro-slant', `${String(-(card.bands[0]?.slantDeg ?? 0))}deg`);
+  const hex = (name: string): string =>
+    `#${(data.palette[name] ?? 0).toString(16).padStart(6, '0')}`;
+  set('--intro-ink', hex(card.ink));
+  set('--intro-gold', hex(card.gold));
+  introLine.textContent = card.line;
+}
 let introShown: string | null = null;
 function showIntro(): void {
   const now = state.intro?.look ?? null;
