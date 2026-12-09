@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { lookParts, type Levels, type Traits, type UnicornData, type Wardrobe } from '../data';
+import {
+  lookParts,
+  type FocusPart,
+  type Levels,
+  type Traits,
+  type UnicornData,
+  type Wardrobe,
+} from '../data';
 import { Horn } from './horn';
 import { markGeometry } from './mark';
 import type { Materials } from './materials';
@@ -95,7 +102,6 @@ export class Unicorn {
   /** Whether its mane shimmers (level 4), and how far (s) into the shimmer's cycle it is. */
   #shimmer: Levels['shimmer'] | null = null;
   #shimmerS = 0;
-  readonly #gleam = new THREE.Color();
 
   private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[], config: UnicornData) {
     this.#rocker.add(model);
@@ -188,6 +194,8 @@ export class Unicorn {
       const eye = key === 'eyeDark' || key === 'eyeLight';
       if (eye) eyes.push(mesh);
       mesh.material = materials.get(key, { rim: !eye });
+      // Its hair (the model's own forelock), for brushing: its mane, not its coat.
+      mesh.userData['hair'] = part === 'mane';
       // Smooth the facets away (welding the pack's split normals): plush, not low-poly.
       const welded = mergeVertices(mesh.geometry.clone().deleteAttribute('normal'), 1e-4);
       welded.computeVertexNormals();
@@ -366,6 +374,13 @@ export class Unicorn {
     if (look === this.#shimmer) return;
     this.#shimmer = look;
     this.#shimmerS = 0;
+    // Each puff's colour in the gleam: its own hue, as full and bright as the shimmer says.
+    if (look) {
+      for (const { colour, band } of this.#puffs) {
+        const { h } = colour.getHSL({ h: 0, s: 0, l: 0 });
+        band.setHSL(h, look.saturation, look.lightness);
+      }
+    }
     if (!look) this.#shine(-Infinity);
   }
 
@@ -376,23 +391,55 @@ export class Unicorn {
 
   /**
    * Lights its puffs round a point `at` along its mane (in puffs, from its forehead): those nearest
-   * turn their own colour at its most vivid, glow toward the gleam's colour and swell; the rest are
-   * plain.
+   * turn their gleam colour and glow with it; the rest are plain. Colour only: their shape never
+   * changes (Brandon, Dec 8).
    */
   #shine(at: number): void {
     const look = this.#shimmer;
-    for (const [index, { mesh, material, scale, colour, vivid }] of this.#puffs.entries()) {
+    for (const [index, { material, colour, band }] of this.#puffs.entries()) {
       const near = look ? Math.max(0, 1 - Math.abs(index - at) / look.width) : 0;
-      const glow = near * near * (3 - 2 * near);
-      material.color.lerpColors(colour, vivid, glow * (look?.vivid ?? 0));
-      material.emissive.copy(this.#gleam).multiplyScalar(glow * (look?.strength ?? 0));
-      mesh.scale.copy(scale).multiplyScalar(1 + glow * (look?.swell ?? 0));
+      const lit = near * near * (3 - 2 * near);
+      material.color.lerpColors(colour, band, lit);
+      material.emissive.copy(band).multiplyScalar(lit * (look?.glow ?? 0));
     }
   }
 
-  /** The gleam's colour (a palette colour, as a number). */
-  set gleamColour(colour: number) {
-    this.#gleam.set(colour);
+  /**
+   * Points marking out a part of it, in its own frame (its root's, so they turn with it), for the
+   * level-up card's camera to frame: its `head` (muzzle, forehead and its horn's box, so the whole
+   * horn), its `mane` (its forehead and every puff of its mane, forehead to withers), or its whole
+   * `body` (hooves, muzzle, horn, and every puff of its mane and tail). A puff or the horn adds the
+   * corners of its box.
+   */
+  focusPoints(part: FocusPart): THREE.Vector3[] {
+    this.root.updateWorldMatrix(true, true);
+    const toOwn = this.root.matrixWorld.clone().invert();
+    const points: THREE.Vector3[] = [];
+    const add = (world: THREE.Vector3): void => {
+      points.push(world.applyMatrix4(toOwn));
+    };
+    const addMesh = (mesh: THREE.Mesh): void => {
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox;
+      if (!box) return;
+      const to = toOwn.clone().multiply(mesh.matrixWorld);
+      for (const x of [box.min.x, box.max.x]) {
+        for (const y of [box.min.y, box.max.y]) {
+          for (const z of [box.min.z, box.max.z])
+            points.push(new THREE.Vector3(x, y, z).applyMatrix4(to));
+        }
+      }
+    };
+    const horn = this.#horn?.mesh;
+    if (part !== 'mane' && horn) addMesh(horn);
+    add(this.foreheadPosition(new THREE.Vector3()));
+    if (part !== 'mane') add(this.nosePosition(new THREE.Vector3()));
+    if (part === 'head') return points;
+    for (const puff of this.#puffs) if (part === 'body' || !puff.tail) addMesh(puff.mesh);
+    if (part === 'body') {
+      for (const index of this.#hooves.keys()) add(this.hoofPosition(index, new THREE.Vector3()));
+    }
+    return points;
   }
 
   /** Whether it's wiggling now. */
@@ -697,15 +744,15 @@ export class Unicorn {
 }
 
 /**
- * One puff of its mane or tail: its mesh in its own material, its size as attached (its bone's
- * scale undone), and its colour, plain and at its most vivid (for the shimmer).
+ * One puff of its mane or tail: its mesh in its own material, whether it's its tail's, and its
+ * colour, plain and in the shimmer's gleam (`band`, set when it shimmers).
  */
 interface Puff {
   mesh: THREE.Mesh;
   material: THREE.MeshToonMaterial;
-  scale: THREE.Vector3;
+  tail: boolean;
   colour: THREE.Color;
-  vivid: THREE.Color;
+  band: THREE.Color;
 }
 
 /**
@@ -882,6 +929,8 @@ function addFluff(
     const material = materials.plain(key);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), material);
     mesh.position.copy(at);
+    // Brushing it counts as its mane (see RanchView's brushing).
+    mesh.userData['hair'] = true;
     b.attach(mesh);
     made.push({ mesh, material, order });
     return mesh;
@@ -928,15 +977,11 @@ function addFluff(
     puff(b, middle, radius, stripe(index, tail.bones.length), count + index).userData['portrait'] =
       false;
   }
-  // Each with its size as attached (its bone's scale undone), for the shimmer to swell from.
   return made
     .sort((a, b) => a.order - b.order)
-    .map(({ mesh, material }) => {
-      // Its own colour at its most vivid (a pastel's hue, full and bright), for the shimmer.
+    .map(({ mesh, material, order }) => {
       const colour = material.color.clone();
-      const hsl = colour.getHSL({ h: 0, s: 0, l: 0 });
-      const vivid = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 1.6 + 0.2), 0.55);
-      return { mesh, material, scale: mesh.scale.clone(), colour, vivid };
+      return { mesh, material, tail: order >= count, colour, band: colour.clone() };
     });
 }
 

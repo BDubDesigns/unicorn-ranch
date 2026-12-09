@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Thought } from '../core/mood';
 import type { GameData } from '../data';
+import { brushTexture } from './brush';
 import type { Materials } from './materials';
 
 /** The big cloud's puffs round its middle one: [x, y, radius], in shares of its middle's radius. */
@@ -44,13 +45,15 @@ export class ThoughtBubble {
 
   /**
    * `her` is the picture of Lara as she looks now, for when it wants her (a `Likeness`); `apple`
-   * the colours of the apple it loves best (palette colours), for when it's wild and wants one.
+   * the colours of the apple it loves best (palette colours), for when it's wild and wants one;
+   * `brush` the brush's (as she holds it), for when it wants brushing.
    */
   constructor(
     config: GameData['scene']['thought'],
     materials: Materials,
     her: THREE.Texture,
     apple: { colour: number; stem: number; leaf: number },
+    brush: { back: number; bristles: number },
   ) {
     this.#config = config;
     const white = materials.get(config.colour);
@@ -78,6 +81,7 @@ export class ThoughtBubble {
       hay: picture(hayTexture(materials.colour(config.hay), materials.colour(config.twine))),
       attention: picture(her, true),
       apple: picture(appleTexture(apple.colour, apple.stem, apple.leaf)),
+      brush: picture(brushTexture(brush.back, brush.bristles)),
     };
     this.#icon = new THREE.Sprite(this.#pictures.water);
     this.#icon.renderOrder = 1;

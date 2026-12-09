@@ -56,7 +56,7 @@ const rung = (index: number): number => levels.ladder[index]?.hearts ?? NaN;
  */
 const offerWaitMs = levels.celebration.offerS * 1000 * 5;
 
-test('a level-up plays mid-chore, then offers the reward already on: ✓ keeps it, saved', async ({
+test('a level-up plays mid-chore, puts the reward on, then offers it: ✓ keeps it, saved', async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -76,7 +76,9 @@ test('a level-up plays mid-chore, then offers the reward already on: ✓ keeps i
   await expect(body).toHaveAttribute('data-rear', '');
   await expect(page.locator('#levelup .number')).toHaveText('2');
   await expect(page.getByRole('button', { name: 'Keep it' })).toBeHidden();
-  // Already wearing its sparkles.
+  // Its new level, in its old look till the swap; then the sparkles are on it.
+  await expect(body).not.toHaveAttribute('data-swapped');
+  await expect(body).toHaveAttribute('data-swapped', '', { timeout: offerWaitMs });
   expect(await levelOf(page)).toMatchObject({ level: 2, sparkles: true });
   // Then the offer.
   await expect(body).toHaveAttribute('data-offer', '', { timeout: offerWaitMs });
@@ -86,7 +88,7 @@ test('a level-up plays mid-chore, then offers the reward already on: ✓ keeps i
   // Back at the trough, as she was; the tab shows its new level.
   await expect(body).toHaveAttribute('data-watering', '');
   await expect(tab).toHaveAttribute('data-level', '2');
-  expect(await said(page)).toEqual(expect.arrayContaining(['level-up', 'keep-it']));
+  expect(await said(page)).toEqual(expect.arrayContaining(['level-up', 'want-sparkles']));
   // Saved: it's still level 2 with its sparkles on after a reload.
   await page.goto('/?test');
   await expect(body).toHaveAttribute('data-view', 'ready');
@@ -103,8 +105,9 @@ test('✗ puts the old horn back, and it stays at its new level', async ({ page 
   const before = await levelOf(page);
   await setHearts(page, 0, rung(1));
   await expect(body).toHaveAttribute('data-level-up', '0:3');
-  // Already wearing the gold horn while it's offered.
-  await expect(body).toHaveAttribute('data-horn', 'gold');
+  // Its old horn first, then the gold one goes on, before it's offered.
+  await expect(body).toHaveAttribute('data-horn', before?.horn ?? '');
+  await expect(body).toHaveAttribute('data-horn', 'gold', { timeout: offerWaitMs });
   await expect(body).toHaveAttribute('data-offer', '', { timeout: offerWaitMs });
   await page.getByRole('button', { name: 'Put the old one back' }).click();
   await expect(body).not.toHaveAttribute('data-level-up');
@@ -126,3 +129,41 @@ test('its card shows its own level and hearts, and its meter toward the next', a
   const share = Math.round((2 / (rung(1) - rung(0))) * 100);
   await expect(page.locator('.tab').first()).toHaveAttribute('data-meter', String(share));
 });
+
+/** Where a level-up's card frames the new thing (see the `levelFraming` test hook). */
+async function framing(
+  page: Page,
+): Promise<{ part: string; centre: [number, number]; reach: number } | null> {
+  return page.evaluate(() =>
+    (
+      window as unknown as {
+        levelFraming: () => { part: string; centre: [number, number]; reach: number } | null;
+      }
+    ).levelFraming(),
+  );
+}
+
+// Each reward's card zooms in on it, centred, all of it in the round window (Brandon, Dec 8: the
+// unicorn was off to one side and the horn cut off). One test per level, so they split across
+// machines.
+for (const [index, { reward }] of levels.ladder.entries()) {
+  test(`the level ${String(index + 2)} card centres its ${reward.kind}, all of it in the window`, async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    const body = page.locator('body');
+    await page.goto(`/?new&test&hearts=${String(rung(index) - 1)}`);
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await setHearts(page, 0, rung(index));
+    // Once it's still and wearing the new thing, at the offer.
+    await expect(body).toHaveAttribute('data-offer', '', { timeout: offerWaitMs });
+    const framed = await framing(page);
+    expect(framed?.part).toBe(levels.card.focus[reward.kind].part);
+    // Near the middle: the camera eases after its head as it moves (its idle nods), a little
+    // behind, so never exactly.
+    expect(Math.abs(framed?.centre[0] ?? 1)).toBeLessThan(0.2);
+    expect(Math.abs(framed?.centre[1] ?? 1)).toBeLessThan(0.2);
+    expect(framed?.reach).toBeLessThan(1);
+    expect(errors).toEqual([]);
+  });
+}

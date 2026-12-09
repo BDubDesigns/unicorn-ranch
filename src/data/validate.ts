@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gameDataShape, lookParts, type GameData } from './schema';
+import { askTriggers, gameDataShape, lookParts, type GameData } from './schema';
 
 type Path = (string | number)[];
 
@@ -69,14 +69,26 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     if (rung.reward.kind === 'horn')
       known(wardrobe.horns, rung.reward.horn, at('reward', 'horn'), 'horn');
+    // Its offer is a line said as the offer comes.
+    const ask = data.voice.lines.find((line) => line.id === rung.ask);
+    if (!ask) issue(at('ask'), `No voice line called "${rung.ask}"`);
+    else if (ask.on !== 'offer') issue(at('ask'), `Its line "${rung.ask}" isn't said on an offer`);
+  }
+  // Every offer line offers some level's reward.
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (line.on === 'offer' && !levels.ladder.some((rung) => rung.ask === line.id)) {
+      issue(['voice', 'lines', index, 'id'], `No level offers its reward with "${line.id}"`);
+    }
   }
   for (const [index, key] of levels.celebration.rainbow.entries()) {
     colour(key, ['levels', 'celebration', 'rainbow', index]);
   }
   colour(levels.card.dim, ['levels', 'card', 'dim']);
-  colour(levels.shimmer.colour, ['levels', 'shimmer', 'colour']);
-  if (levels.celebration.numberAtS >= levels.celebration.offerS) {
-    issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the offer');
+  // In order: its number, its rear-up over (the new thing goes on a still unicorn), the swap, a
+  // whole gleam through its mane, then the offer.
+  const { numberAtS, swapS, offerS } = levels.celebration;
+  if (numberAtS >= swapS) {
+    issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the swap');
   }
   // Inside the stable: its colours, a stall for every unicorn that isn't at the mirror, and the
   // mirror inside the room.
@@ -99,8 +111,30 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['stable', 'mirror', 'at'], 'The mirror is outside the room');
   }
   const { rear } = data.unicorn;
-  if (rear.delayS + rear.seconds > levels.celebration.offerS) {
-    issue(['unicorn', 'rear'], 'Its rear-up is over before the offer comes');
+  if (rear.delayS + rear.seconds > swapS) {
+    issue(['unicorn', 'rear'], 'Its rear-up is over before the swap');
+  }
+  if (swapS + levels.shimmer.sweepS > offerS) {
+    issue(['levels', 'celebration', 'offerS'], 'The offer comes after a whole gleam from the swap');
+  }
+  // The card's camera looks from somewhere (not from the middle of what it frames), and its star
+  // never covers the window in any frame (the reward's in the window).
+  for (const [kind, focus] of Object.entries(levels.card.focus)) {
+    if (Math.hypot(...focus.from) < 1e-6) {
+      issue(['levels', 'card', 'focus', kind, 'from'], 'A direction to look from, not zero');
+    }
+  }
+  const { framePx, star } = levels.card;
+  for (const [name, look] of Object.entries(data.frames)) {
+    const window = (look.windowPx * framePx) / look.size / 2;
+    const [x, y] = star.at;
+    const off = Math.hypot((x - 0.5) * framePx, (y - 0.5) * framePx) - star.px / 2;
+    if (off < window) {
+      issue(
+        ['levels', 'card', 'star'],
+        `Its star covers ${name}'s window by ${String(window - off)} px`,
+      );
+    }
   }
 
   // Every colour named anywhere must be in the palette.
@@ -238,6 +272,18 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.treats.hearts.other > data.treats.hearts.favourite) {
     issue(['treats', 'hearts', 'other'], 'Its favourite apple gives the most hearts');
   }
+  // Brushing: each zone runs from nearer its tail to nearer its head, and brushing it when it asks
+  // is always worth its hearts.
+  for (const [index, zone] of data.brush.zones.entries()) {
+    if (zone.along[1] <= zone.along[0]) {
+      issue(['brush', 'zones', index, 'along'], 'A zone runs from its tail end to its head end');
+    }
+  }
+  if (data.brush.worth > data.brush.tangles.messy) {
+    issue(['brush', 'worth'], 'Brushing it when it asks would give no hearts');
+  }
+  colour(data.scene.brush.back, ['scene', 'brush', 'back']);
+  colour(data.scene.brush.bristles, ['scene', 'brush', 'bristles']);
   // The tree's apples: a band above and below its middle to grow in, and room between them.
   const { grow, apple } = data.scene.tree;
   if (grow.up[1] <= grow.up[0]) {
@@ -281,6 +327,58 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, line] of data.voice.lines.entries()) {
     if (ids.has(line.id)) issue(['voice', 'lines', index, 'id'], `Two lines called "${line.id}"`);
     ids.add(line.id);
+  }
+  // The hero's name only first or last in a line, set off by a comma (so a recorded name can be
+  // spliced on), and no other blanks to fill in.
+  const named = /^(\{name\}, [^{}]+|[^{}]+, \{name\}[.!?]?|[^{}]+)$/;
+  for (const [index, line] of data.voice.lines.entries()) {
+    const at: Path = ['voice', 'lines', index];
+    if (!named.test(line.words)) {
+      issue([...at, 'words'], 'Only {name}, first or last and set off by a comma, is filled in');
+    }
+    if (line.likes !== undefined) known(data.apples, line.likes, [...at, 'likes'], 'apple');
+  }
+  // Each thing a unicorn asks for has lines, said by a unicorn; every unicorn has one to ask for
+  // its favourite apple.
+  const asks: readonly string[] = askTriggers;
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (asks.includes(line.on) && line.who !== 'unicorn') {
+      issue(['voice', 'lines', index, 'who'], `A unicorn asks when it's ${line.on}`);
+    }
+  }
+  for (const trigger of askTriggers) {
+    if (!data.voice.lines.some((line) => line.on === trigger)) {
+      issue(['voice', 'lines'], `No line for a unicorn to say when it's ${trigger}`);
+    }
+  }
+  for (const [who, traits] of Object.entries(data.herd)) {
+    const asksForIt = data.voice.lines.some(
+      (line) =>
+        line.on === 'wantsApple' && (line.likes === undefined || line.likes === traits.favourite),
+    );
+    if (!asksForIt) {
+      issue(['voice', 'lines'], `No line for ${who} to ask for a ${traits.favourite} apple`);
+    }
+  }
+  // Every unicorn in the herd has its own voice, and no two sound the same.
+  const { speech } = data.voice;
+  const heard = new Map<string, string>();
+  for (const who of Object.keys(data.herd)) {
+    const own = speech.unicorns[who];
+    if (!own) {
+      issue(['voice', 'speech', 'unicorns'], `No voice for ${who}`);
+      continue;
+    }
+    const base = speech.speakers.unicorn;
+    const sound = `${String(own.pitch ?? base.pitch)} ${String(own.rate ?? base.rate)}`;
+    const same = heard.get(sound);
+    if (same !== undefined) {
+      issue(['voice', 'speech', 'unicorns', who], `Sounds just like ${same} (pitch and rate)`);
+    }
+    heard.set(sound, who);
+  }
+  for (const who of Object.keys(speech.unicorns)) {
+    known(data.herd, who, ['voice', 'speech', 'unicorns', who], 'unicorn in the herd');
   }
 
   // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.

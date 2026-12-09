@@ -14,9 +14,9 @@ export interface LevelChoice {
 /**
  * A level-up's card, over the game wherever she is (Brandon, Dec 8): the unicorn in a big window
  * framed as its tab is (the view draws it there, on the canvas under the window; everything else
- * is dimmed), its new level's number slamming in over its head in a big star (no words), and once
- * the celebration's over, the offer: a big ✓ to keep what it's wearing now and a ✗ to put the old
- * one back. Its timing and sizes come from the data (`levels`). It covers the whole screen, so a
+ * is dimmed, framed on the new thing), its new level's number slamming in in a big star on the
+ * frame's edge (no words), and once the celebration's over and the reward's gone on, the offer: a
+ * big ✓ to keep what it's wearing now and a ✗ to put the old one back. Its timing and sizes come from the data (`levels`). It covers the whole screen, so a
  * tap meanwhile does nothing else. Test hooks: <body>'s data-level-up is "index:level" while one
  * plays, and data-offer is there while ✓ and ✗ show.
  */
@@ -48,6 +48,10 @@ export class LevelCard {
     };
     set('--level-pop', `${String(card.popS)}s`);
     set('--level-number-at', `${String(celebration.numberAtS)}s`);
+    // Its level's star, on the frame's edge (never over the window, where the reward is).
+    set('--level-star-px', `${String(card.star.px)}px`);
+    set('--level-star-x', String(card.star.at[0]));
+    set('--level-star-y', String(card.star.at[1]));
     set(
       '--level-dim',
       `color-mix(in srgb, ${cssColour(data.palette, card.dim)} ${String(card.dimShare * 100)}%, transparent)`,

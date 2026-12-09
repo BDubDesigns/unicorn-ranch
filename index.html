@@ -332,6 +332,9 @@
         flex: none;
         font-size: 18px;
       }
+      #brush-bar {
+        background: #c19af0;
+      }
       /* A need that's low: its bar turns red and a red ring pulses round its picture. */
       #card .need span {
         border-radius: 50%;
@@ -407,7 +410,8 @@
           0 0 18px 6px color-mix(in srgb, var(--tray-glow) 45%, transparent);
       }
       /* The row open: her hand slides away to the left, and the basket takes its place. */
-      #tray.open .tool.hand {
+      #tray.open .tool.hand,
+      #tray.open .tool.brush {
         width: 0;
         margin-right: 0;
         padding: 0;
@@ -570,7 +574,8 @@
       /*
        * A level-up (src/view/levelCard.ts; timing and sizes from the data, src/data/levels.ts):
        * the unicorn in a big window framed as its tab is, everything else dimmed (the window's
-       * shadow), its new level's number slamming in over its head in a big star, then the offer:
+       * shadow), its new level's number slamming in in a big star on the frame's corner (off the
+       * window, so it never covers the reward), then the offer:
        * ✗ to put the old one back, ✓ to keep it. It covers the whole screen, over everything.
        */
       #levelup {
@@ -618,11 +623,10 @@
       #levelup .number {
         z-index: 2;
         position: absolute;
-        left: 50%;
-        top: -58px;
-        width: 116px;
-        height: 116px;
-        margin-left: -58px;
+        left: calc(var(--level-star-x) * 100% - var(--level-star-px) / 2);
+        top: calc(var(--level-star-y) * 100% - var(--level-star-px) / 2);
+        width: var(--level-star-px);
+        height: var(--level-star-px);
         display: grid;
         place-items: center;
         background: var(--level-star);
@@ -644,12 +648,12 @@
         animation: level-slam 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) var(--level-number-at) forwards;
       }
       #levelup .number span {
-        padding-top: 14px;
+        padding-top: calc(var(--level-star-px) * 0.12);
         color: #fff;
         font:
-          900 52px/1 system-ui,
+          900 calc(var(--level-star-px) * 0.45) / 1 system-ui,
           sans-serif;
-        -webkit-text-stroke: 7px var(--level-ink);
+        -webkit-text-stroke: calc(var(--level-star-px) * 0.06) var(--level-ink);
         paint-order: stroke fill;
       }
       #levelup .choices {
@@ -777,6 +781,10 @@
       <div class="need" id="love-need" title="Love">
         <span>💗</span>
         <div class="bar"><div id="love-bar"></div></div>
+      </div>
+      <div class="need" id="brush-need" title="Brushed">
+        <span>✨</span>
+        <div class="bar"><div id="brush-bar"></div></div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

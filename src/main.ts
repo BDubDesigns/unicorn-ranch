@@ -26,6 +26,7 @@ import {
   type GameState,
 } from './core/state';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
+import { brush, holdBrush } from './core/brush';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
 import { chooseAtMirror, enterStable, stepOut, touchMirror, wearAtMirror } from './core/stable';
@@ -91,6 +92,11 @@ const tryOn = dress(
 );
 state = tryOn.state;
 if (tryOn.unknown.length > 0) console.warn(`Not in the data: ${tryOn.unknown.join(', ')}`);
+// ?tangled: her unicorns as tangled as can be, wanting brushing straight away (to try brushing
+// without waiting ten minutes).
+if (params.has('tangled')) {
+  state = { ...state, unicorns: state.unicorns.map((u) => ({ ...u, tangles: 1 })) };
+}
 // ?basket=red:3,green:2 puts those apples in her basket (to try apples she can't grow yet, or feed
 // without picking first). Apples that aren't in the data are left out with a warning.
 const basketLink = params.get('basket');
@@ -117,7 +123,8 @@ if (params.has('hearts') && Number.isInteger(heartsLink) && heartsLink >= 0) {
   };
 }
 
-// The voice: says a line at the moments in its list (placeholder chimes till the recordings land).
+// The voice: says a line at the moments in its list, and the unicorns ask for what they need
+// (text-to-speech or placeholder chimes till the recordings land).
 const voice = new Voice(data, state);
 
 // Her unicorns, and the wild one that comes to the fence (ready for when it does).
@@ -187,12 +194,19 @@ view.listen({
   feed: () => {
     state = state.befriending ? feedWild(state, data) : feedApple(state, data);
   },
+  // Her brush went this far over a zone of the unicorn she's caring for.
+  brush: (zone: number, metres: number) => {
+    state = brush(state, zone, metres, data);
+  },
 });
 
-/** The care view's tool tray: what's in her hand (her hand, or an apple from her basket). */
+/** The care view's tool tray: what's in her hand (her hand, the brush, or an apple from her basket). */
 const tray = new Tray(document.body, data, {
   hand: () => {
     state = holdHand(state);
+  },
+  brush: () => {
+    state = holdBrush(state);
   },
   apple: (apple: string) => {
     state = holdApple(state, apple);
@@ -342,11 +356,12 @@ const moodFace: Record<Mood, string> = {
   thirsty: '🥺',
   hungry: '😋',
   lonely: '🤗',
+  messy: '😖',
   full: '🥰',
 };
 /**
  * Keeps the open card up to date (only when something on it changes). Test hook: the card's
- * data-water, data-food and data-love are its bars in hundredths, data-mood its mood.
+ * data-water, data-food, data-love and data-shine are its bars in hundredths, data-mood its mood.
  */
 let shownCard = '';
 function showCard(): void {
@@ -359,15 +374,18 @@ function showCard(): void {
   const water = Math.round(bars.water * 100);
   const food = Math.round(bars.food * 100);
   const love = Math.round(bars.love * 100);
+  const shine = Math.round(bars.shine * 100);
   const now = [
     cardFor,
     feels,
     water,
     food,
     love,
+    shine,
     bars.thirsty,
     bars.hungry,
     bars.lonely,
+    bars.messy,
     level.level,
     level.share,
     own,
@@ -385,6 +403,8 @@ function showCard(): void {
   set('food-bar', (el) => (el.style.width = `${String(food)}%`));
   set('love-need', (el) => el.classList.toggle('low', bars.lonely));
   set('love-bar', (el) => (el.style.width = `${String(love)}%`));
+  set('brush-need', (el) => el.classList.toggle('low', bars.messy));
+  set('brush-bar', (el) => (el.style.width = `${String(shine)}%`));
   // Its own level and hearts (Brandon, Dec 8: the total's top right, each unicorn's on its card).
   set('card-level', (el) => (el.textContent = String(level.level)));
   set('card-hearts', (el) => (el.textContent = `❤️ ${String(own)}`));
@@ -394,6 +414,7 @@ function showCard(): void {
   card.dataset['water'] = String(water);
   card.dataset['food'] = String(food);
   card.dataset['love'] = String(love);
+  card.dataset['shine'] = String(shine);
   card.dataset['mood'] = feels;
 }
 
@@ -449,7 +470,8 @@ showMode();
  * data-eating is there while the first unicorn eats hay; data-picking while she's at the apple
  * tree, data-apples is how many are ripe on it, data-tree-water how watered its roots are (in
  * hundredths) and data-basket how many apples she's picked (of its colour); data-held is what's in
- * her hand in the care view ("hand", or an apple's colour); data-area is the area she's in
+ * her hand in the care view ("hand", "brush", or an apple's colour) and data-brushed how many of
+ * the unicorn she's caring for's zones she's brushed full this visit; data-area is the area she's in
  * ("ranch" or "orchard"), and data-crossing is there while she walks from one to the other;
  * data-unicorns is how many unicorns she has out, data-drinkers and data-eaters how many are
  * drinking and eating now; data-wild is how many of its favourite apples the wild one at the fence
@@ -470,6 +492,8 @@ function showCaring(): void {
   const basket = state.basket[data.ranch.spots.tree.apple] ?? 0;
   const area = areaAt(state.hero.at, data);
   const held = state.held.kind === 'apple' ? state.held.apple : state.held.kind;
+  const caredFor = state.caring === null ? undefined : state.unicorns[state.caring];
+  const brushed = caredFor ? caredFor.brushed.filter((zone) => zone >= 1).length : null;
   const now = [
     state.caring,
     full,
@@ -488,6 +512,7 @@ function showCaring(): void {
     treeWater,
     basket,
     held,
+    brushed,
     state.unicorns.length,
     drinkers,
     eaters,
@@ -537,6 +562,7 @@ function showCaring(): void {
   tag('tree-water', String(treeWater));
   tag('basket', String(basket));
   tag('held', held);
+  tag('brushed', brushed === null ? null : String(brushed));
   tag('unicorns', String(state.unicorns.length));
   tag('drinkers', String(drinkers));
   tag('eaters', String(eaters));
@@ -670,13 +696,20 @@ if (params.has('test')) {
     // Where one of her unicorns is on the screen inside the stable (its middle), and the mirror.
     unicornInside: (index = 0) => view.insideOnScreen(index),
     mirrorOnScreen: () => view.mirrorOnScreen(),
+    // Where a level-up's card frames the new thing: the part, where its middle lands in the window
+    // (0, 0 is centred) and how far out its farthest corner does (the round window is 1).
+    levelFraming: () => view.levelFraming(state),
     // What one of her unicorns has from levels: its level, its horn, its sparkles and shimmer.
     levelOf: (index = 0) => {
       const u = state.unicorns[index];
       return u && { level: u.level, horn: u.horn, sparkles: u.sparkles, shimmer: u.shimmer };
     },
-    // One of her unicorns as thirsty, hungry and lonely as this (0 to 1 each; any left out stay).
-    setNeeds: (index: number, needs: { thirst?: number; hunger?: number; loneliness?: number }) => {
+    // One of her unicorns as thirsty, hungry, lonely and tangled as this (0 to 1 each; any left out
+    // stay).
+    setNeeds: (
+      index: number,
+      needs: { thirst?: number; hunger?: number; loneliness?: number; tangles?: number },
+    ) => {
       state = {
         ...state,
         unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, ...needs, restS: 0 } : u)),
@@ -777,6 +810,9 @@ if (params.has('test')) {
     },
     // Where to put a finger to hold an apple at the unicorn's mouth, in the care view.
     mouthAt: () => view.mouthFinger(),
+    // Where to put a finger for her hand to be on each zone of the unicorn she's with, for
+    // brushing (null for one she can't reach), clear of the buttons top and bottom.
+    brushZonesAt: () => view.brushZonesOnScreen(110, innerHeight - 120),
     // Where to put a finger to hold her fork's tines over a point in the manger's own frame (m):
     // the pile is at x = feed.pile.at.
     forkAt: (x: number, z: number) => view.forkFinger(x, z),
@@ -830,7 +866,7 @@ function frame(now: number): void {
   showHearts();
   showCaring();
   tray.show(state);
-  voice.hear(state);
+  voice.hear(state, view.onScreen(state));
   showCard();
   showFrame();
   if (state.elapsedS - savedAtS >= data.save.everyS) {

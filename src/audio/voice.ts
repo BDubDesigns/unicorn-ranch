@@ -1,6 +1,15 @@
-import { moments, newVoice, pickLine, recordingUrl, type VoiceState } from '../core/voice';
+import {
+  asks,
+  moments,
+  newVoice,
+  pickLine,
+  recordingUrl,
+  voiceOf,
+  wordsOf,
+  type VoiceState,
+} from '../core/voice';
 import type { GameState } from '../core/state';
-import type { GameData, VoiceLine } from '../data';
+import type { GameData, VoiceLine, VoiceTrigger } from '../data';
 import { Speech } from './speech';
 
 /**
@@ -12,9 +21,15 @@ export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 /** A placeholder sound: a short run of notes (see the voice's placeholders). */
 type Chime = GameData['voice']['placeholders']['narrator'];
 
-/** One line the game said: which, when (s of play) and how it sounded. */
+/**
+ * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a
+ * unicorn's line), its words as said, when (s of play) and how it sounded.
+ */
 export interface Said {
   id: string;
+  on: VoiceTrigger;
+  by: string | null;
+  words: string;
   atS: number;
   sound: Sound;
 }
@@ -81,8 +96,16 @@ export class VoicePlayer {
     );
   }
 
-  /** Plays a line now (cutting off any line still speaking); how it sounded. */
-  play(line: VoiceLine): Sound {
+  /** Whether it can make sound yet (it's had its first tap). */
+  get on(): boolean {
+    return this.context?.state === 'running';
+  }
+
+  /**
+   * Plays a line now (cutting off any line still speaking), said by a unicorn in the herd (`by`)
+   * if it's a unicorn's line; how it sounded.
+   */
+  play(line: VoiceLine, by: string | null = null): Sound {
     const context = this.context;
     if (!context || context.state !== 'running') return 'silent';
     this.speech.hush();
@@ -94,27 +117,32 @@ export class VoicePlayer {
       source.start();
       return 'recording';
     }
-    const spoken = this.speech.say(line, () => {
-      this.chime(context, line);
+    const spoken = this.speech.say(line, by, () => {
+      this.chime(context, line, by);
     });
     if (spoken) return 'speech';
-    this.chime(context, line);
+    this.chime(context, line, by);
     return 'placeholder';
   }
 
-  /** The speaker's placeholder for a line. */
-  private chime(context: AudioContext, line: VoiceLine): void {
-    this.notes(context, this.data.voice.placeholders[line.who]);
+  /**
+   * The speaker's placeholder for a line. A unicorn's is moved up or down as its own voice's pitch
+   * is from the unicorn's, so two unicorns chime apart too.
+   */
+  private chime(context: AudioContext, line: VoiceLine, by: string | null): void {
+    const shift =
+      voiceOf(line, by, this.data).pitch / this.data.voice.speech.speakers[line.who].pitch;
+    this.notes(context, this.data.voice.placeholders[line.who], shift);
   }
 
   /** A sound of its own (a level-up's chime), alongside whatever line is playing. */
   ring(sound: Chime): void {
     const context = this.context;
-    if (context?.state === 'running') this.notes(context, sound);
+    if (context?.state === 'running') this.notes(context, sound, 1);
   }
 
-  /** A run of notes one after another, each swelling in and ringing away. */
-  private notes(context: AudioContext, sound: Chime): void {
+  /** A run of notes one after another (moved by `shift`), each swelling in and ringing away. */
+  private notes(context: AudioContext, sound: Chime, shift: number): void {
     const { wave, notes, noteS, attackS, ringS, bend, volume } = sound;
     const out = context.createGain();
     out.gain.value = volume;
@@ -124,8 +152,8 @@ export class VoicePlayer {
       const start = context.currentTime + index * noteS;
       const note = context.createOscillator();
       note.type = wave;
-      note.frequency.setValueAtTime(hz, start);
-      note.frequency.exponentialRampToValueAtTime(hz * bend, start + noteS);
+      note.frequency.setValueAtTime(hz * shift, start);
+      note.frequency.exponentialRampToValueAtTime(hz * shift * bend, start + noteS);
       const swell = context.createGain();
       swell.gain.setValueAtTime(quiet, start);
       swell.gain.exponentialRampToValueAtTime(1, start + attackS);
@@ -138,9 +166,10 @@ export class VoicePlayer {
 }
 
 /**
- * The game's voice: each frame it hears what changed (`moments`), picks the line to say
- * (`pickLine`: cooldowns, priority, the gap between lines) and plays it. Test hook: <body>'s
- * data-said is the last line said, from the frame it's said; `said` lists them all.
+ * The game's voice: each frame it hears what changed (`moments`) and what the unicorns are asking
+ * for (`asks`), picks the line to say (`pickLine`: cooldowns, priority, the gap between lines) and
+ * plays it. Test hook: <body>'s data-said is the last line said, from the frame it's said; `said`
+ * lists them all.
  */
 export class Voice {
   private rules: VoiceState = newVoice();
@@ -156,17 +185,25 @@ export class Voice {
     this.player.listen(window);
   }
 
-  /** Says the line for whatever happened since the last state it heard, if any. */
-  hear(state: GameState): void {
-    const triggers = moments(this.last, state, this.data);
+  /**
+   * Says the line for whatever happened since the last state it heard, or for what a unicorn
+   * wants, if any. `seen` names the unicorns on the screen (one off it is heard only near her).
+   * The unicorns ask only once there's sound (after the first tap): a need asked for in silence
+   * would wait out its cooldown unheard.
+   */
+  hear(state: GameState, seen: ReadonlySet<string>): void {
+    const now = state.elapsedS;
+    const said = moments(this.last, state, this.data);
     this.last = state;
+    if (this.player.on) said.push(...asks(state, this.rules, now, seen, this.data));
     // Going up a level: its chime rings with its whinny.
-    if (triggers.includes('levelUp')) this.player.ring(this.data.levels.celebration.chime);
-    const { line, voice } = pickLine(this.rules, triggers, state.elapsedS, this.data);
+    if (said.some((m) => m.on === 'levelUp')) this.player.ring(this.data.levels.celebration.chime);
+    const { line, by, voice } = pickLine(this.rules, said, now, this.data);
     this.rules = voice;
     if (!line) return;
-    const sound = this.player.play(line);
-    this.said.push({ id: line.id, atS: state.elapsedS, sound });
+    const sound = this.player.play(line, by);
+    const words = wordsOf(line, this.data);
+    this.said.push({ id: line.id, on: line.on, by, words, atS: now, sound });
     document.body.dataset['said'] = line.id;
   }
 }

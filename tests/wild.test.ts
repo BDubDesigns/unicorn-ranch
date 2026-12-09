@@ -80,7 +80,7 @@ describe('a wild unicorn at the fence', () => {
     expect(s.intro).toEqual({ look: data.wild.look, s: 0 });
     expect(s.wildDue).toBeNull();
     expect(s.hero.goal).toBeNull();
-    expect(moments(before, s, data)).toContain('wildArrives');
+    expect(moments(before, s, data)).toContainEqual({ on: 'wildArrives', by: 'midnight' });
     expect(areaAt(s.hero.at, data)).toBe('ranch');
     // Taps on her do nothing meanwhile; it's over after `intro.seconds`.
     expect(touchWild(s, data)).toBe(s);
@@ -166,7 +166,7 @@ describe('a wild unicorn at the fence', () => {
     expect(sniffed.held).toEqual({ kind: 'apple', apple: 'green' });
     expect(sniffed.basket).toEqual(s.basket);
     expect(sniffed.wild?.fed).toBe(0);
-    expect(moments(s, sniffed, data)).not.toContain('treat');
+    expect(moments(s, sniffed, data).map((m) => m.on)).not.toContain('treat');
   });
 
   it('takes its favourite: one fewer in her basket, hearts, and a step closer each', () => {
@@ -179,7 +179,7 @@ describe('a wild unicorn at the fence', () => {
       expect(s.wild?.fed).toBe(n);
       expect(s.basket['red']).toBe((before.basket['red'] ?? 0) - 1);
       expect(s.held.kind).toBe('hand');
-      expect(moments(before, s, data)).toContain('treat');
+      expect(moments(before, s, data)).toContainEqual({ on: 'treat', by: 'midnight' });
       s = run(s, 2);
       // It walked its step closer and stands there.
       expect(apart(s.wild?.at ?? [0, 0], wildStand(n, data))).toBeLessThan(1e-6);
@@ -219,7 +219,7 @@ describe('a wild unicorn at the fence', () => {
     // had a treat (her last apple) like any of them.
     expect(justHadTreat(s, 1)).toBe(true);
     expect(justHadTreat(run(s, data.treats.cooldownS), 1)).toBe(false);
-    expect(moments(before, s, data)).toContain('joins');
+    expect(moments(before, s, data)).toContainEqual({ on: 'joins', by: 'midnight' });
     // Landed in the yard, clear of everything.
     expect(onGround(landing(data), data)).toBe(true);
     expect(fits(landing(data), data.walk.unicorn.radius, data)).toBe(true);

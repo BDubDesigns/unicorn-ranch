@@ -1,4 +1,5 @@
-import type { GameData, Speaker, VoiceLine } from '../data';
+import { voiceOf, wordsOf } from '../core/voice';
+import type { GameData, VoiceLine } from '../data';
 
 /** What the speech needs of the browser's `speechSynthesis` (a stand-in in the unit tests). */
 export interface Synth {
@@ -58,8 +59,11 @@ export function pickVoice(
  * (they load a moment after the page, with a `voiceschanged`).
  */
 export class Speech {
-  /** Each speaker's voice, picked the first time it speaks (again once the voices change). */
-  private readonly chosen = new Map<Speaker, SpeechSynthesisVoice | null>();
+  /**
+   * Each speaker's voice (and each unicorn's, by its name in the herd), picked the first time it
+   * speaks (again once the voices change).
+   */
+  private readonly chosen = new Map<string, SpeechSynthesisVoice | null>();
   /** The line speaking now: held on to, since Chrome can drop one mid-line it isn't holding. */
   private current: SpeechSynthesisUtterance | null = null;
 
@@ -99,15 +103,14 @@ export class Speech {
     if (this.synth && (this.synth.speaking || this.synth.pending)) this.synth.cancel();
   }
 
-  /** The voice a speaker speaks in, or null while there's none to speak in. */
-  private voiceFor(who: Speaker): SpeechSynthesisVoice | null {
+  /**
+   * The voice a speaker (or one unicorn in the herd) speaks in, from its preferred `names`, or
+   * null while there's none to speak in.
+   */
+  private voiceFor(who: string, names: readonly string[]): SpeechSynthesisVoice | null {
     if (!this.synth) return null;
     if (!this.chosen.has(who)) {
-      const voice = pickVoice(
-        this.synth.getVoices(),
-        this.data.voice.speech.speakers[who].voices,
-        this.data.voice.speech.lang,
-      );
+      const voice = pickVoice(this.synth.getVoices(), names, this.data.voice.speech.lang);
       // Not kept while there's none: the voices may just not have loaded yet.
       if (!voice) return null;
       this.chosen.set(who, voice);
@@ -117,15 +120,16 @@ export class Speech {
   }
 
   /**
-   * Says a line's words in its speaker's voice; false if it can't (and nothing happens). If the
-   * browser fails at it after starting, `failed` is called (so its chime can play instead).
+   * Says a line's words (the hero's name filled in) in its speaker's voice, or for a unicorn's line
+   * said by one in the herd (`by`), in that one's own; false if it can't (and nothing happens). If
+   * the browser fails at it after starting, `failed` is called (so its chime can play instead).
    */
-  say(line: VoiceLine, failed: () => void): boolean {
+  say(line: VoiceLine, by: string | null, failed: () => void): boolean {
     if (!this.synth || !this.data.voice.speech.enabled) return false;
-    const voice = this.voiceFor(line.who);
+    const { pitch, rate, volume, voices } = voiceOf(line, by, this.data);
+    const voice = this.voiceFor(line.who === 'unicorn' && by !== null ? by : line.who, voices);
     if (!voice) return false;
-    const { pitch, rate, volume } = this.data.voice.speech.speakers[line.who];
-    const utterance = this.utter(spoken(line.words));
+    const utterance = this.utter(spoken(wordsOf(line, this.data)));
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.pitch = pitch;

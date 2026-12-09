@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { GameData } from '../data';
 import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
+import { unbrushed } from './brush';
 import { bareHand } from './treats';
 import { onGround, spotAt } from './walk';
 import { join, wildFacing, wildStand } from './wild';
@@ -11,7 +12,7 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 11;
+const version = 12;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -50,6 +51,7 @@ const savedSchema = z.object({
           thirst: z.number().min(0).max(1),
           hunger: z.number().min(0).max(1),
           loneliness: z.number().min(0).max(1),
+          tangles: z.number().min(0).max(1),
           fullUntilS: z.number(),
           treatUntilS: z.number(),
         }),
@@ -64,8 +66,8 @@ const savedSchema = z.object({
 });
 
 /**
- * The state as a save. Where anyone was walking to isn't kept, nor the care view: they start
- * standing, on the ranch.
+ * The state as a save. Where anyone was walking to isn't kept, nor the care view (nor how much of
+ * a unicorn she's brushed this visit): they start standing, on the ranch.
  */
 export function toSave(state: GameState): string {
   const still = { goal: null, stuckS: 0, slide: 0 };
@@ -80,7 +82,14 @@ export function toSave(state: GameState): string {
       basket: state.basket,
       hero: { ...state.hero, ...still },
       frame: state.frame,
-      unicorns: state.unicorns.map((unicorn) => ({ ...unicorn, ...still, strokeS: 0 })),
+      // (Left undefined, how much she's brushed it this visit isn't written.)
+      unicorns: state.unicorns.map((unicorn) => ({
+        ...unicorn,
+        ...still,
+        strokeS: 0,
+        brushed: undefined,
+        combed: undefined,
+      })),
       wildDue: state.wildDue,
       wild: state.wild && {
         look: state.wild.look,
@@ -174,6 +183,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       drunk: 0,
       eating: false,
       eaten: 0,
+      brushed: unbrushed(data),
+      combed: 0,
     })),
     // It waits where its apples brought it; saved part way over the fence, it's landed.
     wild: wild && {

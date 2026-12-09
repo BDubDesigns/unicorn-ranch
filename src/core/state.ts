@@ -1,5 +1,6 @@
 import type { GameData, SpotName } from '../data';
 import { nearHer, withHer } from './attention';
+import { brushedFull, isMessy, tangle, unbrushed } from './brush';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
@@ -77,10 +78,27 @@ export interface UnicornState extends Walker {
   loneliness: number;
   /** Until when (s of play) it's just had a treat: it politely declines another till then. */
   treatUntilS: number;
+  /** How tangled its mane and coat are (0 to 1): brushing smooths them. */
+  tangles: number;
+  /**
+   * How brushed each of its zones is this visit (0 to 1, in `brush.zones`' order), and how much
+   * tangle she's brushed away this visit: both start over each time she comes up to it.
+   */
+  brushed: number[];
+  combed: number;
 }
 
-/** What a unicorn needs: water (it's thirsty), hay (it's hungry) or her (it's lonely). */
-export type Need = 'water' | 'hay' | 'attention';
+/**
+ * What a unicorn needs: water (it's thirsty), hay (it's hungry), her (it's lonely) or the brush
+ * (it's messy).
+ */
+export type Need = 'water' | 'hay' | 'attention' | 'brush';
+
+/**
+ * The needs a unicorn goes somewhere for: all but brushing, the least urgent, which only shows in
+ * its bubble and card (Brandon, Dec 8).
+ */
+export type Errand = Exclude<Need, 'brush'>;
 
 /** The whole game state: plain data, no rendering, so it's easy to test, save and replay. */
 export interface GameState {
@@ -157,6 +175,7 @@ export function newGame(data: GameData): GameState {
           thirst: data.water.start.thirst,
           hunger: data.hay.start.hunger,
           loneliness: data.attention.start.loneliness,
+          tangles: data.brush.start.tangles,
         },
         data,
       ),
@@ -203,7 +222,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   // needs is there to be had while the trough has water or the manger hay; she's always there.
   // Each sees where the others are and are going (those that moved this frame as they are now),
   // so two never pick the same spot at the trough or manger, or beside her.
-  const levels = { water: state.trough, hay: state.manger, attention: 1 };
+  const levels: Record<Errand, number> = { water: state.trough, hay: state.manger, attention: 1 };
   const moved: UnicornState[] = [];
   for (const [index, unicorn] of state.unicorns.entries()) {
     const others = [...moved, ...state.unicorns.slice(index + 1)];
@@ -214,7 +233,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     );
   }
   // Thirst and hunger build; a unicorn at the trough drinks from it, at the manger eats from it.
-  // Loneliness builds too, but not while she's with it or it's still full of love.
+  // Loneliness builds too, but not while she's with it or it's still full of love; and tangles,
+  // but not while she's with it (she might be brushing it).
   let trough = state.trough;
   let manger = state.manger;
   const unicorns = moved.map((unicorn, index) => {
@@ -222,8 +242,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     trough = drank.trough;
     const ate = eat(drank.unicorn, manger, dt, data);
     manger = ate.manger;
-    const content = state.caring === index || isFull(state, index);
-    return content ? ate.unicorn : miss(ate.unicorn, dt, data);
+    const beside = state.caring === index;
+    const content = beside || isFull(state, index);
+    const missed = content ? ate.unicorn : miss(ate.unicorn, dt, data);
+    return beside ? missed : tangle(missed, dt, data);
   });
   // The wild one at the fence steps closer, or hops over and joins; its introduction plays on. A
   // unicorn whose hearts have reached its next level goes up (or the level-up playing plays on).
@@ -384,8 +406,8 @@ export function isHungry(unicorn: UnicornState, data: GameData): boolean {
 
 /**
  * What a unicorn needs now, most urgent first: the need it's furthest past wanting (how far over
- * its thirsty, hungry or lonely mark), water, then hay, then her when they're even. Empty when it's
- * all right.
+ * its thirsty, hungry, lonely or messy mark), water, then hay, then her, then the brush when
+ * they're even. Empty when it's all right.
  */
 export function wants(unicorn: UnicornState, data: GameData): Need[] {
   const list: { need: Need; by: number }[] = [];
@@ -398,6 +420,9 @@ export function wants(unicorn: UnicornState, data: GameData): Need[] {
   if (isLonely(unicorn, data)) {
     list.push({ need: 'attention', by: unicorn.loneliness - data.attention.loneliness.lonely });
   }
+  if (isMessy(unicorn, data)) {
+    list.push({ need: 'brush', by: unicorn.tangles - data.brush.tangles.messy });
+  }
   // A stable sort: on a tie, the one pushed first stays first.
   return list.sort((a, b) => b.by - a.by).map((w) => w.need);
 }
@@ -406,14 +431,14 @@ export function wants(unicorn: UnicornState, data: GameData): Need[] {
  * Which need a unicorn goes to meet: its most urgent one that has something waiting (water in the
  * trough, hay in the manger, and her, who's always there), so it never stands by an empty trough
  * while there's hay or while it wants her; if none has any, its most urgent, to wait by (drooping)
- * till she brings some.
+ * till she brings some. Never brushing: it doesn't go anywhere for that.
  */
 export function chooseNeed(
   unicorn: UnicornState,
-  levels: Record<Need, number>,
+  levels: Record<Errand, number>,
   data: GameData,
-): Need | null {
-  const list = wants(unicorn, data);
+): Errand | null {
+  const list = wants(unicorn, data).filter((need): need is Errand => need !== 'brush');
   return list.find((need) => levels[need] > 0) ?? list[0] ?? null;
 }
 
@@ -458,7 +483,8 @@ function poseAfter(unicorn: UnicornState): Pose {
 
 /**
  * Lara, beside a unicorn, starts caring for it (the care view): she faces its neck, and it stops
- * and stays put while she's with it. Too far from it to reach, nothing happens.
+ * and stays put while she's with it. Brushing starts over: no zone brushed yet this visit. Too far
+ * from it to reach, nothing happens.
  */
 export function startCare(state: GameState, index: number, data: GameData): GameState {
   const unicorn = state.unicorns[index];
@@ -473,7 +499,12 @@ export function startCare(state: GameState, index: number, data: GameData): Game
     goal: null,
     heading: headingTo(state.hero.at, neckOf(unicorn, data)),
   };
-  const unicorns = state.unicorns.map((u, i) => (i === index ? stop(u, data) : u));
+  const fresh = (u: UnicornState): UnicornState => ({
+    ...stop(u, data),
+    brushed: unbrushed(data),
+    combed: 0,
+  });
+  const unicorns = state.unicorns.map((u, i) => (i === index ? fresh(u) : u));
   return { ...state, hero, unicorns, caring: index, held: bareHand };
 }
 
@@ -486,12 +517,15 @@ export function isFull(state: GameState, index: number): boolean {
 /**
  * Whether the job she's doing up close is done, so the ✓ pulses (time to go and do something
  * else): the unicorn she's caring for is full of love (which is also when it's had all the
- * attention it wants: see `stroke`), the trough she's filling is full, no tree in the orchard
+ * attention it wants: see `stroke`) or brushed all over this visit, the trough she's filling is full, no tree in the orchard
  * needs water, the manger she's forking hay into is full, or she's picked the apple tree bare. One
  * rule for every close-up chore, so a new one only adds its own line here.
  */
 export function jobDone(state: GameState): boolean {
-  if (state.caring !== null) return isFull(state, state.caring);
+  if (state.caring !== null) {
+    const unicorn = state.unicorns[state.caring];
+    return isFull(state, state.caring) || (unicorn !== undefined && brushedFull(unicorn));
+  }
   if (state.watering) return state.trough >= 1;
   if (state.hosing) return !needsWater([state.tree]);
   if (state.haying) return state.manger >= 1;
@@ -620,13 +654,13 @@ function wander(
   dt: number,
   rng: Rng,
   data: GameData,
-  levels: Record<Need, number>,
+  levels: Record<Errand, number>,
   her: Point,
   others: readonly UnicornState[],
 ): UnicornState {
   const { walk } = data;
   if (unicorn.drinking || unicorn.eating) {
-    const here: Need = unicorn.drinking ? 'water' : 'hay';
+    const here: Errand = unicorn.drinking ? 'water' : 'hay';
     if (levels[here] > 0) return unicorn;
     // Run dry: off to its next need, if that has something waiting; otherwise it waits here.
     const next = chooseNeed(unicorn, levels, data);
@@ -670,7 +704,7 @@ function wander(
  */
 function goFor(
   unicorn: UnicornState,
-  need: Need,
+  need: Errand,
   data: GameData,
   at: Point,
   others: readonly UnicornState[],

@@ -214,6 +214,11 @@ test('petting the unicorn says its lines: a happy sound for a heart, then that i
   const errors = watchErrors(page);
   await page.goto('/?test');
   const body = page.locator('body');
+  // Wanting nothing, so it doesn't ask for anything (tests/voice.test.ts and talking.spec.ts).
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await page.evaluate(() => {
+    (window as unknown as { setLoneliness: (level: number) => void }).setLoneliness(0);
+  });
   await goCare(page);
   await expect(body).not.toHaveAttribute('data-said');
   await strokeUntil(page, async () => (await body.getAttribute('data-said')) !== null);

@@ -648,6 +648,41 @@ export const sceneSchema = z.object({
     twine: paletteKey,
   }),
   /**
+   * The brush (brushing it, in the care view): a plush paddle hairbrush in her hand, its handle in
+   * her fist and its round head past her fingertips, `reach` m along her fingers from her hand's
+   * middle, so she sees it over the coat: the head's `back` (palette colour)
+   * `length` m along her fingers, `width` m across and `depth` m thick, with `bristles` (palette
+   * colour) `bristle` m long on the side that touches. Its head's bristles are what touch the coat,
+   * where her finger aims. The tray and its thought bubble draw it the same colours. While it brushes, its sparkles (its sparkle colour) fly off
+   * where it touches: `sparkles.count` every `sparkles.everyS` of brushing, `size` m across, flying
+   * `rise` m up over `seconds`. Brushed to full, a shimmer of them sweeps through it, head to tail:
+   * `shimmer.count` (`size` times as big) at the tip of its nose, then its forehead (where they are
+   * as drawn: its head's turned to her), then each point of its `path` down its neck (along it and
+   * up, m in its own frame), one after the other over `shimmer.seconds`.
+   */
+  brush: z.object({
+    length: positive,
+    width: positive,
+    depth: positive,
+    bristle: positive,
+    reach: positive,
+    back: paletteKey,
+    bristles: paletteKey,
+    sparkles: z.object({
+      count: z.int().min(1),
+      size: positive,
+      rise: positive,
+      seconds: positive,
+      everyS: positive,
+    }),
+    shimmer: z.object({
+      seconds: positive,
+      count: z.int().min(1),
+      size: positive,
+      path: z.array(vec2).min(1),
+    }),
+  }),
+  /**
    * The unicorn's live portrait in the corner tab: a camera with a `fov` (degrees) mounted on its
    * body, `from` away (m, in its body's frame: x to its side, y up, z ahead) from the middle of its
    * face in its resting pose (`below` of the way from its forehead to its muzzle), looking at its
@@ -1007,6 +1042,29 @@ export const attentionSchema = z.object({
   far: positive,
 });
 
+/**
+ * Brushing: being brushed is a need too (Brandon, Dec 8: "add it as another need so it's less
+ * empty"), the slowest and least urgent. A new game starts it `start.tangles` tangled (0 to 1).
+ * Tangles build `tangles.perS` a second (not while she's with it), and at `tangles.messy` it wants
+ * brushing: its bubble and card show it and it asks, but it never droops, walks anywhere or follows
+ * her for it. In the care view, with the brush, she brushes its mane and coat; what she sees is
+ * what counts, so only strokes on the unicorn as drawn. It's split into `zones`, each its `mane`
+ * (its hair) or its `coat` between two points `along` its length (m in its own frame, its middle 0,
+ * toward its head +): each fills as her brush travels `strokeM` over it (more over a full one
+ * doesn't count twice), and each that fills brushes away an equal share of the tangles left, so
+ * brushing every zone brushes it to full. One frame's brushing counts at most `jumpM` (her hand
+ * can jump, from its neck to the mane behind it, say). Brushed to full with `worth` or more brushed away this time, it gives `hearts`.
+ */
+export const brushSchema = z.object({
+  start: z.object({ tangles: share }),
+  tangles: z.object({ perS: positive, messy: share }),
+  zones: z.array(z.object({ part: z.enum(['mane', 'coat']), along: vec2 })).min(1),
+  strokeM: positive,
+  jumpM: positive,
+  worth: share,
+  hearts: z.int().min(0),
+});
+
 export const waterSchema = z.object({
   start: z.object({ level: share, thirst: share }),
   valve: z.object({ turns: positive }),
@@ -1044,6 +1102,7 @@ export type Speaker = (typeof speakers)[number];
  * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
  * - levelUp: one of her unicorns goes up a level, its celebration beginning
  * - offer: a level-up's celebration is over, and its reward is offered (✓ keep, ✗ put back)
+ * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
 export const voiceTriggers = [
   'levelUp',
@@ -1057,8 +1116,28 @@ export const voiceTriggers = [
   'orchard',
   'joins',
   'wildArrives',
+  'thirsty',
+  'hungry',
+  'lonely',
+  'messy',
+  'wantsApple',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
+
+/**
+ * The moments a unicorn asks for what it needs, in its own voice: it's thirsty, hungry, lonely or
+ * messy (wants brushing; one of her unicorns), or it wants its favourite apple (a wild one at the fence). It asks as the
+ * need starts, and now and then while it lasts (`voice.asking`). A new need is one more here, its
+ * lines, and the one rule line in src/core/voice.ts that says which need asks with which.
+ */
+export const askTriggers = [
+  'thirsty',
+  'hungry',
+  'lonely',
+  'messy',
+  'wantsApple',
+] as const satisfies readonly VoiceTrigger[];
+export type AskTrigger = (typeof askTriggers)[number];
 
 /**
  * A speaker's placeholder, for a line with no recording yet: a short soft run of `notes` (Hz) in a
@@ -1090,20 +1169,36 @@ const speechVoiceSchema = z.object({
 });
 
 /**
+ * One unicorn's own voice: the unicorn speaker's, with any of these changed (so each sounds like
+ * itself; recordings of each come later).
+ */
+const unicornVoiceSchema = z.object({
+  pitch: z.number().min(0).max(2).optional(),
+  rate: z.number().min(0.1).max(10).optional(),
+  volume: share.optional(),
+  voices: z.array(z.string().trim().min(1)).optional(),
+});
+
+/**
  * Text-to-speech for lines with no recording yet (`enabled` false: the placeholder chimes
  * instead), in voices whose language starts with `lang` (a language code such as "en"), each
- * speaker in its own.
+ * speaker in its own, and each unicorn in the herd in its own (`unicorns`, by name: its line
+ * changes the unicorn speaker's voice).
  */
 const speechSchema = z.object({
   enabled: z.boolean(),
   lang: z.string().regex(/^[a-z]{2,3}$/, 'a language code, like "en"'),
   speakers: z.record(z.enum(speakers), speechVoiceSchema),
+  unicorns: z.record(z.string(), unicornVoiceSchema),
 });
 
 /**
  * One voice line: its `id` (also its recording's file name, so lower case, digits and dashes), who
  * says it, its `words` (what Brandon reads when recording, and the caption), the moment it plays
- * `on`, and how long (s of play) before it can play again (so petting doesn't chatter).
+ * `on`, and how long (s of play) before it can play again (so petting doesn't chatter). `{name}`
+ * in the words is the hero's name, filled in as it's said, and only ever first or last, set off by
+ * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
+ * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?").
  */
 const lineSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
@@ -1111,6 +1206,19 @@ const lineSchema = z.object({
   words: z.string().trim().min(1),
   on: z.enum(voiceTriggers),
   cooldownS: z.number().min(0),
+  likes: z.string().min(1).optional(),
+});
+
+/**
+ * How a unicorn asks for what it needs (`askTriggers`): as a need starts, and again every `againS`
+ * (s of play) while it lasts (its cooldown: never sooner, even when the need goes and comes back);
+ * one thing at a time, nothing more from the same unicorn for `quietS` after it asks; and only
+ * where she'd hear it: within `nearM` (m) of her, or on the screen.
+ */
+const askingSchema = z.object({
+  againS: positive,
+  quietS: z.number().min(0),
+  nearM: positive,
 });
 
 /**
@@ -1126,6 +1234,7 @@ export const voiceSchema = z.object({
   gapS: z.number().min(0),
   placeholders: z.record(z.enum(speakers), placeholderSchema),
   speech: speechSchema,
+  asking: askingSchema,
   lines: z.array(lineSchema).min(1),
 });
 
@@ -1265,7 +1374,8 @@ export const timingSchema = z.object({
  * the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence, `hop.waitS`
  * later (she's back on the ranch to watch for the last `hop.watchS` of that): `hop.seconds` through
  * the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's frame: along it, out
- * from it toward the yard), and joins her unicorns, as thirsty, hungry and lonely as `start` says.
+ * from it toward the yard), and joins her unicorns, as thirsty, hungry, lonely and tangled as
+ * `start` says.
  *
  * Her coming is introduced: she's due at the fence from the first pick (in the orchard), and
  * arrives the next time Lara is on the ranch and free (not crossing, not up close), with the camera
@@ -1321,7 +1431,7 @@ export const wildSchema = z.object({
       glow: z.object({ colour: paletteKey, strength: share, size: positive, at: z.number() }),
     }),
   }),
-  start: z.object({ thirst: share, hunger: share, loneliness: share }),
+  start: z.object({ thirst: share, hunger: share, loneliness: share, tangles: share }),
 });
 
 /** A reward a level gives: its sparkles, its mane's shimmer, or a horn (a name in the wardrobe). */
@@ -1332,29 +1442,55 @@ export const rewardSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
+ * Which part of a unicorn the level-up card's camera frames: its `head` (with the whole of its
+ * horn), its `mane` (its neck and the whole of its mane, forehead to withers), or its whole `body`.
+ */
+export const focusParts = ['head', 'mane', 'body'] as const;
+
+/**
+ * How the level-up card frames a reward: the `part` of the unicorn it shows, centred in the window
+ * and seen from `from` (a direction in the unicorn's own frame: +x its left, +y up, +z ahead), as
+ * close as puts the farthest of that part `fill` of the way from the window's middle to its edge
+ * (so all of it shows, with room round it), through a lens `fov` degrees across. The camera eases after it over
+ * `followS` (the rear-up moves its head).
+ */
+const focusSchema = z.object({
+  part: z.enum(focusParts),
+  from: vec3,
+  fill: z.number().gt(0).max(1),
+  fov: z.number().min(5).max(90),
+  followS: positive,
+});
+
+/**
  * Levels (Unicorns & Foals → Levels; Brandon, Dec 7 and 8). A unicorn's own hearts fill its meter:
  * it starts at level 1, and each rung of the `ladder` is the next level, reached at that many
- * hearts in all, with its `reward`. A rung with `rainbow` bursts in the `celebration.rainbow`
- * colours instead of its own sparkle colour (the rainbow horn's); its own colour comes back after.
+ * hearts in all, with its `reward`, and `ask`, the voice line that offers it (a yes or no question
+ * naming it, for ✓ and ✗). A rung with `rainbow` bursts in the `celebration.rainbow` colours
+ * instead of its own sparkle colour (the rainbow horn's); its own colour comes back after.
  *
  * Levelling up (wherever she is, even mid-chore) plays a celebration over the game: a card pops in
- * over `card.popS` with the unicorn in a big window (the frame's art, `card.framePx` across, seen
- * by a camera like its tab portrait's, `card.camera`, but farther back), bursts of sparkles
+ * over `card.popS` with the unicorn in a big window (the frame's art, `card.framePx` across),
+ * framed on the new thing (`card.focus`, by the reward's kind), bursts of sparkles
  * (`celebration.burst`: `count` at a time, `scale` times their size, every `everyS`), a rear-up,
- * and its new level's number slamming in over its head at `numberAtS` (no words). At `offerS` the
- * offer comes: it's already wearing the reward; a big ✓ keeps it and a ✗ puts back what it had.
+ * and its new level's number slamming in at `numberAtS` (no words) in a star `card.star.px`
+ * across, its middle at `card.star.at` (shares of the frame across and down: at its edge, never
+ * over the reward). It's still wearing what it had; at `swapS` a poof of sparkles (`swap`: `count`,
+ * `scale` times their size) and the reward's on it (the horn swaps, its sparkles start, a gleam
+ * sweeps its mane). At `offerS` the offer comes: a big ✓ keeps it and a ✗ puts back what it had.
  * The card dims the game behind it (`card.dim`, a palette colour, at `card.dimShare`), and a
  * `chime` (a placeholder sound, like the voice's) rings as it starts, with its whinny.
  *
  * Its `sparkles` (level 2): one drifts up off it every `everyS`, from along its back (`spread` m
  * either side of its middle, `up` m above it), `size` m across, rising `rise` m over `seconds`;
- * walking, one twinkles at a hoof every `hoofEveryS` (at most `pool` at once). Big enough to see
- * from the ranch's camera (Brandon: "it has to be noticeable").
+ * walking (only then), one twinkles at a hoof every `hoofEveryS` (at most `pool` at once). A few
+ * at a time, small: seen from the ranch's camera, and not a blizzard in the care view up close.
  *
  * Its `shimmer` (level 4): every `everyS` a gleam sweeps through its mane, from its forehead to the
- * tip of its tail, over `sweepS`, about `width` puffs at a time: each turns `vivid` of the way to
- * its own colour at its most vivid, glows `strength` of the way toward `colour` and swells `swell`
- * bigger as it passes.
+ * tip of its tail, over `sweepS`, about `width` puffs at a time. Colour only, never shape
+ * (Brandon, Dec 8: a swelling mane looked like "a mole burrowing under its skin"): each puff in
+ * the band turns its own hue at `saturation` and `lightness` (0 to 1, as HSL), and glows `glow` of
+ * that colour from within, so it's brighter in the shade too.
  */
 export const levelsSchema = z.object({
   ladder: z
@@ -1362,14 +1498,17 @@ export const levelsSchema = z.object({
       z.object({
         hearts: z.int().min(1),
         reward: rewardSchema,
+        ask: z.string().min(1),
         rainbow: z.boolean().default(false),
       }),
     )
     .min(1),
   celebration: z.object({
+    swapS: positive,
     offerS: positive,
     numberAtS: z.number().min(0),
     burst: z.object({ everyS: positive, count: z.int().min(1), scale: positive }),
+    swap: z.object({ count: z.int().min(1), scale: positive }),
     rainbow: z.array(paletteKey).min(2),
     chime: z.object({
       wave: z.enum(['sine', 'triangle']),
@@ -1386,7 +1525,8 @@ export const levelsSchema = z.object({
     framePx: positive,
     dim: paletteKey,
     dimShare: share,
-    camera: portraitSchema,
+    star: z.object({ px: positive, at: z.tuple([share, share]) }),
+    focus: z.object({ sparkles: focusSchema, shimmer: focusSchema, horn: focusSchema }),
   }),
   sparkles: z.object({
     everyS: positive,
@@ -1402,10 +1542,9 @@ export const levelsSchema = z.object({
     everyS: positive,
     sweepS: positive,
     width: positive,
-    vivid: share,
-    colour: paletteKey,
-    strength: share,
-    swell: z.number().min(0),
+    saturation: share,
+    lightness: share,
+    glow: share,
   }),
 });
 
@@ -1486,6 +1625,7 @@ export const gameDataShape = z.object({
   treats: treatsSchema,
   orchard: orchardSchema,
   attention: attentionSchema,
+  brush: brushSchema,
   wild: wildSchema,
   voice: voiceSchema,
   save: saveSchema,
@@ -1509,6 +1649,8 @@ export type Traits = GameData['herd'][string];
 export type Frame = GameData['frames'][string];
 export type Levels = GameData['levels'];
 export type Reward = z.output<typeof rewardSchema>;
+export type FocusPart = (typeof focusParts)[number];
+export type Focus = z.output<typeof focusSchema>;
 export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
 export type Voice = GameData['voice'];

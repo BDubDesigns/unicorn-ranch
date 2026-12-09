@@ -9,12 +9,13 @@ import {
   putBack,
   rewardOf,
   stepLevels,
+  swapped,
   topLevel,
   withHearts,
 } from '../src/core/levels';
 import { fromSave, toSave } from '../src/core/save';
 import { newGame, step, type GameState, type UnicornState } from '../src/core/state';
-import { moments } from '../src/core/voice';
+import { moments, newVoice, pickLine } from '../src/core/voice';
 import { loadGameData, parseGameData, rawGameData } from '../src/data';
 
 const data = loadGameData();
@@ -31,6 +32,11 @@ function first(s: GameState): UnicornState {
 /** A new game with her first unicorn given this many hearts (its level as it was). */
 function withGiven(hearts: number, s = newGame(data)): GameState {
   return { ...s, unicorns: s.unicorns.map((u, i) => (i === 0 ? { ...u, hearts } : u)) };
+}
+
+/** A new game with her first unicorn at this level (its hearts as they were). */
+function withLevel(level: number, s = newGame(data)): GameState {
+  return { ...s, unicorns: s.unicorns.map((u, i) => (i === 0 ? { ...u, level } : u)) };
 }
 
 /** Its level-up played on to the offer. */
@@ -79,14 +85,13 @@ describe('the level ladder', () => {
       parseGameData({ ...rawGameData, levels: { ...rawGameData.levels, ladder: l } });
     const [a, b] = rawGameData.levels.ladder;
     expect(() => withLadder([b, a])).toThrow(/more hearts than the one before/);
-    expect(() => withLadder([{ hearts: 3, reward: { kind: 'horn', horn: 'crystal' } }])).toThrow(
-      /No horn called "crystal"/,
-    );
+    const crystal = { hearts: 3, reward: { kind: 'horn', horn: 'crystal' }, ask: 'want-gold-horn' };
+    expect(() => withLadder([crystal])).toThrow(/No horn called "crystal"/);
   });
 });
 
 describe('going up a level', () => {
-  it('goes up when its hearts reach the next level, already wearing the reward', () => {
+  it('goes up when its hearts reach the next level, in its old look till the swap', () => {
     const before = withGiven(rung(0) - 1);
     expect(stepLevels(before, 0.1, data).levelUp).toBeNull();
     const s = stepLevels(withGiven(rung(0)), 0.1, data);
@@ -97,7 +102,15 @@ describe('going up a level', () => {
       was: { horn: own, sparkles: false, shimmer: false },
     });
     expect(first(s).level).toBe(2);
-    expect(first(s).sparkles).toBe(true);
+    expect(first(s).sparkles).toBe(false);
+    expect(swapped(s, data)).toBe(false);
+    // Just short of the swap, still its old look; then the reward's on it, before the offer.
+    const nearly = stepLevels(s, celebration.swapS - 0.01, data);
+    expect(first(nearly).sparkles).toBe(false);
+    const on = stepLevels(nearly, 0.02, data);
+    expect(swapped(on, data)).toBe(true);
+    expect(first(on).sparkles).toBe(true);
+    expect(offering(on, data)).toBe(false);
     // The rules' step does it too.
     expect(step(withGiven(rung(0)), 0.1, data).levelUp?.level).toBe(2);
   });
@@ -121,6 +134,8 @@ describe('going up a level', () => {
     let s = withHearts(first(newGame(data)), rung(1) - 1, data);
     s = { ...s, hearts: rung(1) };
     let game = stepLevels({ ...newGame(data), unicorns: [s] }, 0.1, data);
+    expect(first(game).horn).toBe(own);
+    game = stepLevels(game, celebration.swapS, data);
     expect(first(game).horn).toBe('gold');
     game = putBack(toOffer(game), data);
     expect(game.levelUp).toBeNull();
@@ -138,7 +153,7 @@ describe('going up a level', () => {
     s = keepReward(toOffer(s), data);
     s = stepLevels(s, 0.1, data);
     expect(s.levelUp?.level).toBe(3);
-    expect(first(s).horn).toBe('gold');
+    expect(first(stepLevels(s, celebration.swapS, data)).horn).toBe('gold');
   });
 
   it('waits for a wild one’s introduction to finish', () => {
@@ -149,10 +164,25 @@ describe('going up a level', () => {
   it('says its whinny as it starts and asks as the offer comes', () => {
     const before = withGiven(rung(0));
     const up = stepLevels(before, 0.1, data);
-    expect(moments(before, up, data)).toContain('levelUp');
+    const on = (a: GameState, b: GameState) => moments(a, b, data).map((m) => m.on);
+    expect(moments(before, up, data)).toContainEqual({ on: 'levelUp', by: first(before).look });
     const offer = toOffer(up);
-    expect(moments(up, offer, data)).toContain('offer');
-    expect(moments(offer, stepLevels(offer, 0.1, data), data)).not.toContain('offer');
+    expect(on(up, offer)).toContain('offer');
+    expect(on(offer, stepLevels(offer, 0.1, data))).not.toContain('offer');
+  });
+
+  it('offers each reward with its own yes or no question, naming it', () => {
+    const asked = ladder.map((_, index) => {
+      const up = stepLevels(withGiven(rung(index), withLevel(index + 1)), 0.1, data);
+      const said = moments(up, toOffer(up), data);
+      return pickLine(newVoice(), said, 0, data).line?.words;
+    });
+    expect(asked).toEqual([
+      'Do you want sparkles?',
+      'Do you want to wear the gold horn?',
+      'Do you want a shiny mane?',
+      'Do you want to wear the rainbow horn?',
+    ]);
   });
 
   it('lists what it has earned: its own horn first, then each horn a level gave', () => {
@@ -167,6 +197,40 @@ describe('going up a level', () => {
       sparkles: true,
       shimmer: true,
     });
+  });
+
+  it('refuses an offer with no line, or a line no level offers with', () => {
+    const levelsWith = (ladder: unknown[]): unknown =>
+      parseGameData({ ...rawGameData, levels: { ...rawGameData.levels, ladder } });
+    const [a, b, c, d] = rawGameData.levels.ladder;
+    expect(() => levelsWith([{ ...a, ask: 'nope' }, b, c, d])).toThrow(
+      /No voice line called "nope"/,
+    );
+    expect(() => levelsWith([{ ...a, ask: 'level-up' }, b, c, d])).toThrow(
+      /isn't said on an offer/,
+    );
+    expect(() => levelsWith([a, b, c])).toThrow(
+      /No level offers its reward with "want-rainbow-horn"/,
+    );
+  });
+
+  it('refuses a celebration out of order, or a star over the card’s window', () => {
+    const withCard = (card: object, celebration: object = {}): unknown =>
+      parseGameData({
+        ...rawGameData,
+        levels: {
+          ...rawGameData.levels,
+          card: { ...rawGameData.levels.card, ...card },
+          celebration: { ...rawGameData.levels.celebration, ...celebration },
+        },
+      });
+    expect(() => withCard({}, { swapS: 0.3 })).toThrow(/before the swap/);
+    expect(() => withCard({}, { offerS: celebration.swapS + 0.1 })).toThrow(/a whole gleam/);
+    expect(() => withCard({ star: { px: 84, at: [0.5, 0.1] } })).toThrow(/Its star covers/);
+    const focus = { ...rawGameData.levels.card.focus };
+    expect(() =>
+      withCard({ focus: { ...focus, horn: { ...focus.horn, from: [0, 0, 0] } } }),
+    ).toThrow(/A direction to look from/);
   });
 
   it('sets hearts for a link: at the level they reach, wearing all it has earned', () => {

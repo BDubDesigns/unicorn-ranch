@@ -1,16 +1,17 @@
 import type { GameData } from '../data';
+import { unbrushed } from './brush';
 import type { UnicornState } from './state';
 import type { Point } from './walk';
 
 /**
  * A unicorn new to the ranch, standing here facing this way: who it is (a name in the herd) with
- * its traits' horn, rested, and as thirsty, hungry and lonely as `needs` says.
+ * its traits' horn, rested, and as thirsty, hungry, lonely and tangled as `needs` says.
  */
 export function newUnicorn(
   look: string,
   at: Point,
   heading: number,
-  needs: { thirst: number; hunger: number; loneliness: number },
+  needs: { thirst: number; hunger: number; loneliness: number; tangles: number },
   data: GameData,
 ): UnicornState {
   return {
@@ -38,5 +39,8 @@ export function newUnicorn(
     eaten: 0,
     loneliness: needs.loneliness,
     treatUntilS: 0,
+    tangles: needs.tangles,
+    brushed: unbrushed(data),
+    combed: 0,
   };
 }
