@@ -193,8 +193,9 @@ export class RanchView {
   readonly #touched = new THREE.Vector3();
   /** Which part of it her hand is on, and how far along its run of colours (see tuftColour). */
   #touchedHair: { part: BrushPart; share: number } = { part: 'coat', share: 0 };
-  /** The colour of the last wisps of hair brushing threw (for the tests). */
+  /** The colour of the last wisps of hair brushing threw, and the part they came off (for the tests). */
   #tuftColour: string | null = null;
+  #tuftPart: BrushPart | null = null;
   /**
    * Brushing: where her brush touched it last frame, and where her finger was (null when it wasn't
    * on it).
@@ -670,38 +671,46 @@ export class RanchView {
    * For the tests: where to put a finger (CSS px) for her hand to be well inside the coat and the
    * mane of the unicorn she's with (null for one it can't reach), between `top` and `bottom` px
    * down the screen (clear of the buttons). Found the honest way, by aiming her hand all over the
-   * screen at what's drawn: for each part, the spot with the most of it round it.
+   * screen at what's drawn: for each part, the spot farthest from anything else (the other part,
+   * or off it), and how far that is (px). The unicorn never holds still up close (it breathes,
+   * leans its head to her and shifts as it stands), so a spot only a puff from its mane can be on
+   * its mane a moment later.
    */
   brushSpotsOnScreen(
     top: number,
     bottom: number,
-  ): { coat: [number, number] | null; mane: [number, number] | null } {
+  ): {
+    coat: [number, number] | null;
+    mane: [number, number] | null;
+    clearPx: { coat: number; mane: number };
+  } {
     const near = this.#near(this.#state);
-    const parts: Record<BrushPart, [number, number][]> = { coat: [], mane: [] };
+    const samples: { at: [number, number]; part: BrushPart | null }[] = [];
     const rect = this.canvas.getBoundingClientRect();
-    if (!near) return { coat: null, mane: null };
+    if (!near) return { coat: null, mane: null, clearPx: { coat: 0, mane: 0 } };
     const step = 12;
     for (let y = Math.max(rect.top, top); y <= Math.min(rect.bottom, bottom); y += step) {
       for (let x = rect.left + step / 2; x < rect.right; x += step) {
         this.#handRay(x, y);
         const hit = this.#raycaster.intersectObject(near.model.root, true)[0];
-        if (!hit) continue;
-        parts[hit.object.userData['hair'] === true ? 'mane' : 'coat'].push([x, y]);
+        const part = !hit ? null : hit.object.userData['hair'] === true ? 'mane' : 'coat';
+        samples.push({ at: [x, y], part });
       }
     }
-    // The spot with the most of its part round it: well inside it, so a stroke there stays on it.
-    const middle = (spots: [number, number][]): [number, number] | null => {
-      const round = ([x, y]: [number, number]): number =>
-        spots.filter(([sx, sy]) => Math.hypot(sx - x, sy - y) <= step * 3).length;
-      const counted = spots.map((spot) => ({ spot, round: round(spot) }));
-      return (
-        counted.reduce<(typeof counted)[number] | null>(
-          (best, c) => (best === null || c.round > best.round ? c : best),
-          null,
-        )?.spot ?? null
-      );
+    // The spot of a part farthest from every spot that isn't it: deepest inside it.
+    const deepest = (part: BrushPart): { at: [number, number] | null; clear: number } => {
+      const others = samples.filter((s) => s.part !== part);
+      let best: { at: [number, number] | null; clear: number } = { at: null, clear: 0 };
+      for (const { at, part: p } of samples) {
+        if (p !== part) continue;
+        const clear = Math.min(...others.map((o) => Math.hypot(o.at[0] - at[0], o.at[1] - at[1])));
+        if (clear > best.clear) best = { at, clear };
+      }
+      return best;
     };
-    return { coat: middle(parts.coat), mane: middle(parts.mane) };
+    const coat = deepest('coat');
+    const mane = deepest('mane');
+    return { coat: coat.at, mane: mane.at, clearPx: { coat: coat.clear, mane: mane.clear } };
   }
 
   /** How far above her finger (CSS px) the hose's water lands: a share of the screen's height. */
@@ -1348,9 +1357,13 @@ export class RanchView {
     if (tags['brushTufts'] !== String(this.#tuftBursts)) {
       tags['brushTufts'] = String(this.#tuftBursts);
     }
-    // data-tuft-colour: the palette colour of the last wisps of hair it threw.
+    // data-tuft-colour and data-tuft-part: the palette colour of the last wisps of hair it threw,
+    // and the part they came off ("coat" or "mane").
     if (this.#tuftColour !== null && tags['tuftColour'] !== this.#tuftColour) {
       tags['tuftColour'] = this.#tuftColour;
+    }
+    if (this.#tuftPart !== null && tags['tuftPart'] !== this.#tuftPart) {
+      tags['tuftPart'] = this.#tuftPart;
     }
     if (tags['shimmers'] !== String(this.#shimmers)) tags['shimmers'] = String(this.#shimmers);
     flag('hop', (state.wild?.hopS ?? -1) >= 0);
@@ -1711,6 +1724,7 @@ export class RanchView {
         const colour = tuftColour(unicorn.look, part, share, this.#data);
         near?.tufts.burst(root, 1, tufts.count, 1, colour, { ahead, side, fan: tufts.fly.fan });
         this.#tuftColour = colour;
+        this.#tuftPart = part;
         this.#tuftBursts++;
       } else {
         near?.brushed.burst(this.#touched);
