@@ -116,6 +116,12 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
     return written.state?.school?.stars;
   }, save.key);
   expect(saved).toBe(1);
+  // The sticker book opens at her row, three stickers to pick from for her star (the sticker
+  // book's own tests place them); shut, the door's there to go out.
+  await expect(body).toHaveAttribute('data-book', 'pick');
+  await expect(page.locator('#book [data-pick]')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Close the book' }).click();
+  await expect(body).not.toHaveAttribute('data-book');
   // Out of the door, back on the ranch.
   // (It pulses, so it's never still: a tap lands anyway.)
   await page.getByRole('button', { name: 'Go out' }).click({ force: true });

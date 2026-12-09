@@ -498,6 +498,49 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['school', 'room', 'at'], 'Close enough to the ranch to be seen from it (or it from in)');
   }
 
+  // The sticker book: every sticker's id its own; enough in the pool that the pick always has its
+  // three even with a row all but full (none already in the row); every prize something there is,
+  // never what she starts in and never the same twice; every colour in the palette.
+  const { stickers } = data;
+  const stickerIds = new Set<string>();
+  for (const [index, sticker] of stickers.pool.entries()) {
+    const at = (...path: Path): Path => ['stickers', 'pool', index, ...path];
+    if (stickerIds.has(sticker.id)) issue(at('id'), `Two stickers called "${sticker.id}"`);
+    stickerIds.add(sticker.id);
+    colour(sticker.stand.colour, at('stand', 'colour'));
+    if (sticker.art !== null && (sticker.art.startsWith('/') || sticker.art.includes('..'))) {
+      issue(at('art'), `"${sticker.art}" isn't a path under public/`);
+    }
+  }
+  if (stickers.pool.length < stickers.perRow - 1 + stickers.choices) {
+    issue(
+      ['stickers', 'pool'],
+      `${String(stickers.pool.length)} stickers can't always offer ${String(stickers.choices)} ` +
+        `with ${String(stickers.perRow - 1)} already in the row`,
+    );
+  }
+  const prizesSeen = new Set<string>();
+  for (const [index, prize] of stickers.prizes.entries()) {
+    const at = (...path: Path): Path => ['stickers', 'prizes', index, ...path];
+    const what =
+      prize.kind === 'seed' ? prize.apple : prize.kind === 'hair' ? prize.hair : prize.shirt;
+    const key = `${prize.kind}:${what}`;
+    if (prizesSeen.has(key)) issue(at(), `The ${prize.kind} "${what}" is a prize twice`);
+    prizesSeen.add(key);
+    if (prize.kind === 'seed') known(data.apples, prize.apple, at('apple'), 'apple');
+    if (prize.kind === 'hair') {
+      known(wardrobe.hair, prize.hair, at('hair'), 'hairstyle');
+      if (prize.hair === data.hero.hair) issue(at('hair'), 'She starts with that hair style');
+    }
+    if (prize.kind === 'shirt') {
+      known(wardrobe.shirts, prize.shirt, at('shirt'), 'shirt');
+      if (prize.shirt === data.hero.shirt) issue(at('shirt'), 'She starts in that shirt');
+    }
+  }
+  for (const [part, key] of Object.entries(stickers.look.colours)) {
+    colour(key, ['stickers', 'look', 'colours', part]);
+  }
+
   // The horn roots on the forehead, behind where the face's line is measured to.
   const { horn } = data.unicorn;
   if (horn.face <= horn.at) {

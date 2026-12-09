@@ -14,6 +14,16 @@ import {
   type LessonState,
   type SchoolState,
 } from './lesson';
+import {
+  award,
+  newCloset,
+  offerFor,
+  stick,
+  toPlace,
+  type Book,
+  type Closet,
+  type Placed,
+} from './stickers';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
@@ -137,6 +147,17 @@ export interface GameState {
   school: SchoolState;
   /** The unicorn she last cared for (a name in the herd): it comes to class with her. */
   lastCared: string;
+  /** Her sticker book: every sticker she's put in it, oldest first (`stickers.perRow` a row). */
+  stickers: Placed[];
+  /** The sticker book open (in the schoolhouse), or null. */
+  book: Book | null;
+  /**
+   * Her seeds to plant, by apple colour (names in the apples): sticker book prizes. Planting
+   * (queue item 20) takes one from here.
+   */
+  seeds: Record<string, number>;
+  /** What she's unlocked to wear: her first hair and shirt, and sticker book prizes. */
+  closet: Closet;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
   held: Held;
   /** Whether she's at the trough in the water view. */
@@ -208,6 +229,10 @@ export function newGame(data: GameData): GameState {
     lesson: null,
     school: newSchool(),
     lastCared: first,
+    stickers: [],
+    book: null,
+    seeds: {},
+    closet: newCloset(data),
     held: bareHand,
     watering: false,
     hosing: false,
@@ -315,8 +340,9 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     dt,
     data,
   );
-  // In the schoolhouse: the lesson goes on (and nothing else starts till she's out).
-  if (state.lesson) return withLesson(next, dt, data);
+  // In the schoolhouse: the lesson goes on (and nothing else starts till she's out); it waits
+  // while her sticker book's open.
+  if (state.lesson) return state.book ? next : withLesson(next, dt, data);
   // The wild one that's due arrives, introduced, now she's on the ranch and free (she stops where
   // she is, so she doesn't walk into a chore mid-introduction).
   if (arrivesNow(next, data)) return arrive(next, data);
@@ -1130,11 +1156,16 @@ export function startLesson(state: GameState, data: GameData): GameState {
   };
 }
 
-/** The lesson goes on by `dt`. */
+/**
+ * The lesson goes on by `dt`. Once the gold star's given (the lesson's done), her sticker book
+ * opens at the row she's filling, to turn it into a sticker.
+ */
 function withLesson(state: GameState, dt: number, data: GameData): GameState {
   if (!state.lesson) return state;
   const { lesson, school, rng } = stepLesson(state.lesson, state.school, state.rng, dt, data);
-  return { ...state, lesson, school, rng };
+  const next = { ...state, lesson, school, rng };
+  const starred = state.lesson.phase !== 'done' && lesson?.phase === 'done';
+  return starred && toPlace(school.stars, state.stickers) > 0 ? openBook(next, data) : next;
 }
 
 /** She taps a number on one of the big buttons, answering the owl (see `answer`). */
@@ -1157,5 +1188,67 @@ export function leaveSchool(state: GameState, data: GameData): GameState {
   const heading = headingTo(at, state.hero.at);
   const out = (u: UnicornState): UnicornState =>
     u.look === lesson.classmate ? { ...stop(u, data), at: [at[0], at[1]], heading } : u;
-  return { ...state, lesson: going, unicorns: state.unicorns.map(out) };
+  return { ...state, lesson: going, unicorns: state.unicorns.map(out), book: null };
+}
+
+/**
+ * Her sticker book opens (in class, not going through the door): with three stickers to pick
+ * from if she has a star that isn't a sticker yet, otherwise just to look.
+ */
+export function openBook(state: GameState, data: GameData): GameState {
+  const phase = state.lesson?.phase;
+  if (state.book || !phase || phase === 'in' || phase === 'out') return state;
+  return withOffer({ ...state, book: { offer: [], chosen: null, prize: null } }, data);
+}
+
+/** The book with a new three to pick from if she has a star to place (none if not). */
+function withOffer(state: GameState, data: GameData): GameState {
+  if (!state.book) return state;
+  if (toPlace(state.school.stars, state.stickers) === 0) {
+    return { ...state, book: { ...state.book, offer: [], chosen: null } };
+  }
+  const rng = new Rng(state.rng);
+  const offer = offerFor(state.stickers, rng, data);
+  return { ...state, book: { ...state.book, offer, chosen: null }, rng: rng.state };
+}
+
+/** She takes one of the stickers offered (it's hers to place: the others float away). */
+export function chooseSticker(state: GameState, sticker: string): GameState {
+  const book = state.book;
+  if (!book || book.chosen !== null || !book.offer.includes(sticker)) return state;
+  return { ...state, book: { ...book, chosen: sticker } };
+}
+
+/**
+ * She lets go of the sticker she took in the row she's filling, `at` there (shares of the row's
+ * room): it sticks. A row it fills gives its prize, hers at once (the box opens to show it); then
+ * the next three to pick from, if she has another star.
+ */
+export function placeSticker(state: GameState, at: [number, number], data: GameData): GameState {
+  const book = state.book;
+  if (!book?.chosen) return state;
+  const rng = new Rng(state.rng);
+  const stuck = stick(state.stickers, book.chosen, at, rng, data);
+  const { seeds, closet } = award(state.seeds, state.closet, stuck.prize);
+  return withOffer(
+    {
+      ...state,
+      stickers: stuck.placed,
+      seeds,
+      closet,
+      rng: rng.state,
+      book: { ...book, chosen: null, prize: stuck.prize },
+    },
+    data,
+  );
+}
+
+/** The prize box shuts (she's seen it; it's already hers). */
+export function closePrize(state: GameState): GameState {
+  return state.book?.prize ? { ...state, book: { ...state.book, prize: null } } : state;
+}
+
+/** The book shuts (a star not placed yet stays hers, for the next time it opens). */
+export function closeBook(state: GameState): GameState {
+  return state.book ? { ...state, book: null } : state;
 }

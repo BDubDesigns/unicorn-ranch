@@ -6,6 +6,9 @@ import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
 import { areaAt, standPoint } from './core/walk';
 import {
+  chooseSticker,
+  closeBook,
+  closePrize,
   crossing,
   dress,
   isFull,
@@ -13,7 +16,9 @@ import {
   leave,
   leaveSchool,
   newGame,
+  openBook,
   pause,
+  placeSticker,
   resume,
   sendToGround,
   sendToSpot,
@@ -40,6 +45,7 @@ import { BackGuard } from './view/backGuard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RanchView, type Tap } from './view/ranch';
+import { StickerBook } from './view/stickerBook';
 import { brushIcon, Tray } from './view/tray';
 
 // Bad data throws here, at startup, with every problem listed.
@@ -659,6 +665,41 @@ answerRow.replaceChildren(...answerButtons);
 leaveButton.addEventListener('click', () => {
   state = leaveSchool(state, data);
 });
+
+/**
+ * Her sticker book, opened from the schoolhouse (the 📖 under the door), and by itself once a
+ * lesson's gold star is given: she takes one of three stickers and drags it into her row, where it
+ * sticks with a squish (saved at once, where she put it); a full row's prize box opens, the prize
+ * hers. The sounds are synthesized stand-ins from the data.
+ */
+const bookButton = document.getElementById('book-open');
+if (!bookButton) throw new Error('Missing #book-open');
+bookButton.addEventListener('click', () => {
+  state = openBook(state, data);
+});
+const { sounds } = data.stickers;
+const stickerBook = new StickerBook(document.body, data, {
+  choose: (sticker) => {
+    state = chooseSticker(state, sticker);
+  },
+  stick: (at) => {
+    state = placeSticker(state, at, data);
+    save();
+  },
+  closePrize: () => {
+    state = closePrize(state);
+  },
+  close: () => {
+    state = closeBook(state);
+  },
+  sound: (sound) => {
+    if (sound === 'peel') voice.rustle(sounds.peel);
+    else if (sound === 'squish') {
+      voice.rustle(sounds.squish.noise);
+      voice.ring(sounds.squish.thud);
+    } else voice.ring(sounds.prize);
+  },
+});
 let lessonShown = '';
 let wobbled = 0;
 function showLesson(): void {
@@ -723,6 +764,12 @@ function showLesson(): void {
   wobbled = wrong;
   starCard.hidden = !(lesson?.phase === 'star' || lesson?.phase === 'done');
   leaveButton.classList.toggle('done', lesson?.phase === 'done');
+}
+
+/** The book's button in class: there whenever the book's shut (its own redraw, every frame). */
+function showBookButton(): void {
+  const hidden = state.book !== null;
+  if (bookButton && bookButton.hidden !== hidden) bookButton.hidden = hidden;
 }
 
 /** The hearts she's given, shown in the corner. Test hook: <body>'s data-hearts. */
@@ -807,6 +854,17 @@ if (params.has('test')) {
     // The lesson as it is (its sum, its phase), and her school (where she is, her stars).
     lesson: () => state.lesson,
     school: () => state.school,
+    // This many more gold stars, as if she'd had the lessons (to fill the sticker book quickly).
+    giveStars: (n: number) => {
+      state = { ...state, school: { ...state.school, stars: state.school.stars + n } };
+    },
+    // The sticker book: open (in class), and what's in it; her seeds and what she's unlocked.
+    openBook: () => {
+      state = openBook(state, data);
+    },
+    book: () => state.book,
+    stickers: () => state.stickers,
+    prizes: () => ({ seeds: state.seeds, closet: state.closet }),
     // Her place on the maths ladder (a rung's index), so a test can start on take-aways.
     setRung: (rung: number) => {
       const progress = { ...state.school.progress, maths: { rung, streak: 0 } };
@@ -996,6 +1054,8 @@ function frame(now: number): void {
   showHearts();
   showCaring();
   showLesson();
+  showBookButton();
+  stickerBook.show(state);
   tray.show(state);
   // Paused, the unicorns say nothing.
   if (!state.paused) voice.hear(state, view.onScreen(state));

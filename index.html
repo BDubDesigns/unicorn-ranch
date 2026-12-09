@@ -881,6 +881,354 @@
       #leave.done {
         animation: pulse 1.1s ease-in-out infinite;
       }
+      /* The sticker book's button in class, under the door: a cover with a book on it. */
+      #book-open {
+        position: fixed;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        top: calc(max(calc(14 * var(--u)), env(safe-area-inset-top)) + 84 * var(--u));
+        width: calc(72 * var(--u));
+        height: calc(72 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #e58fb0;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        font-size: calc(34 * var(--u));
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #book-open:active {
+        transform: scale(0.92);
+      }
+      /*
+       * The sticker book (src/view/stickerBook.ts sets its sizes, colours and timings from the data
+       * as --vars): over the classroom, dimmed behind; the page of rows, and the three to pick
+       * from below it (beside it on a wide screen); a big ✓ to shut it; the prize box.
+       */
+      #book {
+        position: fixed;
+        inset: 0;
+        z-index: 24;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        /* Upright, clear of the ✓ in the corner below. */
+        padding-bottom: calc(96 * var(--u));
+        background: var(--book-dim);
+        touch-action: none;
+        animation: book-in 0.3s ease-out;
+      }
+      /* (Hidden wins over each part's own display.) */
+      #book[hidden],
+      #book [hidden] {
+        display: none !important;
+      }
+      @keyframes book-in {
+        from {
+          opacity: 0;
+        }
+      }
+      #book .probe {
+        position: absolute;
+        width: calc(100 * var(--u));
+        height: 0;
+        visibility: hidden;
+      }
+      #book .spread {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(14 * var(--u));
+        max-width: calc(100vw - 2 * 12 * var(--u));
+      }
+      #book .page {
+        box-sizing: border-box;
+        width: min(var(--page-w), calc(100vw - 2 * 12 * var(--u)));
+        padding: calc(10 * var(--u));
+        border: calc(8 * var(--u)) solid var(--book-cover);
+        border-radius: calc(22 * var(--u));
+        background: var(--book-page);
+        box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 28%);
+      }
+      #book .rows {
+        max-height: calc(var(--row-h) * var(--rows-shown));
+        overflow-y: auto;
+        scrollbar-width: none;
+        touch-action: pan-y;
+      }
+      #book .row {
+        position: relative;
+        height: var(--row-h);
+        border-bottom: calc(3 * var(--u)) dashed var(--book-line);
+      }
+      #book .row:last-child {
+        border-bottom: none;
+      }
+      /* The row she's filling glows. */
+      #book .row.now {
+        border-radius: calc(16 * var(--u));
+        background: color-mix(in srgb, var(--book-glow) 35%, transparent);
+        box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--book-glow);
+      }
+      #book .sticker {
+        --s: var(--sticker);
+        display: block;
+        width: var(--s);
+        height: var(--s);
+      }
+      #book .row .sticker {
+        position: absolute;
+        left: calc(var(--x) * (100% - var(--s)));
+        top: calc(var(--y) * (100% - var(--s)));
+        rotate: var(--tilt);
+      }
+      #book .sticker img {
+        width: 100%;
+        height: 100%;
+        filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 25%));
+      }
+      /* The stand-in: an emoji on a soft pastel blob with a thick white sticker edge. */
+      #book .sticker .face {
+        box-sizing: border-box;
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        border: calc(var(--s) * 0.08) solid var(--book-edge);
+        border-radius: 42%;
+        background:
+          radial-gradient(circle at 32% 28%, rgb(255 255 255 / 70%) 0 12%, transparent 45%),
+          var(--blob);
+        box-shadow: 0 calc(2 * var(--u)) calc(5 * var(--u)) rgb(0 0 0 / 22%);
+      }
+      #book .sticker .emoji {
+        font-size: calc(var(--s) * 0.5);
+        line-height: 1;
+      }
+      /* Just stuck: it presses down, squashed flat and wide, and springs back. */
+      #book .row .sticker.squish {
+        animation: squish var(--squish) ease-out;
+      }
+      @keyframes squish {
+        0% {
+          scale: var(--lift);
+        }
+        35% {
+          scale: var(--squish-wide) var(--squish-flat);
+        }
+        70% {
+          scale: 0.96 1.05;
+        }
+      }
+      #book .picks {
+        display: flex;
+        gap: calc(18 * var(--u));
+        min-height: var(--pick);
+      }
+      #book .picks .sticker {
+        --s: var(--pick);
+        cursor: grab;
+        touch-action: none;
+        animation:
+          pick-up var(--float) cubic-bezier(0.3, 1.5, 0.5, 1) backwards,
+          bob var(--bob) ease-in-out var(--float) infinite;
+      }
+      @keyframes pick-up {
+        from {
+          opacity: 0;
+          translate: 0 calc(60 * var(--u));
+        }
+      }
+      @keyframes bob {
+        50% {
+          translate: 0 calc(-6 * var(--u));
+        }
+      }
+      /* Once she's taken one, the others float away. */
+      #book .picks .sticker.gone {
+        animation: float-away 0.4s ease-in forwards;
+        pointer-events: none;
+      }
+      @keyframes float-away {
+        to {
+          opacity: 0;
+          translate: 0 calc(-40 * var(--u));
+          scale: 0.6;
+        }
+      }
+      /* On her finger: lifted, bigger, with a deeper shadow. */
+      #book .sticker.held {
+        --s: var(--sticker);
+        position: fixed;
+        z-index: 2;
+        translate: -50% -50%;
+        scale: var(--lift);
+        pointer-events: none;
+        filter: drop-shadow(0 calc(10 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 30%));
+      }
+      #book .sticker.held.back {
+        transition:
+          left var(--back) ease-in-out,
+          top var(--back) ease-in-out;
+      }
+      #book .shut {
+        position: fixed;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        width: calc(84 * var(--u));
+        height: calc(84 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        color: #fff;
+        font:
+          900 calc(48 * var(--u))/1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #book .shut:active,
+      #book .take:active {
+        transform: scale(0.92);
+      }
+      /* On a screen wider than tall: the page on the left, the three in a column beside it. */
+      @media (min-aspect-ratio: 5/4) {
+        #book {
+          padding-bottom: 0;
+        }
+        #book .spread {
+          flex-direction: row;
+          gap: calc(28 * var(--u));
+        }
+        #book .page {
+          width: min(var(--page-w), calc(100vw - 2 * 12 * var(--u) - var(--pick) - 140 * var(--u)));
+        }
+        #book .rows {
+          max-height: min(calc(var(--row-h) * var(--rows-shown)), calc(100svh - 60 * var(--u)));
+        }
+        #book .picks {
+          flex-direction: column;
+          gap: calc(10 * var(--u));
+        }
+      }
+      /*
+       * The prize box: a pink present in the middle; its lid pops off and up, and the prize rises
+       * out of it, big, with ✓ under it to take it.
+       */
+      #book .prize {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(26 * var(--u));
+        background: var(--book-dim);
+        animation: book-in 0.25s ease-out;
+      }
+      #book .prize .box {
+        position: relative;
+        width: calc(170 * var(--u));
+        height: calc(240 * var(--u));
+      }
+      #book .prize .base,
+      #book .prize .lid {
+        position: absolute;
+        left: 50%;
+        translate: -50% 0;
+        box-sizing: border-box;
+        border: calc(5 * var(--u)) solid #fff;
+        background:
+          linear-gradient(90deg, transparent 42%, var(--prize-ribbon) 42% 58%, transparent 58%),
+          var(--prize-box);
+        box-shadow: 0 calc(6 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 25%);
+      }
+      #book .prize .base {
+        bottom: 0;
+        width: calc(150 * var(--u));
+        height: calc(110 * var(--u));
+        border-radius: calc(10 * var(--u)) calc(10 * var(--u)) calc(18 * var(--u))
+          calc(18 * var(--u));
+      }
+      #book .prize .lid {
+        bottom: calc(104 * var(--u));
+        width: calc(170 * var(--u));
+        height: calc(36 * var(--u));
+        border-radius: calc(12 * var(--u));
+        animation: lid-off var(--open) cubic-bezier(0.3, 1.4, 0.6, 1) forwards;
+      }
+      #book .prize .lid::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 100%;
+        box-sizing: border-box;
+        width: calc(56 * var(--u));
+        height: calc(30 * var(--u));
+        translate: -50% calc(6 * var(--u));
+        border: calc(9 * var(--u)) solid var(--prize-ribbon);
+        border-bottom: none;
+        border-radius: 50% 50% 0 0;
+      }
+      @keyframes lid-off {
+        to {
+          translate: calc(-50% + 70 * var(--u)) calc(-150 * var(--u));
+          rotate: 28deg;
+          opacity: 0;
+        }
+      }
+      #book .prize .gift {
+        position: absolute;
+        left: 50%;
+        bottom: calc(98 * var(--u));
+        width: calc(130 * var(--u));
+        height: calc(130 * var(--u));
+        translate: -50% 0;
+        animation: gift-up var(--open) cubic-bezier(0.3, 1.6, 0.5, 1) calc(var(--open) * 0.35)
+          backwards;
+      }
+      @keyframes gift-up {
+        from {
+          translate: -50% calc(60 * var(--u));
+          scale: 0.3;
+        }
+      }
+      #book .prize .picture {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        font-size: calc(96 * var(--u));
+        line-height: 1;
+        filter: drop-shadow(0 calc(4 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 25%));
+      }
+      #book .prize .picture svg {
+        width: 100%;
+        height: 100%;
+      }
+      #book .prize .take {
+        width: calc(96 * var(--u));
+        height: calc(96 * var(--u));
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        color: #fff;
+        font:
+          900 calc(54 * var(--u))/1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+        animation: take-in 0.35s ease-out calc(var(--open) + 0.2s) backwards;
+      }
+      @keyframes take-in {
+        from {
+          opacity: 0;
+          translate: 0 calc(30 * var(--u));
+        }
+      }
       /* ?debug: tools for testing (not in her game). */
       #salt {
         position: fixed;
@@ -949,6 +1297,7 @@
         </svg>
       </div>
       <button id="leave" type="button" aria-label="Go out">🚪</button>
+      <button id="book-open" type="button" aria-label="Sticker book">📖</button>
     </div>
     <div id="fade"></div>
     <div id="paused" hidden>

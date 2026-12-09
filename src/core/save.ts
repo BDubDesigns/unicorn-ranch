@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { GameData } from '../data';
 import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
+import { bookProblem } from './stickers';
 import { bareHand } from './treats';
 import { onGround, spotAt } from './walk';
 import { join, wildFacing, wildStand } from './wild';
@@ -11,7 +12,8 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 13;
+// 14: the sticker book, her seeds and what she's unlocked to wear (#40, the lessons, is 13).
+const version = 14;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -70,6 +72,17 @@ const savedSchema = z.object({
       stars: z.int().min(0),
     }),
     lastCared: z.string(),
+    // Her sticker book, each sticker where she put it (Brandon, Dec 9: positions saved per
+    // sticker); her seeds to plant; what she's unlocked to wear.
+    stickers: z.array(
+      z.object({
+        sticker: z.string(),
+        at: z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]),
+        tilt: z.number(),
+      }),
+    ),
+    seeds: z.record(z.string(), z.int().min(0)),
+    closet: z.object({ hair: z.array(z.string()), shirts: z.array(z.string()) }),
   }),
 });
 
@@ -101,6 +114,9 @@ export function toSave(state: GameState): string {
       wildDue: state.wildDue,
       school: state.school,
       lastCared: state.lastCared,
+      stickers: state.stickers,
+      seeds: state.seeds,
+      closet: state.closet,
       wild: state.wild && {
         look: state.wild.look,
         fed: state.wild.fed,
@@ -160,6 +176,23 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   }
   if (maths.streak >= data.school.upAfter)
     return { problem: `${String(maths.streak)} right in a row` };
+  // Stickers in the pool, none twice in a row, and no more than she has stars.
+  const book = bookProblem(saved.stickers, data);
+  if (book) return { problem: book };
+  if (saved.stickers.length > saved.school.stars) {
+    return {
+      problem: `${String(saved.stickers.length)} stickers from ${String(saved.school.stars)} stars`,
+    };
+  }
+  for (const apple of Object.keys(saved.seeds)) {
+    if (!(apple in data.apples)) return { problem: `no seed ${apple}` };
+  }
+  for (const hair of saved.closet.hair) {
+    if (!(hair in wardrobe.hair)) return { problem: `no hairstyle ${hair}` };
+  }
+  for (const shirt of saved.closet.shirts) {
+    if (!(shirt in wardrobe.shirts)) return { problem: `no shirt ${shirt}` };
+  }
   const still = { goal: null, stuckS: 0, slide: 0 };
   for (const unicorn of saved.unicorns) {
     if (unicorn.given >= data.care.pet.fill) return { problem: `${unicorn.given} hearts given` };
@@ -217,6 +250,11 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     school: saved.school,
     // One that's not out on the ranch any more: her first goes to class instead.
     lastCared: saved.lastCared,
+    stickers: saved.stickers,
+    // Saved with the book open, it opens shut (a star not placed yet is still hers).
+    book: null,
+    seeds: saved.seeds,
+    closet: saved.closet,
     paused: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };

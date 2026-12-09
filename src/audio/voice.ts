@@ -10,7 +10,7 @@ import {
 } from '../core/voice';
 import { counted, countsOf, recordingOf } from '../core/recordings';
 import type { GameState } from '../core/state';
-import type { GameData, VoiceLine, VoiceTrigger } from '../data';
+import type { Chime, GameData, Noise, VoiceLine, VoiceTrigger } from '../data';
 import { Speech } from './speech';
 
 /**
@@ -18,9 +18,6 @@ import { Speech } from './speech';
  * or nothing (no tap yet).
  */
 export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
-
-/** A placeholder sound: a short run of notes (see the voice's placeholders). */
-type Chime = GameData['voice']['placeholders']['narrator'];
 
 /**
  * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a
@@ -250,6 +247,42 @@ export class VoicePlayer {
     if (context?.state === 'running') this.notes(context, sound, 1);
   }
 
+  /**
+   * A burst of noise through a sweeping filter (a sticker's peel, its squish), alongside whatever
+   * line is playing: made on the spot, nothing loaded.
+   */
+  rustle(sound: Noise): void {
+    const context = this.context;
+    if (context?.state !== 'running') return;
+    const { seconds, attackS, from, to, q, volume } = sound;
+    const start = context.currentTime;
+    const length = Math.max(1, Math.ceil(seconds * context.sampleRate));
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    // White noise from a seeded little generator of its own: a sound, not a rule, so it needs no
+    // replaying, and never Math.random (all randomness in the game is seeded).
+    const samples = buffer.getChannelData(0);
+    let seed = 0x9e3779b9;
+    for (let i = 0; i < length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      samples[i] = seed / 2147483648 - 1;
+    }
+    const noise = context.createBufferSource();
+    noise.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, start);
+    filter.frequency.exponentialRampToValueAtTime(to, start + seconds);
+    const quiet = 0.0001;
+    const swell = context.createGain();
+    swell.gain.setValueAtTime(quiet, start);
+    swell.gain.exponentialRampToValueAtTime(volume, start + attackS);
+    swell.gain.exponentialRampToValueAtTime(quiet, start + seconds);
+    noise.connect(filter).connect(swell).connect(context.destination);
+    noise.start(start);
+    noise.stop(start + seconds);
+  }
+
   /** A run of notes one after another (moved by `shift`), each swelling in and ringing away. */
   private notes(context: AudioContext, sound: Chime, shift: number): void {
     const { wave, notes, noteS, attackS, ringS, bend, volume } = sound;
@@ -293,6 +326,16 @@ export class Voice {
   ) {
     this.player = new VoicePlayer(data, Speech.browser(data), undefined, new Set(shipped));
     this.player.listen(window);
+  }
+
+  /** A sound of its own, apart from the lines (a chime, see `VoicePlayer.ring`). */
+  ring(sound: Chime): void {
+    this.player.ring(sound);
+  }
+
+  /** A burst of noise of its own, apart from the lines (see `VoicePlayer.rustle`). */
+  rustle(sound: Noise): void {
+    this.player.rustle(sound);
   }
 
   /**
