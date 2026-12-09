@@ -1429,11 +1429,13 @@ const unicornVoiceSchema = z.object({
  * Text-to-speech for lines with no recording yet (`enabled` false: the placeholder chimes
  * instead), in voices whose language starts with `lang` (a language code such as "en"), each
  * speaker in its own, and each unicorn in the herd in its own (`unicorns`, by name: its line
- * changes the unicorn speaker's voice).
+ * changes the unicorn speaker's voice). A spoken line counts as over after `longestS` (s) if the
+ * browser never says it's done.
  */
 const speechSchema = z.object({
   enabled: z.boolean(),
   lang: z.string().regex(/^[a-z]{2,3}$/, 'a language code, like "en"'),
+  longestS: positive,
   speakers: z.record(z.enum(speakers), speechVoiceSchema),
   unicorns: z.record(z.string(), unicornVoiceSchema),
 });
@@ -1649,8 +1651,13 @@ const roomSchema = z.object({
  * proportion to it), bobbing `bob` m `bobHz` times a second as he stands; talking, his head nods
  * `nod` radians `nodHz` times a second; at a wrong answer his head tilts `tilt` radians, kindly;
  * at a right one or the gold star he flaps his wings `flap` radians `flapHz` times a second, for
- * `flapS`; he talks (nodding) for the first `talkS` of each of his lines. A palette name for
- * each part (`body`, `belly`, `face`, `eye`, `pupil`, `beak`, `glasses`, `tie`, `feet`).
+ * `flapS`; he talks (nodding) for the first `talkS` of each of his lines. While one of his lines
+ * is playing his `beak` goes: its bottom half swings open up to `gape` radians (its top half
+ * lifting `lift` of that) and shut again `hz` times a second, each opening narrower by up to `vary`
+ * of that (0 to 1) on a slower wave of `varyHz`, so no two are quite alike; when the line ends it
+ * shuts within `shutS`. A palette name
+ * for each part (`body`, the darker `rim` of his face, wings and ear tufts, `belly`, its feather
+ * `marks`, `face`, `eye`, `pupil`, `beak`, inside his `mouth`, `glasses`, `tie`, `feet`).
  */
 const owlSchema = z.object({
   radius: positive,
@@ -1663,6 +1670,17 @@ const owlSchema = z.object({
   flapHz: positive,
   flapS: positive,
   talkS: positive,
+  beak: z.object({
+    gape: z
+      .number()
+      .min(0)
+      .max(Math.PI / 2),
+    lift: z.number().min(0).max(1),
+    hz: positive,
+    vary: z.number().min(0).max(1),
+    varyHz: positive,
+    shutS: positive,
+  }),
   colours: coloursSchema,
 });
 

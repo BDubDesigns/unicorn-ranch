@@ -123,9 +123,15 @@ export class Speech {
    * Says a line's words (the hero's name filled in, and a story sum's number, `n`) in its
    * speaker's voice, or for a unicorn's line said by one in the herd (`by`), in that one's own;
    * false if it can't (and nothing happens). If the browser fails at it after starting, `failed` is
-   * called (so its chime can play instead).
+   * called (so its chime can play instead); `done` once it's said to the end.
    */
-  say(line: VoiceLine, by: string | null, failed: () => void, n?: number): boolean {
+  say(
+    line: VoiceLine,
+    by: string | null,
+    failed: () => void,
+    n?: number,
+    done: () => void = () => {},
+  ): boolean {
     if (!this.synth || !this.data.voice.speech.enabled) return false;
     const { pitch, rate, volume, voices } = voiceOf(line, by, this.data);
     const voice = this.voiceFor(line.who === 'unicorn' && by !== null ? by : line.who, voices);
@@ -138,6 +144,7 @@ export class Speech {
     utterance.volume = volume;
     utterance.onend = () => {
       if (this.current === utterance) this.current = null;
+      done();
     };
     utterance.onerror = (event) => {
       if (this.current === utterance) this.current = null;

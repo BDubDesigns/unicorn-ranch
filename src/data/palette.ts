@@ -123,9 +123,12 @@ export const palette = {
   trayCount: 0x6b2d4a,
   // The brush: a bright bubblegum pink, to stand out against a white coat and the lilac tray.
   brush: 0xff8fc8,
-  // John Owliver, the owl teacher: soft cocoa feathers, a cream belly and face, an orange beak and
-  // feet, round dark glasses and a red bow tie (the sticker sheet's owl).
+  // John Owliver, the owl teacher: soft cocoa feathers, darker round his face and on his wings and
+  // ear tufts, a cream belly and face, an orange beak and feet, round dark glasses and a red bow
+  // tie (the sticker sheet's owl).
   owlBody: 0xb88866,
+  owlRim: 0x8f6248,
+  owlMouth: 0x7a3340,
   owlBelly: 0xf8e6c8,
   owlFace: 0xfdf1de,
   owlBeak: 0xf5a944,

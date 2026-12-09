@@ -117,6 +117,15 @@ test must pass both ways, so write them for both:
 - A test hook (`data-*`) changes the frame its state does, never only when some text redraws. The
   page sets `data-view="ready"` on `<body>` after its first frame.
 
+**One browser-test run at a time per machine.** Several agents or worktrees often share one laptop,
+and two Playwright runs at once each build the game and launch a GPU browser, which starves both
+(timeouts that look like flakes). Wrap every e2e run in a lock and give it its own port, e.g.
+`timeout 1800 flock /tmp/<repo>-e2e.lock env PW_PORT=4321 npm run test:e2e -- <files>`. The port
+matters because locally Playwright reuses whatever server is already on its port, so a run could test
+another worktree's build. Typecheck, lint and unit tests can run side by side. Any wait loop gets a
+time limit (`timeout`), and a `pgrep -f` it waits on gets a bracketed pattern (`"[p]laywright"`)
+so it can't match itself.
+
 Run every tool from the repo root; never point Vitest or anything else at `/` (scanning the whole
 disk runs the machine out of memory). If a failure looks environmental, `npm ci` first.
 

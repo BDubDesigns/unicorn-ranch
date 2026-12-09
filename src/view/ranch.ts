@@ -170,6 +170,8 @@ export class RanchView {
   readonly #figures = new Map<string, Figure>();
   /** Inside the schoolhouse: the classroom, the owl and the apples on her desk. */
   readonly #classroom: Classroom;
+  /** Whether one of the owl's lines can be heard now (from the voice): in class, his beak goes. */
+  owlSpeaking = false;
   /** Each spot's pieces in a group of its own, so a tap can tell which was hit. */
   readonly #spots: THREE.Group[] = [];
   /** The trough (its walls, post and hose), for where the hose's water lands. */
@@ -2043,7 +2045,8 @@ export class RanchView {
    * eating them one at a time, its head turned and its neck reaching till its muzzle's on each
    * (Brandon, Dec 9); looking at her while the owl asks. Test hooks: <body>'s data-desk is how many
    * apples are on her desk, from the frame they come (or go); muzzleGap how far (m) its muzzle is
-   * from the apple it's eating.
+   * from the apple it's eating; data-beak is "talking" from the frame the owl's beak starts going
+   * (one of his lines can be heard) to the frame it stops, and beakOpen how far open it's drawn.
    */
   #inClass(state: GameState, dtS: number): void {
     const lesson = this.#mode === 'school' ? state.lesson : null;
@@ -2056,11 +2059,19 @@ export class RanchView {
     }
     const mouth = figure ? figure.model.nosePosition(new THREE.Vector3()) : null;
     this.#muzzleGap = mouth && apple && now ? { ...now, m: mouth.distanceTo(apple) } : null;
-    this.#classroom.update(lesson, mouth, dtS);
+    this.#classroom.update(lesson, mouth, this.owlSpeaking, dtS);
     const count = String(this.#classroom.count);
     const tags = document.body.dataset;
     if (!lesson) delete tags['desk'];
     else if (tags['desk'] !== count) tags['desk'] = count;
+    const beak = this.#classroom.owl.speaking;
+    if (!beak) delete tags['beak'];
+    else if (tags['beak'] !== 'talking') tags['beak'] = 'talking';
+  }
+
+  /** How far open the owl's beak is, as last drawn (radians; 0 is shut), for tests. */
+  get beakOpen(): number {
+    return this.#classroom.owl.beakOpen;
   }
 
   /**

@@ -312,6 +312,64 @@ describe('how a line sounds', () => {
   });
 });
 
+describe('who’s speaking (the owl’s beak goes by it)', () => {
+  /** The audio clock moved to `s`. */
+  const at = (context: AudioContext, s: number): void => {
+    (context as unknown as { currentTime: number }).currentTime = s;
+  };
+
+  it('is nobody before a line, and nobody before the first tap', async () => {
+    const audio = fakeContext();
+    const untapped = new VoicePlayer(data, new Speech(data, null, utter), () => audio.context);
+    untapped.play(line('owl'));
+    expect(untapped.speaking).toBeNull();
+    expect((await player(null)).voices.speaking).toBeNull();
+  });
+
+  it('is a chime’s speaker for as long as its notes ring', async () => {
+    const audio = await player(null);
+    audio.voices.play(line('owl'));
+    expect(audio.voices.speaking).toBe('owl');
+    const { notes, noteS, attackS, ringS } = data.voice.placeholders.owl;
+    const lengthS = (notes.length - 1) * noteS + attackS + ringS;
+    at(audio.context, lengthS - 0.01);
+    expect(audio.voices.speaking).toBe('owl');
+    at(audio.context, lengthS + 0.01);
+    expect(audio.voices.speaking).toBeNull();
+  });
+
+  it('is a spoken line’s speaker till the browser says it’s done', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const synth = new FakeSynth(desktop);
+    const audio = await player(synth);
+    audio.voices.play(line('owl'));
+    at(audio.context, 2);
+    expect(audio.voices.speaking).toBe('owl');
+    synth.said[0]?.onend?.call(synth.said[0], {} as SpeechSynthesisEvent);
+    expect(audio.voices.speaking).toBeNull();
+  });
+
+  it('is the next line’s speaker once it cuts in, whatever the last one then says', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const synth = new FakeSynth(desktop);
+    const audio = await player(synth);
+    audio.voices.play(line('owl'));
+    audio.voices.play(line('unicorn'));
+    expect(audio.voices.speaking).toBe('unicorn');
+    // The owl's line, cut off, ends late: the unicorn is still speaking.
+    synth.said[0]?.onend?.call(synth.said[0], {} as SpeechSynthesisEvent);
+    expect(audio.voices.speaking).toBe('unicorn');
+  });
+
+  it('gives up on a spoken line the browser never ends', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const audio = await player(new FakeSynth(desktop));
+    audio.voices.play(line('owl'));
+    at(audio.context, data.voice.speech.longestS + 0.01);
+    expect(audio.voices.speaking).toBeNull();
+  });
+});
+
 describe('the words said aloud', () => {
   it('leave out notes in brackets, which are for whoever records the line', () => {
     expect(spoken('Hee-hee! (a happy whinny)')).toBe('Hee-hee!');
