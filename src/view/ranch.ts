@@ -1212,6 +1212,14 @@ export class RanchView {
 
   /** Puts on whatever the state says is worn, moves everything on by `dtS` and draws a frame. */
   render(state: GameState, dtS: number): void {
+    // Paused, nothing changes (not a step of a walk, a clip or a camera): the frame's only drawn
+    // again as it was (the screen may have changed size). Updating everything a zero step on
+    // instead swapped a unicorn stopping mid-walk to its standing clip with no time to fade it in,
+    // and it vanished.
+    if (state.paused) {
+      this.#draw(state, 0);
+      return;
+    }
     // The care or water view whenever the state says she's caring or watering, and back to her
     // when she's done.
     const close =
@@ -1339,6 +1347,11 @@ export class RanchView {
       figure.brushed.update(dtS, this.#camera);
     }
     this.#think(state, dtS);
+    this.#draw(state, dtS);
+  }
+
+  /** Draws the frame: the ranch, an introduction's card, the tabs' portraits, a level-up's card. */
+  #draw(state: GameState, dtS: number): void {
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
     this.#renderer.render(this.#scene, this.#camera);

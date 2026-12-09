@@ -25,6 +25,8 @@
         overflow: hidden;
         background: #cfe9ff;
         touch-action: none;
+        /* And never Chrome's pull-to-refresh, whatever a drag starts on. */
+        overscroll-behavior: none;
         user-select: none;
       }
       #app {
@@ -664,6 +666,46 @@
           rotate: 0deg;
         }
       }
+      /*
+       * Paused (the phone's back gesture or button: src/view/backGuard.ts): the game dimmed and
+       * stopped (the dimming from the data, scene.pause, set by main.ts), and one big ▶ to play on,
+       * the level-up card's round buttons' size and look. Over everything.
+       */
+      #paused {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: grid;
+        place-items: center;
+        background: var(--pause-dim);
+      }
+      #paused[hidden] {
+        display: none;
+      }
+      #paused button {
+        display: grid;
+        place-items: center;
+        width: calc(120 * var(--u));
+        height: calc(120 * var(--u));
+        padding: 0 0 0 calc(10 * var(--u));
+        border: calc(6 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 25%);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      /* The ▶ drawn, not a character (a phone may draw that as an emoji). */
+      #paused button span {
+        width: calc(44 * var(--u));
+        height: calc(50 * var(--u));
+        background: #fff;
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+        pointer-events: none;
+      }
+      #paused button:active {
+        transform: scale(0.92);
+      }
       /* ?debug: tools for testing (not in her game). */
       #salt {
         position: fixed;
@@ -716,6 +758,9 @@
         <button class="back" type="button" aria-label="Put the old one back">✗</button>
         <button class="keep" type="button" aria-label="Keep it">✓</button>
       </div>
+    </div>
+    <div id="paused" hidden>
+      <button type="button" aria-label="Play"><span></span></button>
     </div>
     <div id="card" role="dialog" aria-label="How your unicorn feels" hidden>
       <div class="who"><span class="face" id="face">😊</span><span id="name"></span></div>

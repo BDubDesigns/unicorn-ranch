@@ -7,6 +7,8 @@ export const scene = {
   shadow: 'shadow',
   groundRadius: 55,
   fog: { near: 30, far: 62 },
+  // Paused, the game shows dimmed behind the ▶ (as behind a level-up's card, a little darker).
+  pause: { dim: 'cardInk', dimShare: 0.55 },
   fit: { verticalDeg: 54, horizontalDeg: 34 },
   // The page's sizes are drawn for a 360 px wide phone. The level-up card is the tallest stack:
   // its 250 px frame, a 26 px gap and the 96 px ✓ and ✗ (372 px), centred over all but 6% of the

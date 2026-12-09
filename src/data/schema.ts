@@ -564,6 +564,11 @@ export const sceneSchema = z.object({
    * spot set as a share across the screen (the hose put down, the thought bubble while petting) is
    * where a phone held upright puts it: as far from the middle, by the subject, on any screen.
    */
+  /**
+   * Paused (the phone's back gesture or button): the game dimmed behind its ▶ by `dim` (a palette
+   * colour) at `dimShare`.
+   */
+  pause: z.object({ dim: paletteKey, dimShare: share }),
   fit: z.object({
     verticalDeg: z.number().min(10).max(120),
     horizontalDeg: z.number().min(10).max(120),
