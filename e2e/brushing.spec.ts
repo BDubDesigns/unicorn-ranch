@@ -43,10 +43,15 @@ async function goCare(page: Page): Promise<void> {
   await expect(body).toHaveAttribute('data-care-ready', '');
 }
 
-/** A spot well inside its coat and one inside its mane, to put a finger on (the ?test hook). */
+/**
+ * The spot deepest inside its coat and the one deepest inside its mane, to put a finger on, and
+ * how far each is from anything else (px) (the ?test hook). It never holds still up close (it
+ * breathes and leans its head to her), so a spot near its edge can be on its mane a moment later.
+ */
 interface Spots {
   coat: [number, number] | null;
   mane: [number, number] | null;
+  clearPx: { coat: number; mane: number };
 }
 async function spotsAt(page: Page): Promise<Spots> {
   return page.evaluate(() => (window as unknown as { brushSpotsAt: () => Spots }).brushSpotsAt());
@@ -131,56 +136,88 @@ async function brushAt(
 }
 
 /**
- * Brushes in small circles at `at` till a burst of wisps of hair flies from there (they come every
- * `tufts.everyS` of frames her finger moved in, and a test's finger moves only every few frames),
- * and returns their colour.
+ * Brushes in small circles at `at` (a quarter of the way to anything else, `clearPx`, so it stays
+ * on that part as the unicorn moves) till a burst of wisps of hair flies off `part` there (they
+ * come every `tufts.everyS` of frames her finger moved in, and a test's finger moves only every few
+ * frames), and returns their colour. The unicorn never holds still up close (it breathes and leans
+ * its head to her), so now and then a burst comes off the part beside it: the colour is whatever
+ * was under the brush as it flew, so a burst off the other part isn't the one to check.
  */
-async function tuftsAt(page: Page, at: [number, number]): Promise<string | null> {
+async function tuftsAt(
+  page: Page,
+  at: [number, number],
+  clearPx: number,
+  part: 'coat' | 'mane',
+): Promise<string | null> {
   const body = page.locator('body');
   const before = Number(await body.getAttribute('data-brush-tufts'));
   const flown = async (): Promise<boolean> =>
-    Number(await body.getAttribute('data-brush-tufts')) > before;
-  await brushAt(page, at, 120, 15, flown);
+    Number(await body.getAttribute('data-brush-tufts')) > before &&
+    (await body.getAttribute('data-tuft-part')) === part;
+  await brushAt(page, at, 240, Math.min(15, clearPx / 4), flown);
   expect(await flown()).toBe(true);
   return body.getAttribute('data-tuft-colour');
 }
 
-test('brushing it all over with the brush from the tray: tufts, 3 hearts, a shimmer and ✓, then sparkles and no more hearts', async ({
+/**
+ * Up close with the brush from the tray in her hand (the unicorn as tangled as `needs` says, wanting
+ * nothing else), and where to put a finger on its coat and its mane.
+ */
+async function brushUp(page: Page, needs: Record<string, number>): Promise<Spots> {
+  // ?tangled: as tangled as when it first asks (25% left).
+  await page.goto('/?test&tangled');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await setNeeds(page, { thirst: 0, hunger: 0, loneliness: 0 });
+  await goCare(page);
+  // Set once she's with it: tangles don't build while she is (they do while she walks over).
+  await setNeeds(page, needs);
+  // The brush on the tray: tapped, it's in her hand.
+  const brushButton = page.getByRole('button', { name: 'Brush' });
+  await brushButton.click();
+  await expect(body).toHaveAttribute('data-held', 'brush');
+  await expect(brushButton).toHaveAttribute('aria-pressed', 'true');
+  const spots = await spotsAt(page);
+  // Deep enough inside each that the circles brushing it stay on it as it moves.
+  expect(spots.clearPx.coat).toBeGreaterThan(40);
+  expect(spots.clearPx.mane).toBeGreaterThan(20);
+  return spots;
+}
+
+test('its wisps of hair are the colour of what she brushes: its coat, or a band of its mane', async ({
+  page,
+}) => {
+  test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
+  const errors = watchErrors(page);
+  const { coat, mane, clearPx } = await brushUp(page, {});
+  if (!coat || !mane) throw new Error('No coat or mane to brush');
+  expect(await tuftsAt(page, coat, clearPx.coat, 'coat')).toBe(herd.first.coat);
+  expect(herd.first.mane).toContain(await tuftsAt(page, mane, clearPx.mane, 'mane'));
+  expect(errors).toEqual([]);
+});
+
+test('brushing only the side of its body brushes it to full: wisps, 3 hearts, a shimmer and ✓', async ({
   page,
 }) => {
   // Brushing it to full takes dozens of moves of her finger, and drawn in software (CI, or
   // PW_SOFTWARE=1) each takes a third of a second or more.
   test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
   const errors = watchErrors(page);
-  // ?tangled: as tangled as when it first asks (25% left), wanting nothing else.
-  await page.goto('/?test&tangled');
+  const { coat } = await brushUp(page, {});
+  if (!coat) throw new Error('No coat to brush');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await setNeeds(page, { thirst: 0, hunger: 0, loneliness: 0 });
-  await goCare(page);
-  // The brush on the tray: tapped, it's in her hand.
-  const brushButton = page.getByRole('button', { name: 'Brush' });
-  await brushButton.click();
-  await expect(body).toHaveAttribute('data-held', 'brush');
-  await expect(brushButton).toHaveAttribute('aria-pressed', 'true');
   await expect(body).toHaveAttribute('data-brush-sparkles', '0');
   await expect(body).toHaveAttribute('data-brush-tufts', '0');
   await expect(body).toHaveAttribute('data-shimmers', '0');
   await expect(body).toHaveAttribute('data-hearts', '0');
-  const { coat, mane } = await spotsAt(page);
-  if (!coat || !mane) throw new Error('No coat or mane to brush');
-  // Its wisps of hair are the colour of what she brushes (small circles, to stay on it): its
-  // coat's on its coat, a band of its mane's on its mane.
-  expect(await tuftsAt(page, coat)).toBe(herd.first.coat);
-  expect(herd.first.mane).toContain(await tuftsAt(page, mane));
-  // Brushing only the side of its body brushes it to full: one bar, wherever she brushes.
+  // One bar, wherever she brushes.
   const before = Number(await body.getAttribute('data-tangles'));
   expect(before).toBeGreaterThan(0);
   const { seconds } = await brushAll(page, coat);
   await expect(body).toHaveAttribute('data-done', '');
   await expect(body).toHaveAttribute('data-tangles', '0');
-  // How fast that was: her brush's pace over the coat, and so how long from when it asks to full
-  // (for tuning `brush.fullM`; GPU-drawn locally is the phone-like one).
+  // How fast that was: her brush's pace over the coat, and so how long from empty and from when
+  // it asks to full (for tuning `brush.fullM`; GPU-drawn locally is the phone-like one).
   const pace = ((before / 100) * brush.fullM) / seconds;
   test.info().annotations.push({
     type: 'brush pace',
@@ -190,18 +227,30 @@ test('brushing it all over with the brush from the tray: tufts, 3 hearts, a shim
   const hearts = String(Math.floor(brush.tangles.messy / brush.heartEvery));
   expect(hearts).toBe('3');
   await expect(body).toHaveAttribute('data-hearts', hearts);
-  // Tufts of fluff flew off as she brushed out its tangles. (Few: they come every
-  // `tufts.everyS` of frames her finger moved in, and here it moves only every few frames.)
+  // Wisps of hair flew off as she brushed out its tangles. (Few: they come every `tufts.everyS`
+  // of frames her finger moved in, and here it moves only every few frames.)
   expect(Number(await body.getAttribute('data-brush-tufts'))).toBeGreaterThan(0);
   // A shimmer swept through it.
   await expect(body).toHaveAttribute('data-shimmers', '1');
-  // Brushed again, now it's smooth: its sparkles fly, and not one more heart.
-  const sparkles = Number(await body.getAttribute('data-brush-sparkles'));
-  const tufts = await body.getAttribute('data-brush-tufts');
+  expect(errors).toEqual([]);
+});
+
+test('brushing a smooth unicorn: the ✓ pulses, its sparkles fly, and no wisps or hearts', async ({
+  page,
+}) => {
+  test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
+  const errors = watchErrors(page);
+  const { coat } = await brushUp(page, { tangles: 0 });
+  if (!coat) throw new Error('No coat to brush');
+  const body = page.locator('body');
+  // Nothing to brush: the job's done as she picks up the brush.
+  await expect(body).toHaveAttribute('data-done', '');
   await brushAt(page, coat, 32);
-  expect(Number(await body.getAttribute('data-brush-sparkles'))).toBeGreaterThan(sparkles);
-  await expect(body).toHaveAttribute('data-brush-tufts', tufts ?? '');
-  await expect(body).toHaveAttribute('data-hearts', hearts);
+  expect(Number(await body.getAttribute('data-brush-sparkles'))).toBeGreaterThan(0);
+  await expect(body).toHaveAttribute('data-brush-tufts', '0');
+  await expect(body).toHaveAttribute('data-hearts', '0');
+  // (Not its shimmer: made smooth by the test hook while she's with it, it shimmers as if she'd
+  // just brushed it smooth. The full brush's test sees the one shimmer.)
   // Its card: brushed full, its bar's picture the pink hairbrush (no emoji).
   await page.getByRole('button', { name: 'Your unicorn' }).click();
   await expect(page.getByRole('dialog', { name: 'How your unicorn feels' })).toHaveAttribute(
