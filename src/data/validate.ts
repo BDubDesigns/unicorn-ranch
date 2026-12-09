@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { askTriggers, gameDataShape, lessonTriggers, lookParts, type GameData } from './schema';
+import {
+  askTriggers,
+  gameDataShape,
+  lessonTriggers,
+  lookParts,
+  stallPartitions,
+  type GameData,
+  type VoiceLine,
+} from './schema';
 
 type Path = (string | number)[];
 
@@ -89,6 +97,102 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const { numberAtS, swapS, offerS } = levels.celebration;
   if (numberAtS >= swapS) {
     issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the swap');
+  }
+  // Inside the stable: its colours, a stall for every unicorn that isn't at the mirror, and the
+  // mirror inside the room.
+  const { stable } = data;
+  for (const [part, key] of Object.entries(stable.colours))
+    colour(key, ['stable', 'colours', part]);
+  colour(stable.mirror.frameColour, ['stable', 'mirror', 'frameColour']);
+  colour(stable.mirror.glass, ['stable', 'mirror', 'glass']);
+  if (stable.spots.stalls.length < data.wild.most - 1) {
+    issue(['stable', 'spots', 'stalls'], `A stall for each of ${String(data.wild.most - 1)}`);
+  }
+  const [roomWidth, roomHeight, roomDepth] = stable.size;
+  const [mx, my, mz] = stable.mirror.at;
+  const glassHeight = stable.mirror.size[1];
+  if (
+    Math.abs(mx) > roomWidth / 2 ||
+    my + glassHeight / 2 > roomHeight ||
+    Math.abs(mz) > roomDepth / 2
+  ) {
+    issue(['stable', 'mirror', 'at'], 'The mirror is outside the room');
+  }
+  // The camera stands inside the room (Brandon, Dec 9: no sky above or below), so the floor, walls
+  // and roof run past it every way it looks; and the room's furniture is in the room.
+  const inRoom = (x: number, y: number, z: number): boolean =>
+    Math.abs(x) < roomWidth / 2 &&
+    y > 0 &&
+    y < roomHeight + stable.roofRise * (1 - Math.abs(x) / (roomWidth / 2)) &&
+    z > -roomDepth / 2 &&
+    z < stable.front;
+  for (const [view, { eye }] of Object.entries(stable.camera)) {
+    if (!inRoom(...eye)) issue(['stable', 'camera', view, 'eye'], 'The camera is outside the room');
+  }
+  if (!inRoom(...stable.lantern.at)) issue(['stable', 'lantern', 'at'], 'Outside the room');
+  if (!inRoom(stable.beam.to[0], 0.01, stable.beam.to[1])) {
+    issue(['stable', 'beam', 'to'], 'The beam lands outside the room');
+  }
+  if (!inRoom(stable.bale.at[0], 0.01, stable.bale.at[1])) {
+    issue(['stable', 'bale', 'at'], 'Outside the room');
+  }
+  if (Math.abs(stable.loft.to) >= roomWidth / 2) issue(['stable', 'loft', 'to'], 'Past the wall');
+  if (stable.loft.height >= roomHeight) {
+    issue(['stable', 'loft', 'height'], 'The loft is under the eaves');
+  }
+  // The ladder stands clear of every stall partition (Brandon, Dec 9: it cut through one), and
+  // the mirror's arch stays under the tie beams (a rafter ran into it).
+  const { ladder } = stable.loft;
+  const [length, , partitionThick] = stable.stalls.partition;
+  const ladderX = [ladder.x - ladder.width / 2 - 0.05, ladder.x + ladder.width / 2 + 0.05] as const;
+  const ladderZ = [
+    Math.min(ladder.foot, ladder.top) - 0.05,
+    Math.max(ladder.foot, ladder.top) + 0.05,
+  ] as const;
+  for (const x of stallPartitions(stable.stalls)) {
+    const acrossX = ladderX[0] < x + partitionThick / 2 && ladderX[1] > x - partitionThick / 2;
+    const acrossZ =
+      ladderZ[0] < stable.stalls.z + length / 2 && ladderZ[1] > stable.stalls.z - length / 2;
+    if (acrossX && acrossZ) {
+      issue(['stable', 'loft', 'ladder'], `It runs into the stall partition at x ${String(x)}`);
+    }
+  }
+  if (ladderX[0] < -roomWidth / 2 || ladderX[1] > roomWidth / 2) {
+    issue(['stable', 'loft', 'ladder', 'x'], 'The ladder is through a wall');
+  }
+  const { mirror } = stable;
+  const span = (mirror.size[0] + mirror.frame) / 2;
+  const archRadius = span / Math.sin(mirror.arch / 2);
+  const archTop =
+    my + glassHeight / 2 + mirror.frame + archRadius * (1 - Math.cos(mirror.arch / 2));
+  if (archTop >= roomHeight - stable.rafters.size) {
+    issue(['stable', 'mirror', 'arch'], 'The mirror reaches the tie beams');
+  }
+  // A true horseshoe: its band leaves an opening, and its arms rise over its round bottom.
+  for (const [path, vent] of [
+    [['stable', 'vent'], stable.vent],
+    [['ranch', 'spots', 'stable', 'vent'], data.ranch.spots.stable.vent],
+  ] as const) {
+    if (vent.band * 2 >= vent.width * 0.8) issue([...path, 'band'], 'No opening inside the band');
+    if (vent.height <= vent.width / 2 + vent.band) issue([...path, 'height'], 'No arms to it');
+  }
+  if (stable.vent.y - stable.vent.height / 2 <= roomHeight) {
+    issue(['stable', 'vent', 'y'], 'The vent is up in the gable, over the eaves');
+  }
+  // The barn's doors fit its front, and swing into its doorway without poking out of it.
+  const barn = data.ranch.spots.stable;
+  const [doorWidth, doorHeight] = barn.doorway.size;
+  if (doorWidth >= barn.size[0] - barn.trim * 2 || doorHeight >= barn.size[1]) {
+    issue(['ranch', 'spots', 'stable', 'doorway', 'size'], 'The doorway is bigger than the barn');
+  }
+  if (barn.doorway.depth >= barn.size[2]) {
+    issue(['ranch', 'spots', 'stable', 'doorway', 'depth'], 'Deeper than the barn');
+  }
+  if ((doorWidth / 2) * Math.sin(stable.door.openRad) > barn.doorway.depth) {
+    issue(['stable', 'door', 'openRad'], 'An open door pokes out the back of the doorway');
+  }
+  if (stable.door.stepM <= data.walk.standGap) {
+    issue(['stable', 'door', 'stepM'], 'Her step in reaches the doorway (past the stand gap)');
   }
   const { rear } = data.unicorn;
   if (rear.delayS + rear.seconds > swapS) {
@@ -386,10 +490,49 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     known(data.herd, who, ['voice', 'speech', 'unicorns', who], 'unicorn in the herd');
   }
 
+  // Naming: every name its own (id, name and picture), in a palette colour, said with a line of
+  // its own said on a tap of a name; every such line is a name's; and Dad asks with a line said as
+  // the card comes up.
+  const { naming } = data;
+  const lineCalled = (id: string): VoiceLine | undefined =>
+    data.voice.lines.find((line) => line.id === id);
+  for (const key of ['id', 'name', 'icon', 'line'] as const) {
+    const seen = new Set<string>();
+    for (const [index, choice] of naming.names.entries()) {
+      if (seen.has(choice[key])) {
+        issue(['naming', 'names', index, key], `Two names with the ${key} "${choice[key]}"`);
+      }
+      seen.add(choice[key]);
+    }
+  }
+  for (const [index, choice] of naming.names.entries()) {
+    const at = (...path: Path): Path => ['naming', 'names', index, ...path];
+    colour(choice.colour, at('colour'));
+    const line = lineCalled(choice.line);
+    if (!line) issue(at('line'), `No voice line called "${choice.line}"`);
+    else if (line.on !== 'name')
+      issue(at('line'), `Its line "${choice.line}" isn't said on a name`);
+  }
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (line.on === 'name' && !naming.names.some((choice) => choice.line === line.id)) {
+      issue(['voice', 'lines', index, 'id'], `No name is said with "${line.id}"`);
+    }
+  }
+  const ask = lineCalled(naming.ask);
+  if (!ask) issue(['naming', 'ask'], `No voice line called "${naming.ask}"`);
+  else if (ask.on !== 'nameAsk')
+    issue(['naming', 'ask'], `Its line "${naming.ask}" isn't said as the card comes up`);
+  colour(naming.card.dim, ['naming', 'card', 'dim']);
+  colour(naming.card.ink, ['naming', 'card', 'ink']);
+
   // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
   const { wild } = data;
   const { field } = ranch.spots;
   known(data.herd, wild.look, ['wild', 'look'], 'unicorn in the herd');
+  // It comes with its own name (her introduction shows it); only hers are hers to name.
+  if (data.herd[wild.look] && data.herd[wild.look]?.name === undefined) {
+    issue(['herd', wild.look, 'name'], 'A wild unicorn comes with its name');
+  }
   if (wild.fence.back.length !== wild.befriend) {
     issue(['wild', 'fence', 'back'], `One place for each apple short of ${String(wild.befriend)}`);
   }

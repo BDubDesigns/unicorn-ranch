@@ -52,7 +52,7 @@ test('a thirsty unicorn far off the screen is quiet, and asks for water by her n
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&new');
+  await page.goto('/?named&test&new');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // A tap starts the sound (the unicorns ask only once there is some), while it needs nothing.
@@ -82,7 +82,7 @@ test('a wild unicorn at the fence asks for its favourite apple, in its own name'
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&new');
+  await page.goto('/?named&test&new');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await setNeeds(page, calm);
@@ -110,7 +110,7 @@ test('a line the game ships a recording of plays its file; the next, with none, 
   });
   const loaded = page.waitForResponse((r) => r.url().endsWith('/voice/level-up.mp3'));
   const first = levels.ladder[0]?.hearts ?? NaN;
-  await page.goto(`/?test&new&hearts=${String(first - 1)}`);
+  await page.goto(`/?named&test&new&hearts=${String(first - 1)}`);
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // A tap starts the sound (and loads the recordings), while it needs nothing.

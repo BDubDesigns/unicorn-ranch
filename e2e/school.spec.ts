@@ -59,7 +59,7 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Tap the schoolhouse: she walks to its door and goes in, through the fade, to her desk.
   await page.getByRole('button', { name: 'Map' }).click();
@@ -133,7 +133,7 @@ test('a take-away: her unicorn in class munches the apples away one at a time', 
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // On the take-away rung of the ladder.
   const take = school.maths.ladder.findIndex((rung) => rung.id === 'take-10');
@@ -169,7 +169,7 @@ test('a take-away: her unicorn in class munches the apples away one at a time', 
 
 test("in class, the phone's back pauses the lesson, and ▶ plays on", async ({ page }) => {
   const body = page.locator('body');
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Her first tap (it starts the sound, and arms the back guard): the schoolhouse, from the map.
   await page.getByRole('button', { name: 'Map' }).click();

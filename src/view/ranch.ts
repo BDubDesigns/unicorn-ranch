@@ -5,7 +5,8 @@ import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
 import { rewardOf } from '../core/levels';
-import { doorway } from '../core/lesson';
+import { doorway as schoolDoorway } from '../core/lesson';
+import { doorsOpen } from '../core/stable';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
@@ -21,6 +22,7 @@ import {
   school,
   signpost,
   stable,
+  stableDoors,
   tap,
   trough,
   valveShape,
@@ -42,6 +44,7 @@ import { acrossScreen } from './fit';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
+import { StableRoom } from './stableRoom';
 import { Unicorn } from './unicorn';
 import type { Framing } from './stage';
 
@@ -60,16 +63,28 @@ export type Tap =
   | { kind: 'spot'; spot: SpotName }
   | { kind: 'unicorn'; index: number }
   | { kind: 'wild' }
+  | { kind: 'mirror' }
   | { kind: 'ground'; at: Point };
 
 /**
  * Which view the camera is in: following Lara, the whole of the area she's in (the map), or up
  * close at her eyes: caring for a unicorn (the care view), at the trough (the water view), at the
  * orchard's tap (the hose view), at the manger (the hay view) or at the apple tree (the tree
- * view), whenever the state says she's doing that; or in the schoolhouse, at her desk in class.
+ * view), whenever the state says she's doing that; inside the stable, looking round the room or
+ * up at its mirror; or in the schoolhouse, at her desk in class.
  */
 export type CameraMode =
-  'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree' | 'intro' | 'school';
+  | 'follow'
+  | 'map'
+  | 'care'
+  | 'water'
+  | 'hose'
+  | 'hay'
+  | 'tree'
+  | 'intro'
+  | 'stable'
+  | 'mirror'
+  | 'school';
 
 /** A tap with a hose she can be at: its spot, its view's camera, and its moving parts. */
 interface HoseTap {
@@ -128,8 +143,6 @@ export class RanchView {
   readonly #figures = new Map<string, Figure>();
   /** Inside the schoolhouse: the classroom, the owl and the apples on her desk. */
   readonly #classroom: Classroom;
-  /** Whether the light and what's behind everything are the classroom's, as last set. */
-  #litInside = false;
   /** Each spot's pieces in a group of its own, so a tap can tell which was hit. */
   readonly #spots: THREE.Group[] = [];
   /** The trough (its walls, post and hose), for where the hose's water lands. */
@@ -166,6 +179,24 @@ export class RanchView {
   #portraitWindows: HTMLElement[] = [];
   /** The element on the page a level-up's unicorn is drawn behind (its card's big window). */
   #levelWindow: HTMLElement | null = null;
+  /** The naming card's window, where the unicorn she's naming is drawn. */
+  #namingWindow: HTMLElement | null = null;
+  /** Inside the stable: its room, and its mirror. */
+  readonly #room: StableRoom;
+  /**
+   * Going in or out of the stable's door: how far through the fade (s), and the view on the other
+   * side (the camera cuts there at the fade's darkest), or null.
+   */
+  #door: { s: number; to: CameraMode; cut: boolean } | null = null;
+  /** The barn's two doors, each turning on its hinge (its outer edge), and which side it's on. */
+  readonly #doors: { pivot: THREE.Group; side: -1 | 1 }[] = [];
+  /** How far round (radians) the doors have swung in, as last drawn. */
+  #doorAngle = 0;
+  /** The sky-and-ground light, warmer from below while the camera's inside the stable. */
+  readonly #hemi: THREE.HemisphereLight;
+  /** Whose light and background are drawn: the stable's, the classroom's or the ranch's (outside). */
+  #litInside: 'stable' | 'school' | 'ranch' = 'ranch';
+  readonly #fade: HTMLElement | null = document.getElementById('fade');
   /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
   #levelSeen: string | null = null;
   #burstS = 0;
@@ -200,8 +231,9 @@ export class RanchView {
   readonly #touched = new THREE.Vector3();
   /** Which part of it her hand is on, and how far along its run of colours (see tuftColour). */
   #touchedHair: { part: BrushPart; share: number } = { part: 'coat', share: 0 };
-  /** The colour of the last wisps of hair brushing threw (for the tests). */
+  /** The colour of the last wisps of hair brushing threw, and the part they came off (for the tests). */
   #tuftColour: string | null = null;
+  #tuftPart: BrushPart | null = null;
   /**
    * Brushing: where her brush touched it last frame, and where her finger was (null when it wasn't
    * on it).
@@ -284,6 +316,7 @@ export class RanchView {
     sun.position.set(...scene.sun.from);
     this.#scene.add(hemi, sun);
     this.#lights = [hemi, sun];
+    this.#hemi = hemi;
 
     this.#ground = new THREE.Mesh(
       new THREE.CircleGeometry(scene.groundRadius, 48),
@@ -307,6 +340,20 @@ export class RanchView {
     }
     for (const mesh of rest.merge(materials)) this.#scene.add(mesh);
     this.#scene.add(pathStones(data.ranch, materials));
+    // The barn's doors, apart from the rest of it so they can swing (a tap on them is the barn).
+    const barn = data.ranch.spots.stable;
+    const barnSpot = this.#spots.find((g) => g.userData['spot'] === 'stable');
+    for (const { side, hinge, parts } of stableDoors(barn)) {
+      const pivot = new THREE.Group();
+      const [hx, hz] = hinge;
+      const cos = Math.cos(barn.yaw);
+      const sin = Math.sin(barn.yaw);
+      pivot.position.set(barn.at[0] + hx * cos + hz * sin, 0, barn.at[1] - hx * sin + hz * cos);
+      pivot.rotation.y = barn.yaw;
+      for (const mesh of parts.merge(materials)) pivot.add(mesh);
+      barnSpot?.add(pivot);
+      this.#doors.push({ pivot, side });
+    }
     this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
     this.#tapSpot = this.#spots.find((g) => g.userData['spot'] === 'tap');
 
@@ -363,6 +410,9 @@ export class RanchView {
     this.#scene.add(this.#treat.group);
     this.#classroom = new Classroom(data, materials);
     this.#scene.add(this.#classroom.group);
+    this.#room = new StableRoom(data, materials);
+    this.#scene.add(this.#room.group);
+    this.#room.group.visible = false;
 
     this.resize();
   }
@@ -462,6 +512,7 @@ export class RanchView {
     delete document.body.dataset['hayReady'];
     delete document.body.dataset['treeReady'];
     delete document.body.dataset['introReady'];
+    delete document.body.dataset['room'];
     this.#finger = null;
     this.#carry = null;
     this.#turning = null;
@@ -681,38 +732,46 @@ export class RanchView {
    * For the tests: where to put a finger (CSS px) for her hand to be well inside the coat and the
    * mane of the unicorn she's with (null for one it can't reach), between `top` and `bottom` px
    * down the screen (clear of the buttons). Found the honest way, by aiming her hand all over the
-   * screen at what's drawn: for each part, the spot with the most of it round it.
+   * screen at what's drawn: for each part, the spot farthest from anything else (the other part,
+   * or off it), and how far that is (px). The unicorn never holds still up close (it breathes,
+   * leans its head to her and shifts as it stands), so a spot only a puff from its mane can be on
+   * its mane a moment later.
    */
   brushSpotsOnScreen(
     top: number,
     bottom: number,
-  ): { coat: [number, number] | null; mane: [number, number] | null } {
+  ): {
+    coat: [number, number] | null;
+    mane: [number, number] | null;
+    clearPx: { coat: number; mane: number };
+  } {
     const near = this.#near(this.#state);
-    const parts: Record<BrushPart, [number, number][]> = { coat: [], mane: [] };
+    const samples: { at: [number, number]; part: BrushPart | null }[] = [];
     const rect = this.canvas.getBoundingClientRect();
-    if (!near) return { coat: null, mane: null };
+    if (!near) return { coat: null, mane: null, clearPx: { coat: 0, mane: 0 } };
     const step = 12;
     for (let y = Math.max(rect.top, top); y <= Math.min(rect.bottom, bottom); y += step) {
       for (let x = rect.left + step / 2; x < rect.right; x += step) {
         this.#handRay(x, y);
         const hit = this.#raycaster.intersectObject(near.model.root, true)[0];
-        if (!hit) continue;
-        parts[hit.object.userData['hair'] === true ? 'mane' : 'coat'].push([x, y]);
+        const part = !hit ? null : hit.object.userData['hair'] === true ? 'mane' : 'coat';
+        samples.push({ at: [x, y], part });
       }
     }
-    // The spot with the most of its part round it: well inside it, so a stroke there stays on it.
-    const middle = (spots: [number, number][]): [number, number] | null => {
-      const round = ([x, y]: [number, number]): number =>
-        spots.filter(([sx, sy]) => Math.hypot(sx - x, sy - y) <= step * 3).length;
-      const counted = spots.map((spot) => ({ spot, round: round(spot) }));
-      return (
-        counted.reduce<(typeof counted)[number] | null>(
-          (best, c) => (best === null || c.round > best.round ? c : best),
-          null,
-        )?.spot ?? null
-      );
+    // The spot of a part farthest from every spot that isn't it: deepest inside it.
+    const deepest = (part: BrushPart): { at: [number, number] | null; clear: number } => {
+      const others = samples.filter((s) => s.part !== part);
+      let best: { at: [number, number] | null; clear: number } = { at: null, clear: 0 };
+      for (const { at, part: p } of samples) {
+        if (p !== part) continue;
+        const clear = Math.min(...others.map((o) => Math.hypot(o.at[0] - at[0], o.at[1] - at[1])));
+        if (clear > best.clear) best = { at, clear };
+      }
+      return best;
     };
-    return { coat: middle(parts.coat), mane: middle(parts.mane) };
+    const coat = deepest('coat');
+    const mane = deepest('mane');
+    return { coat: coat.at, mane: mane.at, clearPx: { coat: coat.clear, mane: mane.clear } };
   }
 
   /** How far above her finger (CSS px) the hose's water lands: a share of the screen's height. */
@@ -1197,7 +1256,10 @@ export class RanchView {
     this.#tree.glow(this.#treeGlowing, dtS);
   }
 
-  /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
+  /**
+   * What's under a point on the screen: a unicorn, a spot (any part of it), or the grass; inside
+   * the stable, one of her unicorns or the mirror (or nothing).
+   */
   #hit(clientX: number, clientY: number): Tap | null {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
@@ -1205,6 +1267,7 @@ export class RanchView {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.#raycaster.setFromCamera(ndc, this.#camera);
+    if (this.#inside) return this.#hitInside();
     // Her unicorns and the wild one at the fence, by their models.
     const who = new Map<THREE.Object3D, Tap>();
     const state = this.#state;
@@ -1225,6 +1288,104 @@ export class RanchView {
     }
     const ground = this.#raycaster.intersectObject(this.#ground)[0];
     return ground ? { kind: 'ground', at: [ground.point.x, ground.point.z] } : null;
+  }
+
+  /** Whether the camera's inside the stable now (the room, or at its mirror). */
+  get #inside(): boolean {
+    return this.#mode === 'stable' || this.#mode === 'mirror';
+  }
+
+  /** Inside the stable: one of her unicorns (as they stand in the room), or the mirror's glass. */
+  #hitInside(): Tap | null {
+    const who = new Map<THREE.Object3D, Tap>();
+    for (const [index, unicorn] of this.#state?.unicorns.entries() ?? []) {
+      const figure = this.#figure(unicorn.look);
+      if (figure) who.set(figure.model.root, { kind: 'unicorn', index });
+    }
+    const hits = this.#raycaster.intersectObjects([...who.keys(), this.#room.glass], true);
+    for (const hit of hits) {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
+        if (o === this.#room.glass) return { kind: 'mirror' };
+        const unicorn = who.get(o);
+        if (unicorn) return unicorn;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Going in or out of the stable's door: the screen fades to the sky's colour over `fadeS`, the
+   * camera cuts to the other side, and it fades back in. Test hook: <body>'s data-room is "stable"
+   * or "mirror" once the camera's there (from the frame it arrives), gone outside.
+   */
+  #goThroughDoor(inside: CameraMode | null, dtS: number): void {
+    const fadeS = this.#data.stable.fadeS;
+    if (!this.#door) {
+      if (inside !== null && !this.#inside) this.#door = { s: 0, to: inside, cut: false };
+      else if (inside === null && this.#inside) this.#door = { s: 0, to: 'follow', cut: false };
+    }
+    const door = this.#door;
+    if (!door) {
+      if (this.#fade) this.#fade.style.opacity = '0';
+      return;
+    }
+    door.s += dtS;
+    if (!door.cut && door.s >= fadeS) {
+      door.cut = true;
+      this.setMode(door.to);
+      // Straight there, no swoop (the screen's faded out).
+      this.#placed = false;
+      this.#swoopS = Infinity;
+    }
+    const opacity = door.s < fadeS ? door.s / fadeS : Math.max(0, 2 - door.s / fadeS);
+    if (this.#fade) this.#fade.style.opacity = opacity.toFixed(3);
+    if (door.s >= fadeS * 2) this.#door = null;
+  }
+
+  /**
+   * Swings the barn's doors in on their outer hinges as far as the rules say they're open, easing
+   * out as a heavy door does. Test hooks: doorAngle, and <body>'s data-doors ("opening", "open",
+   * "shutting") while they're not shut.
+   */
+  #swingDoors(state: GameState): void {
+    const open = doorsOpen(state, this.#data);
+    const eased = 1 - (1 - open) * (1 - open);
+    this.#doorAngle = eased * this.#data.stable.door.openRad;
+    const yaw = this.#data.ranch.spots.stable.yaw;
+    for (const { pivot, side } of this.#doors) pivot.rotation.y = yaw - side * this.#doorAngle;
+    const way = state.stable?.way;
+    const tag = open <= 0 ? null : open >= 1 ? 'open' : way === 'out' ? 'shutting' : 'opening';
+    const tags = document.body.dataset;
+    if (tag === null) delete tags['doors'];
+    else if (tags['doors'] !== tag) tags['doors'] = tag;
+  }
+
+  /** How far round (radians) the barn's doors have swung in, as last drawn (for tests). */
+  get doorAngle(): number {
+    return this.#doorAngle;
+  }
+
+  /**
+   * Inside the stable (or in class), a warm dark brown behind everything instead of the sky, and
+   * the light from below warm (off its floor) instead of the grass's green, and the stable's room
+   * drawn; back to the ranch's outside.
+   */
+  #lightInside(): void {
+    const lit = this.#inside ? 'stable' : this.#mode === 'school' ? 'school' : 'ranch';
+    if (lit === this.#litInside) return;
+    this.#litInside = lit;
+    // The room's only drawn while the camera's in it: under the ranch the ground hides it, but
+    // the phone would still draw it (and its planks, straw and beam) behind the ground every frame.
+    this.#room.group.visible = lit === 'stable';
+    const { scene, stable, school } = this.#data;
+    const inside =
+      lit === 'stable'
+        ? { background: stable.colours.background, bounce: stable.colours.bounce }
+        : lit === 'school'
+          ? { background: school.room.background, bounce: school.room.bounce }
+          : null;
+    this.#renderer.setClearColor(this.#materials.colour(inside ? inside.background : scene.sky));
+    this.#hemi.groundColor.set(inside ? this.#materials.colour(inside.bounce) : scene.hemi.ground);
   }
 
   /** Puts on whatever the state says is worn, moves everything on by `dtS` and draws a frame. */
@@ -1253,8 +1414,20 @@ export class RanchView {
                 : null;
     // In through the schoolhouse door: the camera cuts inside at the darkest of the fade, and back
     // out again (no swoop: the screen's dark).
-    const inClass = doorway(state.lesson, this.#data).inside;
-    if (inClass !== (this.#mode === 'school')) {
+    const inClass = schoolDoorway(state.lesson, this.#data).inside;
+    // Inside the stable: in through its door (a fade), then round the room and up to its mirror.
+    // (On her way in or out, the doors swing on the ranch and she steps through them.)
+    const inside: CameraMode | null =
+      state.stable?.way === 'inside' ? (state.stable.mirror ? 'mirror' : 'stable') : null;
+    const doorway = this.#door !== null || (inside !== null) !== this.#inside;
+    this.#goThroughDoor(inside, dtS);
+    this.#swingDoors(state);
+    this.#lightInside();
+    if (doorway) {
+      // Going through the door: the fade sees to the camera.
+    } else if (inside !== null) {
+      if (this.#mode !== inside) this.setMode(inside);
+    } else if (inClass !== (this.#mode === 'school')) {
       this.setMode(inClass ? 'school' : 'follow');
       this.#placed = false;
       this.resize();
@@ -1306,7 +1479,9 @@ export class RanchView {
     // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
     // At her desk in class she's the camera too.
     const up = this.#close;
+    // Inside the stable she's the camera, as up close.
     this.#hero.root.visible =
+      !this.#inside &&
       this.#mode !== 'school' &&
       (!up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM);
     // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork).
@@ -1371,9 +1546,13 @@ export class RanchView {
     if (tags['brushTufts'] !== String(this.#tuftBursts)) {
       tags['brushTufts'] = String(this.#tuftBursts);
     }
-    // data-tuft-colour: the palette colour of the last wisps of hair it threw.
+    // data-tuft-colour and data-tuft-part: the palette colour of the last wisps of hair it threw,
+    // and the part they came off ("coat" or "mane").
     if (this.#tuftColour !== null && tags['tuftColour'] !== this.#tuftColour) {
       tags['tuftColour'] = this.#tuftColour;
+    }
+    if (this.#tuftPart !== null && tags['tuftPart'] !== this.#tuftPart) {
+      tags['tuftPart'] = this.#tuftPart;
     }
     if (tags['shimmers'] !== String(this.#shimmers)) tags['shimmers'] = String(this.#shimmers);
     flag('hop', (state.wild?.hopS ?? -1) >= 0);
@@ -1409,28 +1588,14 @@ export class RanchView {
     else if (tags['desk'] !== count) tags['desk'] = count;
   }
 
-  /**
-   * In class, the classroom's warm dark behind everything instead of the sky, and the light from
-   * below warm (off its floor) instead of the grass's green; back to the ranch's outside.
-   */
-  #lightInside(): void {
-    const inside = this.#mode === 'school';
-    if (inside === this.#litInside) return;
-    this.#litInside = inside;
-    const { scene, school } = this.#data;
-    this.#renderer.setClearColor(
-      this.#materials.colour(inside ? school.room.background : scene.sky),
-    );
-    const hemi = this.#lights[0];
-    if (hemi instanceof THREE.HemisphereLight) {
-      hemi.groundColor.set(inside ? this.#materials.colour(school.room.bounce) : scene.hemi.ground);
-    }
-  }
-
   /** Draws the frame: the ranch, an introduction's card, the tabs' portraits, a level-up's card. */
   #draw(state: GameState, dtS: number): void {
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
+    // Inside the stable, the mirror shows the unicorn at it.
+    const atMirror = state.stable ? state.unicorns[state.stable.who] : undefined;
+    const reflected = this.#inside ? this.#figure(atMirror?.look) : undefined;
+    if (reflected) this.#room.reflect(this.#renderer, this.#scene, reflected.layer);
     this.#renderer.render(this.#scene, this.#camera);
     this.#drawCard(state);
     // Each of her unicorns' portraits, in its tab's window (not over an introduction's card: the
@@ -1455,11 +1620,50 @@ export class RanchView {
         stage.trail.face(camera);
       });
     }
+    // The unicorn she's naming, its head up close in the naming card's window.
+    const naming = state.naming;
+    const named = naming ? this.#figure(state.unicorns[naming.index]?.look) : undefined;
+    if (naming && named && this.#namingWindow && !levelUp) {
+      named.stage.focus = this.#data.naming.card.focus;
+      named.stage.draw(
+        this.#renderer,
+        this.#scene,
+        this.#namingWindow.getBoundingClientRect(),
+        dtS,
+        (camera) => {
+          named.sparkles.face(camera);
+          named.trail.face(camera);
+        },
+      );
+    }
+  }
+
+  /** Where one of her unicorns is on the screen while it's in the stable (its middle), for tests. */
+  insideOnScreen(index: number): [number, number] | null {
+    const figure = this.#figure(this.#state?.unicorns[index]?.look);
+    if (!figure || !this.#inside) return null;
+    return this.#screenOfPoint(figure.model.root.localToWorld(new THREE.Vector3(0, 0.9, 0)));
+  }
+
+  /** Where the stable's mirror's glass is on the screen (its middle), for tests. */
+  mirrorOnScreen(): [number, number] | null {
+    if (!this.#inside) return null;
+    return this.#screenOfPoint(this.#room.glass.getWorldPosition(new THREE.Vector3()));
   }
 
   /** Draws a level-up's unicorn under this element (its card's window). */
   showLevelCard(window: HTMLElement): void {
     this.#levelWindow = window;
+  }
+
+  /** Draws the unicorn she's naming under this element (the naming card's window). */
+  showNamingCard(window: HTMLElement): void {
+    this.#namingWindow = window;
+  }
+
+  /** One of her unicorns perks up (a name tapped for it): a happy toss of its head. Looks only. */
+  perk(look: string | undefined): void {
+    this.#figure(look)?.model.toss();
   }
 
   /** Where a level-up's card frames its unicorn's new thing, as last drawn (for the tests). */
@@ -1542,6 +1746,10 @@ export class RanchView {
    */
   #placeUnicorns(state: GameState, dtS: number): void {
     for (const figure of this.#figures.values()) figure.shown = false;
+    if (this.#inside && state.stable) {
+      this.#placeInside(state, state.stable.who, dtS);
+      return;
+    }
     const classmate = this.#mode === 'school' ? state.lesson?.classmate : undefined;
     for (const [index, unicorn] of state.unicorns.entries()) {
       const figure = this.#figure(unicorn.look);
@@ -1583,6 +1791,27 @@ export class RanchView {
     figure.model.move(dtS > 0 && pose.t === null ? moved / dtS : 0);
     figure.model.drink(null);
     figure.model.droop(false);
+  }
+
+  /**
+   * Inside the stable, her unicorns came in with her: the one at the mirror stands facing it, the
+   * others each in a stall, facing out. Standing still, heads up. (The rules keep them on the
+   * ranch; this is only where they're drawn while she's in here, and the ranch can't be seen.)
+   */
+  #placeInside(state: GameState, who: number, dtS: number): void {
+    const { spots } = this.#data.stable;
+    let stall = 0;
+    for (const [index, unicorn] of state.unicorns.entries()) {
+      const figure = this.#figure(unicorn.look);
+      if (!figure) continue;
+      const spot = index === who ? spots.mirror : (spots.stalls[stall++] ?? spots.mirror);
+      figure.shown = true;
+      figure.model.hop(null);
+      figure.body.place(this.#room.ground(spot.at), spot.yaw, dtS, this.#room.floor);
+      figure.model.move(0);
+      figure.model.drink(null);
+      figure.model.droop(false);
+    }
   }
 
   /**
@@ -1783,6 +2012,7 @@ export class RanchView {
         const colour = tuftColour(unicorn.look, part, share, this.#data);
         near?.tufts.burst(root, 1, tufts.count, 1, colour, { ahead, side, fan: tufts.fly.fan });
         this.#tuftColour = colour;
+        this.#tuftPart = part;
         this.#tuftBursts++;
       } else {
         near?.brushed.burst(this.#touched);
@@ -1969,6 +2199,12 @@ export class RanchView {
       eye.set(ex, e[1], ez);
       look.set(lx, l[1], lz);
       this.#closeEye.copy(eye);
+    } else if (this.#mode === 'stable' || this.#mode === 'mirror') {
+      // Inside the stable: the room, or up at its mirror.
+      const { inside, mirror } = this.#data.stable.camera;
+      const view = this.#mode === 'mirror' ? mirror : inside;
+      this.#room.point(...view.eye, eye);
+      this.#room.point(...view.look, look);
     } else if (this.#mode === 'intro') {
       // A wild one's introduction: close in on its face over the fence, from the yard.
       const { eye: e, look: l } = camera.intro;
@@ -2003,6 +2239,7 @@ export class RanchView {
       this.#look.copy(look);
       this.#placed = true;
       document.body.dataset['camera'] = this.#mode;
+      if (this.#inside) document.body.dataset['room'] = this.#mode;
     } else if (this.#swoopS < camera.swoopS) {
       this.#swoopS += dtS;
       const t = Math.min(1, this.#swoopS / camera.swoopS);
@@ -2016,6 +2253,7 @@ export class RanchView {
       if (t >= 1 && this.#mode === 'hay') document.body.dataset['hayReady'] = '';
       if (t >= 1 && this.#mode === 'tree') document.body.dataset['treeReady'] = '';
       if (t >= 1 && this.#mode === 'intro') document.body.dataset['introReady'] = '';
+      if (t >= 1 && this.#inside) document.body.dataset['room'] = this.#mode;
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);

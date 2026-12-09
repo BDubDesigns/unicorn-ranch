@@ -91,7 +91,7 @@ test(
   { tag: '@wide' },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?test&new');
+    await page.goto('/?named&test&new');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await expect(body).not.toHaveAttribute('data-wild');
@@ -141,7 +141,7 @@ test('at the fence, an apple she does not love gets a sniff and a head turn, and
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&new&basket=red:3,green:1');
+  await page.goto('/?named&test&new&basket=red:3,green:1');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'callWild');
@@ -179,7 +179,7 @@ test(
   { tag: '@wide' },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?test&new&basket=red:1');
+    await page.goto('/?named&test&new&basket=red:1');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await call(page, 'callWild');
@@ -194,7 +194,7 @@ test(
     // Saved: after a reload she's still at the fence, one apple nearer befriended.
     await page.waitForTimeout(300);
     // (Not ?new, which starts over; not ?basket=, which would fill it again.)
-    await page.goto('/?test');
+    await page.goto('/?named&test');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await expect(body).toHaveAttribute('data-wild', '1');
     await expect(body).toHaveAttribute('data-hearts', '3');
@@ -206,7 +206,7 @@ test('with the last red apple Midnight hops the fence and joins, with a tab of h
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&new&basket=red:1');
+  await page.goto('/?named&test&new&basket=red:1');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'callWild');
@@ -234,7 +234,7 @@ test('with the last red apple Midnight hops the fence and joins, with a tab of h
   // Saved: she's still one of hers after a reload.
   await page.waitForTimeout(300);
   // (Not ?new, which starts over; not ?basket=, which would fill it again.)
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await expect(body).toHaveAttribute('data-unicorns', '2');
   await expect(body).toHaveAttribute('data-tabs', '2');
@@ -245,7 +245,7 @@ test('two unicorns drink side by side; each has its own tab, card and care view'
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&new');
+  await page.goto('/?named&test&new');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'befriend');

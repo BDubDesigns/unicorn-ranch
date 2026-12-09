@@ -20,7 +20,7 @@ test.describe("at the phone's own resolution", () => {
 
   test('opens on the ranch and draws its first frame with no console errors', async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/');
+    await page.goto('/?named&named');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await expect(page.locator('#app canvas')).toBeVisible();
@@ -45,7 +45,7 @@ const tryOns = [
 for (const [kind, name] of tryOns) {
   test(`puts on the ${name} ${kind} from a try-on link`, async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto(`/?${kind}=${name}`);
+    await page.goto(`/?named&${kind}=${name}`);
     await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
     await expect(page.locator('body')).toHaveAttribute(`data-${kind}`, name);
     expect(errors).toEqual([]);
@@ -54,14 +54,14 @@ for (const [kind, name] of tryOns) {
 
 test('leaves out a try-on that is not in the wardrobe', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?hair=mohawk');
+  await page.goto('/?named&hair=mohawk');
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
   await expect(page.locator('body')).toHaveAttribute('data-hair', 'pigtails');
   expect(errors).toEqual([]);
 });
 
 test('shows the frame-rate readout with ?hud', async ({ page }) => {
-  await page.goto('/?hud');
+  await page.goto('/?named&hud');
   await expect(page.locator('#hud')).toContainText('Lara');
   await expect(page.locator('#hud')).toContainText('fps');
 });
@@ -71,7 +71,7 @@ test(
   { tag: '@wide' },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/');
+    await page.goto('/?named&named');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-camera', 'follow');
     await page.getByRole('button', { name: 'Map' }).click();
@@ -89,7 +89,7 @@ test(
 );
 
 test('the map button comes back to following Lara', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?named&named');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.getByRole('button', { name: 'Map' }).click();
@@ -100,7 +100,7 @@ test('the map button comes back to following Lara', async ({ page }) => {
 
 test('a tap on the grass up close walks Lara there', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/');
+  await page.goto('/?named&named');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Just below her, toward the camera: the yard's grass.
@@ -143,7 +143,7 @@ test(
   { tag: '@wide' },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?test');
+    await page.goto('/?named&test');
     const body = page.locator('body');
     await goCare(page);
     // The ✓ in place of the map button; a tap alone gives no hearts.
@@ -180,7 +180,7 @@ async function strokeUntil(page: Page, done: () => Promise<boolean>, most = 600)
 
 test('stroking the unicorn up close gives a heart, and it is saved', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-hearts', '0');
   await goCare(page);
@@ -191,14 +191,14 @@ test('stroking the unicorn up close gives a heart, and it is saved', async ({ pa
   await page.reload();
   await expect(body).toHaveAttribute('data-hearts', '1');
   await expect(body).toHaveAttribute('data-camera', 'follow');
-  await page.goto('/?test&new');
+  await page.goto('/?named&test&new');
   await expect(body).toHaveAttribute('data-hearts', '0');
   expect(errors).toEqual([]);
 });
 
 test('after three hearts the unicorn is full of love, and ✓ pulses', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await goCare(page);
   await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
@@ -216,7 +216,7 @@ test('petting the unicorn says its lines: a happy sound for a heart, then that i
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   // Wanting nothing, so it doesn't ask for anything (tests/voice.test.ts and talking.spec.ts).
   await expect(body).toHaveAttribute('data-view', 'ready');
@@ -277,7 +277,7 @@ async function hook(
 
 /** Straight to the trough, in the water view (walking there is the map test's). */
 async function goWater(page: Page): Promise<void> {
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.evaluate(() => {
@@ -311,6 +311,14 @@ test('the hose lies on the grass; held and aimed into the trough it fills it, an
 }) => {
   const errors = watchErrors(page);
   await goWater(page);
+  // Not thirsty: a unicorn drinking keeps a full trough from staying full, so the hose fills it
+  // again and its rim glows on (it flaked that way in software, where the test runs long enough
+  // for the unicorn to get thirsty and come to drink).
+  await page.evaluate(() => {
+    (window as unknown as { setNeeds: (i: number, n: { thirst: number }) => void }).setNeeds(0, {
+      thirst: 0,
+    });
+  });
   const body = page.locator('body');
   const level = async (): Promise<number> => Number(await body.getAttribute('data-trough'));
   const inTrough = (): Promise<boolean> => landsInTrough.probe(page);
@@ -406,7 +414,7 @@ test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle i
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-trough', '0');
   // Filled straight away (filling it is the valve test's): the unicorn comes and drinks.
@@ -443,7 +451,7 @@ test(
   { tag: '@wide' },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?test');
+    await page.goto('/?named&test');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     const tab = page.getByRole('button', { name: 'Your unicorn' });
@@ -475,7 +483,7 @@ test('a thirsty unicorn thinks of water now and then, and stops once it is drink
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // A new game starts thirsty: the bubble shows straight away, then goes, then comes back.
@@ -495,7 +503,7 @@ test('a thirsty unicorn thinks of water now and then, and stops once it is drink
 
 /** Straight to the manger, in the hay view, the fork standing in the pile. */
 async function goHay(page: Page): Promise<void> {
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.evaluate(() => {
@@ -583,7 +591,7 @@ test(
 
 test('a hungry unicorn walks to the manger and eats', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.evaluate(() => {
@@ -600,7 +608,7 @@ test(
   { tag: '@wide' },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?test');
+    await page.goto('/?named&test');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await page.evaluate(() => {
@@ -656,7 +664,7 @@ async function tapOnMap(page: Page, spot: string): Promise<void> {
 
 /** In the orchard, walking round (at the apple tree, and ✓ back from its view). */
 async function goOrchard(page: Page): Promise<void> {
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'atTree');
@@ -668,7 +676,7 @@ async function goOrchard(page: Page): Promise<void> {
 
 test('a tap on the grove on the map walks Lara out to the orchard', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await expect(body).toHaveAttribute('data-area', 'ranch');
@@ -686,7 +694,7 @@ test('a tap on the grove on the map walks Lara out to the orchard', async ({ pag
 
 test('taps while Lara walks along the lane to the orchard do not stop her', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await tapOnMap(page, 'grove');
@@ -743,7 +751,7 @@ test("the orchard's hose waters a thirsty tree's roots, the soil glows, and ✓ 
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await setTree(page, 0, 0);
@@ -769,7 +777,7 @@ test('shaking the apple tree sways it, and each good shake drops an apple into t
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'atTree');
@@ -814,7 +822,7 @@ test('a lonely unicorn thinks of Lara, and petting it full of love fills its lov
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.evaluate(() => {
@@ -892,7 +900,7 @@ test('up close, the tray holds her hand, and no basket before her first apple', 
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   await goCare(page);
   await expect(page.getByRole('button', { name: 'Hand' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Apples' })).toBeHidden();
@@ -926,7 +934,7 @@ test('its favourite apple dragged from the row to its mouth is eaten: 3 hearts, 
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&basket=red:2');
+  await page.goto('/?named&test&basket=red:2');
   const body = page.locator('body');
   await goCare(page);
   await expect(page.getByRole('button', { name: 'Apples' })).toBeVisible();
@@ -954,7 +962,7 @@ test('a tap on an apple only lifts it: a tap at its mouth then never feeds it', 
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&basket=red:1');
+  await page.goto('/?named&test&basket=red:1');
   const body = page.locator('body');
   await goCare(page);
   await openRow(page);
@@ -978,7 +986,7 @@ test('any other apple dragged to its mouth gives 1 heart and no wiggle; the bask
 }) => {
   const errors = watchErrors(page);
   // No tree grows green yet: the ?basket= link brings one.
-  await page.goto('/?test&basket=green:1');
+  await page.goto('/?named&test&basket=green:1');
   const body = page.locator('body');
   await goCare(page);
   await openRow(page);
@@ -997,7 +1005,7 @@ test('an apple let go away from its mouth stays in her hand, and her basket keep
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&basket=red:2');
+  await page.goto('/?named&test&basket=red:2');
   const body = page.locator('body');
   await goCare(page);
   await openRow(page);
@@ -1029,7 +1037,7 @@ test('one treat at a time: a second apple straight after is politely declined, a
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?test&basket=red:2');
+  await page.goto('/?named&test&basket=red:2');
   const body = page.locator('body');
   await goCare(page);
   await openRow(page);

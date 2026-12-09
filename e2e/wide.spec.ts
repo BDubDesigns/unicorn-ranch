@@ -44,7 +44,7 @@ test(
     // Drawn in software on CI, a wide screen is nearly three times a phone's pixels.
     test.setTimeout(90_000);
     const errors = watchErrors(page);
-    await page.goto('/?new&test');
+    await page.goto('/?named&new&test');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
@@ -112,7 +112,7 @@ test(
   'a right click is not a finger: it never walks her off',
   { tag: '@wide' },
   async ({ page }) => {
-    await page.goto('/?new&test');
+    await page.goto('/?named&new&test');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     const box = await page.locator('#app canvas').boundingBox();
@@ -141,7 +141,7 @@ for (const [width, height] of [
     { tag: '@wide' },
     async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await page.goto('/?new&test&hearts=4');
+      await page.goto('/?named&new&test&hearts=4');
       const body = page.locator('body');
       await expect(body).toHaveAttribute('data-view', 'ready');
       await page.getByRole('button', { name: 'Your unicorn' }).click();
