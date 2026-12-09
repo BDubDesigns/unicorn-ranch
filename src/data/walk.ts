@@ -221,10 +221,11 @@ export const brush = {
     { part: 'coat', along: [0.6, 0.95] },
     { part: 'coat', along: [-1, 0.6] },
   ],
-  // Each zone fills with 60 cm of brushing over it: about three strokes across its face (a hand's
-  // swipe of a hundred-odd px on a phone is 40 cm on its neck), so about 15 from tangled to full. A
-  // first guess, for Brandon's feel test.
-  strokeM: 0.6,
+  // Each zone fills with 36 cm of brushing over it: about two strokes across its face (a hand's
+  // swipe of a hundred-odd px on a phone is 40 cm on its neck), so about 9 from tangled to full.
+  // Brandon, Dec 9: at 60 cm "it takes too long to go from unbrushed to brushed fully ... at least
+  // ten seconds": 40% less, about 6 s of steady brushing from when it asks.
+  strokeM: 0.36,
   // One frame's brushing counts at most this: her hand can jump (from its neck to the mane behind
   // it, say), and that's not 25 cm of stroke. Capped, not dropped: on a slow phone a quick stroke
   // really can go this far in a frame.
