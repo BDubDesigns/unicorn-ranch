@@ -10,6 +10,14 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Unicorn Ranch</title>
     <style>
+      /*
+       * One px as drawn for a phone held upright: every size below is a number of these. main.ts
+       * sets it from the data (scene.page) so a screen too short for them shrinks them all
+       * together; never bigger, so on a phone held upright it's exactly 1px.
+       */
+      :root {
+        --u: 1px;
+      }
       html,
       body {
         margin: 0;
@@ -31,15 +39,15 @@
       /* The map button: big and round in the bottom corner, easy for small fingers. */
       #map {
         position: fixed;
-        right: max(16px, env(safe-area-inset-right));
-        bottom: max(16px, env(safe-area-inset-bottom));
-        width: 72px;
-        height: 72px;
-        border: 4px solid #fff;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        width: calc(72 * var(--u));
+        height: calc(72 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
         border-radius: 50%;
         background: #c9a8e8;
         box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
-        font-size: 34px;
+        font-size: calc(34 * var(--u));
         line-height: 1;
         cursor: pointer;
         touch-action: manipulation;
@@ -51,17 +59,17 @@
       /* Done caring: the same big round button, green, with a tick. */
       #done {
         position: fixed;
-        right: max(16px, env(safe-area-inset-right));
-        bottom: max(16px, env(safe-area-inset-bottom));
-        width: 84px;
-        height: 84px;
-        border: 4px solid #fff;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        width: calc(84 * var(--u));
+        height: calc(84 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
         border-radius: 50%;
         background: #7fd48a;
         box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
         color: #fff;
         font:
-          900 48px/1 system-ui,
+          900 calc(48 * var(--u))/1 system-ui,
           sans-serif;
         cursor: pointer;
         touch-action: manipulation;
@@ -83,16 +91,16 @@
       /* The hearts she's given, top right: big enough to count. */
       #hearts {
         position: fixed;
-        top: max(14px, env(safe-area-inset-top));
-        right: max(14px, env(safe-area-inset-right));
-        padding: 6px 14px;
-        border: 3px solid #fff;
+        top: max(calc(14 * var(--u)), env(safe-area-inset-top));
+        right: max(calc(14 * var(--u)), env(safe-area-inset-right));
+        padding: calc(6 * var(--u)) calc(14 * var(--u));
+        border: calc(3 * var(--u)) solid #fff;
         border-radius: 999px;
         background: #ffd6e7;
         box-shadow: 0 3px 10px rgb(0 0 0 / 15%);
         color: #6b2d4a;
         font:
-          700 24px/1.2 system-ui,
+          700 calc(24 * var(--u))/1.2 system-ui,
           sans-serif;
         pointer-events: none;
       }
@@ -109,10 +117,10 @@
       }
       #tabs {
         position: fixed;
-        top: max(12px, env(safe-area-inset-top));
-        left: max(12px, env(safe-area-inset-left));
+        top: max(calc(12 * var(--u)), env(safe-area-inset-top));
+        left: max(calc(12 * var(--u)), env(safe-area-inset-left));
         display: flex;
-        gap: 10px;
+        gap: calc(10 * var(--u));
       }
       #tabs .tab {
         position: relative;
@@ -202,17 +210,19 @@
       /* Its card: how it feels, under the tab. */
       #card {
         position: fixed;
-        top: calc(max(12px, env(safe-area-inset-top)) + var(--tab-size) + 14px);
-        left: max(12px, env(safe-area-inset-left));
-        width: 220px;
-        padding: 12px 14px;
-        border: 3px solid #fff;
-        border-radius: 20px;
+        top: calc(
+          max(calc(12 * var(--u)), env(safe-area-inset-top)) + var(--tab-size) + 14 * var(--u)
+        );
+        left: max(calc(12 * var(--u)), env(safe-area-inset-left));
+        width: calc(220 * var(--u));
+        padding: calc(12 * var(--u)) calc(14 * var(--u));
+        border: calc(3 * var(--u)) solid #fff;
+        border-radius: calc(20 * var(--u));
         background: #fff6fb;
         box-shadow: 0 4px 14px rgb(0 0 0 / 18%);
         color: #6b2d4a;
         font:
-          700 18px/1.3 system-ui,
+          700 calc(18 * var(--u))/1.3 system-ui,
           sans-serif;
       }
       #card[hidden] {
@@ -221,34 +231,34 @@
       #card .who {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-bottom: 8px;
-        font-size: 20px;
+        gap: calc(8 * var(--u));
+        margin-bottom: calc(8 * var(--u));
+        font-size: calc(20 * var(--u));
       }
       #card .face {
-        font-size: 34px;
+        font-size: calc(34 * var(--u));
       }
       #card .need {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-top: 6px;
+        gap: calc(8 * var(--u));
+        margin-top: calc(6 * var(--u));
       }
       #card .need span {
-        width: 28px;
-        font-size: 22px;
+        width: calc(28 * var(--u));
+        font-size: calc(22 * var(--u));
         text-align: center;
       }
       #card .bar {
         flex: 1;
-        height: 16px;
-        border-radius: 8px;
+        height: calc(16 * var(--u));
+        border-radius: calc(8 * var(--u));
         background: #f3dbe7;
         overflow: hidden;
       }
       #card .bar div {
         height: 100%;
-        border-radius: 8px;
+        border-radius: calc(8 * var(--u));
         transition: width 0.3s;
       }
       #water-bar {
@@ -264,8 +274,8 @@
       #card .level-row {
         display: flex;
         align-items: center;
-        gap: 8px;
-        margin-bottom: 8px;
+        gap: calc(8 * var(--u));
+        margin-bottom: calc(8 * var(--u));
       }
       #card .star {
         flex: none;
@@ -276,7 +286,7 @@
       }
       #card .own {
         flex: none;
-        font-size: 18px;
+        font-size: calc(18 * var(--u));
       }
       #brush-bar {
         background: #c19af0;
@@ -322,8 +332,8 @@
       #tray .chip {
         position: relative;
         flex: none;
-        padding: 6px;
-        border: 4px solid var(--tray-ring);
+        padding: calc(6 * var(--u));
+        border: calc(4 * var(--u)) solid var(--tray-ring);
         border-radius: 50%;
         background: var(--tray-face);
         box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
@@ -372,16 +382,16 @@
       }
       #tray .count {
         position: absolute;
-        right: -6px;
-        bottom: -6px;
-        min-width: 26px;
-        padding: 1px 5px;
-        border: 3px solid var(--tray-ring);
+        right: calc(-6 * var(--u));
+        bottom: calc(-6 * var(--u));
+        min-width: calc(26 * var(--u));
+        padding: calc(1 * var(--u)) calc(5 * var(--u));
+        border: calc(3 * var(--u)) solid var(--tray-ring);
         border-radius: 999px;
         background: var(--tray-count);
         color: #fff;
         font:
-          800 17px/1.2 system-ui,
+          800 calc(17 * var(--u))/1.2 system-ui,
           sans-serif;
         text-align: center;
         box-sizing: border-box;
@@ -391,7 +401,7 @@
       #tray .row {
         flex: 1;
         min-width: 0;
-        padding-left: 4px;
+        padding-left: calc(4 * var(--u));
         display: flex;
         justify-content: center;
         gap: var(--tray-row-gap);
@@ -400,8 +410,8 @@
         flex: 0 1 var(--tray-chip);
         min-width: var(--tray-least);
         aspect-ratio: 1;
-        padding: 3px;
-        border-width: 3px;
+        padding: calc(3 * var(--u));
+        border-width: calc(3 * var(--u));
         transform: scale(0.2);
         opacity: 0;
         pointer-events: none;
@@ -483,19 +493,19 @@
       }
       #intro-name {
         color: #fff;
-        font-size: 52px;
-        letter-spacing: 1px;
-        -webkit-text-stroke: 7px var(--intro-ink);
+        font-size: calc(52 * var(--u));
+        letter-spacing: calc(1 * var(--u));
+        -webkit-text-stroke: calc(7 * var(--u)) var(--intro-ink);
         paint-order: stroke fill;
-        text-shadow: 0 5px 0 var(--intro-ink);
+        text-shadow: 0 calc(5 * var(--u)) 0 var(--intro-ink);
       }
       #intro-line {
-        margin-top: 4px;
+        margin-top: calc(4 * var(--u));
         color: var(--intro-gold);
-        font-size: 30px;
-        -webkit-text-stroke: 5px var(--intro-ink);
+        font-size: calc(30 * var(--u));
+        -webkit-text-stroke: calc(5 * var(--u)) var(--intro-ink);
         paint-order: stroke fill;
-        text-shadow: 0 3px 0 var(--intro-ink);
+        text-shadow: 0 calc(3 * var(--u)) 0 var(--intro-ink);
       }
       @keyframes intro-in {
         from {
@@ -532,7 +542,7 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 26px;
+        gap: calc(26 * var(--u));
         padding-bottom: 6vh;
       }
       #levelup[hidden] {
@@ -604,7 +614,7 @@
       }
       #levelup .choices {
         display: flex;
-        gap: 40px;
+        gap: calc(40 * var(--u));
         visibility: hidden;
       }
       #levelup.offer .choices {
@@ -612,14 +622,14 @@
         animation: level-pop 0.3s cubic-bezier(0.3, 1.6, 0.6, 1) both;
       }
       #levelup .choices button {
-        width: 96px;
-        height: 96px;
-        border: 5px solid #fff;
+        width: calc(96 * var(--u));
+        height: calc(96 * var(--u));
+        border: calc(5 * var(--u)) solid #fff;
         border-radius: 50%;
         box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
         color: #fff;
         font:
-          900 54px/1 system-ui,
+          900 calc(54 * var(--u))/1 system-ui,
           sans-serif;
         cursor: pointer;
         touch-action: manipulation;

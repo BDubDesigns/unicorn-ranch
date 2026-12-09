@@ -49,7 +49,7 @@ export class LevelCard {
     set('--level-pop', `${String(card.popS)}s`);
     set('--level-number-at', `${String(celebration.numberAtS)}s`);
     // Its level's star, on the frame's edge (never over the window, where the reward is).
-    set('--level-star-px', `${String(card.star.px)}px`);
+    set('--level-star-px', `calc(${String(card.star.px)} * var(--u))`);
     set('--level-star-x', String(card.star.at[0]));
     set('--level-star-y', String(card.star.at[1]));
     set(
@@ -96,8 +96,8 @@ export class LevelCard {
       this.#root.style.setProperty(key, value);
     };
     set('--level-frame', frameImage(frame, this.#data.palette, px));
-    set('--level-frame-px', `${String(px)}px`);
-    set('--level-window-px', `${String(frame.windowPx * scale)}px`);
+    set('--level-frame-px', `calc(${String(px)} * var(--u))`);
+    set('--level-window-px', `calc(${String(frame.windowPx * scale)} * var(--u))`);
     set('--level-star', cssColour(this.#data.palette, frame.badge));
     set('--level-ink', cssColour(this.#data.palette, frame.ink));
   }

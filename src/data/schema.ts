@@ -559,12 +559,23 @@ export const sceneSchema = z.object({
   /**
    * The camera shows at least this much of the ranch, as angles (degrees) up and down and across,
    * whatever the screen's shape: a phone held upright runs out of width first, a Chromebook's wide
-   * screen out of height, and the view widens until both fit.
+   * screen out of height, and the view widens until both fit. So on a wide screen every view keeps
+   * its subject the same share of the screen's height, and shows more of the world sideways. A
+   * spot set as a share across the screen (the hose put down, the thought bubble while petting) is
+   * where a phone held upright puts it: as far from the middle, by the subject, on any screen.
    */
   fit: z.object({
     verticalDeg: z.number().min(10).max(120),
     horizontalDeg: z.number().min(10).max(120),
   }),
+  /**
+   * The page's buttons and cards: every size of theirs is in px as drawn for a phone held upright
+   * `shortPx` across (a 360 × 640 phone). On a screen whose short side is shorter than that, or
+   * too short to hold `tallPx` (the tallest stack of them up and down, centred: the level-up card, its star
+   * and its ✓ and ✗) they all shrink together to fit; never bigger, so a phone held upright never
+   * changes, and on a Chromebook they're as big as on the phone.
+   */
+  page: z.object({ shortPx: positive, tallPx: positive }),
   /** Cap on devicePixelRatio: cheap phones with 3x screens can't fill every pixel. */
   maxPixelRatio: z.number().min(1).max(4),
   /** Lights: the hemisphere's sky and ground colours and strength, and the sun's. */

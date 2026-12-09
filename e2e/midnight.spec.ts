@@ -86,54 +86,56 @@ async function feed(page: Page, apple: string): Promise<void> {
   await page.mouse.up();
 }
 
-test('after her first pick Midnight arrives, introduced, once Lara is home, and shows the apple she loves', async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await page.goto('/?test&new');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await expect(body).not.toHaveAttribute('data-wild');
-  await call(page, 'atTree');
-  await expect(body).toHaveAttribute('data-tree-ready', '');
-  const [x, y] = await onScreen(page, 'appleAt', 0);
-  await page.mouse.click(x, y);
-  await expect(body).toHaveAttribute('data-basket', '1');
-  // Picked in the orchard: she comes the next time Lara's on the ranch, not before.
-  await page.waitForTimeout(500);
-  await expect(body).not.toHaveAttribute('data-wild');
-  await page.getByRole('button', { name: 'Done' }).click();
-  await call(page, 'goHome');
-  // Her introduction, checked while it plays: the camera in on her, her card's bands in place
-  // behind her, her name and its line over them, the corner buttons out of its way, and a tap
-  // meanwhile does nothing.
-  await expect(body).toHaveAttribute('data-intro', 'midnight');
-  await expect(body).toHaveAttribute('data-camera', 'intro');
-  await expect(page.locator('#intro')).toBeVisible();
-  await expect(page.locator('#intro-name')).toHaveText('Midnight');
-  await expect(page.locator('#intro-line')).toHaveText(wild.intro.card.line);
-  await expect(body).toHaveAttribute('data-intro-ready', '');
-  await expect(body).toHaveAttribute('data-intro-card', '');
-  await expect(page.getByRole('button', { name: 'Map' })).toBeHidden();
-  await expect(body).toHaveAttribute('data-intro', 'midnight');
-  await page.mouse.click(180, 200);
-  await expect(body).not.toHaveAttribute('data-goal');
-  const said = await page.evaluate(() =>
-    (window as unknown as { said: () => { id: string }[] }).said().map((line) => line.id),
-  );
-  expect(said).toContain('midnight-arrives');
-  // Then back to Lara; she waits at the fence, none eaten, thinking of the apple she loves.
-  await expect(body).not.toHaveAttribute('data-intro', { timeout: 20_000 });
-  await expect(page.locator('#intro')).toBeHidden();
-  await expect(body).not.toHaveAttribute('data-intro-card');
-  await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
-  await expect(body).toHaveAttribute('data-camera', 'follow');
-  await expect(body).toHaveAttribute('data-wild', '0');
-  await expect(body).toHaveAttribute('data-wild-thought', 'apple');
-  // Not one of hers yet: no tab of her own.
-  await expect(body).toHaveAttribute('data-tabs', '1');
-  expect(errors).toEqual([]);
-});
+test(
+  'after her first pick Midnight arrives, introduced, once Lara is home, and shows the apple she loves',
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test&new');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expect(body).not.toHaveAttribute('data-wild');
+    await call(page, 'atTree');
+    await expect(body).toHaveAttribute('data-tree-ready', '');
+    const [x, y] = await onScreen(page, 'appleAt', 0);
+    await page.mouse.click(x, y);
+    await expect(body).toHaveAttribute('data-basket', '1');
+    // Picked in the orchard: she comes the next time Lara's on the ranch, not before.
+    await page.waitForTimeout(500);
+    await expect(body).not.toHaveAttribute('data-wild');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await call(page, 'goHome');
+    // Her introduction, checked while it plays: the camera in on her, her card's bands in place
+    // behind her, her name and its line over them, the corner buttons out of its way, and a tap
+    // meanwhile does nothing.
+    await expect(body).toHaveAttribute('data-intro', 'midnight');
+    await expect(body).toHaveAttribute('data-camera', 'intro');
+    await expect(page.locator('#intro')).toBeVisible();
+    await expect(page.locator('#intro-name')).toHaveText('Midnight');
+    await expect(page.locator('#intro-line')).toHaveText(wild.intro.card.line);
+    await expect(body).toHaveAttribute('data-intro-ready', '');
+    await expect(body).toHaveAttribute('data-intro-card', '');
+    await expect(page.getByRole('button', { name: 'Map' })).toBeHidden();
+    await expect(body).toHaveAttribute('data-intro', 'midnight');
+    await page.mouse.click(180, 200);
+    await expect(body).not.toHaveAttribute('data-goal');
+    const said = await page.evaluate(() =>
+      (window as unknown as { said: () => { id: string }[] }).said().map((line) => line.id),
+    );
+    expect(said).toContain('midnight-arrives');
+    // Then back to Lara; she waits at the fence, none eaten, thinking of the apple she loves.
+    await expect(body).not.toHaveAttribute('data-intro', { timeout: 20_000 });
+    await expect(page.locator('#intro')).toBeHidden();
+    await expect(body).not.toHaveAttribute('data-intro-card');
+    await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
+    await expect(body).toHaveAttribute('data-camera', 'follow');
+    await expect(body).toHaveAttribute('data-wild', '0');
+    await expect(body).toHaveAttribute('data-wild-thought', 'apple');
+    // Not one of hers yet: no tab of her own.
+    await expect(body).toHaveAttribute('data-tabs', '1');
+    expect(errors).toEqual([]);
+  },
+);
 
 test('at the fence, an apple she does not love gets a sniff and a head turn, and stays in her hand', async ({
   page,
@@ -172,31 +174,33 @@ test('at the fence, an apple she does not love gets a sniff and a head turn, and
   expect(errors).toEqual([]);
 });
 
-test('a red apple brings Midnight a step nearer befriended, and that is saved for her next visit', async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await page.goto('/?test&new&basket=red:1');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await call(page, 'callWild');
-  await goFence(page);
-  await feed(page, 'red');
-  // Her favourite: eaten, with a happy wiggle (checked while it happens), one nearer befriended.
-  await expect(body).toHaveAttribute('data-wiggle', '');
-  await expect(body).toHaveAttribute('data-wild', '1');
-  await expect(body).toHaveAttribute('data-held', 'hand');
-  await expect(body).toHaveAttribute('data-basket', '0');
-  await expect(body).toHaveAttribute('data-hearts', '3');
-  // Saved: after a reload she's still at the fence, one apple nearer befriended.
-  await page.waitForTimeout(300);
-  // (Not ?new, which starts over; not ?basket=, which would fill it again.)
-  await page.goto('/?test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await expect(body).toHaveAttribute('data-wild', '1');
-  await expect(body).toHaveAttribute('data-hearts', '3');
-  expect(errors).toEqual([]);
-});
+test(
+  'a red apple brings Midnight a step nearer befriended, and that is saved for her next visit',
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test&new&basket=red:1');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await call(page, 'callWild');
+    await goFence(page);
+    await feed(page, 'red');
+    // Her favourite: eaten, with a happy wiggle (checked while it happens), one nearer befriended.
+    await expect(body).toHaveAttribute('data-wiggle', '');
+    await expect(body).toHaveAttribute('data-wild', '1');
+    await expect(body).toHaveAttribute('data-held', 'hand');
+    await expect(body).toHaveAttribute('data-basket', '0');
+    await expect(body).toHaveAttribute('data-hearts', '3');
+    // Saved: after a reload she's still at the fence, one apple nearer befriended.
+    await page.waitForTimeout(300);
+    // (Not ?new, which starts over; not ?basket=, which would fill it again.)
+    await page.goto('/?test');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expect(body).toHaveAttribute('data-wild', '1');
+    await expect(body).toHaveAttribute('data-hearts', '3');
+    expect(errors).toEqual([]);
+  },
+);
 
 test('with the last red apple Midnight hops the fence and joins, with a tab of her own, saved', async ({
   page,

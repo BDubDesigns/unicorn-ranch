@@ -174,7 +174,8 @@ export class IntroCard {
     const grown =
       Math.min(1, Math.max(0, s / slideS)) * (1 - Math.min(1, Math.max(0, (outS - left) / outS)));
     this.#glow.position.set(w / 2, y + glow.at * h, 0);
-    this.#glow.scale.setScalar(glow.size * Math.max(w, h) * grown);
+    // A share of the screen's height, as she is (on a wide screen it would outgrow her by its width).
+    this.#glow.scale.setScalar(glow.size * h * grown);
     this.#glow.visible = grown > 0;
     if (shown === 0 && !this.#glow.visible) return false;
     const autoClear = renderer.autoClear;
