@@ -66,25 +66,27 @@ test('shows the frame-rate readout with ?hud', async ({ page }) => {
   await expect(page.locator('#hud')).toContainText('fps');
 });
 
-test('opens the map, and a tap on the trough there sends Lara to it, to water', async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await page.goto('/');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-camera', 'follow');
-  await page.getByRole('button', { name: 'Map' }).click();
-  await expect(body).toHaveAttribute('data-camera', 'map');
-  await expect(body).toHaveAttribute('data-map-ready', '');
-  const [x, y] = ((await body.getAttribute('data-map-trough')) ?? '').split(',').map(Number);
-  await page.mouse.click(x ?? 0, y ?? 0);
-  await expect(body).toHaveAttribute('data-goal', 'trough');
-  await expect(body).toHaveAttribute('data-camera', 'follow');
-  await expect(body).toHaveAttribute('data-arrived', 'trough', { timeout: 15_000 });
-  await expect(body).toHaveAttribute('data-watering', '');
-  await expect(body).toHaveAttribute('data-camera', 'water');
-  expect(errors).toEqual([]);
-});
+test(
+  'opens the map, and a tap on the trough there sends Lara to it, to water',
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-camera', 'follow');
+    await page.getByRole('button', { name: 'Map' }).click();
+    await expect(body).toHaveAttribute('data-camera', 'map');
+    await expect(body).toHaveAttribute('data-map-ready', '');
+    const [x, y] = ((await body.getAttribute('data-map-trough')) ?? '').split(',').map(Number);
+    await page.mouse.click(x ?? 0, y ?? 0);
+    await expect(body).toHaveAttribute('data-goal', 'trough');
+    await expect(body).toHaveAttribute('data-camera', 'follow');
+    await expect(body).toHaveAttribute('data-arrived', 'trough', { timeout: 15_000 });
+    await expect(body).toHaveAttribute('data-watering', '');
+    await expect(body).toHaveAttribute('data-camera', 'water');
+    expect(errors).toEqual([]);
+  },
+);
 
 test('the map button comes back to following Lara', async ({ page }) => {
   await page.goto('/');
@@ -136,25 +138,27 @@ async function goCare(page: Page): Promise<void> {
   await expect(body).toHaveAttribute('data-care-ready', '');
 }
 
-test('a tap on the unicorn takes Lara up close to care for it, and ✓ brings her back', async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await page.goto('/?test');
-  const body = page.locator('body');
-  await goCare(page);
-  // The ✓ in place of the map button; a tap alone gives no hearts.
-  await expect(page.getByRole('button', { name: 'Map' })).toBeHidden();
-  const [x, y] = await strokeAt(page);
-  await page.mouse.click(x, y);
-  await expect(body).toHaveAttribute('data-hearts', '0');
-  await page.getByRole('button', { name: 'Done' }).click();
-  await expect(body).not.toHaveAttribute('data-caring');
-  await expect(body).toHaveAttribute('data-camera', 'follow');
-  await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Done' })).toBeHidden();
-  expect(errors).toEqual([]);
-});
+test(
+  'a tap on the unicorn takes Lara up close to care for it, and ✓ brings her back',
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test');
+    const body = page.locator('body');
+    await goCare(page);
+    // The ✓ in place of the map button; a tap alone gives no hearts.
+    await expect(page.getByRole('button', { name: 'Map' })).toBeHidden();
+    const [x, y] = await strokeAt(page);
+    await page.mouse.click(x, y);
+    await expect(body).toHaveAttribute('data-hearts', '0');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(body).not.toHaveAttribute('data-caring');
+    await expect(body).toHaveAttribute('data-camera', 'follow');
+    await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Done' })).toBeHidden();
+    expect(errors).toEqual([]);
+  },
+);
 
 /**
  * Strokes the unicorn's neck at a finger's pace (a move every 30 ms, in small circles) until `done`
@@ -368,33 +372,35 @@ const landsInTrough = {
     ),
 };
 
-test('the water lands where she aims: anywhere in the opening, not on the walls or under it', async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await goWater(page);
-  const [length, height, width] = ranch.spots.trough.size;
-  const rim = 0.1 + height;
-  await checkHits(
-    page,
-    {
-      hit: [
-        await aimAt(page, 'the back of the opening', [0, rim - 0.05, -width / 2 + 0.06]),
-        await aimAt(page, 'the opening, to the left', [-length / 3, rim - 0.1, 0]),
-        // What Brandon's playtest hit: from her eye, what shows through the opening is the inside
-        // of the back wall, and the line to its top crossed the water's top height behind the
-        // trough, so the old aim counted the grass back there.
-        await aimAt(page, 'the back wall, under the rim', [0.2, rim - 0.02, -width / 2 + 0.045]),
-      ],
-      miss: [
-        await aimAt(page, 'the front of its wall', [0, rim - 0.2, width / 2 + 0.05]),
-        await aimAt(page, 'the gap under it, by its feet', [0, 0.05, width / 2]),
-      ],
-    },
-    landsInTrough,
-  );
-  expect(errors).toEqual([]);
-});
+test(
+  'the water lands where she aims: anywhere in the opening, not on the walls or under it',
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await goWater(page);
+    const [length, height, width] = ranch.spots.trough.size;
+    const rim = 0.1 + height;
+    await checkHits(
+      page,
+      {
+        hit: [
+          await aimAt(page, 'the back of the opening', [0, rim - 0.05, -width / 2 + 0.06]),
+          await aimAt(page, 'the opening, to the left', [-length / 3, rim - 0.1, 0]),
+          // What Brandon's playtest hit: from her eye, what shows through the opening is the inside
+          // of the back wall, and the line to its top crossed the water's top height behind the
+          // trough, so the old aim counted the grass back there.
+          await aimAt(page, 'the back wall, under the rim', [0.2, rim - 0.02, -width / 2 + 0.045]),
+        ],
+        miss: [
+          await aimAt(page, 'the front of its wall', [0, rim - 0.2, width / 2 + 0.05]),
+          await aimAt(page, 'the gap under it, by its feet', [0, 0.05, width / 2]),
+        ],
+      },
+      landsInTrough,
+    );
+    expect(errors).toEqual([]);
+  },
+);
 
 test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle in the water', async ({
   page,
@@ -432,36 +438,38 @@ test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle i
   expect(errors).toEqual([]);
 });
 
-test("the unicorn's tab opens its card (thirsty at first), and a tap outside closes it", async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await page.goto('/?test');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  const tab = page.getByRole('button', { name: 'Your unicorn' });
-  const card = page.getByRole('dialog', { name: 'How your unicorn feels' });
-  await expect(card).toBeHidden();
-  await tab.click();
-  await expect(card).toBeVisible();
-  await expect(body).toHaveAttribute('data-card', '0');
-  await expect(card).toHaveAttribute('data-mood', 'thirsty');
-  await expect(card).toHaveAttribute('data-water', /\d+/);
-  // No words (she's only starting to read): thirsty shows as the water bar going red, its drop
-  // pulsing.
-  await expect(page.locator('#water-need')).toHaveClass(/\blow\b/);
-  // The tab again closes it; open again, and a tap on the grass closes it without walking Lara.
-  await tab.click();
-  await expect(card).toBeHidden();
-  await tab.click();
-  await expect(card).toBeVisible();
-  const box = await page.locator('#app canvas').boundingBox();
-  await page.mouse.click((box?.width ?? 0) / 2, (box?.height ?? 0) * 0.72);
-  await expect(card).toBeHidden();
-  await expect(body).not.toHaveAttribute('data-card');
-  await expect(body).not.toHaveAttribute('data-goal');
-  expect(errors).toEqual([]);
-});
+test(
+  "the unicorn's tab opens its card (thirsty at first), and a tap outside closes it",
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    const tab = page.getByRole('button', { name: 'Your unicorn' });
+    const card = page.getByRole('dialog', { name: 'How your unicorn feels' });
+    await expect(card).toBeHidden();
+    await tab.click();
+    await expect(card).toBeVisible();
+    await expect(body).toHaveAttribute('data-card', '0');
+    await expect(card).toHaveAttribute('data-mood', 'thirsty');
+    await expect(card).toHaveAttribute('data-water', /\d+/);
+    // No words (she's only starting to read): thirsty shows as the water bar going red, its drop
+    // pulsing.
+    await expect(page.locator('#water-need')).toHaveClass(/\blow\b/);
+    // The tab again closes it; open again, and a tap on the grass closes it without walking Lara.
+    await tab.click();
+    await expect(card).toBeHidden();
+    await tab.click();
+    await expect(card).toBeVisible();
+    const box = await page.locator('#app canvas').boundingBox();
+    await page.mouse.click((box?.width ?? 0) / 2, (box?.height ?? 0) * 0.72);
+    await expect(card).toBeHidden();
+    await expect(body).not.toHaveAttribute('data-card');
+    await expect(body).not.toHaveAttribute('data-goal');
+    expect(errors).toEqual([]);
+  },
+);
 
 test('a thirsty unicorn thinks of water now and then, and stops once it is drinking', async ({
   page,
@@ -554,22 +562,24 @@ test('a forkful from the pile into the manger fills it; dropped on the grass, it
   expect(errors).toEqual([]);
 });
 
-test('a forkful let go with its middle in front of the front wall, some of it over the rim, goes in', async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await goHay(page);
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-manger', '0');
-  // Brandon's playtest: its shadow half under the front wall missed. With twice as much of it over
-  // the rim as counts, its middle still over the grass in front, the rim glows while she aims and
-  // it lands in the hay.
-  const [, , width] = ranch.spots.feed.size;
-  const z = width / 2 + scene.hay.forkful.size * (0.5 - 2 * hay.catch);
-  await forkful(page, await forkAt(page, 0, z), true);
-  await expect(body).toHaveAttribute('data-manger', String(Math.round(hay.forkful * 100)));
-  expect(errors).toEqual([]);
-});
+test(
+  'a forkful let go with its middle in front of the front wall, some of it over the rim, goes in',
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await goHay(page);
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-manger', '0');
+    // Brandon's playtest: its shadow half under the front wall missed. With twice as much of it over
+    // the rim as counts, its middle still over the grass in front, the rim glows while she aims and
+    // it lands in the hay.
+    const [, , width] = ranch.spots.feed.size;
+    const z = width / 2 + scene.hay.forkful.size * (0.5 - 2 * hay.catch);
+    await forkful(page, await forkAt(page, 0, z), true);
+    await expect(body).toHaveAttribute('data-manger', String(Math.round(hay.forkful * 100)));
+    expect(errors).toEqual([]);
+  },
+);
 
 test('a hungry unicorn walks to the manger and eats', async ({ page }) => {
   const errors = watchErrors(page);
@@ -585,34 +595,37 @@ test('a hungry unicorn walks to the manger and eats', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('at the apple tree, a tap on each apple picks it into the basket, and ✓ pulses when bare', async ({
-  page,
-}) => {
-  const errors = watchErrors(page);
-  await page.goto('/?test');
-  const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await page.evaluate(() => {
-    (window as unknown as { atTree: () => void }).atTree();
-  });
-  await expect(body).toHaveAttribute('data-tree-ready', '');
-  const apples = Number(await body.getAttribute('data-apples'));
-  expect(apples).toBeGreaterThan(0);
-  const appleAt = (i: number): Promise<[number, number]> =>
-    page.evaluate(
-      (index) => (window as unknown as { appleAt: (i: number) => [number, number] }).appleAt(index),
-      i,
-    );
-  for (let i = 0; i < apples; i++) {
-    const [x, y] = await appleAt(i);
-    // A small finger lands near, not on, the apple: still a pick.
-    await page.mouse.click(x + (i === 0 ? 20 : 0), y);
-    await expect(body).toHaveAttribute('data-basket', String(i + 1));
-  }
-  await expect(body).toHaveAttribute('data-apples', '0');
-  await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
-  expect(errors).toEqual([]);
-});
+test(
+  'at the apple tree, a tap on each apple picks it into the basket, and ✓ pulses when bare',
+  { tag: '@wide' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?test');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await page.evaluate(() => {
+      (window as unknown as { atTree: () => void }).atTree();
+    });
+    await expect(body).toHaveAttribute('data-tree-ready', '');
+    const apples = Number(await body.getAttribute('data-apples'));
+    expect(apples).toBeGreaterThan(0);
+    const appleAt = (i: number): Promise<[number, number]> =>
+      page.evaluate(
+        (index) =>
+          (window as unknown as { appleAt: (i: number) => [number, number] }).appleAt(index),
+        i,
+      );
+    for (let i = 0; i < apples; i++) {
+      const [x, y] = await appleAt(i);
+      // A small finger lands near, not on, the apple: still a pick.
+      await page.mouse.click(x + (i === 0 ? 20 : 0), y);
+      await expect(body).toHaveAttribute('data-basket', String(i + 1));
+    }
+    await expect(body).toHaveAttribute('data-apples', '0');
+    await expect(page.getByRole('button', { name: 'Done' })).toHaveClass(/done/);
+    expect(errors).toEqual([]);
+  },
+);
 
 /** Calls a ?test hook that takes no arguments (atTree, atTap, ...). */
 async function call(page: Page, name: string): Promise<void> {

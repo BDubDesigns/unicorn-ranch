@@ -110,7 +110,12 @@ export const care = {
   spots: { side: 0.5, forward: 0.25, neck: 0.25, near: 0.25 },
   // Its body, rump to the end of its nose, as she walks round it (her own radius is added to this).
   body: { half: [0.18, 0.95], forward: 0.2 },
-  come: { distance: 2.2, pace: 1.6 },
+  // Held up stepping out for more than a quarter of a second, it stops and she goes to it: a
+  // moment, not the three seconds walking takes to give up.
+  come: { distance: 2.2, pace: 1.6, heldS: 0.25 },
+  // Walked a frame at 30 fps at a time (as a slow phone walks her), and far longer than any walk
+  // on the ranch takes, so only a spot she can't get to fails.
+  reach: { stepS: 1 / 30, withinS: 40 },
 } satisfies GameDataInput['care'];
 
 export const water = {

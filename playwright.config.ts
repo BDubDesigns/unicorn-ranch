@@ -40,7 +40,25 @@ export default defineConfig({
   // to 2 by the game) every frame is four times the pixels, so each step that waits for a frame
   // crawled (a wheel move took 0.75 s) and the valve test ran out of time. One test keeps the
   // phone's real resolution (the first, in app.spec.ts).
-  projects: [{ name: 'mobile-chromium', use: { ...devices['Pixel 7'], deviceScaleFactor: 1 } }],
+  //
+  // And a wide screen with a mouse and no touch screen (a Chromebook): the tests tagged @wide (a
+  // walk through every view, its aiming and its cards) and wide.spec.ts. Not all of them: drawn in
+  // software on CI, 1280 × 800 is nearly three times the phone's pixels, and the whole suite again
+  // would more than double the e2e time. (Not the tree shake: drawn in software at this size its
+  // moves land 0.4 to 0.6 s apart, as long as a finger held still, so a shake would start over.
+  // Its swipe is measured in shares of the screen's short side, the same on any screen.)
+  projects: [
+    {
+      name: 'mobile-chromium',
+      use: { ...devices['Pixel 7'], deviceScaleFactor: 1 },
+      testIgnore: 'wide.spec.ts',
+    },
+    {
+      name: 'wide-chromium',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+      grep: /@wide/,
+    },
+  ],
   webServer: {
     command: `npm run build && npm run preview -- --port ${String(port)} --strictPort`,
     port,

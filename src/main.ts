@@ -11,6 +11,8 @@ import {
   jobDone,
   leave,
   newGame,
+  pause,
+  resume,
   sendToGround,
   sendToSpot,
   step,
@@ -30,6 +32,7 @@ import { brush, holdBrush } from './core/brush';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
 import { loadGameData } from './data';
+import { BackGuard } from './view/backGuard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RanchView, type Tap } from './view/ranch';
@@ -45,6 +48,15 @@ if (!host || !mapButton || !heartBadge || !doneButton) {
   throw new Error('Missing #app, #map, #hearts or #done');
 }
 const params = new URLSearchParams(location.search);
+// The page's px as drawn for a phone held upright, shrinking together on a screen too short for
+// them (scene.page); index.html sizes everything in these.
+{
+  const { shortPx, tallPx } = data.scene.page;
+  document.documentElement.style.setProperty(
+    '--u',
+    `min(1px, 100svmin / ${String(shortPx)}, 100svh / ${String(tallPx)})`,
+  );
+}
 
 /**
  * The game this device was playing, or a fresh one: ?new starts over (and clears the save). A save
@@ -266,8 +278,8 @@ function showFrame(): void {
   const set = (name: string, value: string): void => {
     document.body.style.setProperty(name, value);
   };
-  const px = (n: number): string => `${String(n)}px`;
-  // On the page, for the tabs and the cards.
+  const px = (n: number): string => `calc(${String(n)} * var(--u))`;
+  // On the page, for the tabs and the cards (in the page's px: see index.html).
   set('--frame-art', frameImage(frame, data.palette));
   set('--tab-size', px(frame.size));
   set('--window-px', px(frame.windowPx));
@@ -625,6 +637,38 @@ function showHearts(): void {
   if (!first) save();
 }
 
+/**
+ * The phone's back (gesture or button) pauses the game instead of leaving it: she never means it
+ * (it's her thumb at the edge while dragging), so it loses nothing. Paused, game time stops, the
+ * save's written, and the game shows dimmed behind one big ▶ that plays on exactly where she was. A
+ * second back while paused leaves (the grown-ups' way out). Test hook: <body>'s data-paused is
+ * there while it's paused, from the frame it pauses.
+ */
+const pausedCard = document.getElementById('paused');
+const playButton = pausedCard?.querySelector('button');
+if (!pausedCard || !playButton) throw new Error('Missing #paused');
+pausedCard.style.setProperty(
+  '--pause-dim',
+  `color-mix(in srgb, ${cssColour(data.palette, data.scene.pause.dim)} ${String(data.scene.pause.dimShare * 100)}%, transparent)`,
+);
+function showPaused(): void {
+  if (!pausedCard || pausedCard.hidden === !state.paused) return;
+  pausedCard.hidden = !state.paused;
+  if (state.paused) document.body.dataset['paused'] = '';
+  else delete document.body.dataset['paused'];
+}
+const backGuard = new BackGuard(() => {
+  state = pause(state);
+  save();
+  showPaused();
+});
+playButton.addEventListener('click', () => {
+  state = resume(state);
+  // From inside the tap (Chrome skips an entry added without one): back pauses again.
+  backGuard.arm();
+  showPaused();
+});
+
 // The save: every few seconds while playing, and whenever the game goes to the background.
 let savedAtS = 0;
 document.addEventListener('visibilitychange', () => {
@@ -636,6 +680,8 @@ window.addEventListener('pagehide', save);
 // finger to stroke its side in the care view (her hand is drawn a little above the finger).
 if (params.has('test')) {
   Object.assign(window, {
+    // Time played (s): it stands still while paused.
+    elapsed: () => state.elapsedS,
     // Every voice line said so far: its id, when (s of play) and how it sounded.
     said: () => voice.said,
     // Where one of her unicorns is on the screen (the first, unless another's index is given).
@@ -822,6 +868,7 @@ function frame(now: number): void {
   last = now;
   const going = state.hero.goal;
   state = step(state, dtS, data);
+
   // Test hook: data-arrived names the spot she got to (or the kind of place), the frame she does.
   if (going && !state.hero.goal) {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
@@ -833,13 +880,15 @@ function frame(now: number): void {
   showHearts();
   showCaring();
   tray.show(state);
-  voice.hear(state, view.onScreen(state));
+  // Paused, the unicorns say nothing.
+  if (!state.paused) voice.hear(state, view.onScreen(state));
   showCard();
   showFrame();
   if (state.elapsedS - savedAtS >= data.save.everyS) {
     savedAtS = state.elapsedS;
     save();
   }
+  // (Paused, the view only draws the frame again, as it was.)
   view.render(state, dtS);
   showThinking();
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyOf, freeSpot, inFrame, neckOf, petSpots } from '../src/core/care';
+import { bodyOf, clearWay, freeSpot, inFrame, neckOf, petSpots } from '../src/core/care';
 import { fromSave, toSave } from '../src/core/save';
 import {
   isFull,
@@ -13,6 +13,7 @@ import {
   type GameState,
 } from '../src/core/state';
 import { headingTo, pushOut, type Point } from '../src/core/walk';
+import { comeToFence, join } from '../src/core/wild';
 import { loadGameData, type GameData } from '../src/data';
 
 const data = loadGameData();
@@ -138,6 +139,158 @@ describe('going to care for a unicorn', () => {
     const after = run(touched, 8, tight);
     expect(after.caring).toBe(0);
     expect(after.unicorns[0]?.pace).toBe(1);
+  });
+});
+
+/**
+ * From a tap on unicorn `index` till she's caring for it (or `withinS` runs out): how long it took
+ * and the longest she stood still on the way (s).
+ */
+function walkOn(
+  touched: GameState,
+  { withinS = 20, dt = frame, d = data }: { withinS?: number; dt?: number; d?: GameData } = {},
+): { s: GameState; tookS: number; stillS: number } {
+  let s = touched;
+  let tookS = 0;
+  let still = 0;
+  let stillS = 0;
+  for (; tookS < withinS && s.caring === null; tookS += dt) {
+    const before = s.hero.at;
+    s = step(s, dt, d);
+    const moved = Math.hypot(s.hero.at[0] - before[0], s.hero.at[1] - before[1]);
+    still = moved < 1e-4 && s.caring === null ? still + dt : 0;
+    stillS = Math.max(stillS, still);
+  }
+  return { s, tookS, stillS };
+}
+
+/** A moment: the longest she may stand still on her way to a unicorn (s), give or take a frame. */
+const moment = (dt = frame): number => data.care.come.heldS + 2 * dt;
+
+describe('a unicorn stepping out to meet her', () => {
+  type Unicorn = GameState['unicorns'][0];
+
+  /** A unicorn standing still at this point, facing this way. */
+  function standing(x: number, z: number, heading = 0): Unicorn {
+    const one = newGame(data).unicorns[0];
+    if (!one) throw new Error('No unicorn');
+    return { ...one, at: [x, z], heading, restS: 1e6 };
+  }
+
+  /**
+   * In the open yard: a unicorn with one more standing each side of it, close enough that neither
+   * of its sides is free, all facing Lara 4 m in front of them; and, if `blocked`, another
+   * standing side on across the way between, 1.4 m in front of it.
+   */
+  function hemmedIn(blocked: boolean): GameState {
+    const start = newGame(data);
+    const unicorns = [standing(0, -1), standing(-0.9, -1), standing(0.9, -1)];
+    return {
+      ...start,
+      hero: { ...start.hero, at: [0, 3] },
+      unicorns: blocked ? [...unicorns, standing(0, 0.4, Math.PI / 2)] : unicorns,
+    };
+  }
+
+  it('steps out only somewhere it can walk straight to (not through one in its way)', () => {
+    const s = hemmedIn(true);
+    const unicorn = s.unicorns[0];
+    if (!unicorn) throw new Error('No unicorn');
+    const others = s.unicorns.slice(1).map((u) => bodyOf(u, data));
+    expect(freeSpot(unicorn, data, s.hero.at, others)).toBeNull();
+    const touched = touchUnicorn(s, 0, data);
+    const goal = touched.unicorns[0]?.goal;
+    if (!goal) throw new Error('It did not step out');
+    expect(clearWay(unicorn.at, goal.at, data.walk.unicorn.radius, data, others)).toBe(true);
+    // Not straight toward her: the one across the way is in it.
+    const ahead: Point = [0, -1 + data.care.come.distance];
+    expect(clearWay(unicorn.at, ahead, data.walk.unicorn.radius, data, others)).toBe(false);
+    for (const dt of [frame, data.timing.maxStepS]) {
+      const { s: after, stillS } = walkOn(touched, { dt });
+      expect(after.caring, `at ${dt.toFixed(3)} s a frame`).toBe(0);
+      expect(stillS, `at ${dt.toFixed(3)} s a frame`).toBeLessThanOrEqual(moment(dt));
+    }
+  });
+
+  it('held up on the way, it stops where it is and she goes to it there at once', () => {
+    const touched = touchUnicorn(hemmedIn(false), 0, data);
+    expect(touched.unicorns[0]?.goal?.at[1]).toBeCloseTo(-1 + data.care.come.distance, 5);
+    expect(touched.unicorns[0]?.pace).toBe(data.care.come.pace);
+    // Then another wanders into its way, side on, and stands there.
+    const other = standing(0, 1.6, Math.PI / 2);
+    let after: GameState = { ...touched, unicorns: [...touched.unicorns, other] };
+    let held = 0;
+    let longest = 0;
+    let still = 0;
+    for (let t = 0; t < 10 && after.caring === null; t += frame) {
+      const before = after;
+      after = step(after, frame, data);
+      const u = after.unicorns[0];
+      if (!u) throw new Error('No unicorn');
+      // Never through the other.
+      const into = pushOut(bodyOf(other, data), u.at, data.walk.unicorn.radius - 0.02);
+      expect(into, `at ${t.toFixed(2)} s`).toBeNull();
+      // Held up: how long it goes on trying.
+      held = u.goal && u.stuckS > 0 ? u.stuckS : held;
+      const moved = Math.hypot(
+        after.hero.at[0] - before.hero.at[0],
+        after.hero.at[1] - before.hero.at[1],
+      );
+      still = moved < 1e-4 && after.caring === null ? still + frame : 0;
+      longest = Math.max(longest, still);
+    }
+    expect(after.caring).toBe(0);
+    expect(after.unicorns[0]?.pace).toBe(1);
+    expect(held).toBeGreaterThan(0);
+    expect(held).toBeLessThanOrEqual(data.care.come.heldS + frame);
+    expect(longest).toBeLessThanOrEqual(moment());
+  });
+});
+
+describe('a tap on one of two unicorns drinking side by side', () => {
+  /**
+   * Her two at the trough as the game puts them there (as the two-unicorns browser test does): both
+   * thirsty, they walk over and stop where they get to, a little short of their drinking places.
+   */
+  function atTrough(): GameState {
+    let s = join(comeToFence(newGame(data), data), data);
+    s = run(s, 2);
+    s = {
+      ...s,
+      trough: 1,
+      unicorns: s.unicorns.map((u) => ({ ...u, thirst: 1, hunger: 0, loneliness: 0, restS: 0 })),
+    };
+    for (let t = 0; t < 40 && !s.unicorns.every((u) => u.drinking); t += frame) {
+      s = step({ ...s, trough: 1 }, frame, data);
+    }
+    expect(s.unicorns.every((u) => u.drinking)).toBe(true);
+    return s;
+  }
+
+  // Her walk round the trough is the same on a fast phone and a slow one (the longest step).
+  for (const index of [0, 1]) {
+    for (const dt of [frame, 1 / 30, data.timing.maxStepS]) {
+      it(`takes her to unicorn ${String(index)} without her standing about (${dt.toFixed(3)} s a frame)`, () => {
+        const { s, tookS, stillS } = walkOn(touchUnicorn(atTrough(), index, data), { dt });
+        expect(s.caring).toBe(index);
+        expect(stillS).toBeLessThanOrEqual(moment(dt));
+        expect(tookS).toBeLessThan(6);
+      });
+    }
+  }
+
+  it('never sends her to squeeze in between them, round its far side', () => {
+    const s = atTrough();
+    for (const [index, unicorn] of s.unicorns.entries()) {
+      const other = s.unicorns[1 - index];
+      const goal = touchUnicorn(s, index, data).hero.goal?.at;
+      if (!other || !goal) throw new Error('Nowhere to go');
+      // Not on the other's side of it.
+      const toOther = [other.at[0] - unicorn.at[0], other.at[1] - unicorn.at[1]];
+      const toGoal = [goal[0] - unicorn.at[0], goal[1] - unicorn.at[1]];
+      const dot = (toOther[0] ?? 0) * (toGoal[0] ?? 0) + (toOther[1] ?? 0) * (toGoal[1] ?? 0);
+      expect(dot, `unicorn ${String(index)}`).toBeLessThan(0);
+    }
   });
 });
 

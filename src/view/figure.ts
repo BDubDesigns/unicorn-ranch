@@ -103,7 +103,14 @@ export class Figure {
       back: materials.colour(scene.brush.back),
       bristles: materials.colour(scene.brush.bristles),
     };
-    this.bubble = new ThoughtBubble(scene.thought, materials, her, apple, brush);
+    this.bubble = new ThoughtBubble(
+      scene.thought,
+      scene.fit.horizontalDeg,
+      materials,
+      her,
+      apple,
+      brush,
+    );
     // Brushing throws them thick and fast, and a shimmer of them sweeps through it when it's
     // brushed full: room for both at once.
     const { sparkles, shimmer } = scene.brush;

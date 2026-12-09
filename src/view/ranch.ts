@@ -36,6 +36,7 @@ import { Materials } from './materials';
 import { Parts } from './parts';
 import { cardLayer, IntroCard } from './introCard';
 import { Pops } from './pops';
+import { acrossScreen } from './fit';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
@@ -488,6 +489,11 @@ export class RanchView {
     let down: { x: number; y: number; t: number } | undefined;
     const canvas = this.canvas;
     canvas.addEventListener('pointerdown', (event) => {
+      // A mouse works as a finger does: its main button only, and the canvas keeps hearing it till
+      // it lets go, even over a button or off the window (a finger's held by the canvas it touched
+      // anyway; a mouse isn't, so letting go elsewhere left her hand on it).
+      if (event.button !== 0) return;
+      canvas.setPointerCapture(event.pointerId);
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
       if (this.#close) this.#finger = { x: event.clientX, y: event.clientY };
       // At the apple tree, a tap on a ripe apple picks it; a finger swiping across shakes it.
@@ -725,8 +731,9 @@ export class RanchView {
   }
 
   /**
-   * Where the hose lies put down: at set spots on the screen, as seen from its tap's view (where
-   * the camera ends up, so it doesn't slide as the camera swoops in), on the grass.
+   * Where the hose lies put down: at set spots on the screen (across, as a phone held upright puts
+   * them), as seen from its tap's view (where the camera ends up, so it doesn't slide as the camera
+   * swoops in), on the grass.
    */
   #hoseRest(at: HoseTap): HoseRest {
     const { lies, sprays } = at.view.hose;
@@ -739,8 +746,12 @@ export class RanchView {
     view.lookAt(look);
     view.updateMatrixWorld();
     const grass = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const across = this.#data.scene.fit.horizontalDeg;
     const onGrass = ([x, y]: readonly [number, number]): THREE.Vector3 => {
-      this.#raycaster.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), view);
+      this.#raycaster.setFromCamera(
+        new THREE.Vector2(acrossScreen(x, view, across), 1 - y * 2),
+        view,
+      );
       return this.#raycaster.ray.intersectPlane(grass, new THREE.Vector3()) ?? look.clone().setY(0);
     };
     return { at: onGrass(lies), sprays: onGrass(sprays) };
@@ -1213,6 +1224,14 @@ export class RanchView {
 
   /** Puts on whatever the state says is worn, moves everything on by `dtS` and draws a frame. */
   render(state: GameState, dtS: number): void {
+    // Paused, nothing changes (not a step of a walk, a clip or a camera): the frame's only drawn
+    // again as it was (the screen may have changed size). Updating everything a zero step on
+    // instead swapped a unicorn stopping mid-walk to its standing clip with no time to fade it in,
+    // and it vanished.
+    if (state.paused) {
+      this.#draw(state, 0);
+      return;
+    }
     // The care or water view whenever the state says she's caring or watering, and back to her
     // when she's done.
     const close =
@@ -1349,6 +1368,11 @@ export class RanchView {
       figure.tufts.update(dtS, this.#camera);
     }
     this.#think(state, dtS);
+    this.#draw(state, dtS);
+  }
+
+  /** Draws the frame: the ranch, an introduction's card, the tabs' portraits, a level-up's card. */
+  #draw(state: GameState, dtS: number): void {
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
     this.#renderer.render(this.#scene, this.#camera);

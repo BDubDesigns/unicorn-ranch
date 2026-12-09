@@ -116,6 +116,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       );
     }
   }
+  // The page's tallest stack holds at least the level-up card's frame and the star poking over it
+  // (else a phone on its side cuts its star off).
+  const overStar = Math.max(0, star.px / 2 - star.at[1] * framePx);
+  if (data.scene.page.tallPx < framePx + overStar) {
+    issue(
+      ['scene', 'page', 'tallPx'],
+      `Shorter than the level-up card and its star (${String(framePx + overStar)} px)`,
+    );
+  }
 
   // Every colour named anywhere must be in the palette.
   for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);
@@ -206,6 +215,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.walk.unicorn.rest[1] < data.walk.unicorn.rest[0]) {
     issue(['walk', 'unicorn', 'rest'], 'The longest rest is shorter than the shortest');
   }
+  // Checking she can get to a unicorn's side walks her there a frame at a time: no longer a step
+  // than the game ever takes, for longer than one step.
+  const { stepS, withinS } = data.care.reach;
+  if (stepS > data.timing.maxStepS) {
+    issue(
+      ['care', 'reach', 'stepS'],
+      `Longer than the game's longest step (${data.timing.maxStepS} s)`,
+    );
+  }
+  if (withinS <= stepS) issue(['care', 'reach', 'withinS'], 'Not even one step');
 
   if (!data.unicorn.clips.includes(data.unicorn.hop.clip)) {
     issue(['unicorn', 'hop', 'clip'], `The hop clip ${data.unicorn.hop.clip} isn't in its clips`);
@@ -226,6 +245,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   colour(data.scene.splash.colour, ['scene', 'splash', 'colour']);
   colour(data.scene.hay.puffs.colour, ['scene', 'hay', 'puffs', 'colour']);
   colour(data.scene.glow.colour, ['scene', 'glow', 'colour']);
+  colour(data.scene.pause.dim, ['scene', 'pause', 'dim']);
   colour(data.scene.tree.thirsty.colour, ['scene', 'tree', 'thirsty', 'colour']);
   // The apple in her hand, and the tool tray.
   colour(data.scene.treat.stem, ['scene', 'treat', 'stem']);
