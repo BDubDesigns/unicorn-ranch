@@ -12,7 +12,12 @@ type Fixture = Ranch['spots']['trough'];
 // its spot. Sizes come from the data; where the door and windows go is worked out from them.
 
 /** A rounded box: soft edges read as plush and stuffed. */
-function box(width: number, height: number, depth: number, round = 0.08): THREE.BufferGeometry {
+export function box(
+  width: number,
+  height: number,
+  depth: number,
+  round = 0.08,
+): THREE.BufferGeometry {
   const radius = Math.min(round, width / 2, height / 2, depth / 2);
   // Two steps round each edge: soft enough at the ranch's distance, at half the triangles of three.
   return new RoundedBoxGeometry(width, height, depth, 2, radius);

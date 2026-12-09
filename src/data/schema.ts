@@ -1409,6 +1409,60 @@ export const levelsSchema = z.object({
   }),
 });
 
+/** A place in a room's own frame: where (x, z: m, x to the right as the camera looks in, z toward it) and which way it faces (radians, 0 toward the camera). */
+const roomSpotSchema = z.object({ at: vec2, yaw: z.number() });
+
+/**
+ * Inside the stable (Brandon, Dec 8: "Yes to all"): tap the barn and she walks to its door; a quick
+ * fade (`fadeS` out and in) and the camera's inside, fixed (`camera.inside`: `eye` and `look` in
+ * the room's frame), with the stalls and the big mirror, and a big door button back out. The room
+ * is built `at` (x, y, z) in the world, under the ranch where the ground hides it: `size` (width,
+ * height, depth, m) with its walls, floor and beams in `colours`, and `stalls` low wooden
+ * partitions (`partition`: length, height, thickness, m) either side of each stall along the back
+ * wall. Her unicorns come in with her: the one at the mirror stands at `spots.mirror`, the others
+ * in the stalls (`spots.stalls`, in order).
+ *
+ * The mirror stands across the back right-hand corner, facing `mirror.yaw` (radians, 0 toward the
+ * camera), its glass `mirror.size` (width, height, m) with its middle at `mirror.at` (x, y, z), tinted `mirror.glass`, in a frame `mirror.frame` m wide of
+ * `mirror.frameColour`. It shows the unicorn at it, seen from `mirror.depth` m
+ * behind the glass with a `mirror.fov` camera into a `mirror.px` square picture, flipped as a
+ * reflection is. Tapping it swoops the camera to `camera.mirror`, where big buttons put on each
+ * horn and sparkle it has earned.
+ */
+export const stableSchema = z.object({
+  at: vec3,
+  fadeS: positive,
+  size: vec3,
+  colours: z.object({
+    floor: paletteKey,
+    wall: paletteKey,
+    beam: paletteKey,
+    stall: paletteKey,
+    hay: paletteKey,
+  }),
+  stalls: z.object({
+    at: z.array(z.number()).min(1),
+    partition: vec3,
+    z: z.number(),
+  }),
+  spots: z.object({ mirror: roomSpotSchema, stalls: z.array(roomSpotSchema).min(1) }),
+  mirror: z.object({
+    at: vec3,
+    yaw: z.number(),
+    size: vec2,
+    frame: positive,
+    frameColour: paletteKey,
+    glass: paletteKey,
+    depth: positive,
+    fov: z.number().min(5).max(120),
+    px: z.int().min(32).max(1024),
+  }),
+  camera: z.object({
+    inside: z.object({ eye: vec3, look: vec3 }),
+    mirror: z.object({ eye: vec3, look: vec3 }),
+  }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -1422,6 +1476,7 @@ export const gameDataShape = z.object({
   /** The portrait tab's frames. */
   frames: z.record(z.string(), frameSchema),
   levels: levelsSchema,
+  stable: stableSchema,
   unicorn: unicornSchema,
   ranch: ranchSchema,
   walk: walkSchema,

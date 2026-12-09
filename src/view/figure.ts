@@ -69,7 +69,7 @@ export class Figure {
     her: THREE.Texture,
     window: number,
     lights: THREE.Object3D[],
-    layer: number,
+    readonly layer: number,
   ) {
     const { scene } = data;
     model.root.add(blobShadow(scene.blobShadow.unicorn, data, materials));

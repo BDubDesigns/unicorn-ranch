@@ -37,6 +37,7 @@ import { Pops } from './pops';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
+import { StableRoom } from './stableRoom';
 import { Unicorn } from './unicorn';
 
 /** What one frame cost to draw: for the ?hud readout and budget-phone checks. */
@@ -54,15 +55,18 @@ export type Tap =
   | { kind: 'spot'; spot: SpotName }
   | { kind: 'unicorn'; index: number }
   | { kind: 'wild' }
+  | { kind: 'mirror' }
   | { kind: 'ground'; at: Point };
 
 /**
  * Which view the camera is in: following Lara, the whole of the area she's in (the map), or up
  * close at her eyes: caring for a unicorn (the care view), at the trough (the water view), at the
  * orchard's tap (the hose view), at the manger (the hay view) or at the apple tree (the tree
- * view), whenever the state says she's doing that.
+ * view), whenever the state says she's doing that; or inside the stable, looking round the room or
+ * up at its mirror.
  */
-export type CameraMode = 'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree' | 'intro';
+export type CameraMode =
+  'follow' | 'map' | 'care' | 'water' | 'hose' | 'hay' | 'tree' | 'intro' | 'stable' | 'mirror';
 
 /** A tap with a hose she can be at: its spot, its view's camera, and its moving parts. */
 interface HoseTap {
@@ -153,6 +157,14 @@ export class RanchView {
   #portraitWindows: HTMLElement[] = [];
   /** The element on the page a level-up's unicorn is drawn behind (its card's big window). */
   #levelWindow: HTMLElement | null = null;
+  /** Inside the stable: its room, and its mirror. */
+  readonly #room: StableRoom;
+  /**
+   * Going in or out of the stable's door: how far through the fade (s), and the view on the other
+   * side (the camera cuts there at the fade's darkest), or null.
+   */
+  #door: { s: number; to: CameraMode; cut: boolean } | null = null;
+  readonly #fade: HTMLElement | null = document.getElementById('fade');
   /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
   #levelSeen: string | null = null;
   #burstS = 0;
@@ -305,6 +317,8 @@ export class RanchView {
     this.#scene.add(this.#hand.group);
     this.#treat = new TreatView(data, materials);
     this.#scene.add(this.#treat.group);
+    this.#room = new StableRoom(data, materials);
+    this.#scene.add(this.#room.group);
 
     this.resize();
   }
@@ -404,6 +418,7 @@ export class RanchView {
     delete document.body.dataset['hayReady'];
     delete document.body.dataset['treeReady'];
     delete document.body.dataset['introReady'];
+    delete document.body.dataset['room'];
     this.#finger = null;
     this.#carry = null;
     this.#turning = null;
@@ -1084,7 +1099,10 @@ export class RanchView {
     this.#tree.glow(this.#treeGlowing, dtS);
   }
 
-  /** What's under a point on the screen: a unicorn, a spot (any part of it), or the grass. */
+  /**
+   * What's under a point on the screen: a unicorn, a spot (any part of it), or the grass; inside
+   * the stable, one of her unicorns or the mirror (or nothing).
+   */
   #hit(clientX: number, clientY: number): Tap | null {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
@@ -1092,6 +1110,7 @@ export class RanchView {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     this.#raycaster.setFromCamera(ndc, this.#camera);
+    if (this.#inside) return this.#hitInside();
     // Her unicorns and the wild one at the fence, by their models.
     const who = new Map<THREE.Object3D, Tap>();
     const state = this.#state;
@@ -1114,6 +1133,58 @@ export class RanchView {
     return ground ? { kind: 'ground', at: [ground.point.x, ground.point.z] } : null;
   }
 
+  /** Whether the camera's inside the stable now (the room, or at its mirror). */
+  get #inside(): boolean {
+    return this.#mode === 'stable' || this.#mode === 'mirror';
+  }
+
+  /** Inside the stable: one of her unicorns (as they stand in the room), or the mirror's glass. */
+  #hitInside(): Tap | null {
+    const who = new Map<THREE.Object3D, Tap>();
+    for (const [index, unicorn] of this.#state?.unicorns.entries() ?? []) {
+      const figure = this.#figure(unicorn.look);
+      if (figure) who.set(figure.model.root, { kind: 'unicorn', index });
+    }
+    const hits = this.#raycaster.intersectObjects([...who.keys(), this.#room.glass], true);
+    for (const hit of hits) {
+      for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
+        if (o === this.#room.glass) return { kind: 'mirror' };
+        const unicorn = who.get(o);
+        if (unicorn) return unicorn;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Going in or out of the stable's door: the screen fades to the sky's colour over `fadeS`, the
+   * camera cuts to the other side, and it fades back in. Test hook: <body>'s data-room is "stable"
+   * or "mirror" once the camera's there (from the frame it arrives), gone outside.
+   */
+  #goThroughDoor(inside: CameraMode | null, dtS: number): void {
+    const fadeS = this.#data.stable.fadeS;
+    if (!this.#door) {
+      if (inside !== null && !this.#inside) this.#door = { s: 0, to: inside, cut: false };
+      else if (inside === null && this.#inside) this.#door = { s: 0, to: 'follow', cut: false };
+    }
+    const door = this.#door;
+    if (!door) {
+      if (this.#fade) this.#fade.style.opacity = '0';
+      return;
+    }
+    door.s += dtS;
+    if (!door.cut && door.s >= fadeS) {
+      door.cut = true;
+      this.setMode(door.to);
+      // Straight there, no swoop (the screen's faded out).
+      this.#placed = false;
+      this.#swoopS = Infinity;
+    }
+    const opacity = door.s < fadeS ? door.s / fadeS : Math.max(0, 2 - door.s / fadeS);
+    if (this.#fade) this.#fade.style.opacity = opacity.toFixed(3);
+    if (door.s >= fadeS * 2) this.#door = null;
+  }
+
   /** Puts on whatever the state says is worn, moves everything on by `dtS` and draws a frame. */
   render(state: GameState, dtS: number): void {
     // The care or water view whenever the state says she's caring or watering, and back to her
@@ -1130,9 +1201,22 @@ export class RanchView {
               : state.picking
                 ? 'tree'
                 : null;
+    // Inside the stable: in through its door (a fade), then round the room and up to its mirror.
+    const inside: CameraMode | null = state.stable
+      ? state.stable.mirror
+        ? 'mirror'
+        : 'stable'
+      : null;
+    const doorway = this.#door !== null || (inside !== null) !== this.#inside;
+    this.#goThroughDoor(inside, dtS);
+    if (doorway) {
+      // Going through the door: the fade sees to the camera.
+    } else if (inside !== null) {
+      if (this.#mode !== inside) this.setMode(inside);
+    }
     // A wild one's introduction: in on it, then back to where the camera was (following her, or
     // the map).
-    if (state.intro && this.#mode !== 'intro') {
+    else if (state.intro && this.#mode !== 'intro') {
       this.#beforeIntro = this.#mode === 'map' ? 'map' : 'follow';
       this.setMode('intro');
     } else if (!state.intro && this.#mode === 'intro') this.setMode(this.#beforeIntro);
@@ -1174,8 +1258,9 @@ export class RanchView {
     this.#frame(state, dtS);
     // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
     const up = this.#close;
+    // Inside the stable she's the camera, as up close.
     this.#hero.root.visible =
-      !up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM;
+      !this.#inside && (!up || this.#eye.distanceTo(this.#closeEye) > this.#data.camera.care.hideM);
     // At a tap and the manger, only while her finger's down (on the hose, the wheel or her fork).
     // At the apple tree she taps apples and shakes it: no hand.
     const tool = this.#hoseTap !== null || this.#mode === 'hay';
@@ -1233,6 +1318,10 @@ export class RanchView {
     this.#think(state, dtS);
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
+    // Inside the stable, the mirror shows the unicorn at it.
+    const atMirror = state.stable ? state.unicorns[state.stable.who] : undefined;
+    const reflected = this.#inside ? this.#figure(atMirror?.look) : undefined;
+    if (reflected) this.#room.reflect(this.#renderer, this.#scene, reflected.layer);
     this.#renderer.render(this.#scene, this.#camera);
     this.#drawCard(state);
     // Each of her unicorns' portraits, in its tab's window (not over an introduction's card: the
@@ -1255,6 +1344,19 @@ export class RanchView {
         stage.trail.face(camera);
       });
     }
+  }
+
+  /** Where one of her unicorns is on the screen while it's in the stable (its middle), for tests. */
+  insideOnScreen(index: number): [number, number] | null {
+    const figure = this.#figure(this.#state?.unicorns[index]?.look);
+    if (!figure || !this.#inside) return null;
+    return this.#screenOfPoint(figure.model.root.localToWorld(new THREE.Vector3(0, 0.9, 0)));
+  }
+
+  /** Where the stable's mirror's glass is on the screen (its middle), for tests. */
+  mirrorOnScreen(): [number, number] | null {
+    if (!this.#inside) return null;
+    return this.#screenOfPoint(this.#room.glass.getWorldPosition(new THREE.Vector3()));
   }
 
   /** Draws a level-up's unicorn under this element (its card's window). */
@@ -1324,6 +1426,10 @@ export class RanchView {
    */
   #placeUnicorns(state: GameState, dtS: number): void {
     for (const figure of this.#figures.values()) figure.shown = false;
+    if (this.#inside && state.stable) {
+      this.#placeInside(state, state.stable.who, dtS);
+      return;
+    }
     for (const [index, unicorn] of state.unicorns.entries()) {
       const figure = this.#figure(unicorn.look);
       if (!figure) continue;
@@ -1356,6 +1462,27 @@ export class RanchView {
     figure.model.move(dtS > 0 && pose.t === null ? moved / dtS : 0);
     figure.model.drink(null);
     figure.model.droop(false);
+  }
+
+  /**
+   * Inside the stable, her unicorns came in with her: the one at the mirror stands facing it, the
+   * others each in a stall, facing out. Standing still, heads up. (The rules keep them on the
+   * ranch; this is only where they're drawn while she's in here, and the ranch can't be seen.)
+   */
+  #placeInside(state: GameState, who: number, dtS: number): void {
+    const { spots } = this.#data.stable;
+    let stall = 0;
+    for (const [index, unicorn] of state.unicorns.entries()) {
+      const figure = this.#figure(unicorn.look);
+      if (!figure) continue;
+      const spot = index === who ? spots.mirror : (spots.stalls[stall++] ?? spots.mirror);
+      figure.shown = true;
+      figure.model.hop(null);
+      figure.body.place(this.#room.ground(spot.at), spot.yaw, dtS, this.#room.floor);
+      figure.model.move(0);
+      figure.model.drink(null);
+      figure.model.droop(false);
+    }
   }
 
   /**
@@ -1617,6 +1744,12 @@ export class RanchView {
       eye.set(ex, e[1], ez);
       look.set(lx, l[1], lz);
       this.#closeEye.copy(eye);
+    } else if (this.#mode === 'stable' || this.#mode === 'mirror') {
+      // Inside the stable: the room, or up at its mirror.
+      const { inside, mirror } = this.#data.stable.camera;
+      const view = this.#mode === 'mirror' ? mirror : inside;
+      this.#room.point(...view.eye, eye);
+      this.#room.point(...view.look, look);
     } else if (this.#mode === 'intro') {
       // A wild one's introduction: close in on its face over the fence, from the yard.
       const { eye: e, look: l } = camera.intro;
@@ -1651,6 +1784,7 @@ export class RanchView {
       this.#look.copy(look);
       this.#placed = true;
       document.body.dataset['camera'] = this.#mode;
+      if (this.#inside) document.body.dataset['room'] = this.#mode;
     } else if (this.#swoopS < camera.swoopS) {
       this.#swoopS += dtS;
       const t = Math.min(1, this.#swoopS / camera.swoopS);
@@ -1664,6 +1798,7 @@ export class RanchView {
       if (t >= 1 && this.#mode === 'hay') document.body.dataset['hayReady'] = '';
       if (t >= 1 && this.#mode === 'tree') document.body.dataset['treeReady'] = '';
       if (t >= 1 && this.#mode === 'intro') document.body.dataset['introReady'] = '';
+      if (t >= 1 && this.#inside) document.body.dataset['room'] = this.#mode;
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);

@@ -78,6 +78,26 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (levels.celebration.numberAtS >= levels.celebration.offerS) {
     issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the offer');
   }
+  // Inside the stable: its colours, a stall for every unicorn that isn't at the mirror, and the
+  // mirror inside the room.
+  const { stable } = data;
+  for (const [part, key] of Object.entries(stable.colours))
+    colour(key, ['stable', 'colours', part]);
+  colour(stable.mirror.frameColour, ['stable', 'mirror', 'frameColour']);
+  colour(stable.mirror.glass, ['stable', 'mirror', 'glass']);
+  if (stable.spots.stalls.length < data.wild.most - 1) {
+    issue(['stable', 'spots', 'stalls'], `A stall for each of ${String(data.wild.most - 1)}`);
+  }
+  const [roomWidth, roomHeight, roomDepth] = stable.size;
+  const [mx, my, mz] = stable.mirror.at;
+  const glassHeight = stable.mirror.size[1];
+  if (
+    Math.abs(mx) > roomWidth / 2 ||
+    my + glassHeight / 2 > roomHeight ||
+    Math.abs(mz) > roomDepth / 2
+  ) {
+    issue(['stable', 'mirror', 'at'], 'The mirror is outside the room');
+  }
   const { rear } = data.unicorn;
   if (rear.delayS + rear.seconds > levels.celebration.offerS) {
     issue(['unicorn', 'rear'], 'Its rear-up is over before the offer comes');
