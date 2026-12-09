@@ -149,10 +149,91 @@ export function pushOut(o: Obstacle, p: Point, radius: number): { at: Point; out
   const sideX = x >= 0 ? 1 : -1;
   const sideZ = z >= 0 ? 1 : -1;
   const local: Point = hx - Math.abs(x) < hz - Math.abs(z) ? [sideX * hx, z] : [x, sideZ * hz];
-  const normal: Point = local[0] === x ? [0, sideZ] : [sideX, 0];
-  const at = toWorld(o, local[0], local[1]);
+  return { at: toWorld(o, local[0], local[1]), out: outOf(o, p, radius) };
+}
+
+/**
+ * Which way is out of an obstacle (grown by `radius`) from `p`, inside it or not: out its nearest
+ * side (a unit vector).
+ */
+function outOf(o: Obstacle, p: Point, radius: number): Point {
+  const [x, z] = toLocal(o, p);
+  const hx = o.half[0] + radius;
+  const hz = o.half[1] + radius;
+  const normal: Point =
+    hx - Math.abs(x) < hz - Math.abs(z) ? [x >= 0 ? 1 : -1, 0] : [0, z >= 0 ? 1 : -1];
   const tip = toWorld(o, normal[0], normal[1]);
-  return { at, out: [tip[0] - o.at[0], tip[1] - o.at[1]] };
+  return [tip[0] - o.at[0], tip[1] - o.at[1]];
+}
+
+/**
+ * Whether the way from `a` to `b` (both in an obstacle's own frame) passes through the inside of a
+ * rectangle this big (half sizes), not just along its edge.
+ */
+function crosses(a: Point, b: Point, hx: number, hz: number): boolean {
+  let from = 0;
+  let to = 1;
+  const edge = 1e-6;
+  for (const [start, end, half] of [
+    [a[0], b[0], hx - edge],
+    [a[1], b[1], hz - edge],
+  ] as const) {
+    const d = end - start;
+    if (Math.abs(d) < 1e-12) {
+      if (Math.abs(start) >= half) return false;
+      continue;
+    }
+    const t1 = (-half - start) / d;
+    const t2 = (half - start) / d;
+    from = Math.max(from, Math.min(t1, t2));
+    to = Math.min(to, Math.max(t1, t2));
+    if (from >= to) return false;
+  }
+  return true;
+}
+
+/**
+ * Which way round an obstacle someone this wide at `p` goes to reach `target`, as a sign of
+ * `along` (the way along the side they've met): the shorter, walking round its corners till the
+ * target's in sight. Not whichever way the target leans: met near one end, with the goal just
+ * behind it, that sent Lara the long way round the trough, into the unicorns drinking behind it.
+ */
+function shorterWay(o: Obstacle, p: Point, along: Point, target: Point, radius: number): 1 | -1 {
+  const hx = o.half[0] + radius;
+  const hz = o.half[1] + radius;
+  // Its corners, in order round it; side k runs from corner k to corner k + 1.
+  const corners: Point[] = [
+    [hx, hz],
+    [-hx, hz],
+    [-hx, -hz],
+    [hx, -hz],
+  ];
+  const at = toLocal(o, p);
+  const goal = toLocal(o, target);
+  // The side she's met (the nearest, as pushOut finds it).
+  const [x, z] = at;
+  const onX = hx - Math.abs(x) < hz - Math.abs(z);
+  const side = onX ? (x >= 0 ? 3 : 1) : z >= 0 ? 0 : 2;
+  const cost = (turn: 1 | -1): { length: number; first: Point } => {
+    let k = turn === 1 ? (side + 1) % 4 : side;
+    const first = corners[k] ?? at;
+    let from = at;
+    let length = 0;
+    for (let i = 0; i < 4; i++) {
+      const c = corners[k] ?? at;
+      length += Math.hypot(c[0] - from[0], c[1] - from[1]);
+      from = c;
+      if (!crosses(c, goal, hx, hz)) break;
+      k = (k + turn + 4) % 4;
+    }
+    return { length: length + Math.hypot(goal[0] - from[0], goal[1] - from[1]), first };
+  };
+  const one = cost(1);
+  const other = cost(-1);
+  const best = other.length < one.length ? other : one;
+  const corner = toWorld(o, best.first[0], best.first[1]);
+  const toward = along[0] * (corner[0] - p[0]) + along[1] * (corner[1] - p[1]);
+  return toward >= 0 ? 1 : -1;
 }
 
 /** The spot whose footprint a point is in, if any. */
@@ -398,16 +479,22 @@ export function walkStep(
   const dir: Point = [dx / distance, dz / distance];
   let move: Point = dir;
   let slide = 0;
-  const blocked = [...others, ...obstacles(data)]
-    .map((o) => pushOut(o, [w.at[0] + dir[0] * stride, w.at[1] + dir[1] * stride], radius))
-    .find((hit) => hit !== null);
+  const ahead: Point = [w.at[0] + dir[0] * stride, w.at[1] + dir[1] * stride];
+  let blocked: { o: Obstacle; out: Point } | null = null;
+  for (const o of [...others, ...obstacles(data)]) {
+    if (pushOut(o, ahead, radius)) {
+      // Along the side they're against (where they are, not where the step would take them: by a
+      // corner that's the next side round, and sliding along it they'd be pushed straight back).
+      blocked = { o, out: outOf(o, w.at, radius) };
+      break;
+    }
+  }
   if (blocked) {
-    // Along the side, the same way round as before; or, meeting it fresh, whichever way leads
-    // toward the goal (one way round if it's dead ahead).
+    // Along the side, the same way round as before; or, meeting it fresh, the shorter way round
+    // it to the goal (one way round if it's dead ahead).
     const [nx, nz] = blocked.out;
     const along: Point = [-nz, nx];
-    const toward = along[0] * dir[0] + along[1] * dir[1];
-    slide = w.slide !== 0 ? w.slide : toward >= 0 ? 1 : -1;
+    slide = w.slide !== 0 ? w.slide : shorterWay(blocked.o, w.at, along, target, radius);
     move = [along[0] * slide, along[1] * slide];
   }
   const at = settle([w.at[0] + move[0] * stride, w.at[1] + move[1] * stride], radius, data, others);
@@ -417,4 +504,29 @@ export function walkStep(
   const moved = Math.hypot(at[0] - w.at[0], at[1] - w.at[1]);
   const heading = moved > 1e-6 ? headingTo(w.at, at) : w.heading;
   return { at, heading, goal, stuckS: stuck, slide };
+}
+
+/**
+ * Whether a walker gets to their goal, walking there just as `walkStep` walks (round whatever's in
+ * the way, `others` too, which stand still), `stepS` at a time, within `withinS`: false if they'd
+ * be held up till they give up, or are still walking when it runs out.
+ */
+export function reaches(
+  w: Walker,
+  speed: number,
+  radius: number,
+  data: GameData,
+  others: readonly Obstacle[],
+  { stepS, withinS }: { stepS: number; withinS: number },
+): boolean {
+  const goal = w.goal;
+  if (!goal) return true;
+  let walker = w;
+  for (let t = 0; t < withinS; t += stepS) {
+    const next = walkStep(walker, speed, radius, stepS, data, others);
+    // Arriving, they stop where they are; giving up, they stop short.
+    if (!next.goal) return apart(next.at, goal.at) <= data.walk.arrive;
+    walker = next;
+  }
+  return false;
 }
