@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { brush, brushedFull, brushThrows, brushZone, holdBrush, isMessy } from '../src/core/brush';
+import {
+  brush,
+  brushedFull,
+  brushThrows,
+  brushZone,
+  holdBrush,
+  isMessy,
+  tuftColour,
+} from '../src/core/brush';
 import { petSpots } from '../src/core/care';
 import { mood, needs, thoughts } from '../src/core/mood';
 import { fromSave, toSave } from '../src/core/save';
@@ -201,6 +209,27 @@ describe('the brush', () => {
     expect(brushedFull(unicorn(again))).toBe(true);
     expect(unicorn(again).hearts).toBe(unicorn(full).hearts);
     expect(brushThrows(unicorn(again))).toBe('sparkles');
+  });
+
+  it('throws wisps of hair the colour of the part it brushes, never the colour under it', () => {
+    const first = data.herd['first'];
+    const midnight = data.herd['midnight'];
+    if (!first || !midnight) throw new Error('No first unicorn or Midnight');
+    // Its coat: the coat's colour, wherever on it (not its muzzle's, mark's or hooves').
+    for (const share of [0, 0.5, 1]) {
+      expect(tuftColour('first', 'coat', share, data)).toBe(first.coat);
+      expect(tuftColour('midnight', 'coat', share, data)).toBe(midnight.coat);
+    }
+    expect(tuftColour('first', 'coat', 0, data)).not.toBe(first.muzzle);
+    // Its mane: the band there, from its forehead back, as the puffs are coloured.
+    expect(first.mane).toHaveLength(6);
+    expect(tuftColour('first', 'mane', 0, data)).toBe(first.mane[0]);
+    expect(tuftColour('first', 'mane', 3 / 9, data)).toBe(first.mane[2]);
+    expect(tuftColour('first', 'mane', 8 / 9, data)).toBe(first.mane[5]);
+    expect(tuftColour('first', 'mane', 1, data)).toBe(first.mane[5]);
+    // One with two bands: its front half one, its back half the other.
+    expect(tuftColour('midnight', 'mane', 0.2, data)).toBe(midnight.mane[0]);
+    expect(tuftColour('midnight', 'mane', 0.7, data)).toBe(midnight.mane[1]);
   });
 
   it('has no hidden floor: any brushing counts toward its next heart', () => {

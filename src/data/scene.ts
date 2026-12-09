@@ -151,15 +151,18 @@ export const scene = {
     back: 'brush',
     bristles: 'trim',
     // While it's tangled (Brandon, Dec 9: hearts while the bar fills, sparkles once it's full),
-    // little tufts of fluff in its mane colours flick off instead, drifting down: small and few,
-    // as the camera's only a metre away (sparkles tuned for the ranch camera were "wayyyyy too
-    // many" up close). Two every quarter second: a handful for a stroke. They start 12 cm toward
-    // her from where it touches and flick 12 cm out, clear of the brush and her mitten (from the
-    // coat, 3.5 cm across, they fell unseen behind her hand and sleeve). A first guess, from
-    // screenshots.
+    // little wisps of hair flick off instead, in the colour of what she's brushing (its coat, or
+    // its mane's band there), tumbling down: small and few, as the camera's only a metre away
+    // (sparkles tuned for the ranch camera were "wayyyyy too many" up close). Two every quarter
+    // second: a handful for a stroke. Each is three thin tapering strands 7 cm long, fanned from
+    // one root, curling a C or an S (Brandon's playtest: round puffs "seemed like floating
+    // clouds"). They start 12 cm toward her from where it touches and flick 12 cm out, clear of
+    // the brush and her mitten (at the coat they fell unseen behind her hand and sleeve). A first
+    // guess, from screenshots.
     tufts: {
       count: 2,
-      size: 0.05,
+      size: 0.07,
+      wisp: { strands: 3, thick: 0.16, fan: 0.35, curl: 0.18 },
       fall: 0.14,
       spread: 0.12,
       toward: 0.12,

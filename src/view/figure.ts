@@ -36,7 +36,7 @@ export class Character {
 /**
  * One unicorn as drawn on the ranch: its model, standing and turning where the state says, its
  * shadow, its thought bubble, its sparkles (bursts in its own colour: petting it full of love, and
- * brushing it smooth; tufts of fluff brushing it while it's tangled; a rainbow's for its rainbow horn; the trail of them it wears from level 2), its live
+ * brushing it smooth; wisps of hair brushing it while it's tangled; a rainbow's for its rainbow horn; the trail of them it wears from level 2), its live
  * portrait for its tab, and the bigger one for its level-up card.
  * Each of the (at most two) unicorns out has one, and so does a wild one at the fence (the same one,
  * once it joins: it's the same unicorn).
@@ -51,7 +51,7 @@ export class Figure {
   readonly trail: SparkleTrail;
   /** The sparkles brushing it throws once it's smooth (its own colour too), and its shimmer brushed full. */
   readonly brushed: Pops;
-  /** The tufts of fluff brushing it throws while it's tangled (its mane colours, in turn). */
+  /** The wisps of hair brushing it throws while it's tangled (its coat's or its mane's colour). */
   readonly tufts: Pops;
   readonly portrait: Portrait;
   /** Its level-up card's view of it, framed on the new thing. */
@@ -115,7 +115,8 @@ export class Figure {
       [traits.sparkle],
       room + shimmer.count * (shimmer.path.length + 2),
     );
-    // Tufts drift down (a rise below zero), its mane's colours in turn.
+    // Wisps of hair tumble down (a rise below zero), each burst in its coat's colour or one of its
+    // mane's (see tuftColour).
     const { tufts } = scene.brush;
     this.tufts = new Pops(
       {
@@ -123,12 +124,13 @@ export class Figure {
         size: tufts.size,
         seconds: tufts.seconds,
         spread: tufts.spread,
+        wisp: tufts.wisp,
         rise: -tufts.fall,
-        colour: traits.mane[0] ?? traits.sparkle,
+        colour: traits.coat,
       },
       'tuft',
       materials,
-      traits.mane,
+      [...new Set([traits.coat, ...traits.mane])],
       tufts.count * Math.ceil(tufts.seconds / tufts.everyS + 1),
     );
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);

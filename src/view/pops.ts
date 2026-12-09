@@ -18,11 +18,14 @@ interface Flying {
 
 /**
  * How a kind of pop looks and moves: how many in a burst, how big, how high and long they float (a
- * `rise` below zero falls), and how far out they drift (m; a quarter metre unless it's given).
+ * `rise` below zero falls), and how far out they drift (m; a quarter metre unless it's given); a
+ * wisp of hair's strands (see `wisp`).
  */
 type PopLook = Pick<Scene['hearts'], 'count' | 'size' | 'rise' | 'seconds' | 'colour'> & {
   spread?: number;
+  wisp?: WispLook;
 };
+type WispLook = Scene['brush']['tufts']['wisp'];
 
 /**
  * Plush hearts (or sparkles) that pop up where she strokes a unicorn: each pops in, floats up with
@@ -34,6 +37,8 @@ export class Pops {
   readonly #config: PopLook;
   readonly #pool: THREE.Mesh[] = [];
   readonly #flying: Flying[] = [];
+  /** Its colours' materials, by palette name. */
+  readonly #looks = new Map<string, THREE.Material>();
   #seed = 0;
 
   readonly #tumble: boolean;
@@ -50,16 +55,21 @@ export class Pops {
     pool = config.count * 4,
   ) {
     this.#config = config;
-    this.#tumble = shape === 'straw';
+    // Straws and wisps of hair tumble as they go; hearts and sparkles stay upright.
+    this.#tumble = shape === 'straw' || shape === 'tuft';
     const geometry =
       shape === 'heart'
         ? heart(config.size)
         : shape === 'sparkle'
           ? sparkle(config.size)
           : shape === 'tuft'
-            ? tuft(config.size)
+            ? wisp(config.size, wispOf(config))
             : straw(config.size);
     const looks = colours.map((key) => materials.get(key));
+    for (const [index, key] of colours.entries()) {
+      const look = looks[index];
+      if (look) this.#looks.set(key, look);
+    }
     for (let i = 0; i < pool; i++) {
       const mesh = new THREE.Mesh(geometry, looks[i % looks.length]);
       mesh.visible = false;
@@ -70,12 +80,21 @@ export class Pops {
 
   /**
    * Sends a burst up from a point (where she's stroking), at a share of their size; they float up a
-   * share `rise` of the usual height (as much as their size, unless it's given).
+   * share `rise` of the usual height (as much as their size, unless it's given), all in `colour`
+   * (one of its colours) if it's given, otherwise taking turns through them.
    */
-  burst(at: THREE.Vector3, scale = 1, count = this.#config.count, rise = scale): void {
+  burst(
+    at: THREE.Vector3,
+    scale = 1,
+    count = this.#config.count,
+    rise = scale,
+    colour?: string,
+  ): void {
+    const look = colour === undefined ? undefined : this.#looks.get(colour);
     for (let i = 0; i < count; i++) {
       const mesh = this.#pool.find((m) => !m.visible);
       if (!mesh) return;
+      if (look) mesh.material = look;
       // Spread round the point, a little different every burst (looks only, so no seeded RNG).
       const angle = (this.#seed++ * 2.4 + i * ((Math.PI * 2) / count)) % (Math.PI * 2);
       const drift = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(
@@ -160,17 +179,51 @@ function straw(size: number): THREE.BufferGeometry {
   return new THREE.CapsuleGeometry(size * 0.07, size, 3, 6);
 }
 
-/** A soft tuft of fluff, about this wide (m): three little round puffs together, one draw. */
-function tuft(size: number): THREE.BufferGeometry {
-  const r = size * 0.3;
-  const puffs = (
-    [
-      [0, 0.08, 1.1],
-      [-0.3, -0.12, 0.85],
-      [0.3, -0.1, 0.9],
-    ] as const
-  ).map(([x, y, k]) => new THREE.SphereGeometry(r * k, 8, 6).translate(x * size, y * size, 0));
-  const geometry = mergeGeometries(puffs);
+/** A wisp's strands, from its look (a wisp needs them). */
+function wispOf(config: PopLook): WispLook {
+  if (!config.wisp) throw new Error('A wisp of hair needs its strands');
+  return config.wisp;
+}
+
+/**
+ * A little wisp of hair, `size` m long: `strands` thin tubes, `thick` of its length across at the
+ * root and tapering to a point, fanned `fan` radians apart from one root, each curling `curl` of its
+ * length to the side (in turn a C and an S), one draw. Low-poly: a handful of rings of 4 sides.
+ */
+function wisp(size: number, look: WispLook): THREE.BufferGeometry {
+  const { strands, thick, fan, curl } = look;
+  const rings = 6;
+  const sides = 4;
+  const strand = (k: number): THREE.BufferGeometry => {
+    const bend = curl * size * (k % 2 === 0 ? 1 : -1);
+    const s = k % 2 === 0;
+    const curve = new THREE.CatmullRomCurve3(
+      [0, 0.33, 0.66, 1].map(
+        (t) =>
+          new THREE.Vector3(
+            bend * (s ? Math.sin(t * Math.PI * 2) * 0.5 : Math.sin(t * Math.PI)),
+            t * size,
+            0,
+          ),
+      ),
+    );
+    const tube = new THREE.TubeGeometry(curve, rings, (thick * size) / 2, sides, false);
+    // Tapered: each ring drawn in toward the curve, from its root to its tip.
+    const position = tube.getAttribute('position');
+    for (let j = 0; j <= rings; j++) {
+      const middle = curve.getPointAt(j / rings);
+      const taper = 1 - (j / rings) * 0.85;
+      for (let i = 0; i <= sides; i++) {
+        const index = j * (sides + 1) + i;
+        const p = new THREE.Vector3().fromBufferAttribute(position, index);
+        p.sub(middle).multiplyScalar(taper).add(middle);
+        position.setXYZ(index, p.x, p.y, p.z);
+      }
+    }
+    tube.computeVertexNormals();
+    return tube.rotateZ(fan * (k - (strands - 1) / 2));
+  };
+  const geometry = mergeGeometries(Array.from({ length: strands }, (_, k) => strand(k)));
   geometry.center();
   return geometry;
 }

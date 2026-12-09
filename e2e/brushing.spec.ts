@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { nextFrames } from '@qcfailed/kit/hit-map';
+import { herd } from '../src/data/herd';
 import { hero } from '../src/data/hero';
 import { brush } from '../src/data/walk';
 
@@ -117,17 +118,41 @@ test('a tangled unicorn shows the brush in its bubble and on its card, and asks 
   expect(errors).toEqual([]);
 });
 
-/** Brushes round and round in circles at `at` for this many moves (as brushAll does). */
-async function brushAt(page: Page, [x, y]: [number, number], moves: number): Promise<void> {
+/**
+ * Brushes round and round in circles at `at` for this many moves (as brushAll does), `radius` px
+ * across, stopping early once `done` says so.
+ */
+async function brushAt(
+  page: Page,
+  [x, y]: [number, number],
+  moves: number,
+  radius = 40,
+  done: () => Promise<boolean> = () => Promise.resolve(false),
+): Promise<void> {
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (let i = 0; i < moves; i++) {
+  for (let i = 0; i < moves && !(await done()); i++) {
     const turn = (i * Math.PI * 2) / 8;
-    await page.mouse.move(x + Math.cos(turn) * 40, y + Math.sin(turn) * 40);
+    await page.mouse.move(x + Math.cos(turn) * radius, y + Math.sin(turn) * radius);
     await page.waitForTimeout(30);
     await nextFrames(page, 1);
   }
   await page.mouse.up();
+}
+
+/**
+ * Brushes in small circles at `at` till a burst of wisps of hair flies from there (they come every
+ * `tufts.everyS` of frames her finger moved in, and a test's finger moves only every few frames),
+ * and returns their colour.
+ */
+async function tuftsAt(page: Page, at: [number, number]): Promise<string | null> {
+  const body = page.locator('body');
+  const before = Number(await body.getAttribute('data-brush-tufts'));
+  const flown = async (): Promise<boolean> =>
+    Number(await body.getAttribute('data-brush-tufts')) > before;
+  await brushAt(page, at, 120, 15, flown);
+  expect(await flown()).toBe(true);
+  return body.getAttribute('data-tuft-colour');
 }
 
 test('brushing it all over with the brush from the tray: tufts, 3 hearts, a shimmer and ✓, then sparkles and no more hearts', async ({
@@ -156,6 +181,16 @@ test('brushing it all over with the brush from the tray: tufts, 3 hearts, a shim
   // Every zone it shows her can be reached.
   const zones = await zonesAt(page);
   expect(zones.every((at) => at !== null)).toBe(true);
+  // Its wisps of hair are the colour of what she brushes (small circles, to stay on it): its
+  // coat's on its cheek and throat, its mane's first band on the big puff by its head.
+  const throat = brush.zones.findIndex(
+    (z) => z.part === 'coat' && z.along[0] > 0 && z.along[1] < 1,
+  );
+  const coatZone = zones[throat];
+  const maneZone = zones[brush.zones.findIndex((zone) => zone.part === 'mane')];
+  if (!coatZone || !maneZone) throw new Error('No coat or mane to brush');
+  expect(await tuftsAt(page, coatZone)).toBe(herd.first.coat);
+  expect(await tuftsAt(page, maneZone)).toBe(herd.first.mane[0]);
   await brushAll(page, zones);
   await expect(body).toHaveAttribute('data-done', '');
   await expect(body).toHaveAttribute('data-brushed', String(brush.zones.length));

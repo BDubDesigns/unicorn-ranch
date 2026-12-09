@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brushedFull, brushThrows, brushZone } from '../core/brush';
+import { brushedFull, brushThrows, brushZone, tuftColour, type BrushPart } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
@@ -192,6 +192,10 @@ export class RanchView {
   readonly #touched = new THREE.Vector3();
   /** Which of its zones her hand is on (in `brush.zones`), or null: none, or off it. */
   #touchedZone: number | null = null;
+  /** Which part of it her hand is on, and how far along its run of colours (see tuftColour). */
+  #touchedHair: { part: BrushPart; share: number } = { part: 'coat', share: 0 };
+  /** The colour of the last wisps of hair brushing threw (for the tests). */
+  #tuftColour: string | null = null;
   /**
    * Brushing: where her brush touched it last frame, and where her finger was (null when it wasn't
    * on it).
@@ -1034,6 +1038,10 @@ export class RanchView {
     const along = near.model.root.worldToLocal(hit.point.clone()).z;
     const part = hit.object.userData['hair'] === true ? 'mane' : 'coat';
     this.#touchedZone = brushZone(part, along, this.#data);
+    // And for its wisps of hair: the part, and how far along its run of colours (its own
+    // forelock is its forehead's).
+    const share: unknown = hit.object.userData['hairShare'];
+    this.#touchedHair = { part, share: typeof share === 'number' ? share : 0 };
     // The face's normal, in the world, turned toward her (and partway more, so the back of her
     // hand shows).
     const out = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -1326,6 +1334,10 @@ export class RanchView {
     }
     if (tags['brushTufts'] !== String(this.#tuftBursts)) {
       tags['brushTufts'] = String(this.#tuftBursts);
+    }
+    // data-tuft-colour: the palette colour of the last wisps of hair it threw.
+    if (this.#tuftColour !== null && tags['tuftColour'] !== this.#tuftColour) {
+      tags['tuftColour'] = this.#tuftColour;
     }
     if (tags['shimmers'] !== String(this.#shimmers)) tags['shimmers'] = String(this.#shimmers);
     flag('hop', (state.wild?.hopS ?? -1) >= 0);
@@ -1667,7 +1679,16 @@ export class RanchView {
       if (tangled) {
         // A little toward her, in front of the brush (behind it, they'd fall unseen).
         const toHer = this.#camera.position.clone().sub(this.#touched).normalize();
-        near?.tufts.burst(this.#touched.clone().addScaledVector(toHer, tufts.toward));
+        const { part, share } = this.#touchedHair;
+        const colour = tuftColour(unicorn.look, part, share, this.#data);
+        near?.tufts.burst(
+          this.#touched.clone().addScaledVector(toHer, tufts.toward),
+          1,
+          tufts.count,
+          1,
+          colour,
+        );
+        this.#tuftColour = colour;
         this.#tuftBursts++;
       } else {
         near?.brushed.burst(this.#touched);

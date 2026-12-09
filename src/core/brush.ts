@@ -48,6 +48,22 @@ export function brushThrows(unicorn: UnicornState): 'tufts' | 'sparkles' {
   return unicorn.tangles > 0 ? 'tufts' : 'sparkles';
 }
 
+/**
+ * The colour (a palette name) of the tufts her brush flicks off a unicorn (Brandon, Dec 9: "the
+ * right color depending whether it's brushing the main body or the mane"), from the part it's on,
+ * never the colour under it (no pink tufts off its nose): its coat's colour on its coat; on its
+ * mane, the band of its mane colours there, `share` of the way along it from its forehead (0) to
+ * its withers (1), the bands running along it as its mane's puffs are coloured.
+ */
+export function tuftColour(look: string, part: BrushPart, share: number, data: GameData): string {
+  const traits = data.herd[look];
+  if (!traits) throw new Error(`No unicorn ${look} in the herd`);
+  if (part === 'coat') return traits.coat;
+  const { mane } = traits;
+  const band = Math.min(mane.length - 1, Math.max(0, Math.floor(share * mane.length)));
+  return mane[band] ?? traits.coat;
+}
+
 /** Whether every zone of a unicorn has been brushed full this visit (the ✓ pulses). */
 export function brushedFull(unicorn: UnicornState): boolean {
   return unicorn.brushed.length > 0 && unicorn.brushed.every((zone) => zone >= 1);
