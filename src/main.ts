@@ -1074,6 +1074,13 @@ if (params.has('test')) {
       const question = data.school.questions - 1;
       state = { ...state, lesson: { ...lesson, phase: 'star', s: 0, question }, school };
     },
+    // Her gold star as if it had waited this long (s) for her tap (so a test of the owl's nudge
+    // needn't sit through the wait).
+    starWaited: (s: number) => {
+      const lesson = state.lesson;
+      if (lesson?.phase !== 'star') return;
+      state = { ...state, lesson: { ...lesson, s } };
+    },
     // The lesson as it is (its sum, its phase), and her school (where she is, her stars).
     lesson: () => state.lesson,
     school: () => state.school,

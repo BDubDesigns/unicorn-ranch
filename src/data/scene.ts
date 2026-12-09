@@ -85,7 +85,9 @@ export const scene = {
   // covered, rising over 0.6 s. Over a bare plot while she has a seed, a seed picture bobbing like
   // the tree's water drop. Growing: a 30 cm sprout, a 90 cm sapling, then the tree's own crown,
   // from 55% of its size. A child's shovel in her fist, held as the brush is: a pink blade past her
-  // fingertips on a short wooden handle, its tip 9% of the screen above her finger, pointing on
+  // fingertips on a short wooden handle (Brandon, Dec 9: "the shovel is a bit small and should be
+  // larger": its blade half as big again, 16.5 × 19.5 cm, about a third of the hole across, its
+  // handle a little longer and thicker), its tip 9% of the screen above her finger, pointing on
   // from her shoulder (just right of and below her eyes) and held low, tipped down 12° (28° as it
   // digs, biting 4 cm in), her sleeve rising back toward her shoulder. First guesses, from
   // screenshots.
@@ -123,8 +125,9 @@ export const scene = {
     sapling: { height: 0.9, puff: 0.42 },
     tree: { from: 0.55 },
     shovel: {
-      blade: [0.11, 0.13],
-      handle: 0.2,
+      blade: [0.165, 0.195],
+      handle: 0.22,
+      grip: 0.015,
       colours: { blade: 'valve', handle: 'wood' },
       aimUp: 0.09,
       bite: 0.04,

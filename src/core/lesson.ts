@@ -332,7 +332,8 @@ export function lessonPassage(lesson: LessonState | null): Passage | null {
 /**
  * What the lesson says next, from one state of it to the next (a frame apart): its moment (see
  * `lessonTriggers`) and, for a story sum's line, the number of apples it's about. Null when nothing
- * new has happened. Her gold star waiting untapped, the owl nudges her every `star.nudgeS`.
+ * new has happened. Her gold star waiting untapped, the owl nudges her once, as it's waited
+ * `star.nudgeAfterS`, and never again for that star (its pulse is the reminder after that).
  */
 export function lessonMoments(
   before: LessonState | null,
@@ -360,8 +361,8 @@ export function lessonMoments(
   }
   // (Not moved: there's a `before`, in the same phase.)
   if (before && !moved && after.phase === 'star') {
-    const { nudgeS } = data.school.star;
-    if (Math.floor(after.s / nudgeS) > Math.floor(before.s / nudgeS)) found.push({ on: 'tapStar' });
+    const { nudgeAfterS } = data.school.star;
+    if (before.s < nudgeAfterS && after.s >= nudgeAfterS) found.push({ on: 'tapStar' });
   }
   return found;
 }
