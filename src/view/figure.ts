@@ -33,7 +33,8 @@ export class Character {
 
 /**
  * One unicorn as drawn on the ranch: its model, standing and turning where the state says, its
- * shadow, its thought bubble, its sparkles (its own colour), and its live portrait for its tab.
+ * shadow, its thought bubble, its sparkles (its own colour: petting it full of love, and brushing
+ * it), and its live portrait for its tab.
  * Each of the (at most two) unicorns out has one, and so does a wild one at the fence (the same one,
  * once it joins: it's the same unicorn).
  */
@@ -41,6 +42,8 @@ export class Figure {
   readonly body: Character;
   readonly bubble: ThoughtBubble;
   readonly sparkles: Pops;
+  /** The sparkles brushing it throws (its own colour too), and its shimmer brushed full. */
+  readonly brushed: Pops;
   readonly portrait: Portrait;
   /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
   needS = -1;
@@ -76,13 +79,27 @@ export class Figure {
       stem: materials.colour(scene.treat.stem),
       leaf: materials.colour(scene.treat.leaf),
     };
-    this.bubble = new ThoughtBubble(scene.thought, materials, her, apple);
+    const brush = {
+      back: materials.colour(scene.brush.back),
+      bristles: materials.colour(scene.brush.bristles),
+    };
+    this.bubble = new ThoughtBubble(scene.thought, materials, her, apple, brush);
+    // Brushing throws them thick and fast, and a shimmer of them sweeps through it when it's
+    // brushed full: room for both at once.
+    const { sparkles, shimmer } = scene.brush;
+    const room = sparkles.count * Math.ceil(sparkles.seconds / sparkles.everyS + 1);
+    this.brushed = new Pops(
+      { ...sparkles, colour: traits.sparkle },
+      'sparkle',
+      materials,
+      room + shimmer.count * shimmer.path.length,
+    );
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
   }
 
   /** Everything of it to add to the scene. */
   get objects(): THREE.Object3D[] {
-    return [this.model.root, this.bubble.group, this.sparkles.group];
+    return [this.model.root, this.bubble.group, this.sparkles.group, this.brushed.group];
   }
 
   /** Whether it's on the ranch (or at the fence) now. */

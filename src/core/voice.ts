@@ -45,6 +45,7 @@ const askFor: Record<Thought, AskTrigger> = {
   water: 'thirsty',
   hay: 'hungry',
   attention: 'lonely',
+  brush: 'messy',
   apple: 'wantsApple',
 };
 

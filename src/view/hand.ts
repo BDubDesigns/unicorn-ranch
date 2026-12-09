@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameData } from '../data';
+import { BrushTool } from './brush';
 import type { Materials } from './materials';
 
 /**
@@ -9,7 +10,8 @@ import type { Materials } from './materials';
  * smoothly, so it glides over the model's flat faces rather than snapping from one to the next.
  *
  * Its own frame: the fingers point +y, the back of the hand faces +z (the palm, -z, is what
- * touches), the thumb is to -x.
+ * touches), the thumb is to -x. Holding the brush, the brush's bristles touch instead, her hand
+ * that much farther off the coat.
  */
 export class CareHand {
   readonly group = new THREE.Group();
@@ -24,8 +26,14 @@ export class CareHand {
   #pressing = false;
   #placed = false;
   #shirt = '';
+  readonly #brush: BrushTool;
 
-  constructor(config: GameData['camera']['hand'], rainbow: string[], materials: Materials) {
+  constructor(
+    config: GameData['camera']['hand'],
+    rainbow: string[],
+    brush: GameData['scene']['brush'],
+    materials: Materials,
+  ) {
     this.#config = config;
     this.#materials = materials;
     const { size } = config;
@@ -64,7 +72,15 @@ export class CareHand {
       .set(0, cuff - (rainbow.length - 0.5) * ring, 0)
       .addScaledVector(down, length / 2);
     this.group.add(this.#sleeve);
+    // The brush, in her palm (the mitten's flattened front, toward -z).
+    this.#brush = new BrushTool(brush, size * 0.55 * 0.75, materials);
+    this.group.add(this.#brush.group);
     this.group.visible = false;
+  }
+
+  /** Whether she's holding the brush. */
+  holdBrush(holding: boolean): void {
+    this.#brush.group.visible = holding;
   }
 
   /**
@@ -98,8 +114,13 @@ export class CareHand {
     y.normalize();
     const x = new THREE.Vector3().crossVectors(y, z);
     this.#turnTo.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
-    // Its palm just on the coat: the mitten's half-thickness out from the point.
-    this.#to.copy(at).addScaledVector(z, this.#config.size * 0.4);
+    // Its palm just on the coat: the mitten's half-thickness out from the point. Holding the brush,
+    // the brush's bristles there instead: her hand back from them along her fingers, and out.
+    const brush = this.#brush.group.visible;
+    this.#to
+      .copy(at)
+      .addScaledVector(z, brush ? this.#brush.touch : this.#config.size * 0.4)
+      .addScaledVector(y, brush ? -this.#brush.reach : 0);
     this.#pressing = pressing;
     if (!this.#placed) {
       this.group.position.copy(this.#to);
@@ -117,7 +138,8 @@ export class CareHand {
     const { ease, turnEase, press } = this.#config;
     this.group.position.lerp(this.#to, 1 - Math.pow(1 - ease, dtS));
     this.group.quaternion.slerp(this.#turnTo, 1 - Math.pow(1 - turnEase, dtS));
-    const toward = this.#pressing ? 1 : 0;
+    // Holding the brush, it's the brush that presses, not her mitten.
+    const toward = this.#pressing && !this.#brush.group.visible ? 1 : 0;
     this.#press += (toward - this.#press) * Math.min(1, dtS * 12);
     this.#mitten.scale.set(1 + this.#press * press * 0.5, 1.2, 0.75 * (1 - this.#press * press));
   }

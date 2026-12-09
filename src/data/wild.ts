@@ -76,6 +76,7 @@ export const wild = {
       glow: { colour: 'silverLight', strength: 0.85, size: 0.75, at: 0.02 },
     },
   },
-  // Joining, she isn't thirsty, hungry or lonely yet (they build from here, as the first one's do).
-  start: { thirst: 0.2, hunger: 0.15, loneliness: 0 },
+  // Joining, she isn't thirsty, hungry, lonely or tangled yet (they build from here, as the first
+  // one's do): she wants brushing about nine minutes after she joins.
+  start: { thirst: 0.2, hunger: 0.15, loneliness: 0, tangles: 0.15 },
 } satisfies GameDataInput['wild'];

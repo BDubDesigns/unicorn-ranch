@@ -32,7 +32,13 @@ export class Pops {
 
   readonly #tumble: boolean;
 
-  constructor(config: PopLook, shape: 'heart' | 'sparkle' | 'straw', materials: Materials) {
+  /** `pool`: how many can be flying at once (four bursts' worth, unless it's given). */
+  constructor(
+    config: PopLook,
+    shape: 'heart' | 'sparkle' | 'straw',
+    materials: Materials,
+    pool = config.count * 4,
+  ) {
     this.#config = config;
     this.#tumble = shape === 'straw';
     const geometry =
@@ -42,7 +48,7 @@ export class Pops {
           ? sparkle(config.size)
           : straw(config.size);
     const material = materials.get(config.colour);
-    for (let i = 0; i < config.count * 4; i++) {
+    for (let i = 0; i < pool; i++) {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.visible = false;
       this.#pool.push(mesh);

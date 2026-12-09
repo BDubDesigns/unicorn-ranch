@@ -1,0 +1,173 @@
+import { expect, test, type Page } from '@playwright/test';
+import { hero } from '../src/data/hero';
+import { brush } from '../src/data/walk';
+
+/** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
+/** Her first unicorn as thirsty, hungry, lonely and tangled as this (0 to 1 each). */
+async function setNeeds(page: Page, needs: Record<string, number>): Promise<void> {
+  await page.evaluate((n) => {
+    (window as unknown as { setNeeds: (i: number, n: Record<string, number>) => void }).setNeeds(
+      0,
+      n,
+    );
+  }, needs);
+}
+
+/** Wanting nothing but brushing: as tangled as can be, and nothing else. */
+const messy = { thirst: 0, hunger: 0, loneliness: 0, tangles: 1 };
+
+/** Where the unicorn is on the screen now (the ?test hook). */
+async function unicornOnScreen(page: Page): Promise<[number, number]> {
+  return page.evaluate(() =>
+    (window as unknown as { unicornOnScreen: () => [number, number] }).unicornOnScreen(),
+  );
+}
+
+/** Taps the unicorn and waits for Lara to walk over and the care view to settle. */
+async function goCare(page: Page): Promise<void> {
+  const body = page.locator('body');
+  const [x, y] = await unicornOnScreen(page);
+  await page.mouse.click(x, y);
+  await expect(body).toHaveAttribute('data-caring', '0', { timeout: 15_000 });
+  await expect(body).toHaveAttribute('data-care-ready', '');
+}
+
+/** Where to put a finger for her hand to be on each of its zones (the ?test hook). */
+async function zonesAt(page: Page): Promise<([number, number] | null)[]> {
+  return page.evaluate(() =>
+    (window as unknown as { brushZonesAt: () => ([number, number] | null)[] }).brushZonesAt(),
+  );
+}
+
+/**
+ * Brushes each of the unicorn's zones (`zones`, where to put a finger on each) in turn, round and
+ * round in small circles over it at a finger's pace (a move every 30 ms, 26 px apart), till one
+ * more zone is full, then the next, till the ✓ pulses or `most` moves are up. Returns how many
+ * moves it took. Circles, not back and forth: brushing counts how far her brush went from one
+ * frame to the next, and drawn in software a frame can take a third of a second, so moves back
+ * and forth within one would cancel out (round a circle, they never do). (The zones are found
+ * once: finding them aims her hand all over the screen, which takes a few seconds.)
+ */
+async function brushAll(
+  page: Page,
+  zones: ([number, number] | null)[],
+  most = 160,
+): Promise<number> {
+  const body = page.locator('body');
+  const full = async (): Promise<number> => Number(await body.getAttribute('data-brushed'));
+  let moves = 0;
+  while (moves < most) {
+    for (const at of zones) {
+      if (!at) continue;
+      const [x, y] = at;
+      const before = await full();
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      for (let i = 0; i < 24 && moves < most; i++) {
+        const turn = (i * Math.PI * 2) / 7;
+        await page.mouse.move(x + Math.cos(turn) * 30, y + Math.sin(turn) * 30);
+        await page.waitForTimeout(30);
+        moves++;
+        if (i % 4 === 3 && (await full()) > before) break;
+      }
+      await page.mouse.up();
+      if ((await body.getAttribute('data-done')) !== null) return moves;
+    }
+  }
+  return moves;
+}
+
+test('a tangled unicorn shows the brush in its bubble and on its card, and asks for it', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await setNeeds(page, messy);
+  await expect(body).toHaveAttribute('data-thought', 'brush');
+  // Its card: the brushed bar empty and red, its mood messy.
+  await page.getByRole('button', { name: 'Your unicorn' }).click();
+  const card = page.getByRole('dialog', { name: 'How your unicorn feels' });
+  await expect(card).toHaveAttribute('data-shine', '0');
+  await expect(card).toHaveAttribute('data-mood', 'messy');
+  await expect(page.locator('#brush-need')).toHaveClass(/low/);
+  await page.getByRole('button', { name: 'Your unicorn' }).click();
+  // A tap starts the sound: it asks to be brushed, by her name.
+  await page.getByRole('button', { name: 'Map' }).click();
+  await expect(body).toHaveAttribute('data-said', 'messy');
+  const asked = await page.evaluate(() =>
+    (window as unknown as { said: () => { on: string; words: string }[] })
+      .said()
+      .filter((line) => line.on === 'messy'),
+  );
+  expect(asked).toEqual([expect.objectContaining({ words: `Can you brush me, ${hero.name}?` })]);
+  expect(errors).toEqual([]);
+});
+
+test('brushing it all over with the brush from the tray: sparkles, 3 hearts, a shimmer and ✓', async ({
+  page,
+}) => {
+  // Brushing it all over takes sixty-odd moves of her finger, and drawn in software (CI, or
+  // PW_SOFTWARE=1) each takes a third of a second or more: half a minute of brushing.
+  test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await setNeeds(page, messy);
+  await goCare(page);
+  // The brush on the tray: tapped, it's in her hand.
+  const brushButton = page.getByRole('button', { name: 'Brush' });
+  await brushButton.click();
+  await expect(body).toHaveAttribute('data-held', 'brush');
+  await expect(brushButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(body).toHaveAttribute('data-brushed', '0');
+  await expect(body).toHaveAttribute('data-brush-sparkles', '0');
+  await expect(body).toHaveAttribute('data-shimmers', '0');
+  // Every zone it shows her can be reached.
+  const zones = await zonesAt(page);
+  expect(zones.every((at) => at !== null)).toBe(true);
+  await brushAll(page, zones);
+  await expect(body).toHaveAttribute('data-done', '');
+  await expect(body).toHaveAttribute('data-brushed', String(brush.zones.length));
+  await expect(body).toHaveAttribute('data-hearts', String(brush.hearts));
+  // Its sparkles flew off as she brushed (many bursts of them).
+  expect(Number(await body.getAttribute('data-brush-sparkles'))).toBeGreaterThan(3);
+  // A shimmer swept through it.
+  await expect(body).toHaveAttribute('data-shimmers', '1');
+  // Its card: brushed full.
+  await page.getByRole('button', { name: 'Your unicorn' }).click();
+  await expect(page.getByRole('dialog', { name: 'How your unicorn feels' })).toHaveAttribute(
+    'data-shine',
+    '100',
+  );
+  expect(errors).toEqual([]);
+});
+
+test('a tap on her hand on the tray puts the brush down', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/?test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await goCare(page);
+  await page.getByRole('button', { name: 'Brush' }).click();
+  await expect(body).toHaveAttribute('data-held', 'brush');
+  await page.getByRole('button', { name: 'Hand' }).click();
+  await expect(body).toHaveAttribute('data-held', 'hand');
+  await expect(page.getByRole('button', { name: 'Hand' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Brush' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  expect(errors).toEqual([]);
+});

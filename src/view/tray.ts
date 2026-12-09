@@ -5,6 +5,8 @@ import type { GameData } from '../data';
 export interface TrayInput {
   /** Her bare hand (to pet). */
   hand: () => void;
+  /** The brush (to brush it). */
+  brush: () => void;
   /** An apple of this colour (a name in the apples), lifted from her basket. */
   apple: (apple: string) => void;
   /**
@@ -18,12 +20,12 @@ export interface TrayInput {
 }
 
 /**
- * A tool on the tray: its button, and which it is (her hand, or the basket, whose apples come in
- * kinds; the brush next, carrots later).
+ * A tool on the tray: its button, and which it is (her hand, the brush, or the basket, whose
+ * apples come in kinds; carrots later).
  */
 interface Slot {
   button: HTMLButtonElement;
-  kind: 'hand' | 'basket';
+  kind: 'hand' | 'brush' | 'basket';
 }
 
 /** A press on an apple in the row: where it started, and whether it's been dragged out yet. */
@@ -37,13 +39,14 @@ interface Press {
 
 /**
  * The care view's tool tray, along the bottom (the ✓ stays bottom right): big round buttons. Her
- * hand is always there; the apple basket once she has apples, hidden again when they're all gone. A
- * tap on the basket slides her hand away and opens a row of the apple colours she has, with their
- * counts, centred along the bottom; a tap on it again closes the row and brings her hand back. A tap
- * on an apple lifts it with a bounce (drag me!) and never feeds; dragged up out of the row, it's on
- * her finger, to carry to the unicorn's mouth. The tool in use grows and glows. More tools (the
- * brush next) are more slots beside her hand, sliding away with it; kinds of a thing (carrots) a
- * row like the basket's.
+ * hand and the brush are always there; the apple basket once she has apples, hidden again when
+ * they're all gone. A tap on the brush takes it in her hand, and a tap on her hand puts it down. A
+ * tap on the basket slides her hand and the brush away (putting the brush down) and opens a row of
+ * the apple colours she has, with their counts, centred along the bottom; a tap on it again closes
+ * the row and brings her hand back. A tap on an apple lifts it with a bounce (drag me!) and never
+ * feeds; dragged up out of the row, it's on her finger, to carry to the unicorn's mouth. The tool
+ * in use grows and glows. More tools are more slots beside her hand, sliding away with it; kinds
+ * of a thing (carrots) a row like the basket's.
  *
  * Plain DOM over the canvas, drawn from the data's palette: it shows the state and hands taps back,
  * never changing the state itself. Test hooks: each apple in the row has data-count, the tray
@@ -55,9 +58,10 @@ export class Tray {
   readonly #slots: Slot[];
   readonly #basketButton: HTMLButtonElement;
   readonly #handButton: HTMLButtonElement;
+  readonly #brushButton: HTMLButtonElement;
   /**
-   * Whether it's the fence's tray (feeding a wild unicorn, which isn't for petting): no hand, only
-   * the basket, its row open.
+   * Whether it's the fence's tray (feeding a wild unicorn, which isn't for petting or brushing):
+   * no hand or brush, only the basket, its row open.
    */
   #wild = false;
   readonly #basketCount: HTMLElement;
@@ -101,6 +105,14 @@ export class Tray {
       input.hand();
     });
 
+    // The brush: a paddle brush in its colours, as its thought bubble draws it.
+    const { brush: looks } = data.scene;
+    const brush = button('tool brush', 'Brush');
+    brush.innerHTML = brushIcon(css(looks.back), css(looks.bristles));
+    brush.addEventListener('click', () => {
+      input.brush();
+    });
+
     // The basket: a tap opens its row of apples (her hand slides away), and again closes it.
     this.#basketButton = button('tool basket', 'Apples');
     this.#basketButton.innerHTML = basket(css(tray.colours.basket), css(tray.colours.weave));
@@ -113,7 +125,11 @@ export class Tray {
       if (this.#open) {
         this.#close();
         input.hand();
-      } else this.#show(true);
+      } else {
+        // The brush goes down as her hand slides away: what's in her hand now is from the basket.
+        input.hand();
+        this.#show(true);
+      }
     });
 
     this.#row = document.createElement('div');
@@ -171,12 +187,14 @@ export class Tray {
       lift(event, false);
     });
 
-    root.append(hand, this.#basketButton, this.#row);
+    root.append(hand, brush, this.#basketButton, this.#row);
     this.#handButton = hand;
+    this.#brushButton = brush;
     host.append(root);
     this.#root = root;
     this.#slots = [
       { button: hand, kind: 'hand' },
+      { button: brush, kind: 'brush' },
       { button: this.#basketButton, kind: 'basket' },
     ];
   }
@@ -185,18 +203,20 @@ export class Tray {
    * Shows the tray as the state says: there in the care view, the basket while she has apples (the
    * colours she has in its row, with their counts), the tool in use grown and glowing, and the
    * apple in her hand lifted. At the fence (a wild unicorn isn't for petting: Brandon's Dec 8
-   * playtest) there's no hand, only the basket, its row open from the start.
+   * playtest; nor for brushing) there's no hand or brush, only the basket, its row open from the
+   * start.
    */
   show(state: GameState): void {
     const caring = state.caring !== null || state.befriending;
     const counts = Object.keys(this.#data.apples).map((name) => state.basket[name] ?? 0);
-    const held = state.held.kind === 'apple' ? state.held.apple : 'hand';
+    const held = state.held.kind === 'apple' ? state.held.apple : state.held.kind;
     const now = [caring, state.befriending, held, this.#open, ...counts].join(' ');
     if (now === this.#shown) return;
     this.#shown = now;
     this.#root.hidden = !caring;
     this.#wild = state.befriending;
     this.#handButton.hidden = this.#wild;
+    this.#brushButton.hidden = this.#wild;
     const total = counts.reduce((sum, n) => sum + n, 0);
     this.#basketButton.hidden = total === 0;
     if (!caring || total === 0) this.#close();
@@ -215,9 +235,9 @@ export class Tray {
       if (lifted) chip.button.dataset['lifted'] = '';
       else delete chip.button.dataset['lifted'];
     }
-    // The tool in use: her hand, or (the row open) the basket.
+    // The tool in use: her hand or the brush, or (the row open) the basket.
     for (const slot of this.#slots) {
-      const on = slot.kind === 'hand' ? !this.#open : this.#open;
+      const on = slot.kind === 'basket' ? this.#open : !this.#open && held === slot.kind;
       slot.button.classList.toggle('held', on);
       slot.button.setAttribute('aria-pressed', String(on));
     }
@@ -267,6 +287,32 @@ function mitten(skin: string, rainbow: string[]): string {
     )
     .join('');
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="16" cy="33" rx="6" ry="8.5" transform="rotate(-30 16 33)" fill="${skin}"/><ellipse cx="32" cy="26" rx="14" ry="17" fill="${skin}"/>${cuff}</svg>`;
+}
+
+/**
+ * A round paddle hairbrush on its handle, tipped up to the right, its pad dotted with bristles (as
+ * its thought bubble draws it).
+ */
+function brushIcon(back: string, bristles: string): string {
+  const dots = [
+    [-5.5, -18],
+    [0, -18],
+    [5.5, -18],
+    [-8, -12.5],
+    [-2.7, -12.5],
+    [2.7, -12.5],
+    [8, -12.5],
+    [-8, -7],
+    [-2.7, -7],
+    [2.7, -7],
+    [8, -7],
+    [-5.5, -1.5],
+    [0, -1.5],
+    [5.5, -1.5],
+  ]
+    .map(([x, y]) => `<circle cx="${String(x)}" cy="${String(y)}" r="1.9" fill="${bristles}"/>`)
+    .join('');
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(32 32) rotate(45)"><rect x="-5" y="4" width="10" height="26" rx="5" fill="${back}" stroke="#0002" stroke-width="2"/><ellipse cx="0" cy="-10" rx="17" ry="20" fill="${back}" stroke="#0002" stroke-width="2"/><ellipse cx="0" cy="-10" rx="12" ry="15" fill="#fff" opacity="0.45"/>${dots}</g></svg>`;
 }
 
 /** A round apple with a stem, a leaf and a shine. */

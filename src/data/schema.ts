@@ -601,6 +601,40 @@ export const sceneSchema = z.object({
     twine: paletteKey,
   }),
   /**
+   * The brush (brushing it, in the care view): a plush paddle hairbrush in her hand, its handle in
+   * her fist and its round head past her fingertips, `reach` m along her fingers from her hand's
+   * middle, so she sees it over the coat: the head's `back` (palette colour)
+   * `length` m along her fingers, `width` m across and `depth` m thick, with `bristles` (palette
+   * colour) `bristle` m long on the side that touches. Its head's bristles are what touch the coat,
+   * where her finger aims. The tray and its thought bubble draw it the same colours. While it brushes, its sparkles (its sparkle colour) fly off
+   * where it touches: `sparkles.count` every `sparkles.everyS` of brushing, `size` m across, flying
+   * `rise` m up over `seconds`. Brushed to full, a shimmer of them sweeps through it, head to tail:
+   * `shimmer.count` at each point of its `path` (along it and up, m in its own frame), one after
+   * the other over `shimmer.seconds`.
+   */
+  brush: z.object({
+    length: positive,
+    width: positive,
+    depth: positive,
+    bristle: positive,
+    reach: positive,
+    back: paletteKey,
+    bristles: paletteKey,
+    sparkles: z.object({
+      count: z.int().min(1),
+      size: positive,
+      rise: positive,
+      seconds: positive,
+      everyS: positive,
+    }),
+    shimmer: z.object({
+      seconds: positive,
+      count: z.int().min(1),
+      size: positive,
+      path: z.array(vec2).min(2),
+    }),
+  }),
+  /**
    * The unicorn's live portrait in the corner tab: a camera with a `fov` (degrees) mounted on its
    * body, `from` away (m, in its body's frame: x to its side, y up, z ahead) from the middle of its
    * face in its resting pose (`below` of the way from its forehead to its muzzle), looking at its
@@ -965,6 +999,29 @@ export const attentionSchema = z.object({
   far: positive,
 });
 
+/**
+ * Brushing: being brushed is a need too (Brandon, Dec 8: "add it as another need so it's less
+ * empty"), the slowest and least urgent. A new game starts it `start.tangles` tangled (0 to 1).
+ * Tangles build `tangles.perS` a second (not while she's with it), and at `tangles.messy` it wants
+ * brushing: its bubble and card show it and it asks, but it never droops, walks anywhere or follows
+ * her for it. In the care view, with the brush, she brushes its mane and coat; what she sees is
+ * what counts, so only strokes on the unicorn as drawn. It's split into `zones`, each its `mane`
+ * (its hair) or its `coat` between two points `along` its length (m in its own frame, its middle 0,
+ * toward its head +): each fills as her brush travels `strokeM` over it (more over a full one
+ * doesn't count twice), and each that fills brushes away an equal share of the tangles left, so
+ * brushing every zone brushes it to full. Her hand jumping more than `jumpM` in a frame isn't a
+ * stroke. Brushed to full with `worth` or more brushed away this time, it gives `hearts`.
+ */
+export const brushSchema = z.object({
+  start: z.object({ tangles: share }),
+  tangles: z.object({ perS: positive, messy: share }),
+  zones: z.array(z.object({ part: z.enum(['mane', 'coat']), along: vec2 })).min(1),
+  strokeM: positive,
+  jumpM: positive,
+  worth: share,
+  hearts: z.int().min(0),
+});
+
 export const waterSchema = z.object({
   start: z.object({ level: share, thirst: share }),
   valve: z.object({ turns: positive }),
@@ -1015,13 +1072,14 @@ export const voiceTriggers = [
   'thirsty',
   'hungry',
   'lonely',
+  'messy',
   'wantsApple',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
 
 /**
- * The moments a unicorn asks for what it needs, in its own voice: it's thirsty, hungry or lonely
- * (one of her unicorns), or it wants its favourite apple (a wild one at the fence). It asks as the
+ * The moments a unicorn asks for what it needs, in its own voice: it's thirsty, hungry, lonely or
+ * messy (wants brushing; one of her unicorns), or it wants its favourite apple (a wild one at the fence). It asks as the
  * need starts, and now and then while it lasts (`voice.asking`). A new need is one more here, its
  * lines, and the one rule line in src/core/voice.ts that says which need asks with which.
  */
@@ -1029,6 +1087,7 @@ export const askTriggers = [
   'thirsty',
   'hungry',
   'lonely',
+  'messy',
   'wantsApple',
 ] as const satisfies readonly VoiceTrigger[];
 export type AskTrigger = (typeof askTriggers)[number];
@@ -1268,7 +1327,8 @@ export const timingSchema = z.object({
  * the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence, `hop.waitS`
  * later (she's back on the ranch to watch for the last `hop.watchS` of that): `hop.seconds` through
  * the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's frame: along it, out
- * from it toward the yard), and joins her unicorns, as thirsty, hungry and lonely as `start` says.
+ * from it toward the yard), and joins her unicorns, as thirsty, hungry, lonely and tangled as
+ * `start` says.
  *
  * Her coming is introduced: she's due at the fence from the first pick (in the orchard), and
  * arrives the next time Lara is on the ranch and free (not crossing, not up close), with the camera
@@ -1324,7 +1384,7 @@ export const wildSchema = z.object({
       glow: z.object({ colour: paletteKey, strength: share, size: positive, at: z.number() }),
     }),
   }),
-  start: z.object({ thirst: share, hunger: share, loneliness: share }),
+  start: z.object({ thirst: share, hunger: share, loneliness: share, tangles: share }),
 });
 
 export const gameDataShape = z.object({
@@ -1348,6 +1408,7 @@ export const gameDataShape = z.object({
   treats: treatsSchema,
   orchard: orchardSchema,
   attention: attentionSchema,
+  brush: brushSchema,
   wild: wildSchema,
   voice: voiceSchema,
   save: saveSchema,

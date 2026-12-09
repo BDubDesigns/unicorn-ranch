@@ -1,14 +1,20 @@
 import type { GameData } from '../data';
+import { isMessy } from './brush';
 import { isFull, isHungry, isLonely, isThirsty, wants, type GameState, type Need } from './state';
 
 /**
- * How a unicorn feels, for its card: full of love (she's stroked it plenty), thirsty, hungry or
- * lonely (it needs water, hay or her; whichever is most urgent), or just happy. Full of love wins:
- * it's the thing she did.
+ * How a unicorn feels, for its card: full of love (she's stroked it plenty), thirsty, hungry,
+ * lonely or messy (it needs water, hay, her or the brush; whichever is most urgent), or just happy.
+ * Full of love wins: it's the thing she did.
  */
-export type Mood = 'full' | 'thirsty' | 'hungry' | 'lonely' | 'happy';
+export type Mood = 'full' | 'thirsty' | 'hungry' | 'lonely' | 'messy' | 'happy';
 
-const feeling: Record<Need, Mood> = { water: 'thirsty', hay: 'hungry', attention: 'lonely' };
+const feeling: Record<Need, Mood> = {
+  water: 'thirsty',
+  hay: 'hungry',
+  attention: 'lonely',
+  brush: 'messy',
+};
 
 export function mood(state: GameState, index: number, data: GameData): Mood {
   const unicorn = state.unicorns[index];
@@ -20,7 +26,8 @@ export function mood(state: GameState, index: number, data: GameData): Mood {
 
 /**
  * What a unicorn's thought bubble can show: each need it wants met, as a picture (water when it's
- * thirsty, hay when it's hungry, and Lara, as she looks now, when it wants her attention), and for
+ * thirsty, hay when it's hungry, Lara, as she looks now, when it wants her attention, and the brush
+ * when it's messy), and for
  * a wild one at the fence the apple it loves best (its favourite's colour), so she knows what to
  * bring. (Zzz when tired comes with that need.)
  */
@@ -28,7 +35,8 @@ export type Thought = Need | 'apple';
 
 /**
  * The needs its thought bubble takes turns showing, most urgent first. Not one it's meeting right
- * now (drinking with water in the trough, eating with hay in the manger, being cared for by her):
+ * now (drinking with water in the trough, eating with hay in the manger, being cared for by her,
+ * the brush in her hand while she's with it):
  * but waiting by an empty one, yes, that's when it most wants her to know. So while it drinks, the
  * bubble shows the hay it wants next.
  */
@@ -39,7 +47,8 @@ export function thoughts(state: GameState, index: number, data: GameData): Thoug
     (need) =>
       !(need === 'water' && unicorn.drinking && state.trough > 0) &&
       !(need === 'hay' && unicorn.eating && state.manger > 0) &&
-      !(need === 'attention' && state.caring === index),
+      !(need === 'attention' && state.caring === index) &&
+      !(need === 'brush' && state.caring === index && state.held.kind === 'brush'),
   );
 }
 
@@ -79,9 +88,10 @@ export function thoughtAt(
 
 /**
  * How it's doing for each need, as bars that are full when all's well (0 to 1): water (the
- * opposite of thirst), food (the opposite of hunger) and love (the opposite of loneliness: it fills
- * as she strokes it, and is full once it's full of love); and whether it's thirsty, hungry or
- * lonely (the card shows that bar red, its picture pulsing).
+ * opposite of thirst), food (the opposite of hunger), love (the opposite of loneliness: it fills
+ * as she strokes it, and is full once it's full of love) and shine (the opposite of its tangles: it
+ * fills as she brushes it); and whether it's thirsty, hungry, lonely or messy (the card shows that
+ * bar red, its picture pulsing).
  */
 export function needs(
   state: GameState,
@@ -91,20 +101,33 @@ export function needs(
   water: number;
   food: number;
   love: number;
+  shine: number;
   thirsty: boolean;
   hungry: boolean;
   lonely: boolean;
+  messy: boolean;
 } {
   const unicorn = state.unicorns[index];
   if (!unicorn) {
-    return { water: 1, food: 1, love: 1, thirsty: false, hungry: false, lonely: false };
+    return {
+      water: 1,
+      food: 1,
+      love: 1,
+      shine: 1,
+      thirsty: false,
+      hungry: false,
+      lonely: false,
+      messy: false,
+    };
   }
   return {
     water: 1 - unicorn.thirst,
     food: 1 - unicorn.hunger,
     love: 1 - unicorn.loneliness,
+    shine: 1 - unicorn.tangles,
     thirsty: isThirsty(unicorn, data),
     hungry: isHungry(unicorn, data),
     lonely: isLonely(unicorn, data),
+    messy: isMessy(unicorn, data),
   };
 }
