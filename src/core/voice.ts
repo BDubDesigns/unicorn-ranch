@@ -20,13 +20,15 @@ export interface VoiceState {
   playedS: Record<string, number>;
   /** When (s of play) the last line of any kind started, or null before the first. */
   lastS: number | null;
+  /** Whether that last line was a unicorn asking for something (a moment may cut it off). */
+  lastAsked: boolean;
   /** When (s of play) each unicorn (by its name in the herd) last asked for each thing it needs. */
   askedS: Record<string, Partial<Record<AskTrigger, number>>>;
 }
 
 /** No lines said yet. */
 export function newVoice(): VoiceState {
-  return { playedS: {}, lastS: null, askedS: {} };
+  return { playedS: {}, lastS: null, lastAsked: false, askedS: {} };
 }
 
 /**
@@ -185,7 +187,8 @@ function suits(line: VoiceLine, by: string | null, data: GameData): boolean {
  * its cooldown, for one of the moments, that its unicorn would say; when several moments come
  * together, the moment whose first ready line is higher in the list wins, and of its ready lines
  * the one said longest ago (never said first; on a tie, the higher), so a moment with several
- * lines takes them in turn. Nothing starts within `gapS` of the last line.
+ * lines takes them in turn. Nothing starts within `gapS` of the last line, but a moment that's just
+ * happened may cut off a unicorn asking (asking can wait; "Midnight is your friend now!" can't).
  */
 export function pickLine(
   voice: VoiceState,
@@ -195,9 +198,10 @@ export function pickLine(
 ): { line: VoiceLine | null; by: string | null; voice: VoiceState } {
   const none = { line: null, by: null, voice };
   if (said.length === 0) return none;
-  if (voice.lastS !== null && nowS - voice.lastS < data.voice.gapS) return none;
+  const soon = voice.lastS !== null && nowS - voice.lastS < data.voice.gapS;
+  if (soon && !voice.lastAsked) return none;
   const candidates = data.voice.lines.flatMap((line) => {
-    if (!ready(voice, line, nowS)) return [];
+    if (!ready(voice, line, nowS) || (soon && isAsk(line.on))) return [];
     const moment = said.find((m) => m.on === line.on && suits(line, m.by, data));
     return moment ? [{ line, by: moment.by }] : [];
   });
@@ -208,15 +212,21 @@ export function pickLine(
     .filter((c) => c.line.on === first.line.on && c.by === first.by)
     .reduce((best, c) => (playedS(c.line) < playedS(best.line) ? c : best));
   const on = line.on;
+  const asked = isAsk(on);
   // A unicorn that asks for something: when, so it waits its turn to ask again.
   const askedS =
-    isAsk(on) && by !== null
+    asked && by !== null
       ? { ...voice.askedS, [by]: { ...voice.askedS[by], [on]: nowS } }
       : voice.askedS;
   return {
     line,
     by,
-    voice: { playedS: { ...voice.playedS, [line.id]: nowS }, lastS: nowS, askedS },
+    voice: {
+      playedS: { ...voice.playedS, [line.id]: nowS },
+      lastS: nowS,
+      lastAsked: asked,
+      askedS,
+    },
   };
 }
 
