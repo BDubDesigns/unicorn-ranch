@@ -191,9 +191,16 @@ export class Classroom {
   /**
    * Shows the lesson: the apples on her desk as the story's told (popping up as they come; as her
    * unicorn eats one, once its muzzle's on it, shrinking away into `mouth`, its muzzle), and the owl
-   * talking, tilting his head at a wrong answer and flapping at a right one and the gold star.
+   * talking (his beak going while one of his lines can be heard, `owlSpeaking`), tilting his head
+   * at a wrong answer and flapping at a right one and the gold star.
    */
-  update(lesson: LessonState | null, mouth: THREE.Vector3 | null, dtS: number): void {
+  update(
+    lesson: LessonState | null,
+    mouth: THREE.Vector3 | null,
+    owlSpeaking: boolean,
+    dtS: number,
+  ): void {
+    this.owl.speaking = lesson !== null && owlSpeaking;
     this.owl.update(dtS);
     const phase = lesson ? `${String(lesson.question)} ${lesson.phase}` : null;
     if (lesson && phase !== this.#phase) {

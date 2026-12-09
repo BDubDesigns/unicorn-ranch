@@ -656,7 +656,20 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const part of ['wall', 'floor', 'board', 'chalk', 'desk', 'deskTop', 'apple'] as const) {
     if (!(part in room.colours)) issue(['school', 'room', 'colours'], `No colour for its ${part}`);
   }
-  for (const part of ['body', 'belly', 'face', 'eye', 'pupil', 'beak', 'glasses', 'tie'] as const) {
+  for (const part of [
+    'body',
+    'rim',
+    'belly',
+    'marks',
+    'face',
+    'eye',
+    'pupil',
+    'beak',
+    'mouth',
+    'glasses',
+    'tie',
+    'feet',
+  ] as const) {
     if (!(part in owl.colours)) issue(['school', 'owl', 'colours'], `No colour for his ${part}`);
   }
   // Built past the camera's reach from anywhere on the ranch's ground.

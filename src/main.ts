@@ -1062,6 +1062,8 @@ if (params.has('test')) {
     schoolDoorAngle: () => view.schoolDoorAngle,
     // In class, the apple her unicorn's eating and how far its muzzle is from it (m), or null.
     muzzleGap: () => view.muzzleGap,
+    // How far open the owl's beak is (radians; 0 is shut), as last drawn.
+    beakOpen: () => view.beakOpen,
     // Where a level-up's card frames the new thing: the part, where its middle lands in the window
     // (0, 0 is centred) and how far out its farthest corner does (the round window is 1).
     levelFraming: () => view.levelFraming(state),
@@ -1252,6 +1254,8 @@ function frame(now: number): void {
     savedAtS = state.elapsedS;
     save();
   }
+  // The owl's beak goes while one of his lines can be heard.
+  view.owlSpeaking = voice.speaking === 'owl';
   // (Paused, the view only draws the frame again, as it was.)
   view.render(state, dtS);
   showThinking();

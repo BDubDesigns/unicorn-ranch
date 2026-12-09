@@ -11,7 +11,7 @@ import {
 } from '../core/voice';
 import { counted, countsOf, recordingOf } from '../core/recordings';
 import type { GameState } from '../core/state';
-import type { Chime, GameData, Noise, VoiceLine, VoiceTrigger } from '../data';
+import type { Chime, GameData, Noise, Speaker, VoiceLine, VoiceTrigger } from '../data';
 import { Speech } from './speech';
 
 /**
@@ -67,6 +67,12 @@ export class VoicePlayer {
   private playing: AudioBufferSourceNode[] = [];
   /** Counts the lines played, so a recording that loads after a newer line has started stays quiet. */
   private turn = 0;
+  /**
+   * Whose line is sounding now, and when it ends on the audio clock (s): a recording's or a
+   * chime's own length; text-to-speech till the browser says it's done (`speech.longestS` at most,
+   * as a browser can lose a line without saying so).
+   */
+  private voicing: { who: Speaker; untilS: number } | null = null;
 
   constructor(
     private readonly data: GameData,
@@ -163,8 +169,19 @@ export class VoicePlayer {
     return this.context?.state === 'running';
   }
 
+  /**
+   * Who's speaking now: whose line can be heard at this moment (a recording that's still loading
+   * hasn't started), or nobody. The view moves the owl's beak by it.
+   */
+  get speaking(): Speaker | null {
+    const { context, voicing } = this;
+    if (!context || !voicing || context.state !== 'running') return null;
+    return context.currentTime < voicing.untilS ? voicing.who : null;
+  }
+
   /** Stops whatever line is playing, spoken or recorded. */
   private hush(): void {
+    this.voicing = null;
     this.speech.hush();
     for (const source of this.playing) source.stop();
     this.playing = [];
@@ -188,7 +205,7 @@ export class VoicePlayer {
     this.turn += 1;
     const files = this.filesOf(line, n);
     if (!files) return this.standIn(context, line, by, n);
-    void this.playFiles(context, files, this.turn).then((started) => {
+    void this.playFiles(context, files, this.turn, line.who).then((started) => {
       if (started !== null) heard(started ? 'recording' : this.standIn(context, line, by, n));
     });
     return 'recording';
@@ -202,6 +219,7 @@ export class VoicePlayer {
     context: AudioContext,
     files: readonly string[],
     turn: number,
+    who: Speaker,
   ): Promise<boolean | null> {
     const buffers = await Promise.all(files.map((file) => this.decode(context, file)));
     if (turn !== this.turn) return null;
@@ -217,11 +235,13 @@ export class VoicePlayer {
       sources.push(source);
     }
     this.playing = sources;
+    this.voicing = { who, untilS: at - this.data.voice.recordings.nameGapS };
     return true;
   }
 
   /** A line's stand-in: its words in text-to-speech, or its speaker's chime. */
   private standIn(context: AudioContext, line: VoiceLine, by: string | null, n?: number): Sound {
+    const turn = this.turn;
     const spoken = this.speech.say(
       line,
       by,
@@ -229,8 +249,15 @@ export class VoicePlayer {
         this.chime(context, line, by);
       },
       n,
+      () => {
+        if (turn === this.turn) this.voicing = null;
+      },
     );
-    if (spoken) return 'speech';
+    if (spoken) {
+      const untilS = context.currentTime + this.data.voice.speech.longestS;
+      this.voicing = { who: line.who, untilS };
+      return 'speech';
+    }
     this.chime(context, line, by);
     return 'placeholder';
   }
@@ -242,7 +269,10 @@ export class VoicePlayer {
   private chime(context: AudioContext, line: VoiceLine, by: string | null): void {
     const shift =
       voiceOf(line, by, this.data).pitch / this.data.voice.speech.speakers[line.who].pitch;
-    this.notes(context, this.data.voice.placeholders[line.who], shift);
+    const sound = this.data.voice.placeholders[line.who];
+    this.notes(context, sound, shift);
+    const lengthS = (sound.notes.length - 1) * sound.noteS + sound.attackS + sound.ringS;
+    this.voicing = { who: line.who, untilS: context.currentTime + lengthS };
   }
 
   /** A sound of its own (a level-up's chime), alongside whatever line is playing. */
@@ -405,6 +435,11 @@ export class Voice {
   /** Whether it can make sound yet (it's had its first tap). */
   get on(): boolean {
     return this.player.on;
+  }
+
+  /** Who's speaking now (whose line can be heard at this moment), or nobody. */
+  get speaking(): Speaker | null {
+    return this.player.speaking;
   }
 
   /**

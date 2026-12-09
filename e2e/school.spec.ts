@@ -227,6 +227,56 @@ test('a take-away: her unicorn in class eats the apples one at a time, its muzzl
   expect(errors).toEqual([]);
 });
 
+test("the owl's beak goes while he's speaking, and is shut when he isn't", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.goto('/?named&new&test');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  const beakOpen = (): Promise<number> =>
+    page.evaluate(() => (window as unknown as { beakOpen: () => number }).beakOpen());
+  // Every frame from here on: how far open his beak's drawn, while he's speaking and while not (a
+  // line can be shorter than a poll, so each frame is looked at as it's drawn).
+  await page.evaluate(() => {
+    const seen = { talking: 0, widest: 0 };
+    const hooks = window as unknown as { beakOpen: () => number; beakSeen: typeof seen };
+    hooks.beakSeen = seen;
+    const look = (): void => {
+      const open = hooks.beakOpen();
+      if (document.body.dataset['beak'] === 'talking') {
+        seen.talking += 1;
+        seen.widest = Math.max(seen.widest, open);
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const seen = (): Promise<{ talking: number; widest: number }> =>
+    page.evaluate(
+      () => (window as unknown as { beakSeen: { talking: number; widest: number } }).beakSeen,
+    );
+  // Out on the ranch he says nothing, and it's shut.
+  await expect(body).not.toHaveAttribute('data-beak');
+  expect(await beakOpen()).toBe(0);
+  // A key starts the sound (nothing's heard before her first tap or key), then into class.
+  await page.keyboard.press('a');
+  await call(page, 'atSchool');
+  // By the time he asks, he's said hello and told the sum: his beak went as he spoke.
+  await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
+  await expect.poll(() => said(page)).toContainEqual(expect.stringMatching(/^owl-how-many/));
+  await expect.poll(async () => (await seen()).talking).toBeGreaterThan(0);
+  expect((await seen()).widest).toBeGreaterThan(school.owl.beak.gape * 0.2);
+  // He waits for her answer, his line over: it shuts, and stays shut.
+  await expect(body).not.toHaveAttribute('data-beak', { timeout: storyMs });
+  await expect.poll(beakOpen).toBe(0);
+  const before = (await seen()).talking;
+  await page.waitForTimeout(500);
+  await expect(body).not.toHaveAttribute('data-beak');
+  expect(await beakOpen()).toBe(0);
+  expect((await seen()).talking).toBe(before);
+  expect(errors).toEqual([]);
+});
+
 test('after the gold star, another lesson starts in class, where she is on the ladder', async ({
   page,
 }) => {
