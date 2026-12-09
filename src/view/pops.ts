@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Scene } from '../data';
 import type { Materials } from './materials';
 
@@ -15,8 +16,13 @@ interface Flying {
   spin: number;
 }
 
-/** How a kind of pop looks and moves: how many in a burst, how big, how high and long they float. */
-type PopLook = Pick<Scene['hearts'], 'count' | 'size' | 'rise' | 'seconds' | 'colour'>;
+/**
+ * How a kind of pop looks and moves: how many in a burst, how big, how high and long they float (a
+ * `rise` below zero falls), and how far out they drift (m; a quarter metre unless it's given).
+ */
+type PopLook = Pick<Scene['hearts'], 'count' | 'size' | 'rise' | 'seconds' | 'colour'> & {
+  spread?: number;
+};
 
 /**
  * Plush hearts (or sparkles) that pop up where she strokes a unicorn: each pops in, floats up with
@@ -38,7 +44,7 @@ export class Pops {
    */
   constructor(
     config: PopLook,
-    shape: 'heart' | 'sparkle' | 'straw',
+    shape: 'heart' | 'sparkle' | 'straw' | 'tuft',
     materials: Materials,
     colours: readonly string[] = [config.colour],
     pool = config.count * 4,
@@ -50,7 +56,9 @@ export class Pops {
         ? heart(config.size)
         : shape === 'sparkle'
           ? sparkle(config.size)
-          : straw(config.size);
+          : shape === 'tuft'
+            ? tuft(config.size)
+            : straw(config.size);
     const looks = colours.map((key) => materials.get(key));
     for (let i = 0; i < pool; i++) {
       const mesh = new THREE.Mesh(geometry, looks[i % looks.length]);
@@ -71,7 +79,7 @@ export class Pops {
       // Spread round the point, a little different every burst (looks only, so no seeded RNG).
       const angle = (this.#seed++ * 2.4 + i * ((Math.PI * 2) / count)) % (Math.PI * 2);
       const drift = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(
-        0.25 * scale,
+        (this.#config.spread ?? 0.25) * scale,
       );
       const spin = this.#tumble ? angle * 1.7 : 0;
       this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale, rise, spin });
@@ -147,12 +155,27 @@ function heart(size: number): THREE.BufferGeometry {
   return geometry;
 }
 
-/** A plump four-pointed sparkle, this wide (m), facing +z, centred on the origin. */
 /** A strand of straw: a thin rounded stick, `size` long. */
 function straw(size: number): THREE.BufferGeometry {
   return new THREE.CapsuleGeometry(size * 0.07, size, 3, 6);
 }
 
+/** A soft tuft of fluff, about this wide (m): three little round puffs together, one draw. */
+function tuft(size: number): THREE.BufferGeometry {
+  const r = size * 0.3;
+  const puffs = (
+    [
+      [0, 0.08, 1.1],
+      [-0.3, -0.12, 0.85],
+      [0.3, -0.1, 0.9],
+    ] as const
+  ).map(([x, y, k]) => new THREE.SphereGeometry(r * k, 8, 6).translate(x * size, y * size, 0));
+  const geometry = mergeGeometries(puffs);
+  geometry.center();
+  return geometry;
+}
+
+/** A plump four-pointed sparkle, this wide (m), facing +z, centred on the origin. */
 export function sparkle(size: number): THREE.BufferGeometry {
   const s = size / 2;
   const shape = new THREE.Shape();

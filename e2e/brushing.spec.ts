@@ -117,17 +117,31 @@ test('a tangled unicorn shows the brush in its bubble and on its card, and asks 
   expect(errors).toEqual([]);
 });
 
-test('brushing it all over with the brush from the tray: sparkles, 3 hearts, a shimmer and ✓', async ({
+/** Brushes round and round in circles at `at` for this many moves (as brushAll does). */
+async function brushAt(page: Page, [x, y]: [number, number], moves: number): Promise<void> {
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 0; i < moves; i++) {
+    const turn = (i * Math.PI * 2) / 8;
+    await page.mouse.move(x + Math.cos(turn) * 40, y + Math.sin(turn) * 40);
+    await page.waitForTimeout(30);
+    await nextFrames(page, 1);
+  }
+  await page.mouse.up();
+}
+
+test('brushing it all over with the brush from the tray: tufts, 3 hearts, a shimmer and ✓, then sparkles and no more hearts', async ({
   page,
 }) => {
   // Brushing it all over takes sixty-odd moves of her finger, and drawn in software (CI, or
   // PW_SOFTWARE=1) each takes a third of a second or more: half a minute of brushing.
   test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
   const errors = watchErrors(page);
-  await page.goto('/?test');
+  // ?tangled: as tangled as when it first asks (25% left), wanting nothing else.
+  await page.goto('/?test&tangled');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
-  await setNeeds(page, messy);
+  await setNeeds(page, { thirst: 0, hunger: 0, loneliness: 0 });
   await goCare(page);
   // The brush on the tray: tapped, it's in her hand.
   const brushButton = page.getByRole('button', { name: 'Brush' });
@@ -136,24 +150,41 @@ test('brushing it all over with the brush from the tray: sparkles, 3 hearts, a s
   await expect(brushButton).toHaveAttribute('aria-pressed', 'true');
   await expect(body).toHaveAttribute('data-brushed', '0');
   await expect(body).toHaveAttribute('data-brush-sparkles', '0');
+  await expect(body).toHaveAttribute('data-brush-tufts', '0');
   await expect(body).toHaveAttribute('data-shimmers', '0');
+  await expect(body).toHaveAttribute('data-hearts', '0');
   // Every zone it shows her can be reached.
   const zones = await zonesAt(page);
   expect(zones.every((at) => at !== null)).toBe(true);
   await brushAll(page, zones);
   await expect(body).toHaveAttribute('data-done', '');
   await expect(body).toHaveAttribute('data-brushed', String(brush.zones.length));
-  await expect(body).toHaveAttribute('data-hearts', String(brush.hearts));
-  // Its sparkles flew off as she brushed (many bursts of them).
-  expect(Number(await body.getAttribute('data-brush-sparkles'))).toBeGreaterThan(3);
+  // A heart for each quarter of its bar: from 25% left to full, three.
+  const hearts = String(Math.floor(brush.tangles.messy / brush.heartEvery));
+  expect(hearts).toBe('3');
+  await expect(body).toHaveAttribute('data-hearts', hearts);
+  // Tufts of fluff flew off as she brushed out its tangles. (Few: they come every
+  // `tufts.everyS` of frames her finger moved in, and here it moves only every few frames.)
+  expect(Number(await body.getAttribute('data-brush-tufts'))).toBeGreaterThan(0);
   // A shimmer swept through it.
   await expect(body).toHaveAttribute('data-shimmers', '1');
-  // Its card: brushed full.
+  // Brushed again, now it's smooth: its sparkles fly, and not one more heart.
+  const sparkles = Number(await body.getAttribute('data-brush-sparkles'));
+  const tufts = await body.getAttribute('data-brush-tufts');
+  const [first] = zones;
+  if (!first) throw new Error('No zone to brush');
+  await brushAt(page, first, 32);
+  expect(Number(await body.getAttribute('data-brush-sparkles'))).toBeGreaterThan(sparkles);
+  await expect(body).toHaveAttribute('data-brush-tufts', tufts ?? '');
+  await expect(body).toHaveAttribute('data-hearts', hearts);
+  // Its card: brushed full, its bar's picture the pink hairbrush (no emoji).
   await page.getByRole('button', { name: 'Your unicorn' }).click();
   await expect(page.getByRole('dialog', { name: 'How your unicorn feels' })).toHaveAttribute(
     'data-shine',
     '100',
   );
+  await expect(page.locator('#brush-need svg')).toBeVisible();
+  await expect(page.locator('#brush-need')).not.toContainText('✨');
   expect(errors).toEqual([]);
 });
 

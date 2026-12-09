@@ -80,10 +80,14 @@ export interface UnicornState extends Walker {
   /** How tangled its mane and coat are (0 to 1): brushing smooths them. */
   tangles: number;
   /**
-   * How brushed each of its zones is this visit (0 to 1, in `brush.zones`' order), and how much
-   * tangle she's brushed away this visit: both start over each time she comes up to it.
+   * How brushed each of its zones is this visit (0 to 1, in `brush.zones`' order): it starts over
+   * each time she comes up to it.
    */
   brushed: number[];
+  /**
+   * How much of its bar she's brushed since its last heart from brushing (0 to `brush.heartEvery`):
+   * it carries over from visit to visit, but isn't saved (so the save's shape doesn't change).
+   */
   combed: number;
 }
 
@@ -494,7 +498,6 @@ export function startCare(state: GameState, index: number, data: GameData): Game
   const fresh = (u: UnicornState): UnicornState => ({
     ...stop(u, data),
     brushed: unbrushed(data),
-    combed: 0,
   });
   const unicorns = state.unicorns.map((u, i) => (i === index ? fresh(u) : u));
   return { ...state, hero, unicorns, caring: index, held: bareHand };

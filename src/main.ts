@@ -33,7 +33,7 @@ import { loadGameData } from './data';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RanchView, type Tap } from './view/ranch';
-import { Tray } from './view/tray';
+import { brushIcon, Tray } from './view/tray';
 
 // Bad data throws here, at startup, with every problem listed.
 const data = loadGameData();
@@ -90,10 +90,11 @@ const tryOn = dress(
 );
 state = tryOn.state;
 if (tryOn.unknown.length > 0) console.warn(`Not in the data: ${tryOn.unknown.join(', ')}`);
-// ?tangled: her unicorns as tangled as can be, wanting brushing straight away (to try brushing
-// without waiting ten minutes).
+// ?tangled: her unicorns just tangled enough to want brushing, as when they first ask (25% left),
+// straight away (to try brushing without waiting ten minutes: brushed to full, three hearts).
 if (params.has('tangled')) {
-  state = { ...state, unicorns: state.unicorns.map((u) => ({ ...u, tangles: 1 })) };
+  const { messy } = data.brush.tangles;
+  state = { ...state, unicorns: state.unicorns.map((u) => ({ ...u, tangles: messy })) };
 }
 // ?basket=red:3,green:2 puts those apples in her basket (to try apples she can't grow yet, or feed
 // without picking first). Apples that aren't in the data are left out with a warning.
@@ -319,6 +320,17 @@ function openCard(index: number | null): void {
 }
 // (The tabs are made on the first frame, and again whenever a friend joins: see showTabs.)
 showFrame();
+// The brushed bar's picture: the pink hairbrush in the brush's colours, as the tray and its
+// thought bubble draw it (no emoji: there's no hairbrush, and 🪮 is a comb, too new for older
+// phones).
+const brushPicture = document.getElementById('brush-icon');
+if (brushPicture) {
+  const { back, bristles } = data.scene.brush;
+  brushPicture.innerHTML = brushIcon(
+    cssColour(data.palette, back),
+    cssColour(data.palette, bristles),
+  );
+}
 // A tap outside the card closes it, and goes no further (it doesn't send Lara off walking).
 document.addEventListener(
   'pointerdown',

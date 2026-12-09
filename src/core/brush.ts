@@ -39,6 +39,15 @@ export function brushZone(part: BrushPart, along: number, data: GameData): numbe
   return index < 0 ? null : index;
 }
 
+/**
+ * What her brush throws off a unicorn as she brushes it (Brandon, Dec 9: brushing follows
+ * petting's rule, "hearts while the bar fills, sparkles once it's full"): while it's tangled at all
+ * (its brushed bar below full), tufts of fluff in its mane colours; smooth, its sparkles.
+ */
+export function brushThrows(unicorn: UnicornState): 'tufts' | 'sparkles' {
+  return unicorn.tangles > 0 ? 'tufts' : 'sparkles';
+}
+
 /** Whether every zone of a unicorn has been brushed full this visit (the ✓ pulses). */
 export function brushedFull(unicorn: UnicornState): boolean {
   return unicorn.brushed.length > 0 && unicorn.brushed.every((zone) => zone >= 1);
@@ -54,8 +63,11 @@ export function holdBrush(state: GameState): GameState {
  * She brushes the unicorn she's caring for: her brush travelled `metres` over zone `zone` (see
  * `brushZone`). The zone fills by that over `brush.strokeM` (a zone that's full takes no more), and
  * the tangles go down by the same share of what's left to brush, so it's untangled exactly as the
- * last zone fills. Then, if she brushed away `brush.worth` or more this visit, it gives
- * `brush.hearts`. Without the brush in her hand, nothing changes.
+ * last zone fills. Like petting (Brandon, Dec 9), hearts come while its bar fills: one for every
+ * `brush.heartEvery` of it she brushes, so brushing it from when it asks to full gives three. What
+ * she's brushed toward its next heart carries over (in memory only: see `combed`), so hearts
+ * follow the brushing she's actually done; a unicorn with no tangles left gives none. Without the
+ * brush in her hand, nothing changes.
  */
 export function brush(state: GameState, zone: number, metres: number, data: GameData): GameState {
   const index = state.caring;
@@ -69,14 +81,16 @@ export function brush(state: GameState, zone: number, metres: number, data: Game
   const full = brushed.every((z) => z >= 1 - 1e-9);
   // Brushing away its share of what's left: all of it, as the last zone fills.
   const away = full ? unicorn.tangles : (unicorn.tangles * added) / left;
-  const combed = unicorn.combed + away;
-  const good = full && combed >= data.brush.worth;
+  // Toward its next heart: a heart for each `heartEvery` of it (a hair of rounding allowed).
+  const { heartEvery } = data.brush;
+  const toward = unicorn.combed + away;
+  const hearts = Math.floor(toward / heartEvery + 1e-9);
   const after: UnicornState = {
     ...unicorn,
     brushed: full ? brushed.map(() => 1) : brushed,
     tangles: unicorn.tangles - away,
-    combed,
-    hearts: unicorn.hearts + (good ? data.brush.hearts : 0),
+    combed: Math.max(0, toward - hearts * heartEvery),
+    hearts: unicorn.hearts + hearts,
   };
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === index ? after : u)) };
 }

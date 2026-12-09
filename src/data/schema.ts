@@ -653,8 +653,12 @@ export const sceneSchema = z.object({
    * middle, so she sees it over the coat: the head's `back` (palette colour)
    * `length` m along her fingers, `width` m across and `depth` m thick, with `bristles` (palette
    * colour) `bristle` m long on the side that touches. Its head's bristles are what touch the coat,
-   * where her finger aims. The tray and its thought bubble draw it the same colours. While it brushes, its sparkles (its sparkle colour) fly off
-   * where it touches: `sparkles.count` every `sparkles.everyS` of brushing, `size` m across, flying
+   * where her finger aims. The tray, its thought bubble and its card draw it the same colours.
+   * While it's tangled, tufts of fluff (its mane colours, in turn) flick off where it touches
+   * (`toward` m nearer her, so they show in front of the brush): `tufts.count` every
+   * `tufts.everyS` of brushing, `size` m across, drifting `spread` m out and `fall` m down over
+   * `seconds`. Once it's smooth, its sparkles (its sparkle colour) fly off
+   * instead: `sparkles.count` every `sparkles.everyS` of brushing, `size` m across, flying
    * `rise` m up over `seconds`. Brushed to full, a shimmer of them sweeps through it, head to tail:
    * `shimmer.count` (`size` times as big) at the tip of its nose, then its forehead (where they are
    * as drawn: its head's turned to her), then each point of its `path` down its neck (along it and
@@ -668,6 +672,15 @@ export const sceneSchema = z.object({
     reach: positive,
     back: paletteKey,
     bristles: paletteKey,
+    tufts: z.object({
+      count: z.int().min(1),
+      size: positive,
+      fall: positive,
+      spread: z.number().min(0),
+      toward: z.number().min(0),
+      seconds: positive,
+      everyS: positive,
+    }),
     sparkles: z.object({
       count: z.int().min(1),
       size: positive,
@@ -1053,7 +1066,8 @@ export const attentionSchema = z.object({
  * toward its head +): each fills as her brush travels `strokeM` over it (more over a full one
  * doesn't count twice), and each that fills brushes away an equal share of the tangles left, so
  * brushing every zone brushes it to full. One frame's brushing counts at most `jumpM` (her hand
- * can jump, from its neck to the mane behind it, say). Brushed to full with `worth` or more brushed away this time, it gives `hearts`.
+ * can jump, from its neck to the mane behind it, say). Hearts come as its bar fills, as petting's
+ * do: one for every `heartEvery` (a share of the bar) she brushes; once it's full, none.
  */
 export const brushSchema = z.object({
   start: z.object({ tangles: share }),
@@ -1061,8 +1075,7 @@ export const brushSchema = z.object({
   zones: z.array(z.object({ part: z.enum(['mane', 'coat']), along: vec2 })).min(1),
   strokeM: positive,
   jumpM: positive,
-  worth: share,
-  hearts: z.int().min(0),
+  heartEvery: positive.max(1),
 });
 
 export const waterSchema = z.object({

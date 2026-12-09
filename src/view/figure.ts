@@ -36,7 +36,7 @@ export class Character {
 /**
  * One unicorn as drawn on the ranch: its model, standing and turning where the state says, its
  * shadow, its thought bubble, its sparkles (bursts in its own colour: petting it full of love, and
- * brushing it; a rainbow's for its rainbow horn; the trail of them it wears from level 2), its live
+ * brushing it smooth; tufts of fluff brushing it while it's tangled; a rainbow's for its rainbow horn; the trail of them it wears from level 2), its live
  * portrait for its tab, and the bigger one for its level-up card.
  * Each of the (at most two) unicorns out has one, and so does a wild one at the fence (the same one,
  * once it joins: it's the same unicorn).
@@ -49,8 +49,10 @@ export class Figure {
   readonly rainbow: Pops;
   /** The sparkles it wears from level 2, drifting off it all the time. */
   readonly trail: SparkleTrail;
-  /** The sparkles brushing it throws (its own colour too), and its shimmer brushed full. */
+  /** The sparkles brushing it throws once it's smooth (its own colour too), and its shimmer brushed full. */
   readonly brushed: Pops;
+  /** The tufts of fluff brushing it throws while it's tangled (its mane colours, in turn). */
+  readonly tufts: Pops;
   readonly portrait: Portrait;
   /** Its level-up card's view of it, framed on the new thing. */
   readonly stage: Stage;
@@ -113,6 +115,22 @@ export class Figure {
       [traits.sparkle],
       room + shimmer.count * (shimmer.path.length + 2),
     );
+    // Tufts drift down (a rise below zero), its mane's colours in turn.
+    const { tufts } = scene.brush;
+    this.tufts = new Pops(
+      {
+        count: tufts.count,
+        size: tufts.size,
+        seconds: tufts.seconds,
+        spread: tufts.spread,
+        rise: -tufts.fall,
+        colour: traits.mane[0] ?? traits.sparkle,
+      },
+      'tuft',
+      materials,
+      traits.mane,
+      tufts.count * Math.ceil(tufts.seconds / tufts.everyS + 1),
+    );
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
     this.stage = new Stage(window, model, lights, layer, whole);
     // Its sparkles show in its portrait and on its card too.
@@ -128,6 +146,7 @@ export class Figure {
       this.bubble.group,
       this.sparkles.group,
       this.brushed.group,
+      this.tufts.group,
       this.rainbow.group,
       this.trail.mesh,
     ];

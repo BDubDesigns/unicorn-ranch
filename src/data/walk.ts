@@ -203,8 +203,8 @@ export const attention = {
 } satisfies GameDataInput['attention'];
 
 export const brush = {
-  // A new game starts it a little tangled, so brushing it gives hearts straight away (it's past
-  // `worth`), and it first asks about five minutes in, after thirst, hunger and loneliness.
+  // A new game starts it a little tangled, so brushing it gives a heart straight away (it's past
+  // `heartEvery`), and it first asks about five minutes in, after thirst, hunger and loneliness.
   start: { tangles: 0.45 },
   // Brandon, Dec 8: three times as slow as hunger and loneliness (1/300 a second), and it asks only
   // once it's down to 25% left: about eleven minutes after a full brush.
@@ -229,10 +229,10 @@ export const brush = {
   // it, say), and that's not 25 cm of stroke. Capped, not dropped: on a slow phone a quick stroke
   // really can go this far in a frame.
   jumpM: 0.25,
-  // As much as a good drink: brushing it again a minute after it's full gives nothing.
-  worth: 0.25,
-  // Brandon, Dec 8: "brushing to full gives 3" ("Yeah hearts sorry").
-  hearts: 3,
+  // A heart for every quarter of its bar she brushes, while it fills (Brandon, Dec 9: brushing
+  // follows petting's rule, "hearts while the bar fills, sparkles once it's full"). Brushed from
+  // when it asks (25% left) to full, that's three, as before (Dec 8: "brushing to full gives 3").
+  heartEvery: 0.25,
 } satisfies GameDataInput['brush'];
 
 export const save = {

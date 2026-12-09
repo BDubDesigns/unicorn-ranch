@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { brushedFull, brushZone } from '../core/brush';
+import { brushedFull, brushThrows, brushZone } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
@@ -204,8 +204,12 @@ export class RanchView {
   #brushedSeen = false;
   /** Brushed full: its shimmer sweeping through it, how far (s), and how many points it's lit. */
   #sweep: { s: number; lit: number } | null = null;
-  /** How many bursts of sparkles brushing has thrown, and shimmers swept (for the tests). */
+  /**
+   * How many bursts of sparkles and of tufts brushing has thrown, and shimmers swept (for the
+   * tests).
+   */
   #brushBursts = 0;
+  #tuftBursts = 0;
   #shimmers = 0;
   /** Each unicorn's hearts as last drawn: when the state's go up, hearts pop. */
   #heartsSeen: number[] | undefined;
@@ -1314,10 +1318,14 @@ export class RanchView {
       figures.some((figure) => figure.shown && figure.model.declining),
     );
     flag('carry', this.#carrying);
-    // Test hooks: data-brush-sparkles is how many bursts of sparkles brushing has thrown, and
-    // data-shimmers how many shimmers have swept through a unicorn she's brushed full.
+    // Test hooks: data-brush-sparkles and data-brush-tufts are how many bursts of sparkles and of
+    // tufts brushing has thrown, and data-shimmers how many shimmers have swept through a unicorn
+    // she's brushed full.
     if (tags['brushSparkles'] !== String(this.#brushBursts)) {
       tags['brushSparkles'] = String(this.#brushBursts);
+    }
+    if (tags['brushTufts'] !== String(this.#tuftBursts)) {
+      tags['brushTufts'] = String(this.#tuftBursts);
     }
     if (tags['shimmers'] !== String(this.#shimmers)) tags['shimmers'] = String(this.#shimmers);
     flag('hop', (state.wild?.hopS ?? -1) >= 0);
@@ -1326,6 +1334,7 @@ export class RanchView {
     for (const figure of figures) {
       figure.sparkles.update(dtS, this.#camera);
       figure.brushed.update(dtS, this.#camera);
+      figure.tufts.update(dtS, this.#camera);
     }
     this.#think(state, dtS);
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
@@ -1629,8 +1638,9 @@ export class RanchView {
 
   /**
    * Her brush moving on the unicorn is brushing: how far it went over which zone of it is handed to
-   * the rules (which fill the zones, smooth its tangles and give the hearts), and its sparkles fly
-   * off where it touches, every `brush.sparkles.everyS`, whether it needs it or not (it's fun). It
+   * the rules (which fill the zones, smooth its tangles and give the hearts), and where it touches
+   * tufts of fluff flick off while it's tangled (every `brush.tufts.everyS`), its sparkles once
+   * it's smooth (every `brush.sparkles.everyS`: brushing it is fun even then). It
    * leans into it, eyes happily shut. Only where she sees it touching counts, and a frame counts
    * at most `brush.jumpM` (a hand that jumped didn't stroke the coat between). Brushing is how far it went
    * from one frame to the next, however long that frame took (on a slow phone, or drawn in
@@ -1648,12 +1658,21 @@ export class RanchView {
     if (!on || !was || (on.x === was.x && on.y === was.y)) return;
     const near = this.#near(state);
     near?.model.content();
-    const { sparkles } = this.#data.scene.brush;
+    const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
+    const { sparkles, tufts } = this.#data.scene.brush;
+    const tangled = unicorn !== undefined && brushThrows(unicorn) === 'tufts';
     this.#brushS += dtS;
-    if (this.#brushS >= sparkles.everyS) {
+    if (this.#brushS >= (tangled ? tufts.everyS : sparkles.everyS)) {
       this.#brushS = 0;
-      near?.brushed.burst(this.#touched);
-      this.#brushBursts++;
+      if (tangled) {
+        // A little toward her, in front of the brush (behind it, they'd fall unseen).
+        const toHer = this.#camera.position.clone().sub(this.#touched).normalize();
+        near?.tufts.burst(this.#touched.clone().addScaledVector(toHer, tufts.toward));
+        this.#tuftBursts++;
+      } else {
+        near?.brushed.burst(this.#touched);
+        this.#brushBursts++;
+      }
     }
     const zone = this.#touchedZone;
     if (!from || zone === null) return;
@@ -1747,7 +1766,7 @@ export class RanchView {
       const before = seen[index] ?? hearts;
       if (hearts <= before) continue;
       if (fed && state.caring === index) gulped(fed, hearts - before);
-      // Stroked or brushed, from her hand (a burst for each heart: brushed full gives three);
+      // Stroked or brushed, from her hand (a burst for each heart);
       // otherwise (a good drink) from over its head.
       else if (state.caring === index) {
         this.#hearts.burst(this.#touched, care, count * (hearts - before));

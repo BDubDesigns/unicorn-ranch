@@ -291,9 +291,9 @@ function mitten(skin: string, rainbow: string[]): string {
 
 /**
  * A round paddle hairbrush on its handle, tipped up to the right, its pad dotted with bristles (as
- * its thought bubble draws it).
+ * its thought bubble draws it): the tray's brush, and the picture on its card's brushed bar.
  */
-function brushIcon(back: string, bristles: string): string {
+export function brushIcon(back: string, bristles: string): string {
   const dots = [
     [-5.5, -18],
     [0, -18],
