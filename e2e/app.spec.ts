@@ -29,7 +29,7 @@ test.describe("at the phone's own resolution", () => {
     await expect(body).toHaveAttribute('data-shirt', 'rainbow');
     await expect(body).toHaveAttribute('data-horn', 'classic');
     await expect(body).toHaveAttribute('data-look', 'first');
-    await expect(body).toHaveAttribute('data-frame', 'classic');
+    await expect(body).toHaveAttribute('data-frame', 'storybook');
     expect(errors).toEqual([]);
   });
 });

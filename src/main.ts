@@ -28,7 +28,10 @@ import {
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { brush, holdBrush } from './core/brush';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
+import { keepReward, meter, putBack, withHearts } from './core/levels';
 import { loadGameData } from './data';
+import { cssColour, frameImage } from './view/frameArt';
+import { LevelCard } from './view/levelCard';
 import { RanchView, type Tap } from './view/ranch';
 import { Tray } from './view/tray';
 
@@ -105,6 +108,17 @@ if (basketLink !== null) {
   const filled = fillBasket(state, apples, data);
   state = filled.state;
   if (filled.unknown.length > 0) console.warn(`No such apples: ${filled.unknown.join(', ')}`);
+}
+
+// ?hearts=34 gives her first unicorn that many hearts, at the level they reach and wearing all it's
+// earned (no celebrations), so the levels near the top can be tried straight away: one more heart
+// and it goes up.
+const heartsLink = Number(params.get('hearts'));
+if (params.has('hearts') && Number.isInteger(heartsLink) && heartsLink >= 0) {
+  state = {
+    ...state,
+    unicorns: state.unicorns.map((u, i) => (i === 0 ? withHearts(u, heartsLink, data) : u)),
+  };
 }
 
 // The voice: says a line at the moments in its list, and the unicorns ask for what they need
@@ -224,29 +238,67 @@ function showTabs(): void {
     button.setAttribute('aria-expanded', 'false');
     const window = document.createElement('span');
     window.className = 'window';
-    button.append(window);
+    // Its meter (the ring round its window, filling with its hearts) and its level, in a star.
+    const ring = document.createElement('span');
+    ring.className = 'meter';
+    const level = document.createElement('span');
+    level.className = 'level';
+    button.append(ring, window, level);
     button.addEventListener('click', () => {
       openCard(cardFor === index ? null : index);
     });
     return button;
   });
   tabs.replaceChildren(...tabButtons);
-  view.showPortraits(tabButtons.map((button) => button.querySelector('span') ?? button));
+  view.showPortraits(tabButtons.map((button) => button.querySelector('.window') ?? button));
+  levelsShown = [];
   document.body.dataset['tabs'] = String(tabButtons.length);
   openCard(cardFor !== null && cardFor < tabButtons.length ? cardFor : null);
 }
 
-/** The portrait tabs in their frame's colours (from the palette), whenever the frame changes. */
+/** The portrait tabs in their frame (its art, sizes and colours, from the data), whenever it changes. */
 let framed = '';
 function showFrame(): void {
   if (!tabs || state.frame === framed) return;
   const frame = data.frames[state.frame];
   if (!frame) return;
-  const css = (key: string): string => `#${data.palette[key]?.toString(16).padStart(6, '0') ?? ''}`;
-  // On the page, for the tabs and a wild one's introduction.
-  document.body.style.setProperty('--frame-face', css(frame.face));
-  document.body.style.setProperty('--frame-ring', css(frame.ring));
+  const set = (name: string, value: string): void => {
+    document.body.style.setProperty(name, value);
+  };
+  const px = (n: number): string => `${String(n)}px`;
+  // On the page, for the tabs and the cards.
+  set('--frame-art', frameImage(frame, data.palette));
+  set('--tab-size', px(frame.size));
+  set('--window-px', px(frame.windowPx));
+  set('--ring-px', px(frame.ringPx));
+  set('--badge-px', px(frame.badgePx));
+  set('--meter-colour', cssColour(data.palette, frame.meter));
+  set('--badge', cssColour(data.palette, frame.badge));
+  set('--ink', cssColour(data.palette, frame.ink));
   framed = state.frame;
+}
+
+/**
+ * Each unicorn's level on its tab (its star) and its hearts toward the next (the ring round its
+ * window fills), whenever they change. Test hooks: each tab's data-level, and data-meter (how full,
+ * in hundredths).
+ */
+let levelsShown: string[] = [];
+function showLevels(): void {
+  for (const [index, button] of tabButtons.entries()) {
+    const unicorn = state.unicorns[index];
+    if (!unicorn) continue;
+    const { level, share } = meter(unicorn, data);
+    const full = Math.round(share * 100);
+    const now = `${String(level)} ${String(full)}`;
+    if (levelsShown[index] === now) continue;
+    levelsShown[index] = now;
+    button.style.setProperty('--meter', String(share));
+    button.dataset['level'] = String(level);
+    button.dataset['meter'] = String(full);
+    const star = button.querySelector('.level');
+    if (star) star.textContent = String(level);
+  }
 }
 function openCard(index: number | null): void {
   if (!card) return;
@@ -301,6 +353,9 @@ function showCard(): void {
   if (!card || card.hidden || cardFor === null) return;
   const feels = mood(state, cardFor, data);
   const bars = needs(state, cardFor, data);
+  const unicorn = state.unicorns[cardFor];
+  const level = unicorn ? meter(unicorn, data) : { level: 1, share: 0 };
+  const own = unicorn?.hearts ?? 0;
   const water = Math.round(bars.water * 100);
   const food = Math.round(bars.food * 100);
   const love = Math.round(bars.love * 100);
@@ -316,6 +371,9 @@ function showCard(): void {
     bars.hungry,
     bars.lonely,
     bars.messy,
+    level.level,
+    level.share,
+    own,
   ].join(' ');
   if (now === shownCard) return;
   shownCard = now;
@@ -332,12 +390,34 @@ function showCard(): void {
   set('love-bar', (el) => (el.style.width = `${String(love)}%`));
   set('brush-need', (el) => el.classList.toggle('low', bars.messy));
   set('brush-bar', (el) => (el.style.width = `${String(shine)}%`));
+  // Its own level and hearts (Brandon, Dec 8: the total's top right, each unicorn's on its card).
+  set('card-level', (el) => (el.textContent = String(level.level)));
+  set('card-hearts', (el) => (el.textContent = `❤️ ${String(own)}`));
+  card.style.setProperty('--meter', String(level.share));
+  card.dataset['level'] = String(level.level);
+  card.dataset['hearts'] = String(own);
   card.dataset['water'] = String(water);
   card.dataset['food'] = String(food);
   card.dataset['love'] = String(love);
   card.dataset['shine'] = String(shine);
   card.dataset['mood'] = feels;
 }
+
+/**
+ * A level-up's card (wherever she is: it covers the screen), the view drawing its unicorn in its
+ * window: ✓ keeps the reward it's wearing, ✗ puts the old one back.
+ */
+const levelRoot = document.getElementById('levelup');
+if (!levelRoot) throw new Error('Missing #levelup');
+const levelCard = new LevelCard(levelRoot, data, {
+  keep: () => {
+    state = keepReward(state, data);
+  },
+  back: () => {
+    state = putBack(state, data);
+  },
+});
+view.showLevelCard(levelCard.window);
 
 /** The ✓ button: done caring, befriending, watering, hosing, haying or picking, back to walking round. */
 doneButton.addEventListener('click', () => {
@@ -572,6 +652,22 @@ if (params.has('test')) {
     befriend: () => {
       state = join(comeToFence(state, data), data);
     },
+    // One of her unicorns with this many hearts (its level stays: if they reach the next, it goes
+    // up, celebrating, as if she'd just given them).
+    setHearts: (index: number, hearts: number) => {
+      state = {
+        ...state,
+        unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, hearts } : u)),
+      };
+    },
+    // Where a level-up's card frames the new thing: the part, where its middle lands in the window
+    // (0, 0 is centred) and how far out its farthest corner does (the round window is 1).
+    levelFraming: () => view.levelFraming(state),
+    // What one of her unicorns has from levels: its level, its horn, its sparkles and shimmer.
+    levelOf: (index = 0) => {
+      const u = state.unicorns[index];
+      return u && { level: u.level, horn: u.horn, sparkles: u.sparkles, shimmer: u.shimmer };
+    },
     // One of her unicorns as thirsty, hungry, lonely and tangled as this (0 to 1 each; any left out
     // stay).
     setNeeds: (
@@ -719,6 +815,8 @@ function frame(now: number): void {
     document.body.dataset['arrived'] = document.body.dataset['goal'] ?? '';
   }
   showTabs();
+  showLevels();
+  levelCard.show(state);
   showIntro();
   showHearts();
   showCaring();

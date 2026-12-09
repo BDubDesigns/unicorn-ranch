@@ -5,8 +5,10 @@ import type { GameData } from '../data';
 import type { Materials } from './materials';
 import { Pops } from './pops';
 import { Portrait } from './portrait';
+import { Stage } from './stage';
 import { blobShadow } from './shadow';
 import { ThoughtBubble } from './thought';
+import { SparkleTrail } from './trail';
 import type { Unicorn } from './unicorn';
 
 /** Someone on the ranch as drawn: their model and soft shadow, turning smoothly to their heading. */
@@ -33,8 +35,9 @@ export class Character {
 
 /**
  * One unicorn as drawn on the ranch: its model, standing and turning where the state says, its
- * shadow, its thought bubble, its sparkles (its own colour: petting it full of love, and brushing
- * it), and its live portrait for its tab.
+ * shadow, its thought bubble, its sparkles (bursts in its own colour: petting it full of love, and
+ * brushing it; a rainbow's for its rainbow horn; the trail of them it wears from level 2), its live
+ * portrait for its tab, and the bigger one for its level-up card.
  * Each of the (at most two) unicorns out has one, and so does a wild one at the fence (the same one,
  * once it joins: it's the same unicorn).
  */
@@ -42,9 +45,15 @@ export class Figure {
   readonly body: Character;
   readonly bubble: ThoughtBubble;
   readonly sparkles: Pops;
+  /** A burst in rainbow colours (going up to the level that gives the rainbow horn). */
+  readonly rainbow: Pops;
+  /** The sparkles it wears from level 2, drifting off it all the time. */
+  readonly trail: SparkleTrail;
   /** The sparkles brushing it throws (its own colour too), and its shimmer brushed full. */
   readonly brushed: Pops;
   readonly portrait: Portrait;
+  /** Its level-up card's view of it, framed on the new thing. */
+  readonly stage: Stage;
   /** How long (s) its needs have lasted, for the bubble's turns (-1 while it needs nothing). */
   needS = -1;
   /** What its thought bubble shows now. */
@@ -54,7 +63,7 @@ export class Figure {
 
   /**
    * `layer`: the 3D layer only its portrait's camera sees (one for each figure, so each tab shows
-   * only its own unicorn).
+   * only its own unicorn); `whole`: one more, for its level-up card's camera alone (all of it).
    */
   constructor(
     readonly model: Unicorn,
@@ -64,6 +73,7 @@ export class Figure {
     window: number,
     lights: THREE.Object3D[],
     layer: number,
+    whole: number,
   ) {
     const { scene } = data;
     model.root.add(blobShadow(scene.blobShadow.unicorn, data, materials));
@@ -71,6 +81,14 @@ export class Figure {
     const traits = data.herd[model.look];
     if (!traits) throw new Error(`No unicorn ${model.look} in the herd`);
     this.sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
+    const { rainbow } = data.levels.celebration;
+    this.rainbow = new Pops(
+      { ...scene.sparkles, colour: rainbow[0] ?? traits.sparkle },
+      'sparkle',
+      materials,
+      rainbow,
+    );
+    this.trail = new SparkleTrail(data.levels.sparkles, traits.sparkle, materials);
     // The apple it loves best, for its bubble while it's wild (as the tray draws apples).
     const favourite = data.apples[traits.favourite];
     if (!favourite) throw new Error(`No apple ${traits.favourite}`);
@@ -92,14 +110,27 @@ export class Figure {
       { ...sparkles, colour: traits.sparkle },
       'sparkle',
       materials,
+      [traits.sparkle],
       room + shimmer.count * (shimmer.path.length + 2),
     );
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
+    this.stage = new Stage(window, model, lights, layer, whole);
+    // Its sparkles show in its portrait and on its card too.
+    this.sparkles.layer(layer);
+    this.rainbow.layer(layer);
+    this.trail.layer(layer);
   }
 
   /** Everything of it to add to the scene. */
   get objects(): THREE.Object3D[] {
-    return [this.model.root, this.bubble.group, this.sparkles.group, this.brushed.group];
+    return [
+      this.model.root,
+      this.bubble.group,
+      this.sparkles.group,
+      this.brushed.group,
+      this.rainbow.group,
+      this.trail.mesh,
+    ];
   }
 
   /** Whether it's on the ranch (or at the fence) now. */

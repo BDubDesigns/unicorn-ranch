@@ -8,7 +8,7 @@ export const hero = {
   // What she wears when a new game starts (from the wardrobe); she unlocks more as she plays.
   hair: 'pigtails',
   shirt: 'rainbow',
-  frame: 'classic',
+  frame: 'storybook',
   doll: {
     scale: 1,
     breathe: { amount: 0.02, hz: 0.4 },

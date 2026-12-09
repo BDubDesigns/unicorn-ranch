@@ -48,8 +48,73 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     colour(key, ['apples', apple, 'colour']);
   }
   for (const [frame, look] of Object.entries(data.frames)) {
-    for (const part of ['face', 'ring', 'window'] as const)
-      colour(look[part], ['frames', frame, part]);
+    const at = (...path: Path): Path => ['frames', frame, ...path];
+    for (const part of ['window', 'ring', 'meter', 'shine', 'edge', 'badge', 'ink'] as const)
+      colour(look[part], at(part));
+    for (const [index, key] of look.scallops.colours.entries()) {
+      colour(key, at('scallops', 'colours', index));
+    }
+    // The scallops show past the ring (a few px at least), inside the tab with their edge.
+    const past = look.size / 2 - look.edgePx - (look.windowPx / 2 + look.ringPx);
+    if (past < 3) issue(at('size'), `Its scallops show only ${String(past)} px past its ring`);
+  }
+
+  // Levels: each rung takes more hearts than the last, and gives something there is.
+  const { levels } = data;
+  for (const [index, rung] of levels.ladder.entries()) {
+    const at = (...path: Path): Path => ['levels', 'ladder', index, ...path];
+    const before = levels.ladder[index - 1];
+    if (before && rung.hearts <= before.hearts) {
+      issue(at('hearts'), 'Each level takes more hearts than the one before');
+    }
+    if (rung.reward.kind === 'horn')
+      known(wardrobe.horns, rung.reward.horn, at('reward', 'horn'), 'horn');
+    // Its offer is a line said as the offer comes.
+    const ask = data.voice.lines.find((line) => line.id === rung.ask);
+    if (!ask) issue(at('ask'), `No voice line called "${rung.ask}"`);
+    else if (ask.on !== 'offer') issue(at('ask'), `Its line "${rung.ask}" isn't said on an offer`);
+  }
+  // Every offer line offers some level's reward.
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (line.on === 'offer' && !levels.ladder.some((rung) => rung.ask === line.id)) {
+      issue(['voice', 'lines', index, 'id'], `No level offers its reward with "${line.id}"`);
+    }
+  }
+  for (const [index, key] of levels.celebration.rainbow.entries()) {
+    colour(key, ['levels', 'celebration', 'rainbow', index]);
+  }
+  colour(levels.card.dim, ['levels', 'card', 'dim']);
+  // In order: its number, its rear-up over (the new thing goes on a still unicorn), the swap, a
+  // whole gleam through its mane, then the offer.
+  const { numberAtS, swapS, offerS } = levels.celebration;
+  if (numberAtS >= swapS) {
+    issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the swap');
+  }
+  const { rear } = data.unicorn;
+  if (rear.delayS + rear.seconds > swapS) {
+    issue(['unicorn', 'rear'], 'Its rear-up is over before the swap');
+  }
+  if (swapS + levels.shimmer.sweepS > offerS) {
+    issue(['levels', 'celebration', 'offerS'], 'The offer comes after a whole gleam from the swap');
+  }
+  // The card's camera looks from somewhere (not from the middle of what it frames), and its star
+  // never covers the window in any frame (the reward's in the window).
+  for (const [kind, focus] of Object.entries(levels.card.focus)) {
+    if (Math.hypot(...focus.from) < 1e-6) {
+      issue(['levels', 'card', 'focus', kind, 'from'], 'A direction to look from, not zero');
+    }
+  }
+  const { framePx, star } = levels.card;
+  for (const [name, look] of Object.entries(data.frames)) {
+    const window = (look.windowPx * framePx) / look.size / 2;
+    const [x, y] = star.at;
+    const off = Math.hypot((x - 0.5) * framePx, (y - 0.5) * framePx) - star.px / 2;
+    if (off < window) {
+      issue(
+        ['levels', 'card', 'star'],
+        `Its star covers ${name}'s window by ${String(window - off)} px`,
+      );
+    }
   }
 
   // Every colour named anywhere must be in the palette.

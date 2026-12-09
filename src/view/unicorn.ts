@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { lookParts, type Traits, type UnicornData, type Wardrobe } from '../data';
+import {
+  lookParts,
+  type FocusPart,
+  type Levels,
+  type Traits,
+  type UnicornData,
+  type Wardrobe,
+} from '../data';
 import { Horn } from './horn';
 import { markGeometry } from './mark';
 import type { Materials } from './materials';
@@ -81,6 +88,20 @@ export class Unicorn {
   readonly #hopData: UnicornData['hop'];
   /** How far through its hop over the fence (0 to 1), or null on the ground. */
   #hopT: number | null = null;
+  readonly #rearData: UnicornData['rear'];
+  readonly #height: number;
+  /** How long since it began a rear-up (s; its delay first), or null when it isn't. */
+  #rearS: number | null = null;
+  /** Its hooves (the ends of its lower legs), for sparkles to twinkle at. */
+  #hooves: THREE.Object3D[] = [];
+  /**
+   * The puffs of its mane and tail, from its forehead back to the tail's tip, each in its own
+   * material (its stripe's colour), so a gleam can light them one after another.
+   */
+  #puffs: Puff[] = [];
+  /** Whether its mane shimmers (level 4), and how far (s) into the shimmer's cycle it is. */
+  #shimmer: Levels['shimmer'] | null = null;
+  #shimmerS = 0;
 
   private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[], config: UnicornData) {
     this.#rocker.add(model);
@@ -96,6 +117,8 @@ export class Unicorn {
     this.#droopData = config.droop;
     this.#drinkData = config.drink;
     this.#hopData = config.hop;
+    this.#rearData = config.rear;
+    this.#height = config.height;
   }
 
   /** The horse as loaded, once (each unicorn is made from its own copy), by its path. */
@@ -211,7 +234,17 @@ export class Unicorn {
     const { horn, tip: hornTip } = addHorn(bone('Head'), shape, config, horns, materials);
     unicorn.#horn = horn;
     horn.wear(traits.horn);
-    addFluff(bone, points, shape, config, traits.mane, materials);
+    unicorn.#puffs = addFluff(bone, points, shape, config, traits.mane, materials);
+    unicorn.#hooves = [
+      'FrontLowerLeg.L',
+      'FrontLowerLeg.R',
+      'BackLowerLeg.L',
+      'BackLowerLeg.R',
+    ].map((name) => {
+      const end = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(`${name}_end`));
+      if (!end) throw new Error(`The horse has no hoof at ${name}`);
+      return end;
+    });
     addMarks(points, traits.mark, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
     unicorn.#neck = config.nuzzle.bones.map(bone);
@@ -312,6 +345,103 @@ export class Unicorn {
     this.#wiggleS = this.#wiggle.seconds;
   }
 
+  /** A little rear-up (it's gone up a level), about its hind hooves. Looks only. */
+  rear(): void {
+    this.#rearS = 0;
+  }
+
+  /** Whether it's rearing up now (its delay too). */
+  get rearing(): boolean {
+    return this.#rearS !== null;
+  }
+
+  /** Whether it's walking now (not hopping). */
+  get walking(): boolean {
+    return this.#walking;
+  }
+
+  /** Where one of its hooves is, in the world (0 to 3: front left, front right, back left, back right). */
+  hoofPosition(index: number, target: THREE.Vector3): THREE.Vector3 {
+    const hoof = this.#hooves[index % this.#hooves.length];
+    return hoof ? hoof.getWorldPosition(target) : target.copy(this.root.position);
+  }
+
+  /**
+   * Its mane's shimmer (level 4): on (with how it looks), a gleam sweeps through its mane every so
+   * often; null, its mane's plain.
+   */
+  shimmer(look: Levels['shimmer'] | null): void {
+    if (look === this.#shimmer) return;
+    this.#shimmer = look;
+    this.#shimmerS = 0;
+    // Each puff's colour in the gleam: its own hue, as full and bright as the shimmer says.
+    if (look) {
+      for (const { colour, band } of this.#puffs) {
+        const { h } = colour.getHSL({ h: 0, s: 0, l: 0 });
+        band.setHSL(h, look.saturation, look.lightness);
+      }
+    }
+    if (!look) this.#shine(-Infinity);
+  }
+
+  /** Whether a gleam is sweeping through its mane now. */
+  get gleaming(): boolean {
+    return this.#shimmer !== null && this.#shimmerS < this.#shimmer.sweepS;
+  }
+
+  /**
+   * Lights its puffs round a point `at` along its mane (in puffs, from its forehead): those nearest
+   * turn their gleam colour and glow with it; the rest are plain. Colour only: their shape never
+   * changes (Brandon, Dec 8).
+   */
+  #shine(at: number): void {
+    const look = this.#shimmer;
+    for (const [index, { material, colour, band }] of this.#puffs.entries()) {
+      const near = look ? Math.max(0, 1 - Math.abs(index - at) / look.width) : 0;
+      const lit = near * near * (3 - 2 * near);
+      material.color.lerpColors(colour, band, lit);
+      material.emissive.copy(band).multiplyScalar(lit * (look?.glow ?? 0));
+    }
+  }
+
+  /**
+   * Points marking out a part of it, in its own frame (its root's, so they turn with it), for the
+   * level-up card's camera to frame: its `head` (muzzle, forehead and its horn's box, so the whole
+   * horn), its `mane` (its forehead and every puff of its mane, forehead to withers), or its whole
+   * `body` (hooves, muzzle, horn, and every puff of its mane and tail). A puff or the horn adds the
+   * corners of its box.
+   */
+  focusPoints(part: FocusPart): THREE.Vector3[] {
+    this.root.updateWorldMatrix(true, true);
+    const toOwn = this.root.matrixWorld.clone().invert();
+    const points: THREE.Vector3[] = [];
+    const add = (world: THREE.Vector3): void => {
+      points.push(world.applyMatrix4(toOwn));
+    };
+    const addMesh = (mesh: THREE.Mesh): void => {
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const box = mesh.geometry.boundingBox;
+      if (!box) return;
+      const to = toOwn.clone().multiply(mesh.matrixWorld);
+      for (const x of [box.min.x, box.max.x]) {
+        for (const y of [box.min.y, box.max.y]) {
+          for (const z of [box.min.z, box.max.z])
+            points.push(new THREE.Vector3(x, y, z).applyMatrix4(to));
+        }
+      }
+    };
+    const horn = this.#horn?.mesh;
+    if (part !== 'mane' && horn) addMesh(horn);
+    add(this.foreheadPosition(new THREE.Vector3()));
+    if (part !== 'mane') add(this.nosePosition(new THREE.Vector3()));
+    if (part === 'head') return points;
+    for (const puff of this.#puffs) if (part === 'body' || !puff.tail) addMesh(puff.mesh);
+    if (part === 'body') {
+      for (const index of this.#hooves.keys()) add(this.hoofPosition(index, new THREE.Vector3()));
+    }
+    return points;
+  }
+
   /** Whether it's wiggling now. */
   get wiggling(): boolean {
     return this.#wiggleS > 0;
@@ -358,6 +488,18 @@ export class Unicorn {
     for (const eye of this.#closedEyes) eye.visible = closed;
     this.#tossS = Math.max(0, this.#tossS - dtS);
     this.#wiggleS = Math.max(0, this.#wiggleS - dtS);
+    if (this.#rearS !== null) {
+      this.#rearS += dtS;
+      if (this.#rearS >= this.#rearData.delayS + this.#rearData.seconds) this.#rearS = null;
+    }
+    const look = this.#shimmer;
+    if (look) {
+      this.#shimmerS = (this.#shimmerS + dtS) % look.everyS;
+      // The gleam runs from before its first puff to past its last, over `sweepS`.
+      const t = this.#shimmerS / look.sweepS;
+      const span = this.#puffs.length - 1 + look.width * 2;
+      this.#shine(t <= 1 ? t * span - look.width : -Infinity);
+    }
     if (this.#declineS !== null) {
       this.#declineS += dtS;
       if (this.#declineS >= this.#decline.seconds) this.#declineS = null;
@@ -390,16 +532,29 @@ export class Unicorn {
     const sway = Math.sin(phase) * fade;
     // Hopping: nose up as it rises, down as it comes down.
     const hopT = this.#hopT;
-    const pitch =
+    const hopPitch =
       hopT === null
         ? 0
         : -THREE.MathUtils.degToRad(this.#hopData.pitchDeg) * Math.cos(Math.PI * hopT);
+    // Rearing up: nose up and back down, eased, about its hind hooves (so they stay on the grass).
+    const rearing = this.#rearData;
+    const into =
+      this.#rearS === null
+        ? 0
+        : Math.min(1, Math.max(0, (this.#rearS - rearing.delayS) / rearing.seconds));
+    const rear = -THREE.MathUtils.degToRad(rearing.liftDeg) * Math.sin(Math.PI * into) ** 2;
+    const pitch = hopPitch + rear;
     this.#rocker.rotation.set(
       pitch,
       THREE.MathUtils.degToRad(turnDeg) * sway,
       THREE.MathUtils.degToRad(rollDeg) * sway,
     );
-    this.#rocker.position.y = Math.abs(Math.sin(phase)) * hop * fade;
+    const hind = rearing.hindShare * this.#height;
+    this.#rocker.position.set(
+      0,
+      Math.abs(Math.sin(phase)) * hop * fade - hind * Math.sin(rear),
+      -hind + hind * Math.cos(rear),
+    );
   }
 
   /**
@@ -589,6 +744,18 @@ export class Unicorn {
 }
 
 /**
+ * One puff of its mane or tail: its mesh in its own material, whether it's its tail's, and its
+ * colour, plain and in the shimmer's gleam (`band`, set when it shimmers).
+ */
+interface Puff {
+  mesh: THREE.Mesh;
+  material: THREE.MeshToonMaterial;
+  tail: boolean;
+  colour: THREE.Color;
+  band: THREE.Color;
+}
+
+/**
  * Its mark on each flank, over its hip (Brandon: a heart for her first, a star for Midnight),
  * drawn simply: a flat shape in its mark's colour, just proud of its coat, fixed to the bone under
  * it so it moves with it. Where its coat is comes from the mesh itself (the widest point there,
@@ -741,26 +908,31 @@ function addFluff(
   config: UnicornData,
   stripes: readonly string[],
   materials: Materials,
-): void {
+): Puff[] {
   const { mane, tail } = config;
-  const colours = stripes.map((key) => materials.get(key));
   /** The colour of the `index`th of `count` puffs along a run (the mane, or the tail). */
-  const stripe = (index: number, count: number): THREE.Material => {
-    const material = colours[Math.floor((index * colours.length) / count)];
-    if (!material) throw new Error('A mane needs a colour');
-    return material;
+  const stripe = (index: number, count: number): string => {
+    const key = stripes[Math.floor((index * stripes.length) / count)];
+    if (key === undefined) throw new Error('A mane needs a colour');
+    return key;
   };
+  // Each puff in its own material (the plush shader, so they all share one program), so its
+  // shimmer can light them one at a time. Its mane's puffs first, from its forehead back.
+  const made: { mesh: THREE.Mesh; material: THREE.MeshToonMaterial; order: number }[] = [];
   const puff = (
     b: THREE.Bone,
     at: THREE.Vector3,
     radius: number,
-    material: THREE.Material,
+    key: string,
+    order: number,
   ): THREE.Mesh => {
+    const material = materials.plain(key);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), material);
     mesh.position.copy(at);
     // Brushing it counts as its mane (see RanchView's brushing).
     mesh.userData['hair'] = true;
     b.attach(mesh);
+    made.push({ mesh, material, order });
     return mesh;
   };
   // Each neck bone's crest: its highest point, dropped into the neck a little and pushed back.
@@ -781,7 +953,8 @@ function addFluff(
   const count = crests.length * 2 - 1;
   const fromHead = (made: number): number => count - 1 - made;
   for (const [index, crest] of crests.entries()) {
-    puff(crest.bone, crest.at, crest.radius, stripe(fromHead(index * 2), count));
+    const at = fromHead(index * 2);
+    puff(crest.bone, crest.at, crest.radius, stripe(at, count), at);
     const next = crests[index + 1];
     if (next)
       puff(
@@ -789,6 +962,7 @@ function addFluff(
         crest.at.clone().lerp(next.at, 0.5),
         (crest.radius + next.radius) / 2,
         stripe(fromHead(index * 2 + 1), count),
+        fromHead(index * 2 + 1),
       );
   }
   for (const [index, name] of tail.bones.entries()) {
@@ -800,8 +974,15 @@ function addFluff(
       .divideScalar(list.length);
     // Never in its portrait (a headshot): no need to draw it there.
     const radius = shape.length * (tail.radius[index] ?? 0.25);
-    puff(b, middle, radius, stripe(index, tail.bones.length)).userData['portrait'] = false;
+    puff(b, middle, radius, stripe(index, tail.bones.length), count + index).userData['portrait'] =
+      false;
   }
+  return made
+    .sort((a, b) => a.order - b.order)
+    .map(({ mesh, material, order }) => {
+      const colour = material.color.clone();
+      return { mesh, material, tail: order >= count, colour, band: colour.clone() };
+    });
 }
 
 /**

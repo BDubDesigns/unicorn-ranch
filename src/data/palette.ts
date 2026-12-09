@@ -57,8 +57,6 @@ export const palette = {
   // The hose's nozzle and its coupling at the tap: brass, as real ones are.
   brass: 0xe2b85c,
   heart: 0xff7fb0,
-  // Behind the unicorn's portrait in the corner tab.
-  portrait: 0xc6e6ff,
   // Sparkles from a unicorn that's full of love: warm gold.
   sparkle: 0xffd86b,
   // Thought bubbles: a soft white cloud.
@@ -93,9 +91,12 @@ export const palette = {
   furrow: 0xdbb795,
   // The sign home: a soft cream board.
   sign: 0xfff3d6,
-  // The portrait tab's classic frame: a white face with a soft pink ring round its window.
-  frameFace: 0xffffff,
-  frameRing: 0xffd6e7,
+  // The portrait tab's storybook frame: a cream ring round a warm window, a white sticker edge and
+  // a white shine on each of its beads.
+  frameRing: 0xfff8ee,
+  frameWindow: 0xffe6c9,
+  frameEdge: 0xffffff,
+  frameShine: 0xffffff,
   // The care view's tool tray: soft lilac buttons (like the map button) with white rings, and the
   // counts on its apples in a deep plum, easy to read.
   trayFace: 0xc9a8e8,

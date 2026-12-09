@@ -4,6 +4,7 @@ import { inFrame, sideOf } from '../core/care';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onRoots, treeStage, treeThirsty } from '../core/orchard';
+import { rewardOf } from '../core/levels';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import { atStop, isFull, isHungry, isThirsty, type GameState } from '../core/state';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
@@ -33,12 +34,13 @@ import { Character, Figure } from './figure';
 import { Likeness } from './likeness';
 import { Materials } from './materials';
 import { Parts } from './parts';
-import { IntroCard } from './introCard';
+import { cardLayer, IntroCard } from './introCard';
 import { Pops } from './pops';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
 import { Unicorn } from './unicorn';
+import type { Framing } from './stage';
 
 /** What one frame cost to draw: for the ?hud readout and budget-phone checks. */
 export interface FrameStats {
@@ -154,6 +156,13 @@ export class RanchView {
   readonly #lights: THREE.Object3D[];
   /** The elements on the page each unicorn's live portrait is drawn behind (its tab's window). */
   #portraitWindows: HTMLElement[] = [];
+  /** The element on the page a level-up's unicorn is drawn behind (its card's big window). */
+  #levelWindow: HTMLElement | null = null;
+  /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
+  #levelSeen: string | null = null;
+  #burstS = 0;
+  /** Whether this level-up's swap has had its poof. */
+  #poofed = false;
   /** Turning the valve wheel: the finger's last angle round its middle on the screen. */
   #turning: { angle: number } | null = null;
   /** Where she aims the hose's water, while she holds it. */
@@ -297,11 +306,24 @@ export class RanchView {
     this.#likeness = new Likeness(data, materials);
     const frame = data.frames[data.hero.frame];
     if (!frame) throw new Error(`No frame ${data.hero.frame}`);
-    // Each its own portrait layer (the first after the ranch's), so each tab shows only its own.
+    // Each its own portrait layer (the first after the ranch's), so each tab shows only its own,
+    // and one more for its level-up card (after those).
     for (const [index, unicorn] of unicorns.entries()) {
       const window = materials.colour(frame.window);
       const texture = this.#likeness.texture;
-      const figure = new Figure(unicorn, data, materials, texture, window, this.#lights, index + 1);
+      const layer = index + 1;
+      const whole = layer + unicorns.length;
+      if (whole >= cardLayer) throw new Error('Too many unicorns for a 3D layer each');
+      const figure = new Figure(
+        unicorn,
+        data,
+        materials,
+        texture,
+        window,
+        this.#lights,
+        layer,
+        whole,
+      );
       this.#figures.set(unicorn.look, figure);
       this.#scene.add(...figure.objects);
     }
@@ -1207,6 +1229,7 @@ export class RanchView {
     const walked = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
     this.#hero.walk(walked, dtS);
     this.#placeUnicorns(state, dtS);
+    this.#levels(state, dtS);
     this.#trough.fill(state.trough);
     this.#hay.fill(state.manger, dtS);
     const apple = this.#data.ranch.spots.tree.apple;
@@ -1317,6 +1340,98 @@ export class RanchView {
       if (!window || !figure) continue;
       figure.portrait.draw(this.#renderer, this.#scene, window.getBoundingClientRect(), dtS);
     }
+    // A level-up's unicorn, in its card's big window (over the game, dimmed behind it).
+    const levelUp = state.levelUp;
+    const stage = levelUp ? this.#figure(state.unicorns[levelUp.index]?.look) : undefined;
+    if (levelUp && stage && this.#levelWindow) {
+      const rect = this.#levelWindow.getBoundingClientRect();
+      const reward = rewardOf(levelUp.level, this.#data);
+      if (reward) stage.stage.focus = this.#data.levels.card.focus[reward.kind];
+      // Its sparkles turned to face the card's camera (they face the ranch's till next frame).
+      stage.stage.draw(this.#renderer, this.#scene, rect, dtS, (camera) => {
+        stage.sparkles.face(camera);
+        stage.rainbow.face(camera);
+        stage.trail.face(camera);
+      });
+    }
+  }
+
+  /** Draws a level-up's unicorn under this element (its card's window). */
+  showLevelCard(window: HTMLElement): void {
+    this.#levelWindow = window;
+  }
+
+  /** Where a level-up's card frames its unicorn's new thing, as last drawn (for the tests). */
+  levelFraming(state: GameState): Framing | null {
+    const up = state.levelUp;
+    return (up && this.#figure(state.unicorns[up.index]?.look)?.stage.framing()) ?? null;
+  }
+
+  /**
+   * What levels show on each unicorn: the sparkles it wears (drifting off it, twinkling at its
+   * hooves as it walks) and its mane's shimmer, while it has them on. A level-up's celebration: as
+   * it begins, a rear-up and a toss of its head, and bursts of its sparkle colour (a rainbow's, for
+   * a rung with `rainbow`) round it till the swap; at the swap, a poof round what its card frames
+   * as the reward goes on. Test hooks: <body>'s data-rear is there while a unicorn rears up,
+   * data-gleam while a gleam sweeps through a mane, and data-swapped once a level-up's reward is on.
+   */
+  #levels(state: GameState, dtS: number): void {
+    const wearing = new Map(state.unicorns.map((u) => [u.look, u]));
+    for (const figure of this.#figures.values()) {
+      const unicorn = figure.shown ? wearing.get(figure.model.look) : undefined;
+      figure.trail.update(figure.model, unicorn?.sparkles === true, dtS, this.#camera);
+      if (!figure.shown) figure.trail.clear();
+      figure.model.shimmer(unicorn?.shimmer ? this.#data.levels.shimmer : null);
+      figure.rainbow.update(dtS, this.#camera);
+    }
+    const up = state.levelUp;
+    const seen = up ? `${String(up.index)}:${String(up.level)}` : null;
+    const figure = up ? this.#figure(state.unicorns[up.index]?.look) : undefined;
+    const { burst, swapS, swap } = this.#data.levels.celebration;
+    const fresh = seen !== this.#levelSeen;
+    this.#levelSeen = seen;
+    if (up && figure) {
+      const rung = this.#data.levels.ladder[up.level - 2];
+      const pops = rung?.rainbow ? figure.rainbow : figure.sparkles;
+      if (fresh) {
+        figure.model.rear();
+        figure.model.toss();
+        this.#burstS = burst.everyS;
+        this.#poofed = false;
+      }
+      this.#burstS += dtS;
+      if (up.s < swapS && this.#burstS >= burst.everyS) {
+        this.#burstS = 0;
+        // Round its head and its middle by turns, so the whole of it sparkles.
+        const head = figure.model.foreheadPosition(new THREE.Vector3());
+        const middle = figure.model.root.localToWorld(new THREE.Vector3(0, 0.9, 0));
+        const at = Math.floor(up.s / burst.everyS) % 2 === 0 ? head : middle;
+        pops.burst(at, burst.scale, burst.count);
+      }
+      // The swap: a poof round the new thing as it goes on.
+      const reward = rewardOf(up.level, this.#data);
+      if (reward && up.s >= swapS && !this.#poofed) {
+        this.#poofed = true;
+        const { part } = this.#data.levels.card.focus[reward.kind];
+        const box = new THREE.Box3().setFromPoints(figure.model.focusPoints(part));
+        const at = figure.model.root.localToWorld(box.getCenter(new THREE.Vector3()));
+        pops.burst(at, swap.scale, swap.count);
+      }
+    }
+    const flag = (name: string, on: boolean): void => {
+      if (on !== document.body.hasAttribute(`data-${name}`))
+        document.body.toggleAttribute(`data-${name}`, on);
+    };
+    const figures = [...this.#figures.values()].filter((f) => f.shown);
+    flag(
+      'rear',
+      figures.some((f) => f.model.rearing),
+    );
+    flag(
+      'gleam',
+      figures.some((f) => f.model.gleaming),
+    );
+    flag('swapped', up !== null && up.s >= swapS);
   }
 
   /**
@@ -1814,7 +1929,9 @@ export class RanchView {
     if (state.frame !== this.#framed) {
       const frame = this.#data.frames[state.frame];
       for (const figure of this.#figures.values()) {
-        if (frame) figure.portrait.background = this.#materials.colour(frame.window);
+        if (!frame) continue;
+        figure.portrait.background = this.#materials.colour(frame.window);
+        figure.stage.background = this.#materials.colour(frame.window);
       }
       this.#framed = state.frame;
     }

@@ -52,8 +52,36 @@ export const apples = {
   golden: { colour: 'appleGolden' },
 } satisfies GameDataInput['apples'];
 
-// Frames for the unicorn's portrait tab (top left): earned and swapped at the stable's mirror
-// later. Each is the tab's face, the ring round its window, and the colour behind the portrait.
+// Frames for the unicorns' portrait tabs (top left): one for Christmas, earned and swapped at the
+// stable's mirror after (Brandon, Dec 8: "pick a better single frame than the current white plain
+// one"). The storybook frame, Claude's pick for Brandon to judge: a ring of glossy pastel beads in
+// the first unicorn's rainbow mane colours, with a white sticker edge, round a cream ring its
+// hearts fill in pink, and a warm window behind the portrait; its level in a gold star.
 export const frames = {
-  classic: { face: 'frameFace', ring: 'frameRing', window: 'portrait' },
+  storybook: {
+    size: 84,
+    window: 'frameWindow',
+    windowPx: 58,
+    ring: 'frameRing',
+    ringPx: 6,
+    meter: 'heart',
+    scallops: {
+      count: 12,
+      colours: [
+        'rainbowRed',
+        'rainbowOrange',
+        'rainbowYellow',
+        'rainbowGreen',
+        'rainbowBlue',
+        'rainbowPurple',
+      ],
+    },
+    shine: 'frameShine',
+    shinePx: 3.5,
+    edge: 'frameEdge',
+    edgePx: 3,
+    badge: 'cardGold',
+    badgePx: 34,
+    ink: 'trayCount',
+  },
 } satisfies GameDataInput['frames'];

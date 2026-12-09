@@ -18,6 +18,9 @@ import { Speech } from './speech';
  */
 export type Sound = 'recording' | 'speech' | 'placeholder' | 'silent';
 
+/** A placeholder sound: a short run of notes (see the voice's placeholders). */
+type Chime = GameData['voice']['placeholders']['narrator'];
+
 /**
  * One line the game said: which, on what moment, who said it (a unicorn's name in the herd, for a
  * unicorn's line), its words as said, when (s of play) and how it sounded.
@@ -123,15 +126,24 @@ export class VoicePlayer {
   }
 
   /**
-   * The speaker's placeholder: its notes one after another, each swelling in and ringing away. A
-   * unicorn's is moved up or down as its own voice's pitch is from the unicorn's, so two unicorns
-   * chime apart too.
+   * The speaker's placeholder for a line. A unicorn's is moved up or down as its own voice's pitch
+   * is from the unicorn's, so two unicorns chime apart too.
    */
   private chime(context: AudioContext, line: VoiceLine, by: string | null): void {
-    const { wave, notes, noteS, attackS, ringS, bend, volume } =
-      this.data.voice.placeholders[line.who];
     const shift =
       voiceOf(line, by, this.data).pitch / this.data.voice.speech.speakers[line.who].pitch;
+    this.notes(context, this.data.voice.placeholders[line.who], shift);
+  }
+
+  /** A sound of its own (a level-up's chime), alongside whatever line is playing. */
+  ring(sound: Chime): void {
+    const context = this.context;
+    if (context?.state === 'running') this.notes(context, sound, 1);
+  }
+
+  /** A run of notes one after another (moved by `shift`), each swelling in and ringing away. */
+  private notes(context: AudioContext, sound: Chime, shift: number): void {
+    const { wave, notes, noteS, attackS, ringS, bend, volume } = sound;
     const out = context.createGain();
     out.gain.value = volume;
     out.connect(context.destination);
@@ -184,6 +196,8 @@ export class Voice {
     const said = moments(this.last, state, this.data);
     this.last = state;
     if (this.player.on) said.push(...asks(state, this.rules, now, seen, this.data));
+    // Going up a level: its chime rings with its whinny.
+    if (said.some((m) => m.on === 'levelUp')) this.player.ring(this.data.levels.celebration.chime);
     const { line, by, voice } = pickLine(this.rules, said, now, this.data);
     this.rules = voice;
     if (!line) return;

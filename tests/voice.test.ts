@@ -78,9 +78,15 @@ const askLines = rawGameData.voice.lines.filter((line) =>
   (askTriggers as readonly string[]).includes(line.on),
 );
 
-/** The data with these voice lines, then the asking lines (and the rest of the voice as shipped). */
+/** The lines offering each level's reward, as shipped (each level names its own). */
+const offerLines = rawGameData.voice.lines.filter((line) => line.on === 'offer');
+
+/**
+ * The data with these voice lines, then the asking and offering lines (and the rest of the voice
+ * as shipped).
+ */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  const all = [...lines, ...askLines];
+  const all = [...lines, ...askLines, ...offerLines];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 
@@ -88,7 +94,9 @@ describe('the voice lines as data', () => {
   const line = rawGameData.voice.lines[0];
 
   it('checks every line: unique ids, a known speaker and moment, a cooldown of 0 or more', () => {
-    expect(() => withLines([line, line])).toThrow(/Two lines called "full-of-love"/);
+    expect(() => withLines([line, line])).toThrow(
+      new RegExp(`Two lines called "${line?.id ?? ''}"`),
+    );
     expect(() => withLines([{ ...line, who: 'dragon' }])).toThrow(/voice\.lines\[0\]\.who/);
     expect(() => withLines([{ ...line, on: 'sneeze' }])).toThrow(/voice\.lines\[0\]\.on/);
     expect(() => withLines([{ ...line, cooldownS: -1 }])).toThrow(/voice\.lines\[0\]\.cooldownS/);
@@ -200,7 +208,7 @@ describe('which line a moment says', () => {
     const { line } = pickLine(newVoice(), said('jobDone', 'petHeart', 'fullOfLove'), 0, data);
     expect(line?.on).toBe('fullOfLove');
     const flipped = withLines(
-      rawGameData.voice.lines.filter((l) => !askLines.includes(l)).reverse(),
+      rawGameData.voice.lines.filter((l) => !askLines.includes(l) && l.on !== 'offer').reverse(),
     );
     expect(pickLine(newVoice(), said('petHeart', 'fullOfLove'), 0, flipped).line?.on).toBe(
       'petHeart',

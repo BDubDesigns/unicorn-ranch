@@ -93,6 +93,44 @@ export const voice = {
   // In priority order: when two moments come at once (the last heart that fills it with love), the
   // line higher up wins.
   lines: [
+    // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
+    // with the reward on it, Dad asks if she wants it, naming it, as a yes or no for ✓ and ✗ (each
+    // rung's `ask` in levels.ts; Brandon, Dec 8: "Do you like it?" confused a kid).
+    {
+      id: 'level-up',
+      who: 'unicorn',
+      words: 'Neigh-hee-hee! (a happy whinny)',
+      on: 'levelUp',
+      cooldownS: 0,
+    },
+    {
+      id: 'want-sparkles',
+      who: 'narrator',
+      words: 'Do you want sparkles?',
+      on: 'offer',
+      cooldownS: 0,
+    },
+    {
+      id: 'want-gold-horn',
+      who: 'narrator',
+      words: 'Do you want to wear the gold horn?',
+      on: 'offer',
+      cooldownS: 0,
+    },
+    {
+      id: 'want-shiny-mane',
+      who: 'narrator',
+      words: 'Do you want a shiny mane?',
+      on: 'offer',
+      cooldownS: 0,
+    },
+    {
+      id: 'want-rainbow-horn',
+      who: 'narrator',
+      words: 'Do you want to wear the rainbow horn?',
+      on: 'offer',
+      cooldownS: 0,
+    },
     {
       id: 'full-of-love',
       who: 'narrator',

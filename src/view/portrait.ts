@@ -25,7 +25,6 @@ export class Portrait {
   /** Where the camera is looking and where it is now (eased), in its body's frame. */
   #looking: THREE.Vector3 | null = null;
   #at: THREE.Vector3 | null = null;
-  readonly #was = new THREE.Color();
 
   constructor(
     config: GameData['scene']['portrait'],
@@ -60,14 +59,23 @@ export class Portrait {
   #face(target: THREE.Vector3): THREE.Vector3 {
     const forehead = this.#unicorn.foreheadPosition(target);
     const face = forehead.lerp(this.#unicorn.nosePosition(new THREE.Vector3()), this.#config.below);
-    return this.#unicorn.root.worldToLocal(face);
+    const local = this.#unicorn.root.worldToLocal(face);
+    local.add(new THREE.Vector3(...this.#config.aim));
+    return local;
   }
 
   /**
    * Draws the portrait into `rect` (CSS px on the canvas, which fills the window), after the frame
-   * itself is drawn.
+   * itself is drawn; `before` is handed its camera, placed, just before it draws (to turn sparkles
+   * to face it).
    */
-  draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, rect: DOMRect, dtS: number): void {
+  draw(
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    rect: DOMRect,
+    dtS: number,
+    before?: (camera: THREE.Camera) => void,
+  ): void {
     if (rect.width < 1 || rect.height < 1) return;
     // Eased after its face (all the way at once the first time), in its body's frame.
     const { followS, ride } = this.#config;
@@ -81,18 +89,35 @@ export class Portrait {
     this.#camera.lookAt(root.localToWorld(this.#looking.clone()));
     this.#camera.aspect = rect.width / rect.height;
     this.#camera.updateProjectionMatrix();
-    const size = renderer.getSize(new THREE.Vector2());
-    // WebGL counts the viewport up from the bottom of the canvas.
-    const bottom = size.y - rect.bottom;
-    renderer.getClearColor(this.#was);
-    const alpha = renderer.getClearAlpha();
-    renderer.setScissorTest(true);
-    renderer.setViewport(rect.left, bottom, rect.width, rect.height);
-    renderer.setScissor(rect.left, bottom, rect.width, rect.height);
-    renderer.setClearColor(this.#background);
-    renderer.render(scene, this.#camera);
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, size.x, size.y);
-    renderer.setClearColor(this.#was, alpha);
+    before?.(this.#camera);
+    drawInto(renderer, scene, this.#camera, rect, this.#background);
   }
+}
+
+const was = new THREE.Color();
+
+/**
+ * Draws a camera's view into `rect` (CSS px on the canvas) on a `background` of its own, after the
+ * frame itself is drawn, leaving the renderer as it found it.
+ */
+export function drawInto(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  rect: DOMRect,
+  background: THREE.Color,
+): void {
+  const size = renderer.getSize(new THREE.Vector2());
+  // WebGL counts the viewport up from the bottom of the canvas.
+  const bottom = size.y - rect.bottom;
+  renderer.getClearColor(was);
+  const alpha = renderer.getClearAlpha();
+  renderer.setScissorTest(true);
+  renderer.setViewport(rect.left, bottom, rect.width, rect.height);
+  renderer.setScissor(rect.left, bottom, rect.width, rect.height);
+  renderer.setClearColor(background);
+  renderer.render(scene, camera);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, size.x, size.y);
+  renderer.setClearColor(was, alpha);
 }
