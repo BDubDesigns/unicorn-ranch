@@ -387,6 +387,7 @@ export class RanchView {
     this.#scene.add(this.#treat.group);
     this.#room = new StableRoom(data, materials);
     this.#scene.add(this.#room.group);
+    this.#room.group.visible = false;
 
     this.resize();
   }
@@ -1331,12 +1332,16 @@ export class RanchView {
 
   /**
    * Inside the stable, a warm dark brown behind everything instead of the sky, and the light from
-   * below warm (off its floor) instead of the grass's green; back to the ranch's outside.
+   * below warm (off its floor) instead of the grass's green, and the room drawn; back to the
+   * ranch's outside.
    */
   #lightInside(): void {
     const inside = this.#inside;
     if (inside === this.#litInside) return;
     this.#litInside = inside;
+    // The room's only drawn while the camera's in it: under the ranch the ground hides it, but
+    // the phone would still draw it (and its planks, straw and beam) behind the ground every frame.
+    this.#room.group.visible = inside;
     const { scene, stable } = this.#data;
     this.#renderer.setClearColor(
       this.#materials.colour(inside ? stable.colours.background : scene.sky),

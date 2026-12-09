@@ -122,7 +122,11 @@ test('brushing it all over with the brush from the tray: sparkles, 3 hearts, a s
 }) => {
   // Brushing it all over takes sixty-odd moves of her finger, and drawn in software (CI, or
   // PW_SOFTWARE=1) each takes a third of a second or more: half a minute of brushing.
-  test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
+  // Measured in software: 52 to 64 moves every time, but each move waits for a frame, so the
+  // time follows the machine: about 40 s alone, 70 s with two other browsers drawing, and 90 s
+  // on a slow CI runner (one where every shard ran 60% longer), where test.slow's 90 s ran out
+  // just before the done. Room for that, with slack.
+  test.setTimeout(process.env['CI'] || process.env['PW_SOFTWARE'] ? 180_000 : 60_000);
   const errors = watchErrors(page);
   await page.goto('/?test');
   const body = page.locator('body');
