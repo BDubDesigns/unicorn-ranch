@@ -74,7 +74,7 @@ export class Figure {
     her: THREE.Texture,
     window: number,
     lights: THREE.Object3D[],
-    layer: number,
+    readonly layer: number,
     whole: number,
   ) {
     const { scene } = data;

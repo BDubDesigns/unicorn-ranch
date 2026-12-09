@@ -192,6 +192,32 @@ const buildingSchema = z.object({
   colours: coloursSchema,
 });
 
+/**
+ * A horseshoe-shaped vent (Brandon, Dec 9: a true horseshoe, open end up): a U `width` m across and
+ * `height` m tall, its band a constant `band` m wide, round the bottom in a half circle and its arms
+ * straight up, each tip flaring out `flare` m in a little heel; the opening inside it, and `nails`
+ * small nail holes along the band.
+ */
+export const ventSchema = z.object({
+  width: positive,
+  height: positive,
+  band: positive,
+  flare: z.number().min(0),
+  nails: z.int().min(0).max(12),
+});
+
+/**
+ * The stable: a barn (Brandon, Dec 9), a building with its gable to the front. Its doorway is
+ * `doorway.size` (width, height, m) and `doorway.depth` m deep, dark inside, with two plank doors
+ * that swing in on their outer hinges; white trim `trim` m wide on its corners and edges; and high
+ * in the gable a horseshoe vent (`vent`), its middle `vent.rise` of the way up the roof.
+ */
+const barnSchema = buildingSchema.extend({
+  doorway: z.object({ size: vec2, depth: positive }),
+  trim: positive,
+  vent: ventSchema.extend({ rise: share }),
+});
+
 /** A thing on its spot (a trough, a feed bin): its size (m) and a palette name for each part. */
 const fixtureSchema = z.object({
   at: vec2,
@@ -218,7 +244,7 @@ export const ranchSchema = z.object({
   hero: placeSchema,
   unicorn: placeSchema,
   spots: z.object({
-    stable: buildingSchema,
+    stable: barnSchema,
     house: buildingSchema,
     school: buildingSchema,
     trough: fixtureSchema,
@@ -1612,6 +1638,148 @@ export const levelsSchema = z.object({
   }),
 });
 
+/** A place in a room's own frame: where (x, z: m, x to the right as the camera looks in, z toward it) and which way it faces (radians, 0 toward the camera). */
+const roomSpotSchema = z.object({ at: vec2, yaw: z.number() });
+
+/**
+ * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
+ * times that, its pitch wobbling `wobble` (a share of it) `wobbleHz` times a second, through a
+ * low-pass filter at `filterHz` with resonance `q`; swelling in over `attackS` and dying away by
+ * `lengthS`, at `volume`.
+ */
+export const creakSchema = z.object({
+  wave: z.enum(['sine', 'triangle', 'sawtooth', 'square']),
+  hz: positive,
+  bend: positive,
+  wobbleHz: positive,
+  wobble: share,
+  filterHz: positive,
+  q: positive,
+  attackS: positive,
+  lengthS: positive,
+  volume: share,
+});
+
+/**
+ * Inside the stable (Brandon, Dec 8: "Yes to all"; Dec 9: "Great love all those"): tap the barn and
+ * she walks to its doors; they swing in (`door.swingS`, each `door.openRad` round on its outer
+ * hinge) with a creak (`sounds.open`), she steps `door.stepM` into the dark doorway over
+ * `door.stepS`, and through a quick fade (`fadeS` out and in) the camera's inside, fixed
+ * (`camera.inside`: `eye` and `look` in the room's frame), with the stalls and the big mirror, and
+ * a big door button back out. Going out, she steps back out from the fade's darkest and the doors
+ * swing shut behind her (`sounds.shut`, then `sounds.bump` as they meet).
+ *
+ * The room is built `at` (x, y, z) in the world, under the ranch where the ground hides it: `size`
+ * (width, height to the eaves, depth, m: the back wall is `depth / 2` behind its middle), its
+ * floor, walls and roof running on to `front` m in front of the middle, past the camera, so every
+ * way it looks is barn. The roof rises `roofRise` m over the eaves, with `rafters` (a tie beam
+ * across at each `at` (z, m), a rafter up each slope, `size` m square). The walls are vertical planks
+ * `planks.wall` m wide and the floor boards `planks.floor` wide, a `planks.seam` m dark seam
+ * between. `colours` names each part's palette colour (`background` behind everything, `bounce` the
+ * warm light from below while inside). Along the back over the stalls, the hayloft: `loft.height`
+ * up, `loft.depth` deep, from the left wall to `loft.to`, with bales (x, and how many stacked) and
+ * a ladder (`x`, the z of its foot and of its top, its `width` and `rungs`). A lantern hangs at `lantern.at`, glowing
+ * (`size` m, a soft halo `halo` m across). The horseshoe vent is high in the back gable (`vent.y`)
+ * with daylight in it, and its beam falls to the floor at `beam.to` (x, z), `spread` m wide there,
+ * `strength` at the vent. Straw is scattered over the floor between `straw.from` and `straw.to`
+ * (x, z), `count` strands `length` m long (the same scatter every time: `seed`), and a hay bale
+ * (`bale`: x, z, its size and yaw) frames a front corner of the view.
+ *
+ * `stalls`: low wooden partitions (`partition`: length, height, thickness, m) either side of each
+ * stall along the back wall. Her unicorns come in with her: the one at the mirror stands at
+ * `spots.mirror`, the others in the stalls (`spots.stalls`, in order).
+ *
+ * The mirror stands across the back right-hand corner, facing `mirror.yaw` (radians, 0 toward the
+ * camera), its glass `mirror.size` (width, height, m) with its middle at `mirror.at` (x, y, z),
+ * tinted `mirror.glass`, in a frame `mirror.frame` m wide of `mirror.frameColour`, an arc of
+ * `mirror.arch` radians over its top (π: a half circle; less: flatter). It shows the
+ * unicorn at it, seen from `mirror.depth` m behind the glass with a `mirror.fov` camera into a
+ * `mirror.px` square picture, flipped as a reflection is. Tapping it swoops the camera to
+ * `camera.mirror`, where big buttons put on each horn and sparkle it has earned.
+ */
+export const stableSchema = z.object({
+  at: vec3,
+  fadeS: positive,
+  size: vec3,
+  front: positive,
+  roofRise: positive,
+  colours: z.object({
+    floor: paletteKey,
+    floorDark: paletteKey,
+    wall: paletteKey,
+    wallDark: paletteKey,
+    seam: paletteKey,
+    beam: paletteKey,
+    stall: paletteKey,
+    hay: paletteKey,
+    hayDark: paletteKey,
+    background: paletteKey,
+    bounce: paletteKey,
+    vent: paletteKey,
+    nails: paletteKey,
+    daylight: paletteKey,
+    lantern: paletteKey,
+  }),
+  planks: z.object({ wall: positive, floor: positive, seam: positive }),
+  rafters: z.object({ at: z.array(z.number()).min(1), size: positive }),
+  loft: z.object({
+    height: positive,
+    depth: positive,
+    to: z.number(),
+    bales: z.array(z.tuple([z.number(), z.int().min(1).max(4)])),
+    ladder: z.object({
+      x: z.number(),
+      foot: z.number(),
+      top: z.number(),
+      width: positive,
+      rungs: z.int().min(2).max(20),
+    }),
+  }),
+  lantern: z.object({ at: vec3, size: positive, halo: positive }),
+  vent: ventSchema.extend({ y: positive }),
+  beam: z.object({ to: vec2, spread: positive, strength: share }),
+  straw: z.object({
+    count: z.int().min(0).max(400),
+    seed: z.string().min(1),
+    from: vec2,
+    to: vec2,
+    length: positive,
+  }),
+  bale: z.object({ at: vec2, size: vec3, yaw: z.number() }),
+  stalls: z.object({
+    at: z.array(z.number()).min(1),
+    partition: vec3,
+    z: z.number(),
+  }),
+  spots: z.object({ mirror: roomSpotSchema, stalls: z.array(roomSpotSchema).min(1) }),
+  mirror: z.object({
+    at: vec3,
+    yaw: z.number(),
+    size: vec2,
+    arch: z.number().min(0.2).max(Math.PI),
+    frame: positive,
+    frameColour: paletteKey,
+    glass: paletteKey,
+    depth: positive,
+    fov: z.number().min(5).max(120),
+    px: z.int().min(32).max(1024),
+  }),
+  camera: z.object({
+    inside: z.object({ eye: vec3, look: vec3 }),
+    mirror: z.object({ eye: vec3, look: vec3 }),
+  }),
+  door: z.object({
+    swingS: positive,
+    openRad: z
+      .number()
+      .min(0.2)
+      .max(Math.PI * 0.75),
+    stepM: positive,
+    stepS: positive,
+  }),
+  sounds: z.object({ open: creakSchema, shut: creakSchema, bump: creakSchema }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -1625,6 +1793,7 @@ export const gameDataShape = z.object({
   /** The portrait tab's frames. */
   frames: z.record(z.string(), frameSchema),
   levels: levelsSchema,
+  stable: stableSchema,
   unicorn: unicornSchema,
   ranch: ranchSchema,
   walk: walkSchema,
@@ -1682,3 +1851,18 @@ export const spotNames = [
 export type Area = keyof Walk['areas'];
 export const areaNames = ['ranch', 'orchard'] as const satisfies readonly Area[];
 export type Scene = GameData['scene'];
+
+/**
+ * Where the stable's stall partitions stand across the room (x, m): one either side of each stall,
+ * halfway to the next (the view builds them here, and the checks keep things clear of them).
+ */
+export function stallPartitions(stalls: GameData['stable']['stalls']): number[] {
+  const xs = [...stalls.at].sort((a, b) => a - b);
+  const apart = xs.length > 1 ? (xs[1] ?? 0) - (xs[0] ?? 0) : 1.4;
+  const edges = new Set<number>();
+  for (const x of xs) {
+    edges.add(Number((x - apart / 2).toFixed(3)));
+    edges.add(Number((x + apart / 2).toFixed(3)));
+  }
+  return [...edges];
+}

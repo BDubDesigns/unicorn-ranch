@@ -5,6 +5,7 @@ import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import { stepLevels, type LevelUp } from './levels';
+import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
 import { Rng } from './rng';
 import { bareHand, type Held } from './treats';
@@ -120,6 +121,8 @@ export interface GameState {
   intro: Intro | null;
   /** One of her unicorns going up a level (its celebration, then the offer), or null. */
   levelUp: LevelUp | null;
+  /** Whether she's inside the stable (and who's at its mirror, and whether she's at it), or null. */
+  stable: StableState | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
@@ -189,6 +192,7 @@ export function newGame(data: GameData): GameState {
     wildDue: null,
     intro: null,
     levelUp: null,
+    stable: null,
     befriending: false,
     held: bareHand,
     watering: false,
@@ -300,6 +304,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   // The wild one that's due arrives, introduced, now she's on the ranch and free (she stops where
   // she is, so she doesn't walk into a chore mid-introduction).
   if (arrivesNow(next, data)) return arrive(next, data);
+  // Going in or out of the stable: the doors swing and she steps through them.
+  if (state.stable) return stepStable(next, dt, data);
   if (going?.spot === 'trough' && !hero.goal) {
     // At the trough: the water view.
     return { ...next, watering: true, valve: 0 };
@@ -311,6 +317,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.spot === 'feed' && !hero.goal) {
     // At the manger: the hay view.
     return { ...next, haying: true };
+  }
+  if (going?.spot === 'stable' && !hero.goal) {
+    // At the stable's doors: they swing open and she goes in.
+    return enterStable(next);
   }
   if (going?.spot === 'tree' && !hero.goal) {
     // At the apple tree: the tree view, to pick.
@@ -995,10 +1005,12 @@ export function touchWild(state: GameState, data: GameData): GameState {
 
 /**
  * Back to walking round from whatever she's doing up close (caring, befriending, watering,
- * hosing, haying or picking).
+ * hosing, haying or picking), or from inside the stable.
  */
 export function leave(state: GameState, data: GameData): GameState {
-  return stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data))))));
+  return stopStable(
+    stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))))),
+  );
 }
 
 /**

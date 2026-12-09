@@ -193,6 +193,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     wildDue: saved.wildDue !== null && saved.wildDue in data.herd ? saved.wildDue : null,
     intro: null,
     levelUp: null,
+    stable: null,
     befriending: false,
     paused: false,
   };
