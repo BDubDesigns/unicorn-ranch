@@ -318,6 +318,12 @@
       #brush-bar {
         background: #c19af0;
       }
+      /* The brushed bar's picture: the pink hairbrush, drawn as the tray draws it. */
+      #brush-icon svg {
+        display: block;
+        width: calc(28 * var(--u));
+        height: calc(28 * var(--u));
+      }
       /* A need that's low: its bar turns red and a red ring pulses round its picture. */
       #card .need span {
         border-radius: 50%;
@@ -971,7 +977,7 @@
         <div class="bar"><div id="love-bar"></div></div>
       </div>
       <div class="need" id="brush-need" title="Brushed">
-        <span>✨</span>
+        <span id="brush-icon"></span>
         <div class="bar"><div id="brush-bar"></div></div>
       </div>
     </div>

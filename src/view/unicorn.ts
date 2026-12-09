@@ -929,8 +929,11 @@ function addFluff(
     const material = materials.plain(key);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 9), material);
     mesh.position.copy(at);
-    // Brushing it counts as its mane (see RanchView's brushing).
+    // Brushing it counts as its mane (see RanchView's brushing), this share of the way along its
+    // run of colours (the mane's from its forehead, or the tail's): its tufts' band (tuftColour).
     mesh.userData['hair'] = true;
+    mesh.userData['hairShare'] =
+      order < count ? order / count : (order - count) / tail.bones.length;
     b.attach(mesh);
     made.push({ mesh, material, order });
     return mesh;

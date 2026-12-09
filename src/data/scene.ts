@@ -145,9 +145,9 @@ export const scene = {
     twine: 'woodDark',
   },
   // The brush: a plush pink paddle brush with white bristles, its head about as big as her mitten
-  // and just past her fingertips (in her palm, behind her mitten, it didn't show). Its sparkles
-  // come thick and fast while it brushes (more than petting a unicorn full of love throws, so
-  // brushing feels sparkly), and brushed to full a shimmer of them sweeps through it from its
+  // and just past her fingertips (in her palm, behind her mitten, it didn't show). Once it's
+  // smooth its sparkles come thick and fast while it brushes (more than petting a unicorn full of
+  // love throws, so brushing feels sparkly), and brushed to full a shimmer of them sweeps through it from its
   // nose, up its face and along its mane to its back, in a second and a half. First guesses, for
   // Brandon's feel test.
   brush: {
@@ -158,6 +158,31 @@ export const scene = {
     reach: 0.16,
     back: 'brush',
     bristles: 'trim',
+    // While it's tangled (Brandon, Dec 9: hearts while the bar fills, sparkles once it's full),
+    // little wisps of hair flick off instead, in the colour of what she's brushing (its coat, or
+    // its mane's band there), tumbling down: small and few, as the camera's only a metre away
+    // (sparkles tuned for the ranch camera were "wayyyyy too many" up close). Three every quarter
+    // second: a handful for a stroke. Each is three tapering strands 13 cm long, fanned from one
+    // root, curling a C or an S (Brandon's playtest: round puffs "seemed like floating clouds";
+    // at 7 cm and thin they were too small to notice on a phone), shaded 15% darker than the
+    // colour they're from, so white hair shows against a white coat. They come from under the
+    // brush (Brandon: "below the brush on the z index"): 1 cm off the coat, behind the brush and
+    // her hand, 2 cm past its head's far edge from her hand, flying on that way (fanned up to
+    // about 50° either side, and tipped out from the coat by half as much again, so none fly into
+    // its body and hide). A first guess, from screenshots.
+    tufts: {
+      count: 3,
+      size: 0.13,
+      wisp: { strands: 3, thick: 0.22, fan: 0.35, curl: 0.18 },
+      shade: 0.15,
+      fall: 0.18,
+      spread: 0.15,
+      toward: 0.01,
+      edge: 0.02,
+      fly: { fan: 0.9, out: 0.5 },
+      seconds: 0.9,
+      everyS: 0.25,
+    },
     sparkles: { count: 4, size: 0.07, rise: 0.3, seconds: 0.7, everyS: 0.12 },
     shimmer: {
       seconds: 1.5,
