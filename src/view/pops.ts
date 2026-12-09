@@ -19,13 +19,25 @@ interface Flying {
 /**
  * How a kind of pop looks and moves: how many in a burst, how big, how high and long they float (a
  * `rise` below zero falls), and how far out they drift (m; a quarter metre unless it's given); a
- * wisp of hair's strands (see `wisp`).
+ * wisp of hair's strands (see `wisp`); and how much darker than their colours they're shaded (a
+ * share; none unless it's given).
  */
 type PopLook = Pick<Scene['hearts'], 'count' | 'size' | 'rise' | 'seconds' | 'colour'> & {
   spread?: number;
   wisp?: WispLook;
+  shade?: number;
 };
 type WispLook = Scene['brush']['tufts']['wisp'];
+
+/**
+ * Which way a burst flies, instead of all round: `ahead` (a unit vector), fanned up to `fan`
+ * radians either side toward `side` (a unit vector square to it).
+ */
+export interface Aim {
+  ahead: THREE.Vector3;
+  side: THREE.Vector3;
+  fan: number;
+}
 
 /**
  * Plush hearts (or sparkles) that pop up where she strokes a unicorn: each pops in, floats up with
@@ -65,7 +77,15 @@ export class Pops {
           : shape === 'tuft'
             ? wisp(config.size, wispOf(config))
             : straw(config.size);
-    const looks = colours.map((key) => materials.get(key));
+    // Shaded a little darker than their colours, if they're to be (so a white wisp shows against
+    // the white coat it came off): their own materials, made once.
+    const { shade } = config;
+    const looks = colours.map((key) => {
+      if (shade === undefined) return materials.get(key);
+      const material = materials.plain(key);
+      material.color.multiplyScalar(1 - shade);
+      return material;
+    });
     for (const [index, key] of colours.entries()) {
       const look = looks[index];
       if (look) this.#looks.set(key, look);
@@ -89,17 +109,23 @@ export class Pops {
     count = this.#config.count,
     rise = scale,
     colour?: string,
+    aim?: Aim,
   ): void {
     const look = colour === undefined ? undefined : this.#looks.get(colour);
     for (let i = 0; i < count; i++) {
       const mesh = this.#pool.find((m) => !m.visible);
       if (!mesh) return;
       if (look) mesh.material = look;
-      // Spread round the point, a little different every burst (looks only, so no seeded RNG).
+      // Spread round the point, a little different every burst (looks only, so no seeded RNG);
+      // aimed, fanned either side of the way it's aimed instead.
       const angle = (this.#seed++ * 2.4 + i * ((Math.PI * 2) / count)) % (Math.PI * 2);
-      const drift = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(
-        (this.#config.spread ?? 0.25) * scale,
-      );
+      const way = aim
+        ? aim.ahead
+            .clone()
+            .multiplyScalar(Math.cos(aim.fan * Math.sin(angle)))
+            .addScaledVector(aim.side, Math.sin(aim.fan * Math.sin(angle)))
+        : new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+      const drift = way.multiplyScalar((this.#config.spread ?? 0.25) * scale);
       const spin = this.#tumble ? angle * 1.7 : 0;
       this.#flying.push({ mesh, from: at.clone(), drift, t: -i * 0.08, scale, rise, spin });
       mesh.visible = true;

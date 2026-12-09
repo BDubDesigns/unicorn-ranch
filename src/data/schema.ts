@@ -654,11 +654,13 @@ export const sceneSchema = z.object({
    * `length` m along her fingers, `width` m across and `depth` m thick, with `bristles` (palette
    * colour) `bristle` m long on the side that touches. Its head's bristles are what touch the coat,
    * where her finger aims. The tray, its thought bubble and its card draw it the same colours.
-   * While it's tangled, wisps of hair flick off where it touches (`toward` m nearer her, so they
-   * show in front of the brush), in the colour of the part it's on (see `tuftColour`):
+   * While it's tangled, wisps of hair flick out from under the brush (`toward` m off the coat,
+   * behind the brush and her hand, `edge` m past its head's far edge from her hand, flying on that
+   * way fanned up to `fly.fan` radians either side and tipped `fly.out` out from the coat), in the colour
+   * of the part it's on (see `tuftColour`):
    * `tufts.count` every `tufts.everyS` of brushing, each `size` m long, `wisp.strands` strands
    * `wisp.thick` of that across at the root (tapering), fanned `wisp.fan` radians apart and
-   * curling `wisp.curl` of it to the side, tumbling `spread` m out and `fall` m down over
+   * curling `wisp.curl` of it to the side, `shade` darker than their colour (a share), tumbling `spread` m out and `fall` m down over
    * `seconds`. Once it's smooth, its sparkles (its sparkle colour) fly off
    * instead: `sparkles.count` every `sparkles.everyS` of brushing, `size` m across, flying
    * `rise` m up over `seconds`. Brushed to full, a shimmer of them sweeps through it, head to tail:
@@ -683,9 +685,12 @@ export const sceneSchema = z.object({
         fan: z.number().min(0),
         curl: z.number().min(0),
       }),
+      shade: z.number().min(0).lt(1),
       fall: positive,
       spread: z.number().min(0),
       toward: z.number().min(0),
+      edge: z.number(),
+      fly: z.object({ fan: z.number().min(0), out: z.number().min(0) }),
       seconds: positive,
       everyS: positive,
     }),

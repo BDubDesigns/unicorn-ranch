@@ -125,6 +125,7 @@ export class Figure {
         seconds: tufts.seconds,
         spread: tufts.spread,
         wisp: tufts.wisp,
+        shade: tufts.shade,
         rise: -tufts.fall,
         colour: traits.coat,
       },

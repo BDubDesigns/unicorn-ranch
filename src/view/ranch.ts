@@ -1677,17 +1677,21 @@ export class RanchView {
     if (this.#brushS >= (tangled ? tufts.everyS : sparkles.everyS)) {
       this.#brushS = 0;
       if (tangled) {
-        // A little toward her, in front of the brush (behind it, they'd fall unseen).
-        const toHer = this.#camera.position.clone().sub(this.#touched).normalize();
+        // From under the brush (Brandon: "below the brush on the z index"): just off the coat,
+        // behind the brush and her hand, at its head's far edge from her hand, so they fly out from
+        // under it (from the middle of it, they fell unseen behind her hand and sleeve). They fly
+        // on that way, fanned either side and tipped a little out from the coat (not into it).
+        const { length } = this.#data.scene.brush;
+        const { back, fingers } = this.#hand;
+        const root = this.#touched
+          .clone()
+          .addScaledVector(back, tufts.toward)
+          .addScaledVector(fingers, length / 2 + tufts.edge);
+        const ahead = fingers.clone().addScaledVector(back, tufts.fly.out).normalize();
+        const side = new THREE.Vector3().crossVectors(back, fingers).normalize();
         const { part, share } = this.#touchedHair;
         const colour = tuftColour(unicorn.look, part, share, this.#data);
-        near?.tufts.burst(
-          this.#touched.clone().addScaledVector(toHer, tufts.toward),
-          1,
-          tufts.count,
-          1,
-          colour,
-        );
+        near?.tufts.burst(root, 1, tufts.count, 1, colour, { ahead, side, fan: tufts.fly.fan });
         this.#tuftColour = colour;
         this.#tuftBursts++;
       } else {

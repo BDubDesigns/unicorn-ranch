@@ -153,19 +153,25 @@ export const scene = {
     // While it's tangled (Brandon, Dec 9: hearts while the bar fills, sparkles once it's full),
     // little wisps of hair flick off instead, in the colour of what she's brushing (its coat, or
     // its mane's band there), tumbling down: small and few, as the camera's only a metre away
-    // (sparkles tuned for the ranch camera were "wayyyyy too many" up close). Two every quarter
-    // second: a handful for a stroke. Each is three thin tapering strands 7 cm long, fanned from
-    // one root, curling a C or an S (Brandon's playtest: round puffs "seemed like floating
-    // clouds"). They start 12 cm toward her from where it touches and flick 12 cm out, clear of
-    // the brush and her mitten (at the coat they fell unseen behind her hand and sleeve). A first
-    // guess, from screenshots.
+    // (sparkles tuned for the ranch camera were "wayyyyy too many" up close). Three every quarter
+    // second: a handful for a stroke. Each is three tapering strands 13 cm long, fanned from one
+    // root, curling a C or an S (Brandon's playtest: round puffs "seemed like floating clouds";
+    // at 7 cm and thin they were too small to notice on a phone), shaded 15% darker than the
+    // colour they're from, so white hair shows against a white coat. They come from under the
+    // brush (Brandon: "below the brush on the z index"): 1 cm off the coat, behind the brush and
+    // her hand, 2 cm past its head's far edge from her hand, flying on that way (fanned up to
+    // about 50° either side, and tipped out from the coat by half as much again, so none fly into
+    // its body and hide). A first guess, from screenshots.
     tufts: {
-      count: 2,
-      size: 0.07,
-      wisp: { strands: 3, thick: 0.16, fan: 0.35, curl: 0.18 },
-      fall: 0.14,
-      spread: 0.12,
-      toward: 0.12,
+      count: 3,
+      size: 0.13,
+      wisp: { strands: 3, thick: 0.22, fan: 0.35, curl: 0.18 },
+      shade: 0.15,
+      fall: 0.18,
+      spread: 0.15,
+      toward: 0.01,
+      edge: 0.02,
+      fly: { fan: 0.9, out: 0.5 },
       seconds: 0.9,
       everyS: 0.25,
     },
