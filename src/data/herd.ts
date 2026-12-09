@@ -6,8 +6,7 @@ import type { GameDataInput } from './schema';
 // the marks and the apples below. Locked with Brandon on Dec 7 (Unicorns & Foals in Notion).
 export const herd = {
   first: {
-    // A placeholder: her name is Brandon's or Lara's to pick (on the owner's checklist).
-    name: 'Unicorn',
+    // No name: she names it on the naming card the first time the game opens (naming.ts).
     coat: 'coat',
     coatLight: 'coatLight',
     muzzle: 'muzzle',

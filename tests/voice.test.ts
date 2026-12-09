@@ -80,12 +80,17 @@ const askLines = rawGameData.voice.lines.filter((line) =>
 /** The lines offering each level's reward, as shipped (each level names its own). */
 const offerLines = rawGameData.voice.lines.filter((line) => line.on === 'offer');
 
+/** The naming card's lines, as shipped (the card asks with one, and each name has its own). */
+const namingLines = rawGameData.voice.lines.filter(
+  (line) => line.on === 'name' || line.on === 'nameAsk',
+);
+
 /**
- * The data with these voice lines, then the asking and offering lines (and the rest of the voice
- * as shipped).
+ * The data with these voice lines, then the asking, offering and naming lines (and the rest of the
+ * voice as shipped).
  */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  const all = [...lines, ...askLines, ...offerLines];
+  const all = [...lines, ...askLines, ...offerLines, ...namingLines];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 
@@ -198,7 +203,9 @@ describe('which line a moment says', () => {
     const { line } = pickLine(newVoice(), said('jobDone', 'petHeart', 'fullOfLove'), 0, data);
     expect(line?.on).toBe('fullOfLove');
     const flipped = withLines(
-      rawGameData.voice.lines.filter((l) => !askLines.includes(l) && l.on !== 'offer').reverse(),
+      rawGameData.voice.lines
+        .filter((l) => !askLines.includes(l) && !namingLines.includes(l) && l.on !== 'offer')
+        .reverse(),
     );
     expect(pickLine(newVoice(), said('petHeart', 'fullOfLove'), 0, flipped).line?.on).toBe(
       'petHeart',

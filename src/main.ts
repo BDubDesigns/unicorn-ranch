@@ -32,6 +32,15 @@ import { brush, holdBrush } from './core/brush';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
 import {
+  keepName,
+  nameAll,
+  nameChoice,
+  nameOf,
+  openNaming,
+  pickName,
+  unnamed,
+} from './core/naming';
+import {
   chooseAtMirror,
   doorSounds,
   insideStable,
@@ -44,6 +53,7 @@ import { loadGameData } from './data';
 import { BackGuard } from './view/backGuard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
+import { NamingCard } from './view/namingCard';
 import { MirrorTools } from './view/mirrorTools';
 import { RanchView, type Tap } from './view/ranch';
 import { brushIcon, Tray } from './view/tray';
@@ -144,6 +154,11 @@ if (params.has('hearts') && Number.isInteger(heartsLink) && heartsLink >= 0) {
   };
 }
 
+// ?named (or ?named=clover, an id in naming.names): her first unicorn already named, with no naming
+// card (the list's first name if that's not in it), for tests and screenshots. A real new game
+// shows the card.
+if (params.has('named')) state = nameAll(state, params.get('named') || null, data);
+
 // The voice: says a line at the moments in its list, and the unicorns ask for what they need
 // (text-to-speech or placeholder chimes till the recordings land).
 const voice = new Voice(data, state);
@@ -167,7 +182,8 @@ view.listen({
   tap: (tap: Tap) => {
     // A wild unicorn's introduction: taps do nothing till it's over. Crossing between the ranch
     // and the orchard she walks the whole way: a tap does nothing till she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
-    if (state.intro || crossing(state)) return;
+    // Nor while she's naming one (the card's over everything).
+    if (state.intro || state.naming || crossing(state)) return;
     // Inside the stable: a tap on the mirror, or on the unicorn at it (it stands in front of it),
     // goes up to the mirror; a tap on another unicorn brings it there.
     const inStable = state.stable;
@@ -259,16 +275,17 @@ let tabLooks = '';
 let cardFor: number | null = null;
 function showTabs(): void {
   if (!tabs) return;
-  const now = state.unicorns.map((unicorn) => unicorn.look).join(' ');
+  const now = state.unicorns.map((unicorn) => `${unicorn.look}:${nameOf(unicorn, data)}`).join(' ');
   if (now === tabLooks) return;
   tabLooks = now;
   tabButtons = state.unicorns.map((unicorn, index) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'tab';
-    // Her first by what she is to her (it has no name yet); the others by name.
-    const name = data.herd[unicorn.look]?.name ?? unicorn.look;
-    button.setAttribute('aria-label', index === 0 ? 'Your unicorn' : name);
+    // Her first by what she is to her (and its name, once she's named it); the others by name.
+    const name = nameOf(unicorn, data);
+    const label = index === 0 ? ['Your unicorn', name].filter(Boolean).join(', ') : name;
+    button.setAttribute('aria-label', label || unicorn.look);
     button.setAttribute('aria-expanded', 'false');
     const window = document.createElement('span');
     window.className = 'window';
@@ -277,7 +294,12 @@ function showTabs(): void {
     ring.className = 'meter';
     const level = document.createElement('span');
     level.className = 'level';
-    button.append(ring, window, level);
+    // Its name on a little plate under it (none till she's named it).
+    const plate = document.createElement('span');
+    plate.className = 'plate';
+    plate.textContent = name;
+    plate.hidden = name === '';
+    button.append(ring, window, level, plate);
     button.addEventListener('click', () => {
       // In the stable, its tab brings it to the mirror; elsewhere it opens its card.
       if (state.stable) state = chooseAtMirror(state, index);
@@ -346,8 +368,8 @@ function openCard(index: number | null): void {
   if (index === null) document.body.removeAttribute('data-card');
   else document.body.setAttribute('data-card', String(index));
   const nameTag = document.getElementById('name');
-  const look = index === null ? undefined : state.unicorns[index]?.look;
-  if (nameTag) nameTag.textContent = look === undefined ? '' : (data.herd[look]?.name ?? '');
+  const unicorn = index === null ? undefined : state.unicorns[index];
+  if (nameTag) nameTag.textContent = unicorn ? nameOf(unicorn, data) : '';
   // Filled in now, not on the next frame: its hooks never show the last unicorn's, or the last
   // time's.
   shownCard = '';
@@ -465,6 +487,49 @@ const levelCard = new LevelCard(levelRoot, data, {
   },
 });
 view.showLevelCard(levelCard.window);
+
+/**
+ * Naming (Brandon, Dec 9): on a new game, her first tap (it turns the sound on) brings up the naming
+ * card, and goes no further. A tap on a name says it (Dad, through the voice) and her unicorn
+ * perks up; ✓ keeps the last one tapped, saved at once, and the card never comes up for it again.
+ */
+const namingRoot = document.getElementById('naming');
+if (!namingRoot) throw new Error('Missing #naming');
+const namingCard = new NamingCard(namingRoot, data, {
+  pick: (id: string) => {
+    const naming = state.naming;
+    if (!naming) return;
+    state = pickName(state, id, data);
+    const line = nameChoice(id, data)?.line;
+    if (line !== undefined) voice.say(line, state.elapsedS);
+    view.perk(state.unicorns[naming.index]?.look);
+  },
+  keep: () => {
+    state = keepName(state);
+    save();
+  },
+});
+view.showNamingCard(namingCard.window);
+/** Whether Dad's asked her what to call the unicorn on the card that's up (once there's sound). */
+let namingAsked = false;
+function askName(): void {
+  if (!state.naming) namingAsked = false;
+  else if (!namingAsked && voice.on) {
+    namingAsked = true;
+    voice.say(data.naming.ask, state.elapsedS);
+  }
+}
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (state.naming || state.paused || unnamed(state, data) === null) return;
+    state = openNaming(state, data);
+    namingCard.show(state);
+    event.stopPropagation();
+    event.preventDefault();
+  },
+  { capture: true },
+);
 
 /** The ✓ button: done caring, befriending, watering, hosing, haying or picking, back to walking round. */
 doneButton.addEventListener('click', () => {
@@ -936,6 +1001,8 @@ function frame(now: number): void {
   showTabs();
   showLevels();
   levelCard.show(state);
+  namingCard.show(state);
+  askName();
   mirrorTools.show(state);
   showIntro();
   showHearts();

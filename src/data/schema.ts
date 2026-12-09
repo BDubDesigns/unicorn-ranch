@@ -86,7 +86,8 @@ export const lookParts = ['coat', 'coatLight', 'muzzle', 'hooves', 'mane'] as co
  * from the marks, in a colour); and its favourite apple. Colours are palette names.
  */
 export const traitsSchema = z.object({
-  name: z.string().min(1),
+  /** Its name; none for one that's hers to name (her first: the naming card, `naming`). */
+  name: z.string().min(1).optional(),
   coat: paletteKey,
   coatLight: paletteKey,
   muzzle: paletteKey,
@@ -1174,6 +1175,9 @@ export type Speaker = (typeof speakers)[number];
  * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
  * - levelUp: one of her unicorns goes up a level, its celebration beginning
  * - offer: a level-up's celebration is over, and its reward is offered (✓ keep, ✗ put back)
+ * - nameAsk / name: the naming card has come up (said as soon as there's sound) / she taps a name
+ *   on it (each name's own line, `naming.names`). The card says these straight away, cutting off
+ *   any line still speaking, never waiting their turn.
  * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
 export const voiceTriggers = [
@@ -1188,6 +1192,8 @@ export const voiceTriggers = [
   'orchard',
   'joins',
   'wildArrives',
+  'nameAsk',
+  'name',
   'thirsty',
   'hungry',
   'lonely',
@@ -1638,6 +1644,45 @@ export const levelsSchema = z.object({
   }),
 });
 
+/**
+ * Naming a unicorn: her first (any in the herd without a name) is hers to name, on a card that
+ * comes up after her first tap (sound's on by then). The card shows it up close, its head in a
+ * window framed as its tab is (`card.framePx` across, the camera on it as `card.focus`), the game
+ * dimmed behind (`card.dim`, `card.dimShare` of the way), the name she's tapped big and white
+ * outlined in `card.ink`, and a grid of `names` under it, each a
+ * button `card.buttonPx` square showing its `icon` (a picture: she can't read yet) big
+ * (`card.iconPx`) on its `colour` (palette), with its name small under it (`card.labelPx`, for
+ * the grown-ups), `card.gapPx` apart, `card.columns` across (upright, or the phone on its side).
+ * A tap on a name says its `line` (a voice line said `on: 'name'`), the unicorn perks up, and
+ * that one shows chosen; the ✓ (`card.keepPx` across) keeps the last one tapped. As the card comes
+ * up Dad asks with the line `ask` (said `on: 'nameAsk'`). Every name's `id` is what the save
+ * keeps. Sizes are the page's px.
+ */
+const nameSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
+  name: z.string().trim().min(1),
+  icon: z.string().trim().min(1),
+  colour: paletteKey,
+  line: name,
+});
+export const namingSchema = z.object({
+  names: z.array(nameSchema).min(2),
+  ask: name,
+  card: z.object({
+    framePx: positive,
+    buttonPx: positive,
+    iconPx: positive,
+    labelPx: positive,
+    gapPx: z.number().min(0),
+    keepPx: positive,
+    columns: z.object({ upright: z.int().min(1), sideways: z.int().min(1) }),
+    dim: paletteKey,
+    dimShare: share,
+    ink: paletteKey,
+    focus: focusSchema,
+  }),
+});
+
 /** A place in a room's own frame: where (x, z: m, x to the right as the camera looks in, z toward it) and which way it faces (radians, 0 toward the camera). */
 const roomSpotSchema = z.object({ at: vec2, yaw: z.number() });
 
@@ -1806,6 +1851,7 @@ export const gameDataShape = z.object({
   brush: brushSchema,
   wild: wildSchema,
   voice: voiceSchema,
+  naming: namingSchema,
   save: saveSchema,
   camera: cameraSchema,
   scene: sceneSchema,
@@ -1833,6 +1879,8 @@ export type Ranch = GameData['ranch'];
 export type Walk = GameData['walk'];
 export type Voice = GameData['voice'];
 export type VoiceLine = Voice['lines'][number];
+export type Naming = GameData['naming'];
+export type NameChoice = Naming['names'][number];
 /** The ranch's spots, by name. */
 export type SpotName = keyof Ranch['spots'];
 export const spotNames = [

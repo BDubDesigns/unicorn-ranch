@@ -4,6 +4,7 @@ import {
   moments,
   newVoice,
   pickLine,
+  sayNow,
   voiceOf,
   wordsOf,
   type VoiceState,
@@ -340,13 +341,33 @@ export class Voice {
     const { line, by, voice } = pickLine(this.rules, said, now, this.data);
     this.rules = voice;
     if (!line) return;
+    this.#play(line, by, now);
+  }
+
+  /** Whether it can make sound yet (it's had its first tap). */
+  get on(): boolean {
+    return this.player.on;
+  }
+
+  /**
+   * Says a line now, by its id, cutting off any line still speaking (a name she taps on the naming
+   * card: each tap is heard at once). `atS`: s of play.
+   */
+  say(id: string, atS: number): void {
+    const line = this.data.voice.lines.find((l) => l.id === id);
+    if (!line) return;
+    this.rules = sayNow(this.rules, line, atS);
+    this.#play(line, null, atS);
+  }
+
+  #play(line: VoiceLine, by: string | null, atS: number): void {
     const words = wordsOf(line, this.data);
     const entry: Said = {
       id: line.id,
       on: line.on,
       by,
       words,
-      atS: now,
+      atS,
       sound: 'silent',
       files: [],
       started: true,

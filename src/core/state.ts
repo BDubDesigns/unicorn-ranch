@@ -4,6 +4,7 @@ import { isMessy, isSmooth, tangle } from './brush';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
+import type { Naming } from './naming';
 import { stepLevels, type LevelUp } from './levels';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { growTree, needsWater, onRoots, treeThirsty, type TreeState } from './orchard';
@@ -45,6 +46,11 @@ export interface HeroState extends Walker {
 export interface UnicornState extends Walker {
   /** Who it is: its traits (a name in the herd). */
   look: string;
+  /**
+   * The name she gave it (an id in `naming.names`), or null: it goes by its name in the herd, or
+   * if it has none there, it's hers to name (see naming.ts).
+   */
+  name: string | null;
   /** Its horn (a name in the wardrobe's horns): its traits' to start with, a reward later. */
   horn: string;
   /** How much longer (s) it rests before wandering on. */
@@ -121,6 +127,8 @@ export interface GameState {
   intro: Intro | null;
   /** One of her unicorns going up a level (its celebration, then the offer), or null. */
   levelUp: LevelUp | null;
+  /** The naming card, while it's up (she's naming one of her unicorns), or null. Never saved. */
+  naming: Naming | null;
   /** Whether she's inside the stable (and who's at its mirror, and whether she's at it), or null. */
   stable: StableState | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
@@ -192,6 +200,7 @@ export function newGame(data: GameData): GameState {
     wildDue: null,
     intro: null,
     levelUp: null,
+    naming: null,
     stable: null,
     befriending: false,
     held: bareHand,

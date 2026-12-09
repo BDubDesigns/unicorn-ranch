@@ -67,7 +67,7 @@ test('a tap on the barn walks her to its door and in; the door button brings her
 }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
@@ -122,7 +122,7 @@ test('the barn doors swing open as she goes in, and shut behind her as she comes
   const errors = watchErrors(page);
   const body = page.locator('body');
   await watchDoors(page);
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   expect(await doorAngle(page)).toBe(0);
   await page.getByRole('button', { name: 'Map' }).click();
@@ -155,7 +155,7 @@ test('the phone back pauses the doors mid-way in, and pauses inside; play goes o
 }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
@@ -195,7 +195,7 @@ test('the mirror puts on each horn and sparkle it has earned, kept after a reloa
 }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto(`/?new&test&hearts=${String(top)}`);
+  await page.goto(`/?named&new&test&hearts=${String(top)}`);
   await expect(body).toHaveAttribute('data-view', 'ready');
   await atMirror(page);
   // Everything it's earned: three horns, its sparkles and its shimmer, what it wears glowing.
@@ -216,7 +216,7 @@ test('the mirror puts on each horn and sparkle it has earned, kept after a reloa
   await expect(body).not.toHaveAttribute('data-stable');
   // Saved every few seconds: what she chose is still on after a reload.
   await page.waitForTimeout((save.everyS + 1) * 1000);
-  await page.goto('/?test');
+  await page.goto('/?named&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   expect(await levelOf(page)).toMatchObject({ horn: 'gold', sparkles: false, shimmer: true });
   expect(errors).toEqual([]);
@@ -224,7 +224,7 @@ test('the mirror puts on each horn and sparkle it has earned, kept after a reloa
 
 test('only what it has earned: at level 1, its own horn', async ({ page }) => {
   const body = page.locator('body');
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await atMirror(page);
   await expect(page.locator('#mirror-tools .wear')).toHaveCount(1);
@@ -233,7 +233,7 @@ test('only what it has earned: at level 1, its own horn', async ({ page }) => {
 
 test('with two out, a tap on the one in its stall brings it to the mirror', async ({ page }) => {
   const body = page.locator('body');
-  await page.goto('/?new&test');
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'befriend');
   await expect(body).toHaveAttribute('data-unicorns', '2');

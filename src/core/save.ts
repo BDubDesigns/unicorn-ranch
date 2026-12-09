@@ -11,7 +11,7 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-const version = 12;
+const version = 13;
 
 const point = z.tuple([z.number(), z.number()]);
 const walker = {
@@ -39,6 +39,8 @@ const savedSchema = z.object({
         z.object({
           ...walker,
           look: z.string(),
+          // The name she gave it (Brandon, Dec 9: the one she picks sticks).
+          name: z.string().nullable(),
           horn: z.string(),
           restS: z.number(),
           hearts: z.int().min(0),
@@ -136,6 +138,10 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   for (const unicorn of saved.unicorns) {
     if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
+    const { name } = unicorn;
+    if (name !== null && !data.naming.names.some((choice) => choice.id === name)) {
+      return { problem: `no name ${name}` };
+    }
   }
   for (const who of [saved.hero, ...saved.unicorns]) {
     const [x, z] = who.at;
@@ -193,6 +199,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     wildDue: saved.wildDue !== null && saved.wildDue in data.herd ? saved.wildDue : null,
     intro: null,
     levelUp: null,
+    naming: null,
     stable: null,
     befriending: false,
     paused: false,
