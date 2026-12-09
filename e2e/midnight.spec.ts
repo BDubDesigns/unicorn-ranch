@@ -244,13 +244,6 @@ test('with the last red apple Midnight hops the fence and joins, with a tab of h
 test('two unicorns drink side by side; each has its own tab, card and care view', async ({
   page,
 }) => {
-  // Drawn in software (CI), the walk to the trough and then Lara's walk to Midnight take 20 to 30 s
-  // of the clock between them (game time runs slow when frames are), so the default 30 s ran out
-  // on CI, twice in one run and once before on this branch. Measured locally in software: the
-  // unicorns reach the trough in 10 to 17 s, and Lara can stand up to 3 s beside the trough while
-  // Midnight, stepping out to meet her, is held up by the other unicorn and gives up (walking's
-  // `stuckS`). Room for all of it, with slack.
-  test.setTimeout(60_000);
   const errors = watchErrors(page);
   await page.goto('/?test&new');
   const body = page.locator('body');

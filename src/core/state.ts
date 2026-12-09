@@ -25,8 +25,11 @@ import {
   goToSpot,
   goToWalker,
   headingTo,
+  reaches,
   tripVia,
   walkStep,
+  type Goal,
+  type Obstacle,
   type Point,
   type Walker,
 } from './walk';
@@ -214,17 +217,22 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     ...state.hero,
     ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data, bodies),
   };
-  // A unicorn she's with, or coming to, stays put (or finishes stepping out to meet her). What it
-  // needs is there to be had while the trough has water or the manger hay; she's always there.
-  // Each sees where the others are and are going (those that moved this frame as they are now),
-  // so two never pick the same spot at the trough or manger, or beside her.
+  // A unicorn she's with, or coming to, stays put (or finishes stepping out to meet her, round the
+  // others). What it needs is there to be had while the trough has water or the manger hay; she's
+  // always there. Each sees where the others are and are going (those that moved this frame as
+  // they are now), so two never pick the same spot at the trough or manger, or beside her.
   const levels: Record<Errand, number> = { water: state.trough, hay: state.manger, attention: 1 };
   const moved: UnicornState[] = [];
   for (const [index, unicorn] of state.unicorns.entries()) {
     const others = [...moved, ...state.unicorns.slice(index + 1)];
     moved.push(
       going?.pet === index || state.caring === index
-        ? meet(unicorn, dt, data)
+        ? meet(
+            unicorn,
+            dt,
+            data,
+            others.map((u) => bodyOf(u, data)),
+          )
         : wander(unicorn, dt, rng, data, levels, hero.at, others),
     );
   }
@@ -289,6 +297,15 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.befriend && !hero.goal) {
     // At the fence: the care view, to feed the wild one over the rail.
     return startBefriending(next);
+  }
+  if (
+    going &&
+    going.pet !== null &&
+    stoppedShort(state.unicorns[going.pet], unicorns[going.pet], data)
+  ) {
+    // The unicorn stepping out to meet her was held up and stopped: she goes to it there at once,
+    // as if she'd tapped it where it stands (no waiting out walking's give-up for it).
+    return touchUnicorn(next, going.pet, data);
   }
   if (going && going.pet !== null && !hero.goal) {
     // There before the unicorn (still stepping out to meet her): she waits for it.
@@ -447,12 +464,43 @@ export function isThirsty(unicorn: UnicornState, data: GameData): boolean {
   return unicorn.thirst >= data.water.thirst.thirsty;
 }
 
-/** A unicorn she's with or on her way to: it stays put, or finishes walking out to meet her. */
-function meet(unicorn: UnicornState, dt: number, data: GameData): UnicornState {
+/**
+ * A unicorn she's with or on her way to: it stays put, or finishes walking out to meet her (round
+ * the `others`, never through them). Held up on the way for more than `come.heldS` (its way was
+ * clear when it set off, so another unicorn has wandered into it), it stops where it is: she comes
+ * to it there (see `step`).
+ */
+function meet(
+  unicorn: UnicornState,
+  dt: number,
+  data: GameData,
+  others: readonly Obstacle[],
+): UnicornState {
   if (!unicorn.goal) return { ...unicorn, restS: Math.max(unicorn.restS, 1) };
   const speed = data.walk.unicorn.speed * unicorn.pace;
-  const moved = walkStep(unicorn, speed, data.walk.unicorn.radius, dt, data);
-  return { ...unicorn, ...moved, pace: moved.goal ? unicorn.pace : 1 };
+  const moved = walkStep(unicorn, speed, data.walk.unicorn.radius, dt, data, others);
+  const held = moved.stuckS > data.care.come.heldS;
+  const done = !moved.goal || held;
+  return {
+    ...unicorn,
+    ...moved,
+    ...(held && { goal: null, stuckS: 0, slide: 0 }),
+    pace: done ? 1 : unicorn.pace,
+  };
+}
+
+/**
+ * Whether a unicorn that was stepping out to meet her (`was`) has stopped short of where it was
+ * going (`now`): held up on the way.
+ */
+function stoppedShort(
+  was: UnicornState | undefined,
+  now: UnicornState | undefined,
+  data: GameData,
+): boolean {
+  const goal = was?.goal;
+  if (!was || !now || !goal || was.pace <= 1 || now.goal) return false;
+  return Math.hypot(now.at[0] - goal.at[0], now.at[1] - goal.at[1]) > data.walk.arrive;
 }
 
 /** A unicorn stopping where it is (and stopping drinking or eating, if it was). */
@@ -585,52 +633,87 @@ export function touchUnicorn(state: GameState, index: number, data: GameData): G
   // Still stepping out to meet her: let it finish.
   const unicorn = was.pace > 1 && was.goal ? was : stop(was, data);
   const pose = poseAfter(unicorn);
-  const withUnicorn = (u: UnicornState): GameState => ({
+  const here: GameState = {
     ...stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(state))))),
     caring: null,
     held: bareHand,
-    unicorns: state.unicorns.map((other, i) => (i === index ? u : other)),
-  });
-  const send = (s: GameState, spot: Point, at: Pose): GameState => ({
-    ...s,
-    hero: {
-      ...s.hero,
-      goal: {
-        at: spot,
-        spot: null,
-        face: neckOf(at, data),
-        pet: index,
-        via: wayRoundManger(s.hero.at, spot, data),
-      },
-      stuckS: 0,
-      slide: 0,
-    },
-  });
+    unicorns: state.unicorns.map((other, i) => (i === index ? unicorn : other)),
+  };
   const from = state.hero.at;
   // The other unicorns are in the way too: she won't squeeze between two side by side.
-  const others = state.unicorns.filter((_, i) => i !== index).map((u) => bodyOf(u, data));
-  const spot = freeSpot(pose, data, from, others);
+  const others = othersThan(here, index, data);
+  const spot = freeSpot(pose, data, from, others, (p) => canGetTo(here, index, p, pose, data));
   if (spot) {
-    const here = withUnicorn(unicorn);
     const there = Math.hypot(spot[0] - from[0], spot[1] - from[1]);
     if (there <= data.care.spots.near && !unicorn.goal) return startCare(here, index, data);
-    return send(here, spot, pose);
+    return sendTo(here, index, spot, pose, data);
   }
-  const out = comeOut(unicorn, from, data, others);
-  if (!out) return sendToUnicorn(withUnicorn(unicorn), index, data);
+  // Neither side will do (another unicorn, or something she'd have to squeeze past, is in the
+  // way): it steps out to meet her, somewhere it can walk straight to and she can get to.
+  const out = comeOut(unicorn, from, data, others, (p, there) =>
+    canGetTo(here, index, p, there, data),
+  );
+  if (!out) return sendToUnicorn(here, index, data);
   const coming: UnicornState = {
     ...unicorn,
     goal: {
-      at: out.at,
+      at: out.there.at,
       spot: null,
       face: null,
       pet: null,
-      via: wayRoundManger(unicorn.at, out.at, data),
+      via: wayRoundManger(unicorn.at, out.there.at, data),
     },
     pace: data.care.come.pace,
   };
-  const meetAt = freeSpot(out, data, from, others) ?? out.at;
-  return send(withUnicorn(coming), meetAt, out);
+  const s = { ...here, unicorns: here.unicorns.map((u, i) => (i === index ? coming : u)) };
+  return sendTo(s, index, out.spot, out.there, data);
+}
+
+/** The bodies of all her unicorns but this one, as things in the way. */
+function othersThan(state: GameState, index: number, data: GameData): Obstacle[] {
+  return state.unicorns.filter((_, i) => i !== index).map((u) => bodyOf(u, data));
+}
+
+/** Where she goes to care for a unicorn standing as `pose`: to `spot` (at its side), facing it. */
+function careGoal(from: Point, index: number, spot: Point, pose: Pose, data: GameData): Goal {
+  return {
+    at: spot,
+    spot: null,
+    face: neckOf(pose, data),
+    pet: index,
+    via: wayRoundManger(from, spot, data),
+  };
+}
+
+/** She sets off to care for a unicorn standing as `pose`, from `spot` at its side. */
+function sendTo(
+  state: GameState,
+  index: number,
+  spot: Point,
+  pose: Pose,
+  data: GameData,
+): GameState {
+  const goal = careGoal(state.hero.at, index, spot, pose, data);
+  return { ...state, hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
+}
+
+/**
+ * Whether she can get to `spot` beside a unicorn standing as `pose`, walking as she'd walk there
+ * (round every unicorn's body: the other unicorns where they are, this one as `pose`). A spot can
+ * fit her and still be out of reach: the gap between two unicorns drinking side by side behind the
+ * trough, with the trough in front of it and a unicorn either side.
+ */
+function canGetTo(
+  state: GameState,
+  index: number,
+  spot: Point,
+  pose: Pose,
+  data: GameData,
+): boolean {
+  const { speed, radius } = data.walk.hero;
+  const hero = { ...state.hero, goal: careGoal(state.hero.at, index, spot, pose, data) };
+  const bodies = [...othersThan(state, index, data), bodyOf(pose, data)];
+  return reaches({ ...hero, stuckS: 0, slide: 0 }, speed, radius, data, bodies, data.care.reach);
 }
 
 /**

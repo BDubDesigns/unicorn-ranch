@@ -215,6 +215,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.walk.unicorn.rest[1] < data.walk.unicorn.rest[0]) {
     issue(['walk', 'unicorn', 'rest'], 'The longest rest is shorter than the shortest');
   }
+  // Checking she can get to a unicorn's side walks her there a frame at a time: no longer a step
+  // than the game ever takes, for longer than one step.
+  const { stepS, withinS } = data.care.reach;
+  if (stepS > data.timing.maxStepS) {
+    issue(
+      ['care', 'reach', 'stepS'],
+      `Longer than the game's longest step (${data.timing.maxStepS} s)`,
+    );
+  }
+  if (withinS <= stepS) issue(['care', 'reach', 'withinS'], 'Not even one step');
 
   if (!data.unicorn.clips.includes(data.unicorn.hop.clip)) {
     issue(['unicorn', 'hop', 'clip'], `The hop clip ${data.unicorn.hop.clip} isn't in its clips`);
