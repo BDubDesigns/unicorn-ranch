@@ -117,7 +117,8 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
   }, save.key);
   expect(saved).toBe(1);
   // Out of the door, back on the ranch.
-  await page.getByRole('button', { name: 'Go out' }).click();
+  // (It pulses, so it's never still: a tap lands anyway.)
+  await page.getByRole('button', { name: 'Go out' }).click({ force: true });
   await expect(body).toHaveAttribute('data-lesson', 'out');
   await expect(body).not.toHaveAttribute('data-lesson', { timeout: storyMs });
   await expect(body).not.toHaveAttribute('data-school');
