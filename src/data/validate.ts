@@ -272,13 +272,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.treats.hearts.other > data.treats.hearts.favourite) {
     issue(['treats', 'hearts', 'other'], 'Its favourite apple gives the most hearts');
   }
-  // Brushing: each zone runs from nearer its tail to nearer its head, and brushing it when it asks
-  // always gives a heart or more.
-  for (const [index, zone] of data.brush.zones.entries()) {
-    if (zone.along[1] <= zone.along[0]) {
-      issue(['brush', 'zones', index, 'along'], 'A zone runs from its tail end to its head end');
-    }
-  }
+  // Brushing it when it asks always gives a heart or more.
   if (data.brush.heartEvery > data.brush.tangles.messy) {
     issue(['brush', 'heartEvery'], 'Brushing it when it asks would give no hearts');
   }

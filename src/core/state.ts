@@ -1,6 +1,6 @@
 import type { GameData, SpotName } from '../data';
 import { nearHer, withHer } from './attention';
-import { brushedFull, isMessy, tangle, unbrushed } from './brush';
+import { isMessy, isSmooth, tangle } from './brush';
 import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
@@ -82,11 +82,6 @@ export interface UnicornState extends Walker {
   treatUntilS: number;
   /** How tangled its mane and coat are (0 to 1): brushing smooths them. */
   tangles: number;
-  /**
-   * How brushed each of its zones is this visit (0 to 1, in `brush.zones`' order): it starts over
-   * each time she comes up to it.
-   */
-  brushed: number[];
   /**
    * How much of its bar she's brushed since its last heart from brushing (0 to `brush.heartEvery`):
    * it carries over from visit to visit, but isn't saved (so the save's shape doesn't change).
@@ -550,8 +545,7 @@ function poseAfter(unicorn: UnicornState): Pose {
 
 /**
  * Lara, beside a unicorn, starts caring for it (the care view): she faces its neck, and it stops
- * and stays put while she's with it. Brushing starts over: no zone brushed yet this visit. Too far
- * from it to reach, nothing happens.
+ * and stays put while she's with it. Too far from it to reach, nothing happens.
  */
 export function startCare(state: GameState, index: number, data: GameData): GameState {
   const unicorn = state.unicorns[index];
@@ -566,11 +560,7 @@ export function startCare(state: GameState, index: number, data: GameData): Game
     goal: null,
     heading: headingTo(state.hero.at, neckOf(unicorn, data)),
   };
-  const fresh = (u: UnicornState): UnicornState => ({
-    ...stop(u, data),
-    brushed: unbrushed(data),
-  });
-  const unicorns = state.unicorns.map((u, i) => (i === index ? fresh(u) : u));
+  const unicorns = state.unicorns.map((u, i) => (i === index ? stop(u, data) : u));
   return { ...state, hero, unicorns, caring: index, held: bareHand };
 }
 
@@ -583,14 +573,16 @@ export function isFull(state: GameState, index: number): boolean {
 /**
  * Whether the job she's doing up close is done, so the ✓ pulses (time to go and do something
  * else): the unicorn she's caring for is full of love (which is also when it's had all the
- * attention it wants: see `stroke`) or brushed all over this visit, the trough she's filling is full, no tree in the orchard
+ * attention it wants: see `stroke`), or it's brushed smooth with the brush in her hand (nothing
+ * left to brush; not with her hand, or petting a smooth one would pulse it), the trough she's filling is full, no tree in the orchard
  * needs water, the manger she's forking hay into is full, or she's picked the apple tree bare. One
  * rule for every close-up chore, so a new one only adds its own line here.
  */
 export function jobDone(state: GameState): boolean {
   if (state.caring !== null) {
     const unicorn = state.unicorns[state.caring];
-    return isFull(state, state.caring) || (unicorn !== undefined && brushedFull(unicorn));
+    const brushed = state.held.kind === 'brush' && unicorn !== undefined && isSmooth(unicorn);
+    return isFull(state, state.caring) || brushed;
   }
   if (state.watering) return state.trough >= 1;
   if (state.hosing) return !needsWater([state.tree]);

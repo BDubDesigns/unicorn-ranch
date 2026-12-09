@@ -194,9 +194,9 @@ view.listen({
   feed: () => {
     state = state.befriending ? feedWild(state, data) : feedApple(state, data);
   },
-  // Her brush went this far over a zone of the unicorn she's caring for.
-  brush: (zone: number, metres: number) => {
-    state = brush(state, zone, metres, data);
+  // Her brush went this far over the unicorn she's caring for.
+  brush: (metres: number) => {
+    state = brush(state, metres, data);
   },
 });
 
@@ -471,8 +471,8 @@ showMode();
  * data-eating is there while the first unicorn eats hay; data-picking while she's at the apple
  * tree, data-apples is how many are ripe on it, data-tree-water how watered its roots are (in
  * hundredths) and data-basket how many apples she's picked (of its colour); data-held is what's in
- * her hand in the care view ("hand", "brush", or an apple's colour) and data-brushed how many of
- * the unicorn she's caring for's zones she's brushed full this visit; data-area is the area she's in
+ * her hand in the care view ("hand", "brush", or an apple's colour) and data-tangles how tangled
+ * the unicorn she's caring for is (in hundredths); data-area is the area she's in
  * ("ranch" or "orchard"), and data-crossing is there while she walks from one to the other;
  * data-unicorns is how many unicorns she has out, data-drinkers and data-eaters how many are
  * drinking and eating now; data-wild is how many of its favourite apples the wild one at the fence
@@ -494,7 +494,7 @@ function showCaring(): void {
   const area = areaAt(state.hero.at, data);
   const held = state.held.kind === 'apple' ? state.held.apple : state.held.kind;
   const caredFor = state.caring === null ? undefined : state.unicorns[state.caring];
-  const brushed = caredFor ? caredFor.brushed.filter((zone) => zone >= 1).length : null;
+  const tangles = caredFor ? Math.round(caredFor.tangles * 100) : null;
   const now = [
     state.caring,
     full,
@@ -513,7 +513,7 @@ function showCaring(): void {
     treeWater,
     basket,
     held,
-    brushed,
+    tangles,
     state.unicorns.length,
     drinkers,
     eaters,
@@ -555,7 +555,7 @@ function showCaring(): void {
   tag('tree-water', String(treeWater));
   tag('basket', String(basket));
   tag('held', held);
-  tag('brushed', brushed === null ? null : String(brushed));
+  tag('tangles', tangles === null ? null : String(tangles));
   tag('unicorns', String(state.unicorns.length));
   tag('drinkers', String(drinkers));
   tag('eaters', String(eaters));
@@ -824,9 +824,9 @@ if (params.has('test')) {
     },
     // Where to put a finger to hold an apple at the unicorn's mouth, in the care view.
     mouthAt: () => view.mouthFinger(),
-    // Where to put a finger for her hand to be on each zone of the unicorn she's with, for
-    // brushing (null for one she can't reach), clear of the buttons top and bottom.
-    brushZonesAt: () => view.brushZonesOnScreen(110, innerHeight - 120),
+    // Where to put a finger for her hand to be well inside the coat and the mane of the unicorn
+    // she's with, for brushing (null for one she can't reach), clear of the buttons top and bottom.
+    brushSpotsAt: () => view.brushSpotsOnScreen(110, innerHeight - 120),
     // Where to put a finger to hold her fork's tines over a point in the manger's own frame (m):
     // the pile is at x = feed.pile.at.
     forkAt: (x: number, z: number) => view.forkFinger(x, z),

@@ -1096,20 +1096,17 @@ export const attentionSchema = z.object({
  * empty"), the slowest and least urgent. A new game starts it `start.tangles` tangled (0 to 1).
  * Tangles build `tangles.perS` a second (not while she's with it), and at `tangles.messy` it wants
  * brushing: its bubble and card show it and it asks, but it never droops, walks anywhere or follows
- * her for it. In the care view, with the brush, she brushes its mane and coat; what she sees is
- * what counts, so only strokes on the unicorn as drawn. It's split into `zones`, each its `mane`
- * (its hair) or its `coat` between two points `along` its length (m in its own frame, its middle 0,
- * toward its head +): each fills as her brush travels `strokeM` over it (more over a full one
- * doesn't count twice), and each that fills brushes away an equal share of the tangles left, so
- * brushing every zone brushes it to full. One frame's brushing counts at most `jumpM` (her hand
- * can jump, from its neck to the mane behind it, say). Hearts come as its bar fills, as petting's
- * do: one for every `heartEvery` (a share of the bar) she brushes; once it's full, none.
+ * her for it. In the care view, with the brush, she brushes it anywhere on it; what she sees is
+ * what counts, so only strokes on the unicorn as drawn. Her brush travelling `fullM` over it
+ * smooths its whole bar of tangles (less, a share of it). One frame's brushing counts at most
+ * `jumpM` (her hand can jump, from its neck to the mane behind it, say). Hearts come as its bar
+ * fills, as petting's do: one for every `heartEvery` (a share of the bar) she brushes; once it's
+ * full, none.
  */
 export const brushSchema = z.object({
   start: z.object({ tangles: share }),
   tangles: z.object({ perS: positive, messy: share }),
-  zones: z.array(z.object({ part: z.enum(['mane', 'coat']), along: vec2 })).min(1),
-  strokeM: positive,
+  fullM: positive,
   jumpM: positive,
   heartEvery: positive.max(1),
 });
