@@ -1562,15 +1562,24 @@ export class RanchView {
       return;
     }
     const { shimmer } = this.#data.scene.brush;
-    const { path } = shimmer;
-    sweep.s += dtS;
-    const due = Math.min(path.length, Math.floor((sweep.s / shimmer.seconds) * path.length) + 1);
     const root = near.model.root;
     const toHer = this.#camera.position.clone().sub(root.position).setY(0).normalize();
+    // Its nose and forehead where they're drawn (its head's turned to her), then down its neck.
+    const points = [
+      near.model.nosePosition(new THREE.Vector3()),
+      near.model.foreheadPosition(new THREE.Vector3()),
+      ...shimmer.path.map(([along, up]) =>
+        root.localToWorld(new THREE.Vector3(0, up, along)).addScaledVector(toHer, 0.15),
+      ),
+    ];
+    sweep.s += dtS;
+    const due = Math.min(
+      points.length,
+      Math.floor((sweep.s / shimmer.seconds) * points.length) + 1,
+    );
     for (; sweep.lit < due; sweep.lit++) {
-      const [along, up] = path[sweep.lit] ?? [0, 0];
-      const at = root.localToWorld(new THREE.Vector3(0, up, along)).addScaledVector(toHer, 0.15);
-      near.brushed.burst(at, shimmer.size, shimmer.count);
+      const at = points[sweep.lit];
+      if (at) near.brushed.burst(at, shimmer.size, shimmer.count);
     }
     // Over once its last sparkles have flown.
     if (sweep.s >= shimmer.seconds + this.#data.scene.brush.sparkles.seconds) this.#sweep = null;

@@ -92,7 +92,7 @@ export class Figure {
       { ...sparkles, colour: traits.sparkle },
       'sparkle',
       materials,
-      room + shimmer.count * shimmer.path.length,
+      room + shimmer.count * (shimmer.path.length + 2),
     );
     this.portrait = new Portrait(scene.portrait, window, model, lights, layer);
   }

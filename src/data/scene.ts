@@ -137,10 +137,11 @@ export const scene = {
     twine: 'woodDark',
   },
   // The brush: a plush pink paddle brush with white bristles, its head about as big as her mitten
-  // and just past her fingertips (in her palm, behind her mitten, it didn't show). Its sparkles come thick and fast while it brushes (more than petting a unicorn full
-  // of love throws, so brushing feels sparkly), and brushed to full a shimmer of them sweeps
-  // through it from its nose, up its face and along its mane to its back, in a little over a
-  // second. First guesses, for Brandon's feel test.
+  // and just past her fingertips (in her palm, behind her mitten, it didn't show). Its sparkles
+  // come thick and fast while it brushes (more than petting a unicorn full of love throws, so
+  // brushing feels sparkly), and brushed to full a shimmer of them sweeps through it from its
+  // nose, up its face and along its mane to its back, in a second and a half. First guesses, for
+  // Brandon's feel test.
   brush: {
     length: 0.13,
     width: 0.105,
@@ -151,12 +152,10 @@ export const scene = {
     bristles: 'trim',
     sparkles: { count: 4, size: 0.07, rise: 0.3, seconds: 0.7, everyS: 0.12 },
     shimmer: {
-      seconds: 1.2,
-      count: 3,
-      size: 1.2,
+      seconds: 1.5,
+      count: 4,
+      size: 1,
       path: [
-        [1.1, 0.95],
-        [0.9, 1.3],
         [0.6, 1.2],
         [0.3, 1.05],
         [0.0, 0.95],

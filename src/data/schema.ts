@@ -609,8 +609,9 @@ export const sceneSchema = z.object({
    * where her finger aims. The tray and its thought bubble draw it the same colours. While it brushes, its sparkles (its sparkle colour) fly off
    * where it touches: `sparkles.count` every `sparkles.everyS` of brushing, `size` m across, flying
    * `rise` m up over `seconds`. Brushed to full, a shimmer of them sweeps through it, head to tail:
-   * `shimmer.count` at each point of its `path` (along it and up, m in its own frame), one after
-   * the other over `shimmer.seconds`.
+   * `shimmer.count` (`size` times as big) at the tip of its nose, then its forehead (where they are
+   * as drawn: its head's turned to her), then each point of its `path` down its neck (along it and
+   * up, m in its own frame), one after the other over `shimmer.seconds`.
    */
   brush: z.object({
     length: positive,
@@ -631,7 +632,7 @@ export const sceneSchema = z.object({
       seconds: positive,
       count: z.int().min(1),
       size: positive,
-      path: z.array(vec2).min(2),
+      path: z.array(vec2).min(1),
     }),
   }),
   /**
