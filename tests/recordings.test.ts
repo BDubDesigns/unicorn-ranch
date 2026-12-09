@@ -273,6 +273,21 @@ describe('playing a recorded line', () => {
     expect(errors).not.toHaveBeenCalled();
   });
 
+  it('has its speaker speaking from when it starts (not while it loads) to its end', async () => {
+    const audio = await player(['good-job.mp3']);
+    const line = lineCalled('good-job');
+    audio.voices.play(line);
+    expect(audio.voices.speaking).toBeNull();
+    await settle();
+    expect(audio.voices.speaking).toBe(line.who);
+    // Each stand-in file is half a second long.
+    const clock = audio.context as unknown as { currentTime: number };
+    clock.currentTime = 10.49;
+    expect(audio.voices.speaking).toBe(line.who);
+    clock.currentTime = 10.51;
+    expect(audio.voices.speaking).toBeNull();
+  });
+
   it('stays quiet if a newer line starts while it decodes', async () => {
     const audio = await player(['good-job.mp3']);
     const heard: Sound[] = [];

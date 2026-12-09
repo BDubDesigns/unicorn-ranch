@@ -146,13 +146,19 @@ export const school = {
     flapHz: 5,
     flapS: 1.2,
     talkS: 1.8,
+    // His beak while one of his lines plays (Brandon, Dec 9: "an actual mouth that moves while it
+    // talks... could be cool"): about a word's pace, no lip-sync. First guesses.
+    beak: { gape: 0.8, lift: 0.45, hz: 4.2, vary: 0.55, varyHz: 1.3, shutS: 0.12 },
     colours: {
       body: 'owlBody',
+      rim: 'owlRim',
       belly: 'owlBelly',
+      marks: 'owlBody',
       face: 'owlFace',
       eye: 'eyeLight',
       pupil: 'eyeDark',
       beak: 'owlBeak',
+      mouth: 'owlMouth',
       glasses: 'owlGlasses',
       tie: 'bowTie',
       feet: 'owlBeak',
