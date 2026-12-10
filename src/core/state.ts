@@ -35,6 +35,7 @@ import {
   type Placed,
 } from './stickers';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
+import { enterHome, stepHome, stopHome, type HomeState } from './home';
 import { barePlot, cover, dig, sow } from './farm';
 import type { PlotPoint } from './hole';
 import {
@@ -51,6 +52,7 @@ import {
   type TreeState,
 } from './orchard';
 import {
+  doorOf,
   doorOpen,
   doorSoundsBetween,
   outS,
@@ -182,6 +184,8 @@ export interface GameState {
   naming: Naming | null;
   /** Whether she's inside the stable (and who's at its mirror, and whether she's at it), or null. */
   stable: StableState | null;
+  /** Whether she's in her house (in her room, or at its mirror), or null. Never saved. */
+  home: HomeState | null;
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** A lesson in the schoolhouse she's in (through its door, with her unicorn), or null. */
@@ -279,6 +283,7 @@ export function newGame(data: GameData): GameState {
     levelUp: null,
     naming: null,
     stable: null,
+    home: null,
     befriending: false,
     lesson: null,
     school: newSchool(data),
@@ -406,6 +411,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (arrivesNow(next, data)) return arrive(next, data);
   // Going in or out of the stable: the doors swing and she steps through them.
   if (state.stable) return stepStable(next, dt, data);
+  // Going in or out of her house: her door swings and she steps through it.
+  if (state.home) return stepHome(next, dt, data);
   if (going?.spot === 'school' && !hero.goal) {
     // At the schoolhouse door: in she goes, with her unicorn, for a lesson.
     return startLesson(next, data);
@@ -421,6 +428,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.spot === 'feed' && !hero.goal) {
     // At the manger: the hay view.
     return { ...next, haying: true };
+  }
+  if (going?.spot === 'house' && !hero.goal) {
+    // At her front door: it swings open and she goes in.
+    return enterHome(next);
   }
   if (going?.spot === 'stable' && !hero.goal) {
     // At the stable's doors: they swing open and she goes in.
@@ -1286,12 +1297,14 @@ export function touchWild(state: GameState, data: GameData): GameState {
 
 /**
  * Back to walking round from whatever she's doing up close (caring, befriending, watering,
- * hosing, haying, picking or planting), or from inside the stable.
+ * hosing, haying, picking or planting), or from inside the stable or her house.
  */
 export function leave(state: GameState, data: GameData): GameState {
-  return stopStable(
-    stopPlanting(
-      stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))))),
+  return stopHome(
+    stopStable(
+      stopPlanting(
+        stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))))),
+      ),
     ),
   );
 }
@@ -1424,15 +1437,17 @@ function withLesson(state: GameState, dt: number, data: GameData): GameState {
   return landed ? openBook(next, data) : next;
 }
 
-/** Her way through a building's door now (see door.ts): the stable's, or the schoolhouse's in a lesson. */
+/**
+ * Her way through a building's door now (see door.ts): the stable's, her house's, or the
+ * schoolhouse's in a lesson.
+ */
 export function passageOf(state: GameState, building: Building): Passage | null {
-  return building === 'stable' ? state.stable : lessonPassage(state.lesson);
+  if (building === 'stable') return state.stable;
+  if (building === 'house') return state.home;
+  return lessonPassage(state.lesson);
 }
 
-/** A building's door, in the data. */
-export function doorOf(building: Building, data: GameData): GameData['school']['door'] {
-  return building === 'stable' ? data.stable.door : data.school.door;
-}
+export { doorOf };
 
 /** How far open a building's door is now (0 shut, 1 swung all the way in). */
 export function doorOpenNow(state: GameState, building: Building, data: GameData): number {

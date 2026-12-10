@@ -51,9 +51,9 @@ export class Parts {
 
   /**
    * Merges the parts into one mesh per colour: the whole pile costs one draw per colour, however
-   * many pieces it has.
+   * many pieces it has. `rim: false` leaves off the plush rim (big plain surfaces seen edge on).
    */
-  merge(materials: Materials): THREE.Mesh[] {
+  merge(materials: Materials, options: { rim?: boolean } = {}): THREE.Mesh[] {
     const byColour = new Map<string, THREE.BufferGeometry[]>();
     for (const { geometry, colour } of this.list) {
       const group = byColour.get(colour) ?? [];
@@ -63,7 +63,7 @@ export class Parts {
     return [...byColour].map(([colour, geometries]) => {
       const merged = mergeGeometries(geometries);
       for (const geometry of geometries) geometry.dispose();
-      return new THREE.Mesh(merged, materials.get(colour));
+      return new THREE.Mesh(merged, materials.get(colour, options));
     });
   }
 }

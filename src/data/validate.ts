@@ -98,11 +98,12 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (numberAtS >= swapS) {
     issue(['levels', 'celebration', 'numberAtS'], 'Its number comes in before the swap');
   }
-  // Every building with a door (the barn's two, the schoolhouse's one): its doorway fits its front
+  // Every building with a door (the barn's two, the schoolhouse's and her house's one): its doorway fits its front
   // wall, each leaf swings in clear of the doorway's back, and her step in ends inside the doorway.
   const doors = [
     { building: 'stable', door: data.stable.door, leaves: 2, at: ['stable', 'door'] },
     { building: 'school', door: data.school.door, leaves: 1, at: ['school', 'door'] },
+    { building: 'house', door: data.home.door, leaves: 1, at: ['home', 'door'] },
   ] as const;
   for (const { building, door, leaves, at } of doors) {
     const spot = data.ranch.spots[building];
@@ -118,6 +119,38 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (into <= 0 || into > spot.doorway.depth) {
       issue([...at, 'stepM'], 'Her step in ends outside the doorway');
     }
+  }
+  // Her room: its colours, and the camera, the mirror, her place at it and the furniture inside it.
+  const { home } = data;
+  for (const [part, key] of Object.entries(home.colours)) colour(key, ['home', 'colours', part]);
+  for (const [i, key] of home.quiltPatches.entries()) colour(key, ['home', 'quiltPatches', i]);
+  for (const [i, key] of home.rug.rings.entries()) colour(key, ['home', 'rug', 'rings', i]);
+  for (const [i, key] of home.bunting.colours.entries()) {
+    colour(key, ['home', 'bunting', 'colours', i]);
+  }
+  colour(home.mirror.frameColour, ['home', 'mirror', 'frameColour']);
+  colour(home.mirror.glass, ['home', 'mirror', 'glass']);
+  {
+    const [w, h, d] = home.size;
+    const inHome = (x: number, y: number, z: number): boolean =>
+      Math.abs(x) < w / 2 && y > 0 && y < h && z > -d / 2 && z < home.front;
+    for (const [view, { eye }] of Object.entries(home.camera)) {
+      if (!inHome(...eye)) issue(['home', 'camera', view, 'eye'], 'The camera is outside the room');
+    }
+    const [mx, my, mz] = home.mirror.at;
+    if (!inHome(mx, my + home.mirror.size[1] / 2, mz) || my - home.mirror.size[1] / 2 <= 0) {
+      issue(['home', 'mirror', 'at'], 'The mirror is outside the room');
+    }
+    for (const part of ['spot', 'rug'] as const) {
+      const [x, z] = part === 'spot' ? home.spot : home.rug.at;
+      if (!inHome(x, 0.01, z)) issue(['home', part], 'Outside the room');
+    }
+    for (const part of ['wardrobe', 'bed', 'table'] as const) {
+      const [x, z] = home[part].at;
+      if (!inHome(x, home[part].size[1], z)) issue(['home', part, 'at'], 'Outside the room');
+    }
+    if (home.planks.wainscot >= h) issue(['home', 'planks', 'wainscot'], 'Over the ceiling');
+    if (home.bunting.y >= h) issue(['home', 'bunting', 'y'], 'Over the ceiling');
   }
   // Inside the stable: its colours, a stall for every unicorn that isn't at the mirror, and the
   // mirror inside the room.

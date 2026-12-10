@@ -181,6 +181,8 @@ test("row 5's prize is the hearts shirt and row 6's the space buns, each picture
   await page.getByRole('button', { name: 'Yours!' }).click();
   // Row 6: the space buns, pictured on her head (not a stand-in emoji).
   for (let i = 0; i < stickers.perRow - 1; i++) await call(page, 'stickFirst');
+  // (Till the book's drawn them, data-offer still names the stickers offered before the last.)
+  await expect(body).toHaveAttribute('data-placed', String(fifth + stickers.perRow - 1));
   await dragIn(page, 1 - 0.5 / stickers.perRow);
   await expect(body).toHaveAttribute('data-prize', 'hair:buns');
   await expect(page.locator('#book .prize .picture.hair svg ellipse').first()).toBeVisible();

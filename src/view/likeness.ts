@@ -23,18 +23,17 @@ export class Likeness {
     const scale = data.hero.doll.scale;
     // Smoothed edges (several samples a pixel), and see-through round her.
     this.#target = new THREE.WebGLRenderTarget(px, px, { samples: 4 });
-    this.#doll = new HeroDoll(data.hero, data.wardrobe, materials);
-    // Lit as she is on the ranch.
-    const { hemi, sun } = data.scene;
-    const sky = new THREE.HemisphereLight(hemi.sky, hemi.ground, hemi.strength);
-    const light = new THREE.DirectionalLight(0xffffff, sun.strength);
-    light.position.set(...sun.from);
-    this.#scene.add(this.#doll.root, sky, light);
+    this.#doll = dollStudio(this.#scene, data, materials);
     const [x, y] = [at[0] * scale, at[1] * scale];
     const h = half * scale;
     this.#camera = new THREE.OrthographicCamera(-h, h, h, -h, 0.1, 10);
     this.#camera.position.set(x, y, 5);
     this.#camera.lookAt(x, y, 0);
+  }
+
+  /** What she had on when the picture was last drawn ("hair shirt"; '' before it's drawn). */
+  get drawn(): string {
+    return this.#drawn;
   }
 
   /** The picture (its edges are premultiplied by how see-through they are). */
@@ -57,4 +56,18 @@ export class Likeness {
     renderer.setClearColor(this.#was, alpha);
     this.#drawn = now;
   }
+}
+
+/**
+ * A doll of her of her own in `scene`, lit as she is on the ranch, for a picture of her (her
+ * likeness in a bubble, her clothes on the mirror's buttons).
+ */
+export function dollStudio(scene: THREE.Scene, data: GameData, materials: Materials): HeroDoll {
+  const doll = new HeroDoll(data.hero, data.wardrobe, materials);
+  const { hemi, sun } = data.scene;
+  const sky = new THREE.HemisphereLight(hemi.sky, hemi.ground, hemi.strength);
+  const light = new THREE.DirectionalLight(0xffffff, sun.strength);
+  light.position.set(...sun.from);
+  scene.add(doll.root, sky, light);
+  return doll;
 }

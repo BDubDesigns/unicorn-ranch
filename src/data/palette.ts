@@ -167,4 +167,21 @@ export const palette = {
   stickerLemon: 0xfff2b8,
   prizeBox: 0xff9ec4,
   prizeRibbon: 0xffcf40,
+  // Lara's room: soft pink walls over cream painted planks, a honey board floor, a lilac wardrobe
+  // with white trim, a pink quilt with pastel patches, a sky-blue rug, and the warm dusky rose
+  // behind everything (it only shows past the window's frame, never as sky).
+  roomWall: 0xffdbe6,
+  roomPlank: 0xfff2e4,
+  roomPlankDark: 0xf5e2cd,
+  roomSeam: 0xd8b49a,
+  roomFloor: 0xe6b386,
+  roomFloorDark: 0xd6a274,
+  roomCeiling: 0xfff4ec,
+  roomDark: 0x5c3b40,
+  roomBounce: 0xf3c9ae,
+  roomCurtain: 0xc9a8e8,
+  roomWardrobe: 0xd9c6f5,
+  roomQuilt: 0xff9ec4,
+  roomRug: 0xb9e1f6,
+  roomDoor: 0xe8c6a0,
 } satisfies GameDataInput['palette'];

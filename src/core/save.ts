@@ -4,7 +4,7 @@ import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bookProblem } from './stickers';
 import { bareHand } from './treats';
-import { buildings, doorwayPoint } from './door';
+import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
 import { onGround, spotAt, standPoint, type Point } from './walk';
 import { join, wildFacing, wildStand } from './wild';
@@ -309,6 +309,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     levelUp: null,
     naming: null,
     stable: null,
+    home: null,
     befriending: false,
     // Saved mid-lesson, she's back outside the schoolhouse (as anywhere else up close).
     lesson: null,
@@ -326,7 +327,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
 
 /** Whether `at` is on her way through a building's door: between where she stands at it and its doorway. */
 function inDoorway(at: Point, building: (typeof buildings)[number], data: GameData): boolean {
-  const door = building === 'stable' ? data.stable.door : data.school.door;
+  const door = doorOf(building, data);
   const [ox, oz] = standPoint(building, data);
   const [ix, iz] = doorwayPoint(building, door, data);
   const [dx, dz] = [ix - ox, iz - oz];

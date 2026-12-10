@@ -98,7 +98,8 @@ export function arrivesNow(state: GameState, data: GameData): boolean {
     state.hosing ||
     state.haying ||
     state.picking ||
-    state.stable !== null;
+    state.stable !== null ||
+    state.home !== null;
   const home = areaAt(state.hero.at, data) === 'ranch' && state.hero.goal?.cross !== true;
   return state.wildDue !== null && home && !busy;
 }

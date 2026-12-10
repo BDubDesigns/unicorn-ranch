@@ -5,7 +5,9 @@ import { canopyPuffs } from './canopy';
 import type { Leaf } from './door';
 import { Parts } from './parts';
 
-type Building = Ranch['spots']['house'];
+/** Any building's walls, roof and colours (a doorway or not). */
+type Building = Omit<Ranch['spots']['house'], 'doorway'>;
+type House = Ranch['spots']['house'];
 type Barn = Ranch['spots']['stable'];
 type SchoolHouse = Ranch['spots']['school'];
 type Vent = Omit<Barn['vent'], 'rise'>;
@@ -66,15 +68,6 @@ function roundWindow(parts: Parts, b: Building, y: number, z: number, radius: nu
   parts.add(ring, b.colours['trim'] ?? 'trim', [0, y, z]);
   const pane = new THREE.CylinderGeometry(radius, radius, 0.06, 24);
   parts.add(pane, b.colours['window'] ?? 'window', [0, y, z - 0.01], [Math.PI / 2, 0, 0]);
-}
-
-/** Walls and roof every building has. */
-function shell(b: Building, front: boolean): Parts {
-  const [width, height, depth] = b.size;
-  const parts = new Parts();
-  parts.add(box(width, height, depth, 0.14), b.colours['wall'] ?? 'trim', [0, height / 2, 0]);
-  parts.add(roof(b, front, 0.25), b.colours['roof'] ?? 'trim', [0, height - 0.02, 0]);
-  return parts;
 }
 
 /**
@@ -335,13 +328,19 @@ export function stableDoors(b: Barn): Leaf[] {
   });
 }
 
-/** Lara's house: a cottage with its gable to the front, a door, a window and a chimney. */
-export function house(b: Building): Parts {
+/**
+ * Lara's house: a cottage with its gable to the front, a doorway in the middle (its door swings in:
+ * see `houseDoor`) with white trim round it, a window either side, a round window high in the
+ * gable, and a chimney.
+ */
+export function house(b: House): Parts {
   const [width, height, depth] = b.size;
-  const parts = shell(b, true);
+  const parts = new Parts();
   const front = depth / 2;
-  parts.add(box(0.62, 1.1, 0.1, 0.1), b.colours['door'] ?? 'door', [-width * 0.2, 0.55, front]);
-  window(parts, b, width * 0.22, height * 0.55, front, 0.5);
+  doorwayWalls(parts, b, b.colours['wall'] ?? 'trim', b.colours['doorway'] ?? 'doorway');
+  parts.add(roof(b, true, 0.25), b.colours['roof'] ?? 'trim', [0, height - 0.02, 0]);
+  doorTrim(parts, b, front);
+  for (const side of [-1, 1]) window(parts, b, side * width * 0.33, height * 0.56, front, 0.4);
   roundWindow(parts, b, height + b.roofHeight * 0.38, front + 0.3, 0.22);
   // The chimney pokes up through the roof's right slope.
   const x = width * 0.25;
@@ -365,13 +364,7 @@ export function school(b: SchoolHouse): Parts {
   const trim = b.colours['trim'] ?? 'trim';
   doorwayWalls(parts, b, b.colours['wall'] ?? 'trim', b.colours['doorway'] ?? 'doorway');
   parts.add(roof(b, false, 0.25), b.colours['roof'] ?? 'trim', [0, height - 0.02, 0]);
-  // White trim round the doorway: up each side and across the top.
-  const [ow, oh] = b.doorway.size;
-  const t = 0.08;
-  for (const s of [-1, 1]) {
-    parts.add(box(t, oh + t, 0.07, 0.02), trim, [s * (ow / 2 + t / 2), (oh + t) / 2, front]);
-  }
-  parts.add(box(ow + t * 2, t, 0.07, 0.02), trim, [0, oh + t / 2, front]);
+  doorTrim(parts, b, front);
   for (const side of [-1, 1]) window(parts, b, side * width * 0.3, height * 0.55, front, 0.48);
   // The bell tower on the ridge: a base, four posts, a pointed roof, and the bell hanging inside.
   const ridge = height + b.roofHeight - 0.1;
@@ -391,11 +384,23 @@ export function school(b: SchoolHouse): Parts {
   return parts.place(b.at, b.yaw);
 }
 
+/** White trim round a doorway in the middle of a building's front: up each side and across the top. */
+function doorTrim(parts: Parts, b: SchoolHouse | House, front: number): void {
+  const trim = b.colours['trim'] ?? 'trim';
+  const [ow, oh] = b.doorway.size;
+  const t = 0.08;
+  for (const s of [-1, 1]) {
+    parts.add(box(t, oh + t, 0.07, 0.02), trim, [s * (ow / 2 + t / 2), (oh + t) / 2, front]);
+  }
+  parts.add(box(ow + t * 2, t, 0.07, 0.02), trim, [0, oh + t / 2, front]);
+}
+
 /**
- * The schoolhouse's door, one leaf hinged on the left of its doorway, built in its hinge's frame (as
- * the barn's: see `stableDoors`): a painted door with two raised panels and a round brass knob.
+ * The schoolhouse's door (and Lara's front door, the same kind), one leaf hinged on the left of
+ * its doorway, built in its hinge's frame (as the barn's: see `stableDoors`): a painted door with
+ * two raised panels and a round brass knob.
  */
-export function schoolDoor(b: SchoolHouse): Leaf[] {
+export function schoolDoor(b: SchoolHouse | House): Leaf[] {
   const [ow, oh] = b.doorway.size;
   const front = b.size[2] / 2;
   const width = ow - 0.03;

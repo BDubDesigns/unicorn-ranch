@@ -3,7 +3,8 @@ import { headingTo, spotPoint, standPoint, type Point } from './walk';
 
 /**
  * Going in and out of a building by its door, the same for every building with one (the stable's
- * barn doors, the schoolhouse's door; Brandon, Dec 9: "the door opening and fade we reuse"). In:
+ * barn doors, the schoolhouse's door, Lara's front door; Brandon, Dec 9: "the door opening and fade
+ * we reuse"). In:
  * at the door it swings in (`door.swingS`) with a creak, she steps `door.stepM` into the dark
  * doorway (`door.stepS`), and then she's inside (the view fades through, `door.fadeS` out and
  * back in, and cuts inside at the darkest). Out: the view fades back out to the ranch, and from
@@ -13,8 +14,15 @@ import { headingTo, spotPoint, standPoint, type Point } from './walk';
  */
 
 /** The buildings she can go into by their doors. */
-export const buildings = ['stable', 'school'] as const;
+export const buildings = ['stable', 'school', 'house'] as const;
 export type Building = (typeof buildings)[number];
+
+/** A building's door, in the data. */
+export function doorOf(building: Building, data: GameData): Door {
+  if (building === 'stable') return data.stable.door;
+  if (building === 'house') return data.home.door;
+  return data.school.door;
+}
 
 /** Where she is in going through a door: going in, inside, or going out, and how long (s) since she began going that way (0 inside). */
 export interface Passage {
