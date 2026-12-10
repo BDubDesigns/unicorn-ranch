@@ -14,6 +14,12 @@ export const hero = {
     breathe: { amount: 0.02, hz: 0.4 },
     walk: { stride: 0.55, legSwing: 0.7, armSwing: 0.55, bob: 0.035 },
     blink: { everyS: 3.2, forS: 0.12 },
+    // Her arms hang a little out from her sides (21.77° is the 0.38 radians they always had), legs
+    // straight down.
+    rest: {
+      arm: { out: 21.77, forward: 0, twist: 0, bend: 0 },
+      leg: { out: 0, forward: 0, twist: 0, bend: 0 },
+    },
     rainbow: {
       arcs: [
         'rainbowRed',

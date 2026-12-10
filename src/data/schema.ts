@@ -158,6 +158,29 @@ export const wardrobeSchema = z.object({
   shirts: z.record(z.string(), shirtLookSchema),
 });
 
+/**
+ * One of her doll's arms or legs, set at its joints (degrees), as she'd say it for her left side;
+ * her right is its mirror image. From hanging straight down, it's swung `forward` (below 0, back),
+ * then raised `out` to her side (90 is level with her shoulder or hip, 180 straight up; below 0 it
+ * crosses toward her other side): so `forward` 0 is out to her side, and 90 straight out in front,
+ * however high it's raised. `twist` turns it about its own length, which turns the way its elbow
+ * or knee bends: an elbow bends forward at 0 (with the arm out to her side, 90 bends it up and −90
+ * down, toward her), a knee back (90 bends it in, toward her other leg). `bend` is the elbow or
+ * knee (0 straight).
+ */
+const limbSchema = z.object({
+  out: z.number().min(-90).max(180),
+  forward: z.number().min(-180).max(180),
+  twist: z.number().min(-180).max(180),
+  bend: z.number().min(0).max(160),
+});
+
+/** Both her arms and both her legs, each set at its joints (`limbSchema`), by her own left and right. */
+const jointsSchema = z.object({
+  arms: z.object({ left: limbSchema, right: limbSchema }),
+  legs: z.object({ left: limbSchema, right: limbSchema }),
+});
+
 /** The hero: the child the game is made for, and the plush doll that plays her. */
 export const heroSchema = z.object({
   /** Her name, as the game says and shows it. */
@@ -181,6 +204,11 @@ export const heroSchema = z.object({
       bob: z.number().min(0),
     }),
     blink: z.object({ everyS: positive, forS: positive }),
+    /**
+     * How her arms and legs hang when she isn't striking a pose (each side the other's mirror
+     * image; see `limbSchema`): the walk swings them from here, at shoulder and hip only.
+     */
+    rest: z.object({ arm: limbSchema, leg: limbSchema }),
     /**
      * The rainbow patch on her shirt: its arcs from the outside in (palette keys), the outer arc's
      * radius, each arc's thickness and the height of its centre (m up from her feet).
@@ -2517,7 +2545,11 @@ const dollShotSchema = z.object({ at: vec2, half: positive, yaw: z.number() });
  *
  * The mirror (`mirror`, see `mirrorSchema`) stands on the floor on two feet (`stand`: how far apart
  * and how long, m), and she stands before it at `spot` (x, z), facing it. Each time she puts
- * something on she turns round once (`twirlS`). The picker's pictures are her doll drawn `picture.px`
+ * something on she turns round once (`twirlS`) in a dance pose (`poses`, Brandon and Cassie, Dec
+ * 10): one picked at random each twirl (never the one before), from the seeded randomness
+ * (`pose.seed`). She eases into it over `pose.inS` as the turn starts, holds it through the turn
+ * and `pose.holdS` after it, facing her mirror, then eases her arms and legs back over `pose.outS`.
+ * The picker's pictures are her doll drawn `picture.px`
  * square: her head for a hair style (`picture.hair`), her shirt for a shirt (`picture.shirt`).
  */
 export const homeSchema = z.object({
@@ -2573,6 +2605,13 @@ export const homeSchema = z.object({
   stand: z.object({ apart: positive, foot: positive }),
   spot: vec2,
   twirlS: positive,
+  pose: z.object({
+    inS: positive,
+    holdS: z.number().min(0),
+    outS: positive,
+    seed: z.string().min(1),
+  }),
+  poses: z.array(jointsSchema.extend({ id: z.string().regex(/^[a-z]+$/) })).min(2),
   picture: z.object({
     px: z.int().min(32).max(512),
     hair: dollShotSchema,
@@ -2647,6 +2686,9 @@ export type School = GameData['school'];
 export type Door = School['door'];
 export type Home = GameData['home'];
 export type MirrorLook = z.output<typeof mirrorSchema>;
+export type Limb = z.output<typeof limbSchema>;
+export type Joints = z.output<typeof jointsSchema>;
+export type Pose = Home['poses'][number];
 export type MathsRung = School['maths']['ladder'][number];
 export type WordRung = School['words']['ladder'][number];
 export type Word = School['words']['list'][number];

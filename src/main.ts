@@ -242,6 +242,14 @@ const voice = new Voice(data, state);
 // Her unicorns, and the wild one that comes to the fence (ready for when it does).
 const looks = [...state.unicorns.map((u) => u.look), state.wild?.look ?? data.wild.look];
 const view = await RanchView.create(host, data, looks);
+// ?pose=crown: every twirl at her mirror is in that dance pose (to show one off, or screenshot and
+// test it), not one at random. A name that isn't in the data is left out with a warning.
+const poseLink = params.get('pose');
+if (poseLink !== null && !view.pinPose(poseLink)) {
+  console.warn(
+    `No pose called ${poseLink} (there are: ${data.home.poses.map((p) => p.id).join(', ')})`,
+  );
+}
 window.addEventListener('resize', () => {
   view.resize();
 });

@@ -9,6 +9,7 @@ import { buildings, type Building } from '../core/door';
 import { growth } from '../core/farm';
 import type { PlotPoint } from '../core/hole';
 import { eating, lessonPassage, sumOf } from '../core/lesson';
+import { Rng } from '../core/rng';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import {
   atStop,
@@ -23,10 +24,25 @@ import {
   type GameState,
 } from '../core/state';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
+import {
+  pickPose,
+  poseNamed,
+  restJoints,
+  twirlJoints,
+  twirlLengthS,
+  twirlTurn,
+} from '../core/twirl';
 import { inTrough, intoTrough } from '../core/water';
 import { areaAt, spotPoint, type Point } from '../core/walk';
 import { railPoint, wildPose } from '../core/wild';
-import { spotNames, type Area, type GameData, type SpotName } from '../data';
+import {
+  spotNames,
+  type Area,
+  type GameData,
+  type Joints,
+  type Pose,
+  type SpotName,
+} from '../data';
 import {
   appleTree,
   feed,
@@ -250,6 +266,14 @@ export class RanchView {
   readonly outfits: OutfitPictures;
   /** How long (s) since she last put something on at her mirror (she turns round once). */
   #twirlS = Infinity;
+  /**
+   * The dance pose she twirls in (one picked at random each twirl, never the last one again, from
+   * the seeded randomness), unless a ?pose= link pins one; and her arms and legs as they hang.
+   */
+  #pose: Pose | null = null;
+  #pinnedPose: Pose | null = null;
+  readonly #poses: Rng;
+  readonly #rest: Joints;
   /** Whether her doll was drawn in her room last frame. */
   #heroAtHome = false;
   /**
@@ -431,6 +455,8 @@ export class RanchView {
     this.#tapSpot = this.#spots.find((g) => g.userData['spot'] === 'tap');
 
     this.#hero = new HeroDoll(data.hero, data.wardrobe, materials);
+    this.#poses = new Rng(data.home.pose.seed);
+    this.#rest = restJoints(data);
     this.#hero.root.add(blobShadow(scene.blobShadow.hero, data, materials));
     this.#heroBody = new Character(this.#hero.root);
     this.#scene.add(this.#hero.root);
@@ -2217,13 +2243,37 @@ export class RanchView {
   }
 
   /**
+   * Every twirl at her mirror in this pose (by its name), for screenshots, tests and showing a pose
+   * off (a ?pose= link). False if there's no pose called that.
+   */
+  pinPose(id: string): boolean {
+    this.#pinnedPose = poseNamed(id, this.#data);
+    return this.#pinnedPose !== null;
+  }
+
+  /** She starts turning round once at her mirror, in a dance pose. */
+  #twirl(): void {
+    this.#twirlS = 0;
+    this.#pose = this.#pinnedPose ?? pickPose(this.#poses, this.#data, this.#pose?.id ?? null);
+  }
+
+  /**
    * Stands her where the state says, or in her room at her mirror, facing it (the rules keep her
-   * at her front door; this is only where she's drawn while she's in here), turning round once
-   * each time she puts something on. Returns how far she walked (m): none, in her room.
+   * at her front door; this is only where she's drawn while she's in here), turning round once in
+   * a dance pose each time she puts something on. Returns how far she walked (m): none, in her
+   * room. Test hook: <body>'s data-pose is the pose's name from the frame her arms and legs start
+   * into it until the frame they're back as they hang.
    */
   #placeHero(state: GameState, dtS: number): number {
+    if (this.#atHome) this.#twirlS += dtS;
+    else this.#twirlS = Infinity;
+    const twirling = this.#twirlS < twirlLengthS(this.#data);
+    if (twirling && this.#pose) document.body.dataset['pose'] = this.#pose.id;
+    else delete document.body.dataset['pose'];
+    this.#hero.pose(
+      twirling && this.#pose ? twirlJoints(this.#twirlS, this.#pose, this.#data) : this.#rest,
+    );
     if (!this.#atHome) {
-      this.#twirlS = Infinity;
       const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
       // Back from her room, she's put at her door: that's no step.
       const back = this.#heroAtHome;
@@ -2233,9 +2283,7 @@ export class RanchView {
     this.#heroAtHome = true;
     const room = this.#homeRoom;
     this.#heroBody.place(room.ground(this.#data.home.spot), room.facingMirror, dtS, room.floor);
-    this.#twirlS += dtS;
-    const t = Math.min(1, this.#twirlS / this.#data.home.twirlS);
-    this.#hero.root.rotation.y += Math.PI * 2 * t * t * (3 - 2 * t);
+    this.#hero.root.rotation.y += Math.PI * 2 * twirlTurn(this.#twirlS, this.#data);
     return 0;
   }
 
@@ -2920,7 +2968,7 @@ export class RanchView {
     }
     // At her mirror, she turns round once in each new thing she puts on.
     const changed = state.hero.hair !== this.#hero.hair || state.hero.shirt !== this.#hero.shirt;
-    if (changed && this.#mode === 'homeMirror') this.#twirlS = 0;
+    if (changed && this.#mode === 'homeMirror') this.#twirl();
     if (state.hero.hair !== this.#hero.hair) this.#hero.wearHair(state.hero.hair);
     if (state.hero.shirt !== this.#hero.shirt) this.#hero.wearShirt(state.hero.shirt);
     for (const unicorn of state.unicorns) {
