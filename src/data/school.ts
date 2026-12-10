@@ -89,10 +89,11 @@ export const school = {
   },
   // The gold star is hers to tap (Brandon, Dec 9: "Tapping the screen should collect the gold star
   // in a fun way"), and it swoops into her sticker book. First guesses for his feel test: the owl
-  // nudges after 6 s of waiting; the swoop is about 1.4 s from her tap to the book opening.
+  // nudges once, after 6 s of waiting, and never again for that star (Brandon, Dec 9: his pick; it
+  // went on every 6 s); the swoop is about 1.4 s from her tap to the book opening.
   star: {
     readyS: 0.7,
-    nudgeS: 6,
+    nudgeAfterS: 6,
     squashS: 0.22,
     flyS: 0.85,
     landS: 0.35,

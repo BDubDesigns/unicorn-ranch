@@ -44,7 +44,7 @@ export const voice = {
     sumRight: 'She taps the right number',
     tryAgain: 'She taps a wrong number',
     goldStar: 'The gold star at the end of a lesson',
-    tapStar: 'She hasn’t tapped her gold star yet (now and then while it waits)',
+    tapStar: 'She hasn’t tapped her gold star yet (once, a while after it comes)',
     anotherAsk:
       'Her sticker book shut after the gold star, the owl asks if she wants another lesson',
     lessonBye: 'She taps the door to leave class',
@@ -274,7 +274,7 @@ export const voice = {
       on: 'goldStar',
       cooldownS: 0,
     },
-    // The gold star waits for her tap (it swoops into her sticker book): a nudge if she hasn't.
+    // The gold star waits for her tap (it swoops into her sticker book): a nudge, once, if she hasn't.
     {
       id: 'owl-tap-star',
       who: 'owl',

@@ -887,10 +887,11 @@ export const sceneSchema = z.object({
    * tall with two leaves `leaf` m long, in `colour`), a `sapling` (a trunk `height` m tall under a
    * leafy puff `puff` m across) and then the tree, its crown growing from `tree.from` of its size to
    * full. Her `shovel`, in her fist as the brush is: a `blade` (width, length) past her fingertips
-   * on a `handle` m long, in its `colours`; its tip is `aimUp` of the screen's height above her
-   * finger, `bite` m into the soil while she drags it. It points on from her `shoulder` (m in the
-   * camera's frame: right, up, back), seen from above, tipped down `pitchDeg` (resting, digging),
-   * her sleeve leaving her wrist tipped `sleeveTilt` back up toward her shoulder.
+   * on a `handle` m long and `grip` m thick (its radius; the collar and knob are sized from it), in
+   * its `colours`; its tip is `aimUp` of the screen's height above her finger, `bite` m into the
+   * soil while she drags it. It points on from her `shoulder` (m in the camera's frame: right, up,
+   * back), seen from above, tipped down `pitchDeg` (resting, digging), her sleeve leaving her
+   * wrist tipped `sleeveTilt` back up toward her shoulder.
    */
   plot: z.object({
     soil: z.object({
@@ -936,6 +937,7 @@ export const sceneSchema = z.object({
     shovel: z.object({
       blade: z.tuple([positive, positive]),
       handle: positive,
+      grip: positive,
       colours: z.object({ blade: paletteKey, handle: paletteKey }),
       aimUp: share,
       bite: positive,
@@ -1313,7 +1315,7 @@ export type Speaker = (typeof speakers)[number];
  * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
  * askAdd / askTake (the owl asks how many), sumRight (she tapped the right number), tryAgain (a
  * wrong one), goldStar (the lesson's gold star), tapStar (she hasn't tapped her star yet: the
- * owl nudges her), anotherAsk (the owl asks if she'd like another lesson, once her sticker book's
+ * owl nudges her, once), anotherAsk (the owl asks if she'd like another lesson, once her sticker book's
  * shut) and lessonBye (she's going out of the door).
  * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
@@ -1638,8 +1640,9 @@ const paceSchema = z.object({
  * The gold star at the end of a lesson, hers to collect with a tap (Brandon, Dec 9: "Tapping the
  * screen should collect the gold star in a fun way"; it lands in her sticker book). It pops in
  * over `readyS` (a tap counts from then: anywhere on the screen, she's 5), then waits for her,
- * never going on by itself: if she hasn't tapped after `nudgeS`, the owl nudges her (`tapStar`),
- * and again every `nudgeS` after.
+ * never going on by itself: if she hasn't tapped after `nudgeAfterS`, the owl nudges her
+ * (`tapStar`), once only for that star (Brandon, Dec 9: no nagging; its pulse is the reminder after
+ * that).
  *
  * Tapped, it swoops into the 📖: it squashes (`look.squash.wide` times as wide, `flat` as tall)
  * and spins over `squashS`, flies to the 📖 over `flyS` on an arc bowing up `look.arc` of the way
@@ -1653,7 +1656,7 @@ const paceSchema = z.object({
  */
 const starSchema = z.object({
   readyS: z.number().min(0),
-  nudgeS: positive,
+  nudgeAfterS: positive,
   squashS: positive,
   flyS: positive,
   landS: positive,

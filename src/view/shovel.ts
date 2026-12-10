@@ -22,10 +22,12 @@ export class ShovelTool {
 
   constructor(config: GameData['scene']['plot']['shovel'], palm: number, materials: Materials) {
     const [width, length] = config.blade;
-    const { handle } = config;
+    const { handle, grip } = config;
     const middle = -palm * 0.4;
     // The blade: a spade, square where it meets the handle and rounded to its tip, thin, dished so
-    // its sides curl up toward the back of her hand (it scoops), from the handle's end on.
+    // its sides curl up toward the back of her hand (it scoops), from the handle's end on. Every
+    // part is sized from the data: the blade's thickness from its width, the collar and the knob
+    // from the handle's `grip`.
     const outline = new THREE.Shape();
     outline.moveTo(-width / 2, 0);
     outline.lineTo(-width / 2, length * 0.5);
@@ -33,12 +35,12 @@ export class ShovelTool {
     outline.quadraticCurveTo(width / 2, length * 0.92, width / 2, length * 0.5);
     outline.lineTo(width / 2, 0);
     outline.closePath();
-    const thick = 0.006;
+    const thick = width * 0.055;
     const blade = new THREE.ExtrudeGeometry(outline, {
       depth: thick,
       bevelEnabled: true,
-      bevelThickness: 0.002,
-      bevelSize: 0.003,
+      bevelThickness: thick / 3,
+      bevelSize: thick / 2,
       bevelSegments: 1,
       curveSegments: 8,
     });
@@ -52,15 +54,16 @@ export class ShovelTool {
     blade.translate(0, handle, middle);
     blade.computeVertexNormals();
     // Where the blade meets the handle, a collar in its colour.
-    const collar = new THREE.CylinderGeometry(0.016, 0.019, 0.035, 10)
-      .translate(0, handle - 0.008, middle)
+    const collar = new THREE.CylinderGeometry(grip * 1.45, grip * 1.7, grip * 3.2, 10)
+      .translate(0, handle - grip * 0.7, middle)
       .deleteAttribute('uv');
     // The handle through her fist, a round knob poking out of its bottom.
-    const shaft = new THREE.CylinderGeometry(0.011, 0.012, handle + 0.04, 8)
-      .translate(0, (handle - 0.04) / 2, middle)
+    const tail = grip * 3.6;
+    const shaft = new THREE.CylinderGeometry(grip, grip * 1.1, handle + tail, 8)
+      .translate(0, (handle - tail) / 2, middle)
       .deleteAttribute('uv');
-    const knob = new THREE.SphereGeometry(0.019, 10, 8)
-      .translate(0, -0.045, middle)
+    const knob = new THREE.SphereGeometry(grip * 1.7, 10, 8)
+      .translate(0, -tail - grip * 0.4, middle)
       .deleteAttribute('uv');
     const metal = new THREE.Mesh(
       mergeGeometries([blade.toNonIndexed(), collar.toNonIndexed()]),

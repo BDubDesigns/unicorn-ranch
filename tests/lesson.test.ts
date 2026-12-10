@@ -708,11 +708,12 @@ describe('the gold star', () => {
     return until(now, 'star');
   }
 
-  it('waits for her tap, never going on by itself, the owl nudging her every nudgeS', () => {
+  it('waits for her tap, never going on by itself, the owl nudging her once after nudgeAfterS', () => {
     let s = toStar();
     let last = s;
     const nudges: number[] = [];
-    const waitS = star.nudgeS * 3 + 0.5;
+    // Long enough that a repeating nudge would have come three times over.
+    const waitS = star.nudgeAfterS * 4 + 0.5;
     for (let t = 0; t < waitS; t += 1 / 30) {
       s = step(s, 1 / 30, data);
       for (const m of moments(last, s, data))
@@ -722,12 +723,11 @@ describe('the gold star', () => {
     expect(s.lesson?.phase).toBe('star');
     expect(s.book).toBeNull();
     expect(s.school.stars).toBe(1);
-    // Once each nudgeS, on the frame it's crossed.
-    expect(nudges).toHaveLength(3);
-    for (const [i, at] of nudges.entries()) {
-      expect(at).toBeGreaterThanOrEqual(star.nudgeS * (i + 1));
-      expect(at).toBeLessThan(star.nudgeS * (i + 1) + 0.05);
-    }
+    // Once, on the frame nudgeAfterS is crossed, and never again for that star (its pulse is the
+    // reminder after that).
+    expect(nudges).toHaveLength(1);
+    expect(nudges[0]).toBeGreaterThanOrEqual(star.nudgeAfterS);
+    expect(nudges[0]).toBeLessThan(star.nudgeAfterS + 0.05);
     // The nudge's line has her name in it.
     const said = pickLine(newVoice(), [{ on: 'tapStar', by: null }], 100, data);
     expect(said.line?.id).toBe('owl-tap-star');

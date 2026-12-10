@@ -343,3 +343,36 @@ test("in class, the phone's back pauses the lesson, and ▶ plays on", async ({ 
   await expect(body).not.toHaveAttribute('data-paused');
   await expect.poll(lessonS).toBeGreaterThan(stopped);
 });
+
+test('the owl nudges her once about her untapped gold star, then leaves it to its pulse', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  const nudges = async (): Promise<number> =>
+    (await said(page)).filter((id) => id === 'owl-tap-star').length;
+  const elapsed = (): Promise<number> =>
+    page.evaluate(() => (window as unknown as { elapsed: () => number }).elapsed());
+  await page.goto('/?named&new&test');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  // A key starts the sound (nothing's said before her first tap or key), then into class and on
+  // to the lesson's gold star, waiting for her tap.
+  await page.keyboard.press('a');
+  await call(page, 'atSchool');
+  await expect(body).toHaveAttribute('data-lesson', 'hello', { timeout: storyMs });
+  await call(page, 'toStar');
+  await expect(body).toHaveAttribute('data-star', 'ready', { timeout: storyMs });
+  // Just before it's waited long enough, then past it: the owl nudges her, once.
+  const { nudgeAfterS } = school.star;
+  await call(page, 'starWaited', nudgeAfterS - 0.3);
+  await expect.poll(nudges, { timeout: storyMs }).toBe(1);
+  // Waiting on, past where a repeating nudge would come again: no more (its pulse is the reminder).
+  await call(page, 'starWaited', nudgeAfterS * 2 - 0.3);
+  const from = await elapsed();
+  await expect.poll(elapsed, { timeout: storyMs }).toBeGreaterThan(from + 1);
+  expect(await nudges()).toBe(1);
+  await expect(body).toHaveAttribute('data-lesson', 'star');
+  await expect(page.locator('#star')).toHaveClass(/waiting/);
+  expect(errors).toEqual([]);
+});
