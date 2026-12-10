@@ -293,7 +293,7 @@ test('after a lesson, she taps her gold star, it swoops into the book, its stick
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?named&new&test');
+  await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Her first tap (it starts the sound), then into class and on to the lesson's gold star.
   await page.getByRole('button', { name: 'Map' }).click();

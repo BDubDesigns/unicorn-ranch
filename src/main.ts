@@ -2,7 +2,15 @@ import { Voice } from './audio/voice';
 import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
 import { buildings } from './core/door';
-import { asking, choicesFor, nextLessonOn, starReady, sumOf, wordOf } from './core/lesson';
+import {
+  asking,
+  choicesFor,
+  nextLessonOn,
+  quickLessons,
+  starReady,
+  sumOf,
+  wordOf,
+} from './core/lesson';
 import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
@@ -100,8 +108,10 @@ import { StickerBook } from './view/stickerBook';
 import { WordLesson } from './view/wordLesson';
 import { brushIcon, Tray } from './view/tray';
 
-// Bad data throws here, at startup, with every problem listed.
-const data = loadGameData();
+const params = new URLSearchParams(location.search);
+// Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons
+// faster.
+const data = params.has('quick') ? quickLessons(loadGameData()) : loadGameData();
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
 const heartBadge = document.getElementById('hearts');
@@ -109,7 +119,6 @@ const doneButton = document.getElementById('done');
 if (!host || !mapButton || !heartBadge || !doneButton) {
   throw new Error('Missing #app, #map, #hearts or #done');
 }
-const params = new URLSearchParams(location.search);
 // The page's px as drawn for a phone held upright, shrinking together on a screen too short for
 // them (scene.page); index.html sizes everything in these.
 {

@@ -91,7 +91,7 @@ test('@wide a reading lesson: the word big on her desk, a wrong picture wobbles,
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?named&new&test');
+  await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await lessonOn(page, 'reading');
   await expect(body).toHaveAttribute('data-subject', 'words', { timeout: storyMs });
@@ -150,7 +150,7 @@ test('a spelling question: a tile says its sound, a wrong one slides back, the r
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?named&new&test');
+  await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await lessonOn(page, 'spelling');
   await expect(body).toHaveAttribute('data-words', 'spell', { timeout: storyMs });
@@ -208,7 +208,7 @@ test('first sounds: the letter big on her desk, its sound asked for, three pictu
 }) => {
   test.setTimeout(90_000);
   const body = page.locator('body');
-  await page.goto('/?named&new&test&lesson=first-sounds');
+  await page.goto('/?named&new&test&quick&lesson=first-sounds');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // The ?lesson link sets the next lesson; she walks in as ever.
   await page.evaluate(() => {
@@ -243,7 +243,7 @@ test('words take their turn after sums: 🔁 after a maths star is a words lesso
 }) => {
   test.setTimeout(90_000);
   const body = page.locator('body');
-  await page.goto('/?named&new&test');
+  await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.evaluate(() => {
     (window as unknown as { atSchool: () => void }).atSchool();

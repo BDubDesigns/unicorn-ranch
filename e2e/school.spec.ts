@@ -287,7 +287,7 @@ test('after the gold star, another lesson starts in class, where she is on the l
   test.setTimeout(150_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  await page.goto('/?named&new&test');
+  await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'atSchool');
   for (let question = 0; question < school.questions; question++) {
@@ -333,7 +333,7 @@ test('after the gold star, another lesson starts in class, where she is on the l
 
 test("in class, the phone's back pauses the lesson, and ▶ plays on", async ({ page }) => {
   const body = page.locator('body');
-  await page.goto('/?named&new&test');
+  await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Her first tap (it starts the sound, and arms the back guard): the schoolhouse, from the map.
   await page.getByRole('button', { name: 'Map' }).click();
@@ -363,7 +363,7 @@ test('the owl nudges her once about her untapped gold star, then leaves it to it
     (await said(page)).filter((id) => id === 'owl-tap-star').length;
   const elapsed = (): Promise<number> =>
     page.evaluate(() => (window as unknown as { elapsed: () => number }).elapsed());
-  await page.goto('/?named&new&test');
+  await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // A key starts the sound (nothing's said before her first tap or key), then into class and on
   // to the lesson's gold star, waiting for her tap.

@@ -2092,6 +2092,12 @@ export const cameraSchema = z.object({
 export const timingSchema = z.object({
   /** Longest frame step the rules accept (s): a hitch or a backgrounded tab can't jump the game. */
   maxStepS: positive,
+  /**
+   * The ?quick test hook plays a lesson's pacing (`school.pace`, all but the cheer) at this share of its length,
+   * so a test that plays lessons through for what happens, not how it's timed, isn't mostly
+   * waiting. Never in the game itself; tests of the pacing leave it off.
+   */
+  quickLessons: z.number().positive().max(1),
 });
 
 /**

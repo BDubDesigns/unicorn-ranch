@@ -114,6 +114,8 @@ test must pass both ways, so write them for both:
   sent in the same instant read as a wild swipe on a GPU-drawn page, and Chrome then swallows the
   next tap's click.
 - Pin the graphics tier when a test depends on it: an automatic pick chooses High on a GPU.
+- A test that plays a lesson through for what happens, not its timing, loads with `?quick` (lessons
+  paced at a quarter of their length, `timing.quickLessons`). Keep one test at the real pace.
 - A test hook (`data-*`) changes the frame its state does, never only when some text redraws. The
   page sets `data-view="ready"` on `<body>` after its first frame.
 
