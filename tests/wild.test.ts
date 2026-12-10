@@ -362,9 +362,11 @@ describe('Cotton Candy', () => {
     expect(s.levelUp).toMatchObject({ index: s.unicorns.indexOf(friend ?? first(s)), level: 2 });
     expect(friend?.hearts).toBe(data.treats.hearts.favourite * 3);
     expect(isFoal(s, cotton)).toBe(false);
-    expect(moments(before, s, data)).toContainEqual({ on: 'joins', by: cotton });
-    const joinedLine = pickLine(newVoice(), [{ on: 'joins', by: cotton }], s.elapsedS, data);
-    expect(joinedLine.line?.id).toBe('cotton-candy-friend');
+    // She lands and goes up a level at once: Dad's "your friend now!" wins over the whinny.
+    const landed = moments(before, s, data);
+    expect(landed).toContainEqual({ on: 'joins', by: cotton });
+    expect(landed.map((m) => m.on)).toContain('levelUp');
+    expect(pickLine(newVoice(), landed, s.elapsedS, data).line?.id).toBe('cotton-candy-friend');
     const saved = fromSave(toSave(s), data);
     if (!('state' in saved)) throw new Error(saved.problem);
     expect(saved.state.unicorns.map((u) => u.look)).toContain(cotton);
@@ -381,6 +383,30 @@ describe('Cotton Candy', () => {
     expect(s.resting).toBeNull();
     for (let t = 0; t < 30 && !offering(s, data); t += frame) s = step(s, frame, data);
     s = run(keepReward(s, data), 1);
+    expect(s.resting).toEqual({ coming: cotton });
+  });
+
+  it('landing with two out, Dad says she is a friend before the card asks who rests', () => {
+    const two = join(comeToFence(newGame(data), 'midnight', data), data);
+    // Two greens fed on earlier visits (no hearts from them here, so no level-up as she lands).
+    const fence = cottonAtFence({ green: 1 }, two);
+    let s = fence.wild
+      ? { ...fence, wild: { ...fence.wild, fed: befriendOf(cotton, data) - 1 } }
+      : fence;
+    s = feed(s, 'green');
+    let before = s;
+    for (let t = 0; t < 10 && s.wild; t += frame) {
+      before = s;
+      s = step(s, frame, data);
+    }
+    expect(s.levelUp).toBeNull();
+    const landed = moments(before, s, data);
+    expect(pickLine(newVoice(), landed, s.elapsedS, data).line?.id).toBe('cotton-candy-friend');
+    // The card waits for that, then comes up by itself.
+    expect(s.resting).toBeNull();
+    s = run(s, data.rest.welcomeS - 0.2);
+    expect(s.resting).toBeNull();
+    s = run(s, 0.3);
     expect(s.resting).toEqual({ coming: cotton });
   });
 

@@ -251,7 +251,7 @@ export function stepWild(state: GameState, dt: number, data: GameData): GameStat
  * The wild one joins her unicorns, standing where it lands (facing the way it hopped), with the
  * hearts her apples gave it, and as one of hers it's just had a treat (its last apple, at the
  * fence: `treats.cooldownS` from then); she's back on the ranch if she was at the fence. With two
- * out already, the "who goes to rest?" card follows (see barn.ts).
+ * out already, the "who goes to rest?" card follows (see barn.ts), once Dad's said it's her friend.
  */
 export function join(state: GameState, data: GameData): GameState {
   const wild = state.wild;
@@ -266,5 +266,9 @@ export function join(state: GameState, data: GameData): GameState {
     treatUntilS: state.elapsedS - since + data.treats.cooldownS,
   };
   const away = state.befriending ? { befriending: false, held: bareHand } : {};
-  return { ...state, ...away, wild: null, unicorns: [...state.unicorns, friend] };
+  const unicorns = [...state.unicorns, friend];
+  // Hopping over, it lands now (joined any other way, as a test hook or a loaded save does, it
+  // didn't: nothing waits for it).
+  const landedS = wild.hopS === null ? state.landedS : state.elapsedS;
+  return { ...state, ...away, wild: null, unicorns, landedS };
 }

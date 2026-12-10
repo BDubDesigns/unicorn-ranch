@@ -2682,7 +2682,8 @@ export const stableSchema = z.object({
  * goes to rest?" `card` asks which of the grown ones out goes in: big framed portraits
  * `framePx` across, `gapPx` apart, names `labelPx` under them, a little barn `barnPx` over them, a
  * ✗ `closePx` (only from the barn), over the game dimmed with `dim` at `dimShare`, outlined in
- * `ink`; Dad asks with the line `ask` (said `on: 'restAsk'`). In the barn the one going outside
+ * `ink`; Dad asks with the line `ask` (said `on: 'restAsk'`), but not till `welcomeS` after a wild
+ * one she's befriended lands (Dad says it's her friend first). In the barn the one going outside
  * trots out at `trot` times a unicorn's walk; on the ranch it stands `outside` (x along the barn's
  * front, z out from its doors, m) and wanders off, and one going in walks there at `pace` times its
  * walk, the doors swinging open for it and shut behind it (as hers do: `stable.door`). `arrows`:
@@ -2703,6 +2704,7 @@ export const restSchema = z.object({
     ink: paletteKey,
   }),
   ask: z.string().min(1),
+  welcomeS: z.number().min(0),
   trot: positive,
   pace: positive,
   outside: vec2,

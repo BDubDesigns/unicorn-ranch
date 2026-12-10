@@ -193,6 +193,11 @@ export interface GameState {
   wildDue: string | null;
   /** A wild unicorn's introduction, playing as it arrives (taps do nothing), or null. */
   intro: Intro | null;
+  /**
+   * When (s of play) a wild one she befriended last landed in the yard, one of hers: the "who goes
+   * to rest?" card waits `rest.welcomeS` after it, for Dad to say it's her friend now. Never saved.
+   */
+  landedS: number | null;
   /** One of her unicorns going up a level (its celebration, then the offer), or null. */
   levelUp: LevelUp | null;
   /** The naming card, while it's up (she's naming one of her unicorns), or null. Never saved. */
@@ -298,6 +303,7 @@ export function newGame(data: GameData): GameState {
     caring: null,
     wild: null,
     wildDue: null,
+    landedS: null,
     intro: null,
     levelUp: null,
     naming: null,

@@ -201,6 +201,10 @@ export const rest = {
     ink: 'cardInk',
   },
   ask: 'rest-ask',
+  // A wild one she's befriended lands and Dad says it's her friend now; the card waits this long
+  // after it lands, so his "who goes to rest?" doesn't cut that off (a guess: the line's about two
+  // seconds).
+  welcomeS: 2.5,
   // The swap, in the barn (Dec 10): the one coming out trots from in front of its stall out of the
   // door (behind the camera) at `trot` times a unicorn's walk, as the one going in walks from the
   // mirror (or in at the door) to its stall and in. On the ranch, one going in for a rest walks to

@@ -335,6 +335,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     },
     wildDue: saved.wildDue !== null && arrivalOf(saved.wildDue, data) ? saved.wildDue : null,
     intro: null,
+    landedS: null,
     levelUp: null,
     naming: null,
     stable: null,

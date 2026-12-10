@@ -8,6 +8,8 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 
 | File                       | Who | Words                                                 | When it plays                                                           | Recorded |
 | -------------------------- | --- | ----------------------------------------------------- | ----------------------------------------------------------------------- | -------- |
+| `new-friend.mp3`           | Dad | Midnight is your friend now!                          | A wild unicorn hops the fence and joins her (Midnight)                  |          |
+| `cotton-candy-friend.mp3`  | Dad | Cotton Candy is your friend now!                      | A wild unicorn hops the fence and joins her (Cotton Candy)              |          |
 | `want-sparkles.mp3`        | Dad | Do you want sparkles?                                 | After a level-up, Dad offers its reward (yes or no)                     |          |
 | `want-gold-horn.mp3`       | Dad | Do you want to wear the gold horn?                    | After a level-up, Dad offers its reward (yes or no)                     |          |
 | `want-shiny-mane.mp3`      | Dad | Do you want a shiny mane?                             | After a level-up, Dad offers its reward (yes or no)                     |          |
@@ -29,8 +31,6 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | `name-pebble.mp3`          | Dad | Pebble!                                               | She taps this name on the naming card                                   |          |
 | `midnight-arrives.mp3`     | Dad | Look! It’s Midnight!                                  | A wild unicorn arrives at the fence (Midnight)                          |          |
 | `cotton-candy-arrives.mp3` | Dad | Look! It’s Cotton Candy!                              | A wild unicorn arrives at the fence (Cotton Candy)                      |          |
-| `new-friend.mp3`           | Dad | Midnight is your friend now!                          | A wild unicorn hops the fence and joins her (Midnight)                  |          |
-| `cotton-candy-friend.mp3`  | Dad | Cotton Candy is your friend now!                      | A wild unicorn hops the fence and joins her (Cotton Candy)              |          |
 | `good-job.mp3`             | Dad | Good job!                                             | A job up close is done (the ✓ pulses)                                   |          |
 | `orchard.mp3`              | Dad | Here’s the orchard!                                   | She gets to the orchard                                                 |          |
 

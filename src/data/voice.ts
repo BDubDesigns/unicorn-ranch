@@ -412,6 +412,25 @@ export const voice = {
       on: 'lessonBye',
       cooldownS: 0,
     },
+    // A wild unicorn she's befriended hops the fence and joins (placeholders for Brandon to rewrite).
+    // Above the level-up's whinny: her apples' hearts take a new friend up a level as she lands, and
+    // Dad saying she's a friend now matters more than the whinny.
+    {
+      id: 'new-friend',
+      who: 'narrator',
+      words: 'Midnight is your friend now!',
+      on: 'joins',
+      cooldownS: 0,
+      about: 'midnight',
+    },
+    {
+      id: 'cotton-candy-friend',
+      who: 'narrator',
+      words: 'Cotton Candy is your friend now!',
+      on: 'joins',
+      cooldownS: 0,
+      about: 'cottonCandy',
+    },
     // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
     // with the reward on it, Dad asks if she wants it, naming it, as a yes or no for ✓ and ✗ (each
     // rung's `ask` in levels.ts; Brandon, Dec 8: "Do you like it?" confused a kid).
@@ -501,23 +520,6 @@ export const voice = {
       who: 'narrator',
       words: 'Look! It’s Cotton Candy!',
       on: 'wildArrives',
-      cooldownS: 0,
-      about: 'cottonCandy',
-    },
-    // A wild unicorn she's befriended hops the fence and joins (placeholders for Brandon to rewrite).
-    {
-      id: 'new-friend',
-      who: 'narrator',
-      words: 'Midnight is your friend now!',
-      on: 'joins',
-      cooldownS: 0,
-      about: 'midnight',
-    },
-    {
-      id: 'cotton-candy-friend',
-      who: 'narrator',
-      words: 'Cotton Candy is your friend now!',
-      on: 'joins',
       cooldownS: 0,
       about: 'cottonCandy',
     },

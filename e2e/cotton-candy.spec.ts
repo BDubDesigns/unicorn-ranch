@@ -1,0 +1,118 @@
+import { expect, test } from '@playwright/test';
+import { wild } from '../src/data/wild';
+import { call, feed, goFence, onScreen, said, watchErrors } from './fence';
+import { expectSeen, watchTag } from './seen';
+
+// Cotton Candy (queue 27): the first green apple Lara picks brings her to the fence; three greens
+// befriend her, as three reds do Midnight (the same code: only the data differs). Each test is
+// short (a step, or the last apple), as Midnight's are; the unit tests feed all three.
+
+/** How many green apples befriend her. */
+const befriend = wild.arrivals.find((a) => a.look === 'cottonCandy')?.befriend ?? 0;
+
+test('the first green apple picked brings Cotton Candy, introduced by name', async ({ page }) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await watchTag(page, 'intro');
+  // Midnight hers already (as after M2), and a green tree grown, its apples ripe.
+  await page.goto('/?named&test&new&friends=midnight&tree=green');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expect(body).toHaveAttribute('data-tabs', '2');
+  await expect(body).not.toHaveAttribute('data-wild');
+  await call(page, 'atPlot', 0);
+  await expect(body).toHaveAttribute('data-tree-ready', '');
+  await expect(body).toHaveAttribute('data-picking-colour', 'green');
+  const [x, y] = await onScreen(page, 'appleAt', 0);
+  await page.mouse.click(x, y);
+  await expect(body).toHaveAttribute('data-basket', '1');
+  // She comes the next time Lara's on the ranch, introduced: her name on the card, and Dad's.
+  await page.getByRole('button', { name: 'Done' }).click();
+  await call(page, 'goHome');
+  await expectSeen(page, 'intro', 'cottonCandy');
+  await expect(page.locator('#intro-name')).toHaveText('Cotton Candy');
+  await expect.poll(() => said(page)).toContain('cotton-candy-arrives');
+  expect(await said(page)).not.toContain('midnight-arrives');
+  // Then she waits at the fence, none eaten, thinking of the apple she loves.
+  await expect(body).not.toHaveAttribute('data-intro', { timeout: 20_000 });
+  await expect(body).toHaveAttribute('data-wild', '0');
+  await expect(body).toHaveAttribute('data-wild-thought', 'apple');
+  await expect(body).toHaveAttribute('data-tabs', '2');
+  expect(errors).toEqual([]);
+});
+
+test('at the fence a red gets a sniff and a head turn, and stays in Lara’s hand', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await watchTag(page, 'decline');
+  await page.goto('/?named&test&new&basket=red:1,green:1');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'callWild', 'cottonCandy');
+  await goFence(page);
+  await feed(page, 'red');
+  await expectSeen(page, 'decline', '');
+  await expect(body).toHaveAttribute('data-held', 'red');
+  await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-count', '1');
+  await expect(body).toHaveAttribute('data-wild', '0');
+  expect(errors).toEqual([]);
+});
+
+test('a green brings her a step nearer befriended, saved for her next visit', async ({ page }) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await watchTag(page, 'wiggle');
+  await page.goto('/?named&test&new&basket=green:1');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'callWild', 'cottonCandy');
+  await goFence(page);
+  await feed(page, 'green');
+  // Her favourite: eaten, with a happy wiggle, one nearer befriended.
+  await expectSeen(page, 'wiggle', '');
+  await expect(body).toHaveAttribute('data-wild', '1');
+  await expect(body).toHaveAttribute('data-basket', '0');
+  // Saved: after a reload she's still at the fence, one green nearer.
+  await page.waitForTimeout(300);
+  await page.goto('/?named&test');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expect(body).toHaveAttribute('data-wild', '1');
+  expect(errors).toEqual([]);
+});
+
+test('with the last green she hops over and joins, and the rest card asks who rests', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await watchTag(page, 'hop');
+  // Midnight hers already, so Cotton Candy makes three out.
+  await page.goto('/?named&test&new&friends=midnight&basket=green:1');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'callWild', 'cottonCandy');
+  await call(page, 'wildFed', befriend - 1);
+  await expect(body).toHaveAttribute('data-wild', String(befriend - 1));
+  await goFence(page);
+  await feed(page, 'green');
+  // She hops the fence and joins, with a tab of her own (and Dad says so).
+  await expectSeen(page, 'hop', '', { timeout: 20_000 });
+  await expect(body).toHaveAttribute('data-unicorns', '3', { timeout: 20_000 });
+  await expect(body).not.toHaveAttribute('data-wild');
+  await expect.poll(() => said(page)).toContain('cotton-candy-friend');
+  // Three out: the card asks who goes to rest, her first and Midnight on it.
+  await expect(body).toHaveAttribute('data-resting', 'cottonCandy');
+  const card = page.locator('#rest');
+  await expect(card.locator('[data-rest]')).toHaveCount(2);
+  await card.locator('[data-rest="midnight"]').click();
+  // Midnight walks off to the barn for a rest (the barn's own tests follow her in): her tab goes,
+  // and Cotton Candy's is there.
+  await expect(body).not.toHaveAttribute('data-resting');
+  await expect(body).toHaveAttribute('data-tabs', '2');
+  await expect(page.getByRole('button', { name: 'Cotton Candy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Midnight' })).toBeHidden();
+  // Saved: one of hers after a reload. (Not ?new, ?friends or ?basket, which would change it.)
+  await page.waitForTimeout(300);
+  await page.goto('/?named&test');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expect(page.getByRole('button', { name: 'Cotton Candy' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
