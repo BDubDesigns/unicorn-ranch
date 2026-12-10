@@ -204,14 +204,18 @@ function archPicture(data: GameData): string {
   </svg><span class="hearts">💕</span>`;
 }
 
-/** A little drawn house round two who are family (Brandon, Dec 9): a roof, walls and a chimney. */
+/**
+ * A little drawn house round two who are family (Brandon, Dec 9): a roof, a chimney and the walls'
+ * outline, open inside (the portraits are drawn under the page, through the dimming's holes).
+ */
 function housePicture(data: GameData): string {
   const colours = data.ranch.spots.house.colours;
   const wall = cssColour(data.palette, colours['wall'] ?? 'houseWall');
   const roof = cssColour(data.palette, colours['roof'] ?? 'houseRoof');
   const trim = cssColour(data.palette, colours['trim'] ?? 'trim');
   return `<svg viewBox="0 0 200 130" preserveAspectRatio="none" aria-hidden="true">
-    <rect x="14" y="44" width="172" height="82" rx="8" fill="${wall}" stroke="${trim}" stroke-width="4"/>
+    <rect x="14" y="44" width="172" height="82" rx="8" fill="none" stroke="${wall}" stroke-width="9"/>
+    <rect x="14" y="44" width="172" height="82" rx="8" fill="none" stroke="${trim}" stroke-width="3"/>
     <path d="M4 50 L100 6 L196 50" fill="none" stroke="${roof}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
     <rect x="146" y="14" width="16" height="22" fill="${roof}"/>
   </svg>`;
