@@ -158,6 +158,39 @@ const views = {
       await settle(page, 1500);
     },
   },
+  // The barn's stalls (queue 10): stand-ins resting (?guests), one stepped forward with 🪞 and ☀️,
+  // the "who goes to rest?" card from the barn, and a new friend's card on the ranch.
+  stalls: {
+    at: '/?named&test&guests=3',
+    go: async (page) => {
+      await call(page, 'atStable');
+      await has(page, 'room', 'stable');
+      await settle(page, 1200);
+      await tapAt(page, 'unicornInside', 'guest1');
+      await has(page, 'forward', 'guest1');
+      await settle(page, 1200);
+    },
+  },
+  'rest-card': {
+    at: '/?named&test&guests=3',
+    go: async (page) => {
+      await call(page, 'atStable');
+      await has(page, 'room', 'stable');
+      await settle(page, 1200);
+      await tapAt(page, 'unicornInside', 'guest1');
+      await has(page, 'forward', 'guest1');
+      await button(page, 'Go outside').click();
+      await has(page, 'resting', 'guest1');
+      await settle(page);
+    },
+  },
+  'new-friend': {
+    at: '/?named&test&arrive',
+    go: async (page) => {
+      await has(page, 'resting', 'guest1');
+      await settle(page);
+    },
+  },
   mirror: {
     at: '/?named&new&test&hearts=40',
     go: async (page) => {
