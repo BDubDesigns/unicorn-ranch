@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { subjects, type GameData } from '../data';
-import type { GameState } from './state';
+import type { GameState, UnicornState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bookProblem } from './stickers';
 import { bareHand } from './treats';
@@ -16,7 +16,7 @@ import { join, wildFacing, wildStand } from './wild';
  */
 // 17: words lessons (reading and spelling): her place on the word ladder, and whose turn is next
 // (16 is the sticker book and what she's unlocked to wear).
-const version = 17;
+const version = 18;
 
 const point = z.tuple([z.number(), z.number()]);
 const treeSchema = z.object({
@@ -48,6 +48,26 @@ const walker = {
   at: point,
   heading: z.number(),
 };
+const unicornSchema = z.object({
+  ...walker,
+  look: z.string(),
+  // The name she gave it (Brandon, Dec 9: the one she picks sticks).
+  name: z.string().nullable(),
+  horn: z.string(),
+  restS: z.number(),
+  hearts: z.int().min(0),
+  // Its level, and which of its rewards it has on (Brandon, Dec 8: levels and choices saved).
+  level: z.int().min(1),
+  sparkles: z.boolean(),
+  shimmer: z.boolean(),
+  given: z.int().min(0),
+  thirst: z.number().min(0).max(1),
+  hunger: z.number().min(0).max(1),
+  loneliness: z.number().min(0).max(1),
+  tangles: z.number().min(0).max(1),
+  fullUntilS: z.number(),
+  treatUntilS: z.number(),
+});
 const savedSchema = z.object({
   version: z.literal(version),
   state: z.object({
@@ -62,30 +82,12 @@ const savedSchema = z.object({
     basket: z.record(z.string(), z.int().min(0)),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
     frame: z.string(),
-    unicorns: z
-      .array(
-        z.object({
-          ...walker,
-          look: z.string(),
-          // The name she gave it (Brandon, Dec 9: the one she picks sticks).
-          name: z.string().nullable(),
-          horn: z.string(),
-          restS: z.number(),
-          hearts: z.int().min(0),
-          // Its level, and which of its rewards it has on (Brandon, Dec 8: levels and choices saved).
-          level: z.int().min(1),
-          sparkles: z.boolean(),
-          shimmer: z.boolean(),
-          given: z.int().min(0),
-          thirst: z.number().min(0).max(1),
-          hunger: z.number().min(0).max(1),
-          loneliness: z.number().min(0).max(1),
-          tangles: z.number().min(0).max(1),
-          fullUntilS: z.number(),
-          treatUntilS: z.number(),
-        }),
-      )
-      .min(1),
+    unicorns: z.array(unicornSchema).min(1),
+    // Resting in the barn, in stall order (queue 10); one walking there for a rest; and the "who
+    // goes to rest?" card, when a new friend's arrival brought it up.
+    barn: z.array(unicornSchema),
+    toBarn: z.string().nullable(),
+    resting: z.object({ coming: z.string() }).nullable(),
     // A wild unicorn at the fence: who, and how far she's got befriending it (Brandon, Dec 8:
     // over several visits if need be).
     wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
@@ -123,6 +125,12 @@ const savedSchema = z.object({
  */
 export function toSave(state: GameState): string {
   const still = { goal: null, stuckS: 0, slide: 0 };
+  const kept = (unicorn: UnicornState): object => ({
+    ...unicorn,
+    ...still,
+    strokeS: 0,
+    combed: undefined,
+  });
   return JSON.stringify({
     version,
     state: {
@@ -137,12 +145,14 @@ export function toSave(state: GameState): string {
       hero: { ...state.hero, ...still },
       frame: state.frame,
       // (Left undefined, what she's brushed toward its next heart isn't written.)
-      unicorns: state.unicorns.map((unicorn) => ({
-        ...unicorn,
-        ...still,
-        strokeS: 0,
-        combed: undefined,
-      })),
+      unicorns: state.unicorns.map(kept),
+      barn: state.barn.map(kept),
+      toBarn: state.toBarn,
+      // Only a new friend's card is kept: sending one outside is in the barn, which isn't saved.
+      resting:
+        state.resting && !state.barn.some((u) => u.look === state.resting?.coming)
+          ? state.resting
+          : null,
       wildDue: state.wildDue,
       school: state.school,
       lastCared: state.lastCared,
@@ -195,20 +205,34 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       return { problem: `${String(plot.heaps.length)} heaps round a hole (${String(sectors)})` };
     }
   }
-  if (saved.unicorns.length > data.wild.most) {
+  // Who's out and who's resting (queue 10): at most `rest.out` out, or one more while the card
+  // asks who goes in or one walks there; a stall each for the rest; nobody twice.
+  const { out } = data.rest;
+  const waiting = saved.toBarn !== null || saved.resting !== null;
+  if (saved.unicorns.length > out + (waiting ? 1 : 0)) {
+    return { problem: `${String(saved.unicorns.length)} unicorns out (at most ${String(out)})` };
+  }
+  if (saved.barn.length > data.stable.stalls.most) {
     return {
-      problem: `${String(saved.unicorns.length)} unicorns out (at most ${String(data.wild.most)})`,
+      problem: `${String(saved.barn.length)} resting (${String(data.stable.stalls.most)} stalls)`,
     };
+  }
+  const looks = [...saved.unicorns, ...saved.barn].map((u) => u.look);
+  if (new Set(looks).size !== looks.length) return { problem: 'a unicorn out and resting at once' };
+  for (const who of [saved.toBarn, saved.resting?.coming ?? null]) {
+    if (who !== null && !saved.unicorns.some((u) => u.look === who)) {
+      return { problem: `${who} isn't out on the ranch` };
+    }
   }
   const { wild } = saved;
   if (wild) {
     if (!(wild.look in data.herd)) return { problem: `no wild unicorn ${wild.look} in the herd` };
-    if (saved.unicorns.some((u) => u.look === wild.look)) {
-      return { problem: `${wild.look} is at the fence and on the ranch` };
+    if (looks.includes(wild.look)) return { problem: `${wild.look} is at the fence and hers` };
+    if (looks.length >= out + data.stable.stalls.most) {
+      return { problem: 'no room for the wild one' };
     }
-    if (saved.unicorns.length >= data.wild.most) return { problem: 'no room for the wild one' };
   }
-  for (const unicorn of saved.unicorns) {
+  for (const unicorn of [...saved.unicorns, ...saved.barn]) {
     if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
     const { name } = unicorn;
@@ -253,7 +277,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     if (!(shirt in wardrobe.shirts)) return { problem: `no shirt ${shirt}` };
   }
   const still = { goal: null, stuckS: 0, slide: 0 };
-  for (const unicorn of saved.unicorns) {
+  for (const unicorn of [...saved.unicorns, ...saved.barn]) {
     if (unicorn.given >= data.care.pet.fill) return { problem: `${unicorn.given} hearts given` };
     // A level its hearts reach (one they've reached and it hasn't been given yet plays as it loads),
     // and only rewards it's earned on.
@@ -266,6 +290,17 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       return { problem: `${unicorn.look} wears what level ${String(level)} hasn't given it` };
     }
   }
+  const standing = (unicorn: (typeof saved.unicorns)[number]): UnicornState => ({
+    ...unicorn,
+    ...still,
+    pace: 1,
+    strokeS: 0,
+    drinking: false,
+    drunk: 0,
+    eating: false,
+    eaten: 0,
+    combed: 0,
+  });
   const loaded: GameState = {
     elapsedS: saved.elapsedS,
     rng: saved.rng,
@@ -286,17 +321,10 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     basket: saved.basket,
     hero: { ...saved.hero, ...still },
     frame: saved.frame,
-    unicorns: saved.unicorns.map((unicorn) => ({
-      ...unicorn,
-      ...still,
-      pace: 1,
-      strokeS: 0,
-      drinking: false,
-      drunk: 0,
-      eating: false,
-      eaten: 0,
-      combed: 0,
-    })),
+    unicorns: saved.unicorns.map(standing),
+    barn: saved.barn.map(standing),
+    toBarn: saved.toBarn,
+    resting: saved.resting,
     // It waits where its apples brought it; saved part way over the fence, it's landed.
     wild: wild && {
       ...wild,

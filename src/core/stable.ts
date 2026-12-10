@@ -1,6 +1,7 @@
 import type { GameData } from '../data';
+import { everyone, stallOf, swapDone, type Swap } from './barn';
 import { earned } from './levels';
-import type { GameState } from './state';
+import type { GameState, UnicornState } from './state';
 import {
   doorOpen,
   doorSoundsBetween,
@@ -13,9 +14,11 @@ import {
 
 /**
  * Inside the stable (Brandon, Dec 8: "Yes to all"): she walks to the barn's doors and goes in, a
- * fixed view of the stalls and the big mirror. Her unicorns come in with her: one stands at the
- * mirror, the others in the stalls. At the mirror she puts on any horn and sparkle the one there
- * has earned. A big door button takes her back out. Not saved: a game always starts on the ranch.
+ * fixed view of the stalls and the big mirror. The first of her unicorns out comes in with her and
+ * stands at the mirror; the ones resting are in their stalls (queue 10, see barn.ts). At the mirror
+ * she puts on any horn and sparkle the one there has earned; a tab brings another one out there,
+ * and a tap on one resting brings it forward out of its stall, to the mirror (🪞) or outside (☀️).
+ * A big door button takes her back out. Not saved: a game always starts on the ranch.
  *
  * Going in and out (Brandon, Dec 9): at the doors they swing in, she steps into the dark doorway,
  * and then she's inside (the view fades through). Out, she steps back out of the doorway and the
@@ -23,10 +26,14 @@ import {
  * every building shares (door.ts).
  */
 export interface StableState extends Passage {
-  /** Which of her unicorns is at the mirror (its index). */
-  who: number;
+  /** Which of her unicorns is at the mirror (a name in the herd), or null: nobody. */
+  who: string | null;
   /** Whether she's up at the mirror (its buttons out), or looking round the room. */
   mirror: boolean;
+  /** The resting one she tapped, stepped forward out of its stall with 🪞 and ☀️, or null. */
+  forward: string | null;
+  /** A swap playing (one trotting outside, one walking in to rest), or null. */
+  swap: Swap | null;
   // And going in (the doors opening, then her step in), inside, or going out (her step out, the
   // doors shutting): its `way`, and how long (s) since she began going that way (0 inside).
 }
@@ -39,12 +46,25 @@ export type MirrorChoice =
 
 /** She's at the stable's doors: they swing open and she goes in, her first unicorn at the mirror. */
 export function enterStable(state: GameState): GameState {
-  return { ...state, stable: { who: 0, mirror: false, way: 'in', s: 0 } };
+  return { ...state, stable: { ...cameIn(state), way: 'in', s: 0 } };
 }
 
 /** Straight inside the stable, the doors already behind her (for tests, and a quick way in). */
 export function insideStable(state: GameState): GameState {
-  return { ...state, stable: { who: 0, mirror: false, way: 'inside', s: 0 } };
+  return { ...state, stable: { ...cameIn(state), way: 'inside', s: 0 } };
+}
+
+/** Coming in: the first of hers out at the mirror, nobody stepped forward, no swap. */
+function cameIn(state: GameState): Pick<StableState, 'who' | 'mirror' | 'forward' | 'swap'> {
+  return { who: state.unicorns[0]?.look ?? null, mirror: false, forward: null, swap: null };
+}
+
+/** The unicorn at the mirror (out, or one from its stall), if any. */
+export function atMirror(state: GameState): UnicornState | undefined {
+  const who = state.stable?.who;
+  return who === null || who === undefined
+    ? undefined
+    : everyone(state).find((u) => u.look === who);
 }
 
 /** Whether she's inside the stable now (not on her way in or out). */
@@ -52,24 +72,48 @@ export function isInside(state: GameState): boolean {
   return state.stable?.way === 'inside';
 }
 
-/** A tap on the mirror: she goes up to it. */
+/** A tap on the mirror: she goes up to it (with somebody at it). */
 export function touchMirror(state: GameState): GameState {
   const stable = state.stable;
-  return stable && stable.way === 'inside' && !stable.mirror
-    ? { ...state, stable: { ...stable, mirror: true } }
+  return stable && stable.way === 'inside' && !stable.mirror && !stable.swap && atMirror(state)
+    ? { ...state, stable: { ...stable, mirror: true, forward: null } }
     : state;
 }
 
 /**
- * A tap on one of her unicorns (in its stall, or its tab) while she's in the stable: it comes to
- * the mirror, and the one there goes to its stall.
+ * A tap on one of her unicorns out (its tab) while she's in the stable: it comes to the mirror,
+ * and the one there goes back out (or, resting, back to its stall).
  */
 export function chooseAtMirror(state: GameState, index: number): GameState {
   const stable = state.stable;
-  if (!stable || stable.way !== 'inside' || stable.who === index || !state.unicorns[index]) {
+  const look = state.unicorns[index]?.look;
+  if (!stable || stable.way !== 'inside' || stable.swap || !look || stable.who === look) {
     return state;
   }
-  return { ...state, stable: { ...stable, who: index } };
+  return { ...state, stable: { ...stable, who: look, forward: null } };
+}
+
+/**
+ * A tap on a unicorn resting in its stall: it steps forward, out in front of it, with 🪞 and ☀️;
+ * a tap on the one stepped forward steps it back in. (Not while a swap plays, or the card's up.)
+ */
+export function stepForward(state: GameState, look: string): GameState {
+  const stable = state.stable;
+  if (!stable || stable.way !== 'inside' || stable.swap || state.resting) return state;
+  if (stallOf(state, look) < 0 || stable.who === look) return state;
+  const forward = stable.forward === look ? null : look;
+  return { ...state, stable: { ...stable, forward, mirror: false } };
+}
+
+/**
+ * 🪞 for the one stepped forward: it goes to the mirror (the one there goes back out, or to its
+ * stall), and she goes up to it.
+ */
+export function forwardToMirror(state: GameState): GameState {
+  const stable = state.stable;
+  const look = stable?.forward;
+  if (!stable || !look || stable.swap) return state;
+  return { ...state, stable: { ...stable, who: look, forward: null, mirror: true } };
 }
 
 /**
@@ -77,9 +121,8 @@ export function chooseAtMirror(state: GameState, index: number): GameState {
  * earned it (anything else does nothing).
  */
 export function wearAtMirror(state: GameState, choice: MirrorChoice, data: GameData): GameState {
-  const stable = state.stable;
-  const unicorn = stable?.mirror ? state.unicorns[stable.who] : undefined;
-  if (!stable || !unicorn) return state;
+  const unicorn = state.stable?.mirror ? atMirror(state) : undefined;
+  if (!unicorn) return state;
   const has = earned(unicorn, data);
   if (choice.kind === 'horn' && !has.horns.includes(choice.horn)) return state;
   if (choice.kind !== 'horn' && !has[choice.kind]) return state;
@@ -87,7 +130,8 @@ export function wearAtMirror(state: GameState, choice: MirrorChoice, data: GameD
     choice.kind === 'horn'
       ? { ...unicorn, horn: choice.horn }
       : { ...unicorn, [choice.kind]: choice.on };
-  return { ...state, unicorns: state.unicorns.map((u, i) => (i === stable.who ? worn : u)) };
+  const wear = (u: UnicornState): UnicornState => (u.look === unicorn.look ? worn : u);
+  return { ...state, unicorns: state.unicorns.map(wear), barn: state.barn.map(wear) };
 }
 
 /**
@@ -96,9 +140,9 @@ export function wearAtMirror(state: GameState, choice: MirrorChoice, data: GameD
  */
 export function stepOut(state: GameState): GameState {
   const stable = state.stable;
-  if (!stable || stable.way !== 'inside') return state;
+  if (!stable || stable.way !== 'inside' || state.resting) return state;
   if (stable.mirror) return { ...state, stable: { ...stable, mirror: false } };
-  return { ...state, stable: { ...stable, way: 'out', s: 0 } };
+  return { ...state, stable: { ...stable, forward: null, swap: null, way: 'out', s: 0 } };
 }
 
 /** Out of the stable altogether (she's off to do something else). */
@@ -121,7 +165,14 @@ export function doorsOpen(state: GameState, data: GameData): number {
  */
 export function stepStable(state: GameState, dt: number, data: GameData): GameState {
   const stable = state.stable;
-  if (!stable || stable.way === 'inside') return state;
+  if (!stable) return state;
+  if (stable.way === 'inside') {
+    // A swap plays on, till both are through.
+    const swap = stable.swap;
+    if (!swap) return state;
+    const on = { ...swap, s: swap.s + dt };
+    return { ...state, stable: { ...stable, swap: swapDone(on, data) ? null : on } };
+  }
   const { door } = data.stable;
   const passage = stepPassage(stable, dt, door);
   const place = passagePlace(passage ?? { way: 'out', s: outS(door) }, 'stable', door, data);

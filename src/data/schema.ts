@@ -1397,6 +1397,7 @@ export type Speaker = (typeof speakers)[number];
  * - nameAsk / name: the naming card has come up (said as soon as there's sound) / she taps a name
  *   on it (each name's own line, `naming.names`). The card says these straight away, cutting off
  *   any line still speaking, never waiting their turn.
+ * - restAsk: the "who goes to rest?" card has come up (`rest.ask`), said straight away too.
  * And the owl's lesson (`lessonTriggers`), in its script's order: lessonHello (she's sat down in
  * class), sumHave (the first apples of a story sum come), sumMore (more come, in an adding sum),
  * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
@@ -1441,6 +1442,7 @@ export const voiceTriggers = [
   'letterSound',
   'nameAsk',
   'name',
+  'restAsk',
   'thirsty',
   'hungry',
   'lonely',
@@ -2125,7 +2127,6 @@ export const timingSchema = z.object({
  */
 export const wildSchema = z.object({
   look: name,
-  most: z.int().min(1),
   befriend: z.int().min(1),
   fence: z.object({
     along: z.number(),
@@ -2447,9 +2448,19 @@ const roomSpotSchema = z.object({ at: vec2, yaw: z.number() });
  * (x, z), `count` strands `length` m long (the same scatter every time: `seed`), and a hay bale
  * (`bale`: x, z, its size and yaw) frames a front corner of the view.
  *
- * `stalls`: low wooden partitions (`partition`: length, height, thickness, m) either side of each
- * stall along the back wall. Her unicorns come in with her: the one at the mirror stands at
- * `spots.mirror`, the others in the stalls (`spots.stalls`, in order).
+ * Down its left side, a lean-to aisle `wing` m wide (its roof `wingDrop` m lower at its outer
+ * wall), open to the room between posts, for the stall row.
+ *
+ * `stalls` (queue 10): a stall for each unicorn resting in the barn, along the back wall at `z`,
+ * the first at x `first` and each next `apart` m to its left; never fewer than `least` (empty ones
+ * wait), at most `most`. Each has low wooden partitions (`partition`: length, height, thickness, m)
+ * either side, and a half `door` across its front, hinged on its left post, swinging `openRad` out
+ * when its unicorn steps forward, with a round `plate` on it showing that unicorn's portrait.
+ * The unicorn at the mirror stands at `spots.mirror`; one resting stands in its stall
+ * (`spots.stall`: z and facing), or `spots.forward` m out in front of it, easing there over
+ * `spots.stepS`, once she's tapped it. `spots.door` (x, z) is the way out, behind the camera.
+ * `camera.pan`: along the stall row, the view slides to put the stall she tapped `offset` m left of
+ * its middle, easing over `easeS`.
  *
  * The mirror stands across the back right-hand corner, facing `mirror.yaw` (radians, 0 toward the
  * camera), its glass `mirror.size` (width, height, m) with its middle at `mirror.at` (x, y, z),
@@ -2464,6 +2475,8 @@ export const stableSchema = z.object({
   size: vec3,
   front: positive,
   roofRise: positive,
+  wing: z.number().min(0),
+  wingDrop: z.number().min(0),
   colours: z.object({
     floor: paletteKey,
     floorDark: paletteKey,
@@ -2508,17 +2521,71 @@ export const stableSchema = z.object({
   }),
   bale: z.object({ at: vec2, size: vec3, yaw: z.number() }),
   stalls: z.object({
-    at: z.array(z.number()).min(1),
-    partition: vec3,
+    first: z.number(),
+    apart: positive,
+    least: z.int().min(0),
+    most: z.int().min(1).max(12),
     z: z.number(),
+    partition: vec3,
+    door: z.object({
+      height: positive,
+      thick: positive,
+      openRad: positive,
+      colour: paletteKey,
+      board: paletteKey,
+    }),
+    plate: z.object({
+      y: positive,
+      radius: positive,
+      rim: positive,
+      px: z.int().min(32).max(512),
+      rimColour: paletteKey,
+    }),
   }),
-  spots: z.object({ mirror: roomSpotSchema, stalls: z.array(roomSpotSchema).min(1) }),
+  spots: z.object({
+    mirror: roomSpotSchema,
+    stall: z.object({ z: z.number(), yaw: z.number() }),
+    forward: positive,
+    stepS: positive,
+    door: vec2,
+  }),
   mirror: mirrorSchema,
   camera: z.object({
     inside: z.object({ eye: vec3, look: vec3 }),
     mirror: z.object({ eye: vec3, look: vec3 }),
+    pan: z.object({ offset: z.number(), easeS: positive }),
   }),
   door: doorSchema,
+});
+
+/**
+ * Who's out on the ranch (queue 10; Brandon, Dec 8: "2 is the max on screen at once"): at most
+ * `out` grown unicorns, plus at most `foals` foal; the rest rest in the barn, their needs paused.
+ * When more would be out (a new friend arrives, or she sends one outside from the barn), the "who
+ * goes to rest?" `card` asks which of the grown ones out goes in: big framed portraits
+ * `framePx` across, `gapPx` apart, names `labelPx` under them, a little barn `barnPx` over them, a
+ * ✗ `closePx` (only from the barn), over the game dimmed with `dim` at `dimShare`, outlined in
+ * `ink`; Dad asks with the line `ask` (said `on: 'restAsk'`). In the barn the one going outside
+ * trots out at `trot` times a unicorn's walk; on the ranch it stands `outside` (x along the barn's
+ * front, z out from its doors, m) and wanders off. The step-forward buttons are `buttonPx` across.
+ */
+export const restSchema = z.object({
+  out: z.int().min(1),
+  foals: z.int().min(0),
+  card: z.object({
+    framePx: positive,
+    gapPx: positive,
+    labelPx: positive,
+    closePx: positive,
+    barnPx: positive,
+    dim: paletteKey,
+    dimShare: share,
+    ink: paletteKey,
+  }),
+  ask: z.string().min(1),
+  trot: positive,
+  outside: vec2,
+  buttonPx: positive,
 });
 
 /** A picture of her doll for the mirror's buttons: centred on `at` (x, y on her doll, m), `half` m to each edge, turned `yaw` (radians) so the camera sees her side. */
@@ -2644,6 +2711,7 @@ export const gameDataShape = z.object({
   frames: z.record(z.string(), frameSchema),
   levels: levelsSchema,
   stable: stableSchema,
+  rest: restSchema,
   home: homeSchema,
   unicorn: unicornSchema,
   ranch: ranchSchema,
@@ -2725,17 +2793,21 @@ export type Area = keyof Walk['areas'];
 export const areaNames = ['ranch', 'orchard'] as const satisfies readonly Area[];
 export type Scene = GameData['scene'];
 
+/** Where a stall's middle is across the room (x, m): the first beside the ladder, each next to its left. */
+export function stallX(stalls: GameData['stable']['stalls'], index: number): number {
+  return stalls.first - stalls.apart * index;
+}
+
 /**
- * Where the stable's stall partitions stand across the room (x, m): one either side of each stall,
- * halfway to the next (the view builds them here, and the checks keep things clear of them).
+ * Where the stable's stall partitions stand across the room (x, m), for `count` stalls (all it can
+ * hold, by default): one either side of each, halfway to the next (the view builds them here, and
+ * the checks keep things clear of them).
  */
-export function stallPartitions(stalls: GameData['stable']['stalls']): number[] {
-  const xs = [...stalls.at].sort((a, b) => a - b);
-  const apart = xs.length > 1 ? (xs[1] ?? 0) - (xs[0] ?? 0) : 1.4;
-  const edges = new Set<number>();
-  for (const x of xs) {
-    edges.add(Number((x - apart / 2).toFixed(3)));
-    edges.add(Number((x + apart / 2).toFixed(3)));
-  }
-  return [...edges];
+export function stallPartitions(
+  stalls: GameData['stable']['stalls'],
+  count = stalls.most,
+): number[] {
+  const edges: number[] = [];
+  for (let i = 0; i <= count; i++) edges.push(stallX(stalls, i) + stalls.apart / 2);
+  return edges;
 }

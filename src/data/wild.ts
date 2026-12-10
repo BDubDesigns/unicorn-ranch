@@ -7,8 +7,6 @@ import type { GameDataInput } from './schema';
 // Brandon's feel test.
 export const wild = {
   look: 'midnight',
-  // "2 is the max on screen at once" (Brandon, Dec 8): no wild one comes while two are out.
-  most: 2,
   befriend: 3,
   fence: {
     // Left of the yard's middle as she faces the field (m along the fence from its middle).

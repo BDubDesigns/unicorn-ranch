@@ -34,6 +34,7 @@ import {
   type Closet,
   type Placed,
 } from './stickers';
+import { askWhoRests, walkToBarn, type RestCard } from './barn';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { enterHome, stepHome, stopHome, type HomeState } from './home';
 import { barePlot, cover, dig, sow } from './farm';
@@ -168,8 +169,17 @@ export interface GameState {
   hero: HeroState;
   /** The frame round the unicorns' portrait tabs (a name in the frames). */
   frame: string;
-  /** Her unicorns out on the ranch (at most `wild.most`): her first, and the friends who joined. */
+  /**
+   * Her unicorns out on the ranch (at most `rest.out` grown, plus a foal): her first, and the
+   * friends who joined (see barn.ts).
+   */
   unicorns: UnicornState[];
+  /** Her unicorns resting in the barn, a stall each, in stall order: their needs wait. */
+  barn: UnicornState[];
+  /** One of hers out on the ranch walking to the barn for a rest (a name in the herd), or null. */
+  toBarn: string | null;
+  /** The "who goes to rest?" card, while it's up (see barn.ts), or null. */
+  resting: RestCard | null;
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
   caring: number | null;
   /** A wild unicorn waiting at the fence to be befriended, or null. */
@@ -276,6 +286,9 @@ export function newGame(data: GameData): GameState {
         data,
       ),
     ],
+    barn: [],
+    toBarn: null,
+    resting: null,
     caring: null,
     wild: null,
     wildDue: null,
@@ -353,7 +366,12 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   for (const [index, unicorn] of state.unicorns.entries()) {
     const others = [...moved, ...state.unicorns.slice(index + 1)];
     moved.push(
-      going?.pet === index || state.caring === index || inClass(state, unicorn)
+      // One going in for a rest walks on to the barn's doors (see barn.ts), as one stepping out to
+      // meet her walks to her.
+      going?.pet === index ||
+        state.caring === index ||
+        inClass(state, unicorn) ||
+        unicorn.look === state.toBarn
         ? meet(
             unicorn,
             dt,
@@ -380,27 +398,35 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   });
   // The wild one at the fence steps closer, or hops over and joins; its introduction plays on. A
   // unicorn whose hearts have reached its next level goes up (or the level-up playing plays on).
-  const next = stepLevels(
-    stepIntro(
-      stepWild(
-        {
-          ...state,
-          elapsedS: state.elapsedS + dt,
-          hero,
-          unicorns,
-          trough,
-          manger,
-          tree: growTree(state.tree, dt, data),
-          plots: state.plots.map((plot) => growPlot(plot, dt, data)),
-          rng: rng.state,
-        },
+  // One walking to the barn goes in once it's there; with more out than room, the card asks who
+  // goes in for a rest.
+  const next = askWhoRests(
+    walkToBarn(
+      stepLevels(
+        stepIntro(
+          stepWild(
+            {
+              ...state,
+              elapsedS: state.elapsedS + dt,
+              hero,
+              unicorns,
+              trough,
+              manger,
+              tree: growTree(state.tree, dt, data),
+              plots: state.plots.map((plot) => growPlot(plot, dt, data)),
+              rng: rng.state,
+            },
+            dt,
+            data,
+          ),
+          dt,
+          data,
+        ),
         dt,
         data,
       ),
-      dt,
       data,
     ),
-    dt,
     data,
   );
   // In the schoolhouse: the lesson goes on (and nothing else starts till she's out); it waits
@@ -655,7 +681,7 @@ function stoppedShort(
 }
 
 /** A unicorn stopping where it is (and stopping drinking or eating, if it was). */
-function stop(unicorn: UnicornState, data: GameData): UnicornState {
+export function stopUnicorn(unicorn: UnicornState, data: GameData): UnicornState {
   return {
     ...finishEat(finishDrink(unicorn, data), data),
     goal: null,
@@ -689,7 +715,7 @@ export function startCare(state: GameState, index: number, data: GameData): Game
     goal: null,
     heading: headingTo(state.hero.at, neckOf(unicorn, data)),
   };
-  const unicorns = state.unicorns.map((u, i) => (i === index ? stop(u, data) : u));
+  const unicorns = state.unicorns.map((u, i) => (i === index ? stopUnicorn(u, data) : u));
   return { ...state, hero, unicorns, caring: index, held: bareHand, lastCared: unicorn.look };
 }
 
@@ -781,9 +807,10 @@ export function leaveCare(state: GameState, data: GameData): GameState {
  */
 export function touchUnicorn(state: GameState, index: number, data: GameData): GameState {
   const was = state.unicorns[index];
-  if (!was || state.caring === index || crossing(state)) return state;
+  // Not one walking to the barn for a rest: she chose that, and it's on its way.
+  if (!was || state.caring === index || crossing(state) || was.look === state.toBarn) return state;
   // Still stepping out to meet her: let it finish.
-  const unicorn = was.pace > 1 && was.goal ? was : stop(was, data);
+  const unicorn = was.pace > 1 && was.goal ? was : stopUnicorn(was, data);
   const pose = poseAfter(unicorn);
   const here: GameState = {
     ...stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(state))))),
@@ -1409,7 +1436,7 @@ export function startLesson(state: GameState, data: GameData): GameState {
   return {
     ...leave(state, data),
     hero: { ...state.hero, goal: null, stuckS: 0, slide: 0 },
-    unicorns: state.unicorns.map((u) => (u.look === classmate ? stop(u, data) : u)),
+    unicorns: state.unicorns.map((u) => (u.look === classmate ? stopUnicorn(u, data) : u)),
     lesson,
     school: nextTurn(state.school, data),
     rng: rng.state,
@@ -1510,7 +1537,7 @@ export function leaveSchool(state: GameState, data: GameData): GameState {
   const at = data.school.waits;
   const heading = headingTo(at, state.hero.at);
   const out = (u: UnicornState): UnicornState =>
-    u.look === lesson.classmate ? { ...stop(u, data), at: [at[0], at[1]], heading } : u;
+    u.look === lesson.classmate ? { ...stopUnicorn(u, data), at: [at[0], at[1]], heading } : u;
   return { ...state, lesson: going, unicorns: state.unicorns.map(out), book: null };
 }
 
