@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GameData } from '../data';
+import { subjects, type GameData } from '../data';
 import type { GameState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bookProblem } from './stickers';
@@ -14,9 +14,9 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 16: the sticker book and what she's unlocked to wear; its seed prizes go in planting's seeds
-// (15 is planting's: the orchard's seed plots and her seeds).
-const version = 16;
+// 17: words lessons (reading and spelling): her place on the word ladder, and whose turn is next
+// (16 is the sticker book and what she's unlocked to wear).
+const version = 17;
 
 const point = z.tuple([z.number(), z.number()]);
 const treeSchema = z.object({
@@ -91,12 +91,15 @@ const savedSchema = z.object({
     wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
     // Who's due at the fence (she's picked apples; it comes when she's next on the ranch).
     wildDue: z.string().nullable(),
-    // Her school: where she is on each subject's ladder (saved per subject, Dec 6), and her gold
+    // Her school: where she is on each subject's ladder (saved per subject, Dec 6), whose turn
+    // is next (Brandon, Dec 10: maths and words take turns, "the turn is saved"), and her gold
     // stars; and the unicorn she last cared for (it comes to class with her).
     school: z.object({
       progress: z.object({
         maths: z.object({ rung: z.int().min(0), streak: z.int().min(0) }),
+        words: z.object({ rung: z.int().min(0), streak: z.int().min(0) }),
       }),
+      turn: z.int().min(0),
       stars: z.int().min(0),
     }),
     lastCared: z.string(),
@@ -225,12 +228,16 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     if (!onGround(who.at, data)) return { problem: `(${x}, ${z}) is off the ground` };
     if (spotAt(who.at, data)) return { problem: `(${x}, ${z}) is inside a spot` };
   }
-  const { maths } = saved.school.progress;
-  if (maths.rung >= data.school.maths.ladder.length) {
-    return { problem: `maths rung ${String(maths.rung)} isn't on the ladder` };
+  for (const subject of subjects) {
+    const { rung, streak } = saved.school.progress[subject];
+    if (rung >= data.school[subject].ladder.length) {
+      return { problem: `${subject} rung ${String(rung)} isn't on the ladder` };
+    }
+    if (streak >= data.school.upAfter) return { problem: `${String(streak)} right in a row` };
   }
-  if (maths.streak >= data.school.upAfter)
-    return { problem: `${String(maths.streak)} right in a row` };
+  if (saved.school.turn >= data.school.turns.length) {
+    return { problem: `turn ${String(saved.school.turn)} of ${String(data.school.turns.length)}` };
+  }
   // Stickers in the pool, none twice in a row, and no more than she has stars.
   const book = bookProblem(saved.stickers, data);
   if (book) return { problem: book };

@@ -2,7 +2,7 @@
 
 Every voice line in the game, made from `src/data/voice.ts` by `npm run voice:list` (don't edit it by hand). Each recording is a file in `public/voice/`, named as below: an mp3 file, mono. A line with no file is read out by the browser's text-to-speech until it has one, so record them in any order.
 
-Where a line says (name), leave the name out, with a short pause where it goes: Lara's name is its own file in the same voice (Names, at the end), spliced on as it plays. Notes in brackets are for whoever records the line.
+Where a line says (name), leave the name out, with a short pause where it goes: Lara's name is its own file in the same voice (Names, at the end), spliced on as it plays. Lines that end in (word) or (sound) work the same way: record the line without it, and each word and letter sound once (Words and Letter sounds, at the end). Notes in brackets are for whoever records the line.
 
 ## Dad
 
@@ -38,6 +38,8 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | `owl-hello.mp3`           | John Owliver, the owl | Hoo-hoo! Welcome to class, (name)!                         | In class, she sits down at her desk                                                 |          |
 | `owl-hello-again.mp3`     | John Owliver, the owl | (name), how lovely to see you! Shall we count some apples? | In class, she sits down at her desk                                                 |          |
 | `owl-hello-ready.mp3`     | John Owliver, the owl | Hello, hello! Are you ready to count, (name)?              | In class, she sits down at her desk                                                 |          |
+| `owl-hello-words.mp3`     | John Owliver, the owl | (name), how lovely to see you! Shall we read some words?   | In class, she sits down at her desk                                                 |          |
+| `owl-hello-read.mp3`      | John Owliver, the owl | Hello, hello! Are you ready to read, (name)?               | In class, she sits down at her desk                                                 |          |
 | `owl-you-have-1.mp3`      | John Owliver, the owl | You have one apple.                                        | A story sum starts: her apples pop onto her desk (1)                                |          |
 | `owl-you-have-2.mp3`      | John Owliver, the owl | You have 2 apples.                                         | A story sum starts: her apples pop onto her desk (2)                                |          |
 | `owl-you-have-3.mp3`      | John Owliver, the owl | You have 3 apples.                                         | A story sum starts: her apples pop onto her desk (3)                                |          |
@@ -102,11 +104,20 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | `owl-how-many-now.mp3`    | John Owliver, the owl | Now, how many apples are there?                            | The owl asks how many (adding)                                                      |          |
 | `owl-how-many-left.mp3`   | John Owliver, the owl | How many apples are left?                                  | The owl asks how many are left (taking away)                                        |          |
 | `owl-left-now.mp3`        | John Owliver, the owl | Let’s count. How many are left now?                        | The owl asks how many are left (taking away)                                        |          |
+| `owl-starts-with.mp3`     | John Owliver, the owl | Which one starts with (sound)?                             | First sounds: the owl asks which picture starts with a sound                        |          |
+| `owl-find-sound.mp3`      | John Owliver, the owl | Can you find the one that starts with (sound)?             | First sounds: the owl asks which picture starts with a sound                        |          |
+| `owl-read-word.mp3`       | John Owliver, the owl | Can you read this word? Which picture is it?               | Reading: a word shows on her desk, and the owl asks which picture it is             |          |
+| `owl-what-says.mp3`       | John Owliver, the owl | What does this word say? Tap its picture.                  | Reading: a word shows on her desk, and the owl asks which picture it is             |          |
+| `owl-spell.mp3`           | John Owliver, the owl | Can you spell (word)?                                      | Spelling: a picture shows on her desk, and the owl asks her to spell it             |          |
+| `owl-spell-letters.mp3`   | John Owliver, the owl | Pop the letters in to spell (word)!                        | Spelling: a picture shows on her desk, and the owl asks her to spell it             |          |
+| `owl-yes-word.mp3`        | John Owliver, the owl | Yes! (word)!                                               | She taps the right picture, or spells the word                                      |          |
+| `owl-thats-word.mp3`      | John Owliver, the owl | Well done, that’s (word)!                                  | She taps the right picture, or spells the word                                      |          |
+| `owl-brilliant-word.mp3`  | John Owliver, the owl | Brilliant! It’s (word)!                                    | She taps the right picture, or spells the word                                      |          |
 | `owl-well-done.mp3`       | John Owliver, the owl | Well done!                                                 | She taps the right number                                                           |          |
 | `owl-brilliant.mp3`       | John Owliver, the owl | Brilliant counting!                                        | She taps the right number                                                           |          |
 | `owl-thats-it.mp3`        | John Owliver, the owl | Yes, that’s it! Lovely.                                    | She taps the right number                                                           |          |
 | `owl-hooray.mp3`          | John Owliver, the owl | Hoo-ray! Super!                                            | She taps the right number                                                           |          |
-| `owl-try-again.mp3`       | John Owliver, the owl | Hoo, try again!                                            | She taps a wrong number                                                             |          |
+| `owl-try-again.mp3`       | John Owliver, the owl | Hoo, try again!                                            | She taps a wrong number or picture, or drops a wrong letter                         |          |
 | `owl-gold-star.mp3`       | John Owliver, the owl | A gold star for you, (name)!                               | The gold star at the end of a lesson                                                |          |
 | `owl-star-work.mp3`       | John Owliver, the owl | Wonderful work today. Here’s your gold star!               | The gold star at the end of a lesson                                                |          |
 | `owl-tap-star.mp3`        | John Owliver, the owl | Tap your star, (name)!                                     | She hasn’t tapped her gold star yet (once, a while after it comes)                  |          |
@@ -142,7 +153,57 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 
 ## Names
 
-| File                     | Who                   | Words | When it plays                                                                                                  | Recorded |
-| ------------------------ | --------------------- | ----- | -------------------------------------------------------------------------------------------------------------- | -------- |
-| `names/owl-lara.mp3`     | John Owliver, the owl | Lara  | Spliced into `owl-hello`, `owl-hello-again`, `owl-hello-ready`, `owl-gold-star`, `owl-tap-star`, `owl-goodbye` |          |
-| `names/unicorn-lara.mp3` | A unicorn             | Lara  | Spliced into `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`     |          |
+| File                     | Who                   | Words | When it plays                                                                                                                                       | Recorded |
+| ------------------------ | --------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `names/owl-lara.mp3`     | John Owliver, the owl | Lara  | Spliced into `owl-hello`, `owl-hello-again`, `owl-hello-ready`, `owl-hello-words`, `owl-hello-read`, `owl-gold-star`, `owl-tap-star`, `owl-goodbye` |          |
+| `names/unicorn-lara.mp3` | A unicorn             | Lara  | Spliced into `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`                                          |          |
+
+## Words
+
+| File                | Who                   | Words | When it plays                                                                                         | Recorded |
+| ------------------- | --------------------- | ----- | ----------------------------------------------------------------------------------------------------- | -------- |
+| `words/owl-cat.mp3` | John Owliver, the owl | cat   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-hat.mp3` | John Owliver, the owl | hat   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-bat.mp3` | John Owliver, the owl | bat   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-bug.mp3` | John Owliver, the owl | bug   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-mug.mp3` | John Owliver, the owl | mug   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-rug.mp3` | John Owliver, the owl | rug   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-dog.mp3` | John Owliver, the owl | dog   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-log.mp3` | John Owliver, the owl | log   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-pig.mp3` | John Owliver, the owl | pig   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-wig.mp3` | John Owliver, the owl | wig   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-fox.mp3` | John Owliver, the owl | fox   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-box.mp3` | John Owliver, the owl | box   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-hen.mp3` | John Owliver, the owl | hen   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-pen.mp3` | John Owliver, the owl | pen   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-cup.mp3` | John Owliver, the owl | cup   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-pup.mp3` | John Owliver, the owl | pup   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-sun.mp3` | John Owliver, the owl | sun   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-bun.mp3` | John Owliver, the owl | bun   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-map.mp3` | John Owliver, the owl | map   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+| `words/owl-cap.mp3` | John Owliver, the owl | cap   | Spliced into `owl-spell`, `owl-spell-letters`, `owl-yes-word`, `owl-thats-word`, `owl-brilliant-word` |          |
+
+## Letter sounds
+
+| File               | Who                   | Words                 | When it plays                                                    | Recorded |
+| ------------------ | --------------------- | --------------------- | ---------------------------------------------------------------- | -------- |
+| `sounds/owl-a.mp3` | John Owliver, the owl | ah (the sound of a)   | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-b.mp3` | John Owliver, the owl | buh (the sound of b)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-c.mp3` | John Owliver, the owl | cuh (the sound of c)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-d.mp3` | John Owliver, the owl | duh (the sound of d)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-e.mp3` | John Owliver, the owl | eh (the sound of e)   | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-f.mp3` | John Owliver, the owl | fuh (the sound of f)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-g.mp3` | John Owliver, the owl | guh (the sound of g)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-h.mp3` | John Owliver, the owl | huh (the sound of h)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-i.mp3` | John Owliver, the owl | ih (the sound of i)   | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-l.mp3` | John Owliver, the owl | luh (the sound of l)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-m.mp3` | John Owliver, the owl | mmm (the sound of m)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-n.mp3` | John Owliver, the owl | nuh (the sound of n)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-o.mp3` | John Owliver, the owl | aw (the sound of o)   | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-p.mp3` | John Owliver, the owl | puh (the sound of p)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-r.mp3` | John Owliver, the owl | ruh (the sound of r)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-s.mp3` | John Owliver, the owl | suh (the sound of s)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-t.mp3` | John Owliver, the owl | tuh (the sound of t)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-u.mp3` | John Owliver, the owl | uh (the sound of u)   | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-w.mp3` | John Owliver, the owl | wuh (the sound of w)  | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |
+| `sounds/owl-x.mp3` | John Owliver, the owl | ecks (the sound of x) | Spliced into `owl-starts-with`, `owl-find-sound`, `letter-sound` |          |

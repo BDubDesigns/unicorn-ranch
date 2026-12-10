@@ -23,7 +23,7 @@ interface Sum {
 /** The sum the owl's telling now. */
 async function sum(page: Page): Promise<Sum> {
   return page.evaluate(
-    () => (window as unknown as { lesson: () => { sum: Sum } | null }).lesson()?.sum as Sum,
+    () => (window as unknown as { lesson: () => { task: Sum } | null }).lesson()?.task as Sum,
   );
 }
 
@@ -298,8 +298,13 @@ test('after the gold star, another lesson starts in class, where she is on the l
   await expect(body).toHaveAttribute('data-rung', '1');
   await expect(body).toHaveAttribute('data-stars', '1');
   await expect(page.getByRole('button', { name: 'Go out' })).toBeHidden();
+  // Maths's turn again (words would be next: words.spec.ts tries that), so the next is sums.
+  await page.evaluate(() => {
+    (window as unknown as { turnOf: (subject: string) => void }).turnOf('maths');
+  });
   await page.getByRole('button', { name: 'Another lesson' }).click();
   // A fresh lesson, there and then: no door, no fade, the first sum's apples coming.
+  await expect(body).toHaveAttribute('data-subject', 'maths');
   await expect(body).toHaveAttribute('data-lesson', 'have');
   await expect(body).toHaveAttribute('data-question', '0');
   await expect(body).toHaveAttribute('data-school', '');

@@ -1,3 +1,4 @@
+import type { Fill } from '../core/recordings';
 import { voiceOf, wordsOf } from '../core/voice';
 import type { GameData, VoiceLine } from '../data';
 
@@ -120,7 +121,7 @@ export class Speech {
   }
 
   /**
-   * Says a line's words (the hero's name filled in, and a story sum's number, `n`) in its
+   * Says a line's words (the hero's name filled in, and its blank, `fill`) in its
    * speaker's voice, or for a unicorn's line said by one in the herd (`by`), in that one's own;
    * false if it can't (and nothing happens). If the browser fails at it after starting, `failed` is
    * called (so its chime can play instead); `done` once it's said to the end.
@@ -129,14 +130,14 @@ export class Speech {
     line: VoiceLine,
     by: string | null,
     failed: () => void,
-    n?: number,
+    fill?: Fill,
     done: () => void = () => {},
   ): boolean {
     if (!this.synth || !this.data.voice.speech.enabled) return false;
     const { pitch, rate, volume, voices } = voiceOf(line, by, this.data);
     const voice = this.voiceFor(line.who === 'unicorn' && by !== null ? by : line.who, voices);
     if (!voice) return false;
-    const utterance = this.utter(spoken(wordsOf(line, this.data, n)));
+    const utterance = this.utter(spoken(wordsOf(line, this.data, fill)));
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.pitch = pitch;

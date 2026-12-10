@@ -1314,6 +1314,27 @@ export const waterSchema = z.object({
 });
 
 /**
+ * The school's subjects, each with its own ladder and its own step on it (saved per subject): story
+ * sums, and words (first sounds, reading, spelling). Which come, in what turn, is `school.turns`.
+ */
+export const subjects = ['maths', 'words'] as const;
+export type Subject = (typeof subjects)[number];
+
+/**
+ * The kinds of word question: first sounds (which picture starts with this sound?), reading (which
+ * picture is this word?) and spelling (drag letter tiles into place under a picture).
+ */
+export const wordKinds = ['sound', 'read', 'spell'] as const;
+export type WordKind = (typeof wordKinds)[number];
+
+/**
+ * The word pictures drawn in code (src/view/wordArt.ts), stand-ins where no emoji reads clearly,
+ * till Brandon's felt-style art lands.
+ */
+export const drawnPictures = ['rug', 'wig', 'bun', 'mug'] as const;
+export type DrawnPicture = (typeof drawnPictures)[number];
+
+/**
  * Who says a line: Dad (the narrator: Lara's name in her dad's voice is part of the gift), the owl
  * (the school's teacher), or a unicorn (its happy sounds). Brandon records them all, and the voice
  * changer makes the characters.
@@ -1339,10 +1360,13 @@ export type Speaker = (typeof speakers)[number];
  * And the owl's lesson (`lessonTriggers`), in its script's order: lessonHello (she's sat down in
  * class), sumHave (the first apples of a story sum come), sumMore (more come, in an adding sum),
  * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
- * askAdd / askTake (the owl asks how many), sumRight (she tapped the right number), tryAgain (a
- * wrong one), goldStar (the lesson's gold star), tapStar (she hasn't tapped her star yet: the
+ * askAdd / askTake (the owl asks how many), sumRight (she tapped the right number); in a words
+ * lesson askSound / askRead / askSpell (the owl asks which picture starts with a sound, which picture
+ * a word is, or to spell a word) and wordRight (she's got it right); tryAgain (a wrong number,
+ * picture or tile), goldStar (the lesson's gold star), tapStar (she hasn't tapped her star yet: the
  * owl nudges her, once), anotherAsk (the owl asks if she'd like another lesson, once her sticker book's
- * shut) and lessonBye (she's going out of the door).
+ * shut) and lessonBye (she's going out of the door). And letterSound: she touches a spelling tile,
+ * and its letter's sound is said straight away (as a name she taps).
  * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
 export const voiceTriggers = [
@@ -1364,12 +1388,17 @@ export const voiceTriggers = [
   'sumMunch',
   'askAdd',
   'askTake',
+  'askSound',
+  'askRead',
+  'askSpell',
   'sumRight',
+  'wordRight',
   'tryAgain',
   'goldStar',
   'tapStar',
   'anotherAsk',
   'lessonBye',
+  'letterSound',
   'nameAsk',
   'name',
   'thirsty',
@@ -1399,7 +1428,8 @@ export type AskTrigger = (typeof askTriggers)[number];
  * The owl's lesson, said in its script's order as the lesson goes (src/core/lesson.ts): never held
  * back by the gap between lines (a scripted line always plays, cutting off whatever's playing), and
  * all by the owl but `sumMunch`, which her unicorn in class says. A sum's lines can fill in `{n}`,
- * the number of apples that line is about (`one` is the line's words for just one apple).
+ * the number of apples that line is about (`one` is the line's words for just one apple); a words
+ * lesson's, `{word}` (the word it's about) or `{sound}` (a letter's sound: `school.words.sounds`).
  */
 export const lessonTriggers = [
   'lessonHello',
@@ -1409,7 +1439,11 @@ export const lessonTriggers = [
   'sumMunch',
   'askAdd',
   'askTake',
+  'askSound',
+  'askRead',
+  'askSpell',
   'sumRight',
+  'wordRight',
   'tryAgain',
   'goldStar',
   'tapStar',
@@ -1481,7 +1515,10 @@ const speechSchema = z.object({
  * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
  * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"). A story sum's
  * line (`lessonTriggers`) may have `{n}` in its words instead, the number of apples it's about, and
- * its words for just one apple in `one` ("You have one apple.").
+ * its words for just one apple in `one` ("You have one apple."); a words lesson's, `{word}` (the
+ * word it's about: one recording per word) or `{sound}` (a letter's sound, one per letter). A line
+ * for a lesson's moment with a `subject` is said only in that subject's lessons ("Shall we count
+ * some apples?" only before sums).
  */
 const lineSchema = z.object({
   id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
@@ -1491,6 +1528,7 @@ const lineSchema = z.object({
   on: z.enum(voiceTriggers),
   cooldownS: z.number().min(0),
   likes: z.string().min(1).optional(),
+  subject: z.enum(subjects).optional(),
 });
 
 /**
@@ -1509,12 +1547,16 @@ const askingSchema = z.object({
  * Where the recordings are: each line's is `public/<dir>/<id>.<ext>`, shipped with the game, and a
  * line with the hero's name is that (said without the name) and the name in its speaker's voice,
  * `public/<dir>/<names>/<speaker>-<name>.<ext>` (the name in lower case, dashes for anything but
- * letters and digits), played `nameGapS` (s) apart. Only the last `keepDecoded` files said stay
+ * letters and digits), played `nameGapS` (s) apart. A words lesson's line ending in a word or a
+ * letter's sound likewise: the word `<words>/<speaker>-<word>.<ext>`, the sound
+ * `<sounds>/<speaker>-<letter>.<ext>`. Only the last `keepDecoded` files said stay
  * decoded (ready to play); the rest are kept as their small files.
  */
 const recordingsSchema = z.object({
   dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
   names: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
+  words: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
+  sounds: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
   ext: z.string().regex(/^[a-z0-9]+$/),
   nameGapS: z.number().min(0),
   keepDecoded: z.int().min(1),
@@ -1543,10 +1585,6 @@ export const voiceSchema = z.object({
 /** The kinds of story sum: adding (more apples come) and taking away (her unicorn eats some). */
 export const sumKinds = ['add', 'take'] as const;
 export type SumKind = (typeof sumKinds)[number];
-
-/** The school's subjects, each with its own ladder and its own step on it (saved per subject). */
-export const subjects = ['maths'] as const;
-export type Subject = (typeof subjects)[number];
 
 /**
  * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
@@ -1600,13 +1638,14 @@ const mathsRungSchema = z.object({
 });
 
 /**
- * The maths: its `ladder`, easiest first. Every sum starts with at least `fewest` apples and adds
+ * The maths: its `ladder`, easiest first, and the rung a new pupil `start`s on. Every sum starts with at least `fewest` apples and adds
  * or takes at least `fewest`, and a take-away leaves at least `fewestLeft`. She answers by tapping
  * one of `choices` big number buttons, in order, the others never more than `near` from the
  * answer, never below 0 or above `highest`, and never the same twice.
  */
 const mathsSchema = z.object({
   ladder: z.array(mathsRungSchema).min(1),
+  start: z.int().min(0),
   fewest: z.int().min(1),
   fewestLeft: z.int().min(0),
   choices: z.int().min(2),
@@ -1643,6 +1682,81 @@ export const noiseSchema = z.object({
   volume: share,
 });
 
+/** One step of the word ladder: questions of one `kind` (see `wordKinds`). */
+const wordRungSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lower case, digits and dashes'),
+  kind: z.enum(wordKinds),
+});
+
+/**
+ * A word's picture, one field so the real art drops in by name: an `emoji` stand-in, one `drawn`
+ * in code (where no emoji reads clearly), or the art's `file` in `public/<words.pictures>/`.
+ */
+const pictureSchema = z.union([
+  z.object({ emoji: z.string().min(1) }),
+  z.object({ drawn: z.enum(drawnPictures) }),
+  z.object({ file: z.string().regex(/^[a-z0-9-]+\.(png|webp)$/, 'a png or webp file name') }),
+]);
+
+/**
+ * A word to read and spell: plain lower case, its rhyming `family` (its ending: cat, hat and bat
+ * are all "at"), its `picture`, and words never offered beside it (`notWith`) because their
+ * pictures could be taken for its (a pup for a dog, a cap for a hat).
+ */
+const wordSchema = z.object({
+  word: z.string().regex(/^[a-z]+$/, 'plain lower case letters'),
+  family: z.string().regex(/^[a-z]+$/),
+  picture: pictureSchema,
+  notWith: z.array(z.string()).default([]),
+});
+
+/**
+ * How a words lesson looks (the page's px, drawn for a 360 px wide phone): the `card` on her desk
+ * (its width and padding) with a word's letters `letterPx` tall, a first sound's letter `soundPx`,
+ * or spelling's picture `picturePx` across; the picture buttons to choose from (`choicePx` square,
+ * the picture `choicePicturePx` in them); spelling's letter slots (`slotPx` square) and its tiles
+ * (`tilePx` square, `tileGapPx` apart, their letters `tileLetterPx`), a tile held `aboveFingerPx`
+ * above her fingertip so she sees it. A tile let go away from a slot floats back over `backS`; a
+ * wrong one wobbles first, for `wobbleS`. `font` is the letters' CSS font family.
+ */
+const wordLookSchema = z.object({
+  font: z.string().min(1),
+  card: z.object({ width: positive, pad: positive }),
+  letterPx: positive,
+  soundPx: positive,
+  picturePx: positive,
+  choicePx: positive,
+  choicePicturePx: positive,
+  slotPx: positive,
+  tilePx: positive,
+  tileGapPx: z.number().min(0),
+  tileLetterPx: positive,
+  aboveFingerPx: z.number().min(0),
+  backS: positive,
+  wobbleS: positive,
+});
+
+/**
+ * The words (reading and spelling, M3): its `ladder`, easiest first, and the rung a new pupil
+ * `start`s on; the `list` of words. A first sound's or reading's question offers `choices`
+ * pictures; spelling's tiles are the word's letters and `spares` others. `sounds` is each letter's
+ * sound as said aloud (a tile touched says it, and the owl asks for a first sound with it), spelt
+ * so text-to-speech says the sound, not the letter's name ("cuh", not "c"); every letter of every
+ * word has one, and spare tiles come only from those. The real pictures are files in
+ * `public/<pictures>/`. A tile dropping into its slot rings `placed`.
+ */
+const wordsSchema = z.object({
+  ladder: z.array(wordRungSchema).min(1),
+  start: z.int().min(0),
+  list: z.array(wordSchema).min(3),
+  choices: z.int().min(2),
+  spares: z.int().min(0),
+  sounds: z.record(z.string().regex(/^[a-z]$/, 'one lower case letter'), z.string().trim().min(1)),
+  pictures: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
+  look: wordLookSchema,
+  placed: chimeSchema,
+});
+
 /**
  * How a lesson's paced (s of play, so a pause stops it): the owl's hello; in a story sum, each
  * apple comes `appleS` after the last, the first `firstS` into its line, with `afterS` once the
@@ -1650,7 +1764,8 @@ export const noiseSchema = z.object({
  * time (Brandon, Dec 9: "aim its head at the apples it's eating"): for each, its muzzle reaches
  * down to it (`munch.reachS`), it munches (`munch.chewS`) and the apple shrinks into its mouth
  * (`munch.gulpS`), then the next (`afterS` after the last); a right answer is cheered for
- * `rightS`, then the gold star (see `starSchema`).
+ * `rightS`, then the gold star (see `starSchema`). A words question's card pops onto her desk
+ * as the owl asks, and the pictures or tiles to choose from come up `showS` later.
  */
 const paceSchema = z.object({
   helloS: positive,
@@ -1660,6 +1775,7 @@ const paceSchema = z.object({
   hungryS: positive,
   munch: z.object({ reachS: positive, chewS: positive, gulpS: positive }),
   rightS: positive,
+  showS: positive,
 });
 
 /**
@@ -1790,7 +1906,8 @@ const owlSchema = z.object({
 
 /**
  * The owl's school: in through the schoolhouse door (`door`, as the stable's: see `doorSchema`), a
- * lesson is `questions` story sums. Quietly adaptive: `upAfter` right in a row
+ * lesson is `questions` questions of one subject; the subjects take `turns`, in this order and
+ * round again (she doesn't choose). Quietly adaptive: `upAfter` right in a row
  * (each first time) steps up the subject's ladder, a miss steps down one. Her unicorn in class, as
  * she comes back out, stands at `waits` on the ranch (x, z), beside the schoolhouse door.
  */
@@ -1798,7 +1915,9 @@ export const schoolSchema = z.object({
   door: doorSchema,
   questions: z.int().min(1),
   upAfter: z.int().min(1),
+  turns: z.array(z.enum(subjects)).min(1),
   maths: mathsSchema,
+  words: wordsSchema,
   pace: paceSchema,
   star: starSchema,
   room: roomSchema,
@@ -2404,6 +2523,9 @@ export type VoiceLine = Voice['lines'][number];
 export type School = GameData['school'];
 export type Door = School['door'];
 export type MathsRung = School['maths']['ladder'][number];
+export type WordRung = School['words']['ladder'][number];
+export type Word = School['words']['list'][number];
+export type Picture = Word['picture'];
 export type Naming = GameData['naming'];
 export type NameChoice = Naming['names'][number];
 export type Stickers = GameData['stickers'];

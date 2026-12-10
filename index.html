@@ -1185,6 +1185,238 @@
       #after button:active {
         transform: scale(0.92);
       }
+      /*
+       * A words lesson (queue item 19; src/view/wordLesson.ts sets the sizes from the data as
+       * --vars): a cream card on her desk, just above what she chooses from, with the word (big,
+       * plain lower case), a first sound's letter, or spelling's picture and a slot per letter;
+       * along the bottom three big picture buttons, or the letter tiles to drag up into the slots.
+       */
+      #words[hidden] {
+        display: none;
+      }
+      #words .probe {
+        position: fixed;
+        width: calc(100 * var(--u));
+        height: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #words .card {
+        --below: calc(max(calc(22 * var(--u)), env(safe-area-inset-bottom)) + var(--choice-px));
+        position: fixed;
+        left: 50%;
+        bottom: calc(var(--below) + 24 * var(--u));
+        box-sizing: border-box;
+        display: flex;
+        min-width: var(--card-width);
+        flex-direction: column;
+        align-items: center;
+        gap: calc(12 * var(--u));
+        padding: var(--card-pad);
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: calc(26 * var(--u));
+        background: #fff6e6;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        color: #6b2d4a;
+        font-family: var(--word-font);
+        translate: -50% 0;
+      }
+      #words .card.spell {
+        --below: calc(max(calc(26 * var(--u)), env(safe-area-inset-bottom)) + var(--tile-px));
+      }
+      #words .card.sound,
+      #words .card.spell {
+        cursor: pointer;
+      }
+      #words .card.in {
+        animation: card-in 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      @keyframes card-in {
+        from {
+          opacity: 0;
+          scale: 0.4;
+        }
+      }
+      #words .word,
+      #words .letter {
+        padding: 0 0.12em;
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: 0.05em;
+      }
+      #words .word {
+        font-size: var(--word-px);
+      }
+      #words .letter {
+        font-size: var(--sound-px);
+      }
+      #words .pic {
+        display: grid;
+        place-items: center;
+        line-height: 1;
+      }
+      #words .pic svg,
+      #words .pic img {
+        width: 100%;
+        height: 100%;
+      }
+      #words .card > .pic {
+        width: var(--picture-px);
+        height: var(--picture-px);
+        font-size: calc(var(--picture-px) * 0.85);
+      }
+      #words .slots {
+        display: flex;
+        gap: calc(10 * var(--u));
+      }
+      #words .slot {
+        box-sizing: border-box;
+        display: grid;
+        width: var(--slot-px);
+        height: var(--slot-px);
+        place-items: center;
+        border: calc(4 * var(--u)) dashed #d9b08c;
+        border-radius: calc(16 * var(--u));
+        background: rgb(255 255 255 / 55%);
+        font: 700 var(--tile-letter-px) / 1 var(--word-font);
+      }
+      #words .slot.filled {
+        border: calc(4 * var(--u)) solid #fff;
+        background: #ffe3a3;
+      }
+      #words .slot.pop {
+        animation: right-bounce 0.35s ease-out;
+      }
+      #words.right .slot {
+        background: #7fd48a;
+        color: #fff;
+      }
+      /* The three pictures, along the bottom where the number buttons go. */
+      #words .pictures {
+        position: fixed;
+        left: 50%;
+        bottom: max(calc(22 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(14 * var(--u));
+        translate: -50% 0;
+      }
+      #words .pictures:not(.up),
+      #words .tiles:not(.up) {
+        display: none;
+      }
+      #words .pictures.up,
+      #words .tiles.up {
+        animation: answers-in 0.35s ease-out;
+      }
+      #words .choice {
+        display: grid;
+        width: var(--choice-px);
+        height: var(--choice-px);
+        padding: 0;
+        place-items: center;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: calc(26 * var(--u));
+        background: #fff6e6;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          background 0.2s,
+          opacity 0.3s;
+      }
+      #words .choice .pic {
+        width: var(--choice-picture-px);
+        height: var(--choice-picture-px);
+        font-size: calc(var(--choice-picture-px) * 0.9);
+      }
+      #words .choice:disabled {
+        cursor: default;
+      }
+      #words .choice:active:not(:disabled) {
+        transform: scale(0.92);
+      }
+      #words .choice.wobble {
+        animation: wobble var(--word-wobble-s) ease-in-out;
+      }
+      #words .choice.right {
+        background: #7fd48a;
+        animation: right-bounce 0.5s ease-out;
+      }
+      #words .choice.dim {
+        opacity: 0.35;
+      }
+      /* The letter tiles: chunky, warm yellow, a letter each; one she's holding rides above her finger. */
+      #words .tiles {
+        position: fixed;
+        left: 50%;
+        bottom: max(calc(26 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: var(--tile-gap);
+        translate: -50% 0;
+      }
+      #words .tile,
+      #words .held {
+        box-sizing: border-box;
+        display: grid;
+        width: var(--tile-px);
+        height: var(--tile-px);
+        place-items: center;
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: calc(16 * var(--u));
+        background: #ffe3a3;
+        box-shadow: 0 calc(3 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 22%);
+        color: #6b2d4a;
+        font: 700 var(--tile-letter-px) / 1 var(--word-font);
+        cursor: grab;
+        touch-action: none;
+      }
+      /* Where a tile was: an empty dashed place (lifted, or in a slot now). */
+      #words .tile.lifted,
+      #words .tile[data-used] {
+        border-style: dashed;
+        border-color: rgb(255 255 255 / 70%);
+        background: transparent;
+        box-shadow: none;
+        color: transparent;
+      }
+      #words .held {
+        position: fixed;
+        z-index: 30;
+        translate: -50% -50%;
+        scale: 1.15;
+        box-shadow: 0 calc(8 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / 28%);
+        pointer-events: none;
+      }
+      #words .held.back {
+        scale: 1;
+        transition:
+          left var(--word-back-s) ease-out,
+          top var(--word-back-s) ease-out,
+          scale var(--word-back-s) ease-out;
+      }
+      #words .held.wobble {
+        animation: wobble var(--word-wobble-s) ease-in-out;
+      }
+      /* On a screen wider than tall, the pictures in a column down the right, as the numbers. */
+      @media (min-aspect-ratio: 5/4) {
+        #words .pictures {
+          left: auto;
+          right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+          bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+          flex-direction: column;
+          gap: calc(10 * var(--u));
+          translate: 0 0;
+        }
+        #words .pictures.up {
+          animation: answers-in-side 0.35s ease-out;
+        }
+        #words .card {
+          --below: calc(16 * var(--u));
+        }
+        #words .card.spell {
+          --below: calc(max(calc(26 * var(--u)), env(safe-area-inset-bottom)) + var(--tile-px));
+        }
+      }
       /* The sticker book's button in class, under the door: a cover with a book on it. */
       #book-open {
         position: fixed;

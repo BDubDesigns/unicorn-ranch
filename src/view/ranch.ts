@@ -8,7 +8,7 @@ import { rewardOf } from '../core/levels';
 import { buildings, type Building } from '../core/door';
 import { growth } from '../core/farm';
 import type { PlotPoint } from '../core/hole';
-import { eating, lessonPassage } from '../core/lesson';
+import { eating, lessonPassage, sumOf } from '../core/lesson';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';
 import {
   atStop,
@@ -2062,7 +2062,8 @@ export class RanchView {
     const lesson = this.#mode === 'school' ? state.lesson : null;
     const figure = this.#figure(lesson?.classmate);
     const now = eating(lesson, this.#data);
-    const apple = lesson && now ? this.#classroom.appleAt(lesson.sum, now.apple) : null;
+    const sum = sumOf(lesson);
+    const apple = sum && now ? this.#classroom.appleAt(sum, now.apple) : null;
     figure?.model.eat(apple);
     if (figure && lesson && (lesson.phase === 'ask' || lesson.phase === 'right')) {
       figure.model.lean(this.#camera.position);

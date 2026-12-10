@@ -96,15 +96,18 @@ describe('the recording list', () => {
     const list = recordingList(data, new Set(['good-job.mp3']));
     const rows = list.split('\n').filter((row) => row.startsWith('| `'));
     const named = new Set(data.voice.lines.filter((l) => namePlace(l) !== null).map((l) => l.who));
-    // A story sum's line has a take for each number of apples it says.
+    // A story sum's line has a take for each number of apples it says; a line that's only a
+    // letter's sound has none of its own; each word and letter sound is its own file, once.
     const takes = data.voice.lines.reduce(
-      (n, l) => n + (counted(l) ? countsOf(data).length : 1),
+      (n, l) => n + (counted(l) ? countsOf(data).length : l.words === '{sound}' ? 0 : 1),
       0,
     );
-    expect(rows).toHaveLength(takes + named.size);
+    const { words } = data.school;
+    const spliced = words.list.length + Object.keys(words.sounds).length;
+    expect(rows).toHaveLength(takes + named.size + spliced);
     const headings = list.split('\n').filter((row) => row.startsWith('## '));
     expect(headings[0]).toBe(`## ${data.voice.cast.narrator}`);
-    expect(headings.at(-1)).toBe('## Names');
+    expect(headings.slice(-3)).toEqual(['## Names', '## Words', '## Letter sounds']);
     expect(list).toContain(
       `| \`good-job.mp3\` | Dad | Good job! | ${data.voice.moments.jobDone} | ✓ |`,
     );
@@ -113,6 +116,25 @@ describe('the recording list', () => {
     expect(list).toContain(
       '| `owl-you-have-1.mp3` | John Owliver, the owl | You have one apple. |',
     );
+  });
+
+  it('splices a word or a letter’s sound onto the end of a words lesson’s line', () => {
+    const spell = data.voice.lines.find((l) => l.id === 'owl-spell');
+    const sound = data.voice.lines.find((l) => l.on === 'letterSound');
+    if (!spell || !sound) throw new Error('No line');
+    expect(lineFile(spell, data, 'cat')).toBe('owl-spell.mp3');
+    const files = new Set(['owl-spell.mp3', 'words/owl-cat.mp3', 'sounds/owl-c.mp3']);
+    expect(recordingOf(spell, files, data, 'cat')).toEqual(['owl-spell.mp3', 'words/owl-cat.mp3']);
+    // A word not recorded yet: the whole line's stand-in.
+    expect(recordingOf(spell, files, data, 'dog')).toBeNull();
+    // A tile's sound is only the sound.
+    expect(recordingOf(sound, files, data, 'c')).toEqual(['sounds/owl-c.mp3']);
+    expect(strayFiles(files, data)).toEqual([]);
+    const list = recordingList(data, files);
+    expect(list).toContain('| Can you spell (word)? |');
+    expect(list).toContain('| `words/owl-cat.mp3` | John Owliver, the owl | cat |');
+    expect(list).toContain('| `sounds/owl-c.mp3` | John Owliver, the owl | cuh (the sound of c) |');
+    expect(list).not.toContain('`letter-sound.mp3`');
   });
 
   it('plays a story sum’s take for its number, and its stand-in without one', () => {
