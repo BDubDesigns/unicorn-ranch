@@ -193,6 +193,9 @@ const buildingSchema = z.object({
   colours: coloursSchema,
 });
 
+/** A doorway in the middle of a building's front: `size` (width, height, m), `depth` m deep, dark inside. */
+const doorwaySchema = z.object({ size: vec2, depth: positive });
+
 /**
  * A horseshoe-shaped vent (Brandon, Dec 9: a true horseshoe, open end up): a U `width` m across and
  * `height` m tall, its band a constant `band` m wide, round the bottom in a half circle and its arms
@@ -214,7 +217,7 @@ export const ventSchema = z.object({
  * in the gable a horseshoe vent (`vent`), its middle `vent.rise` of the way up the roof.
  */
 const barnSchema = buildingSchema.extend({
-  doorway: z.object({ size: vec2, depth: positive }),
+  doorway: doorwaySchema,
   trim: positive,
   vent: ventSchema.extend({ rise: share }),
 });
@@ -225,7 +228,16 @@ const barnSchema = buildingSchema.extend({
  * dark inside.
  */
 const schoolHouseSchema = buildingSchema.extend({
-  doorway: z.object({ size: vec2, depth: positive }),
+  doorway: doorwaySchema,
+});
+
+/**
+ * Lara's house: a cottage with its gable to the front, and a door in the middle of it that swings
+ * in on its left-hand hinge (as the schoolhouse's), in a doorway `doorway.size` (width, height, m)
+ * and `doorway.depth` m deep, dark inside; a window either side of it.
+ */
+const houseSchema = buildingSchema.extend({
+  doorway: doorwaySchema,
 });
 
 /** A thing on its spot (a trough, a feed bin): its size (m) and a palette name for each part. */
@@ -255,7 +267,7 @@ export const ranchSchema = z.object({
   unicorn: placeSchema,
   spots: z.object({
     stable: barnSchema,
-    house: buildingSchema,
+    house: houseSchema,
     school: schoolHouseSchema,
     trough: fixtureSchema,
     /**
@@ -2207,6 +2219,29 @@ export const namingSchema = z.object({
   }),
 });
 
+/**
+ * A big storybook mirror in a room (the stable's, and Lara's in her room: one piece serves both):
+ * its glass `size` (width, height, m) with its middle at `at` (x, y, z in the room's frame),
+ * facing `yaw` (radians, 0 toward the camera), tinted `glass`, in a frame `frame` m wide of
+ * `frameColour`, an arc of `arch` radians over its top (π: a half circle; less: flatter). What's in
+ * front of it shows in it, seen from `depth` m behind the glass with a `fov` camera into a `px`
+ * wide picture, flipped as a reflection is, looking `tilt` radians down (so a face in front of it
+ * sits higher in the glass).
+ */
+const mirrorSchema = z.object({
+  at: vec3,
+  yaw: z.number(),
+  size: vec2,
+  arch: z.number().min(0.2).max(Math.PI),
+  frame: positive,
+  frameColour: paletteKey,
+  glass: paletteKey,
+  depth: positive,
+  fov: z.number().min(5).max(120),
+  px: z.int().min(32).max(1024),
+  tilt: z.number().min(0).max(1),
+});
+
 /** A place in a room's own frame: where (x, z: m, x to the right as the camera looks in, z toward it) and which way it faces (radians, 0 toward the camera). */
 const roomSpotSchema = z.object({ at: vec2, yaw: z.number() });
 
@@ -2298,17 +2333,104 @@ export const stableSchema = z.object({
     z: z.number(),
   }),
   spots: z.object({ mirror: roomSpotSchema, stalls: z.array(roomSpotSchema).min(1) }),
-  mirror: z.object({
-    at: vec3,
-    yaw: z.number(),
-    size: vec2,
-    arch: z.number().min(0.2).max(Math.PI),
-    frame: positive,
-    frameColour: paletteKey,
-    glass: paletteKey,
-    depth: positive,
-    fov: z.number().min(5).max(120),
-    px: z.int().min(32).max(1024),
+  mirror: mirrorSchema,
+  camera: z.object({
+    inside: z.object({ eye: vec3, look: vec3 }),
+    mirror: z.object({ eye: vec3, look: vec3 }),
+  }),
+  door: doorSchema,
+});
+
+/** A picture of her doll for the mirror's buttons: centred on `at` (x, y on her doll, m), `half` m to each edge, turned `yaw` (radians) so the camera sees her side. */
+const dollShotSchema = z.object({ at: vec2, half: positive, yaw: z.number() });
+
+/**
+ * Lara's house (Brandon, Dec 9: "Definitely."): tap her house and she walks to its door, it swings
+ * in (`door`, as the schoolhouse's: see `doorSchema`), the fade, and she's in her room: a cosy,
+ * fixed view (`camera.inside`: `eye` and `look` in the room's frame) with her wardrobe, her bed and
+ * the big mirror she stands at. A tap on the mirror (or on her) swoops the camera to `camera.mirror`,
+ * over her shoulder, where big picture buttons put on any hair and shirt in her closet; a big door
+ * button takes her back out.
+ *
+ * The room is built `at` (x, y, z) in the world, far off the ranch (the classroom's way): `size`
+ * (width, height, depth, m: the back wall is `depth / 2` behind its middle), the floor, walls and
+ * ceiling running on to the front wall `front` m in front of the middle, behind the camera (it
+ * shows in the mirror). The camera fits the room as `fit` says (wider than the ranch's, as the
+ * classroom's). Painted planks run round the bottom of the walls to `planks.wainscot` m up (each
+ * `planks.wall` wide), under a rail, the wall plain above; the floor is boards `planks.floor` wide,
+ * a `planks.seam` m seam between each. Ceiling beams across at each `beams.at` (z), `beams.size` m
+ * square. A window in the back wall (`window.at`: x, its middle's height; `size`) with daylight in
+ * it and a curtain `window.curtain` m wide either side; bunting across the back wall, `bunting.flags`
+ * little flags `size` m tall, sagging `sag` m in the middle from `y`.
+ *
+ * Her wardrobe stands against the back wall (`wardrobe.at`: x, z; `size`: width, height, depth),
+ * two doors with round knobs and a heart on top `heart` m across; her bed along the left wall
+ * (`bed.at`: its middle; `size`: width, height, length); a little table by it (`table`) with a
+ * lamp (`lamp`: its shade `size` m, glowing, with a soft `halo`); a round rag rug (`rug`) in the middle,
+ * `radius` m, in even `rings` of colour from its edge in.
+ *
+ * The mirror (`mirror`, see `mirrorSchema`) stands on the floor on two feet (`stand`: how far apart
+ * and how long, m), and she stands before it at `spot` (x, z), facing it. Each time she puts
+ * something on she turns round once (`twirlS`). The picker's pictures are her doll drawn `picture.px`
+ * square: her head for a hair style (`picture.hair`), her shirt for a shirt (`picture.shirt`).
+ */
+export const homeSchema = z.object({
+  at: vec3,
+  size: vec3,
+  front: positive,
+  fit: z.object({
+    verticalDeg: z.number().min(20).max(100),
+    horizontalDeg: z.number().min(20).max(100),
+  }),
+  colours: z.object({
+    wall: paletteKey,
+    plank: paletteKey,
+    plankDark: paletteKey,
+    rail: paletteKey,
+    floor: paletteKey,
+    floorDark: paletteKey,
+    seam: paletteKey,
+    ceiling: paletteKey,
+    beam: paletteKey,
+    background: paletteKey,
+    bounce: paletteKey,
+    daylight: paletteKey,
+    sill: paletteKey,
+    curtain: paletteKey,
+    wardrobe: paletteKey,
+    wardrobeTrim: paletteKey,
+    knob: paletteKey,
+    heart: paletteKey,
+    bed: paletteKey,
+    quilt: paletteKey,
+    pillow: paletteKey,
+    lamp: paletteKey,
+    door: paletteKey,
+  }),
+  quiltPatches: z.array(paletteKey).min(1),
+  bunting: z.object({
+    y: positive,
+    sag: z.number().min(0),
+    flags: z.int().min(2).max(40),
+    size: positive,
+    colours: z.array(paletteKey).min(1),
+  }),
+  planks: z.object({ wall: positive, floor: positive, seam: positive, wainscot: positive }),
+  beams: z.object({ at: z.array(z.number()), size: positive }),
+  window: z.object({ at: vec2, size: vec2, curtain: positive }),
+  wardrobe: z.object({ at: vec2, size: vec3, heart: positive }),
+  bed: z.object({ at: vec2, size: vec3 }),
+  table: z.object({ at: vec2, size: vec3 }),
+  lamp: z.object({ size: positive, halo: positive }),
+  rug: z.object({ at: vec2, radius: positive, rings: z.array(paletteKey).min(1) }),
+  mirror: mirrorSchema,
+  stand: z.object({ apart: positive, foot: positive }),
+  spot: vec2,
+  twirlS: positive,
+  picture: z.object({
+    px: z.int().min(32).max(512),
+    hair: dollShotSchema,
+    shirt: dollShotSchema,
   }),
   camera: z.object({
     inside: z.object({ eye: vec3, look: vec3 }),
@@ -2331,6 +2453,7 @@ export const gameDataShape = z.object({
   frames: z.record(z.string(), frameSchema),
   levels: levelsSchema,
   stable: stableSchema,
+  home: homeSchema,
   unicorn: unicornSchema,
   ranch: ranchSchema,
   walk: walkSchema,
@@ -2376,6 +2499,8 @@ export type Voice = GameData['voice'];
 export type VoiceLine = Voice['lines'][number];
 export type School = GameData['school'];
 export type Door = School['door'];
+export type Home = GameData['home'];
+export type MirrorLook = z.output<typeof mirrorSchema>;
 export type MathsRung = School['maths']['ladder'][number];
 export type Naming = GameData['naming'];
 export type NameChoice = Naming['names'][number];

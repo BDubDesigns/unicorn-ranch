@@ -104,8 +104,8 @@
         pointer-events: none;
       }
       /*
-       * The stable mirror's buttons along the bottom, clear of the ✓: a big round button for each
-       * horn and sparkle the unicorn there has earned, a picture on each; what it's wearing glows.
+       * A mirror's buttons along the bottom, clear of the ✓ (the stable's and hers at home): a big
+       * round button for each thing on offer, a picture on each; what's worn now glows.
        */
       #mirror-tools {
         position: fixed;
@@ -130,10 +130,21 @@
         cursor: pointer;
         touch-action: manipulation;
       }
-      #mirror-tools .wear svg {
+      #mirror-tools .wear svg,
+      #mirror-tools .wear img {
         display: block;
         width: 100%;
         height: 100%;
+      }
+      /* The end of a row (her hair styles, then her shirts above them). */
+      #mirror-tools .row-end {
+        flex-basis: 100%;
+        height: 0;
+      }
+      /* Her clothes: a picture of her in each, cut round to the button. */
+      #mirror-tools .wear img {
+        border-radius: 50%;
+        pointer-events: none;
       }
       #mirror-tools .wear[data-on] {
         background: #fff4c2;
