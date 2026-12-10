@@ -105,52 +105,54 @@ async function dragIn(page: Page, share: number): Promise<string> {
   return id;
 }
 
-test('@wide stars become stickers: she fills a row (three) and its prize box opens, saved', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const errors = watchErrors(page);
-  const body = page.locator('body');
-  await openBook(page, stickers.perRow);
-  await expect(body).toHaveAttribute('data-rows', '1');
-  await expect(page.locator('#book [data-pick]')).toHaveCount(stickers.choices);
-  const placed: string[] = [];
-  for (let i = 0; i < stickers.perRow; i++) {
-    // Never one already in the row.
-    const offer = ((await body.getAttribute('data-offer')) ?? '').split(',');
-    expect(offer).toHaveLength(stickers.choices);
-    for (const id of offer) expect(placed).not.toContain(id);
-    placed.push(await dragIn(page, (i + 0.5) / stickers.perRow));
-    await expect(body).toHaveAttribute('data-placed', String(i + 1));
-    await expect(page.locator(`#book .row [data-sticker="${placed[i] ?? ''}"]`)).toBeVisible();
-  }
-  // The row's full: the prize box opens with the first prize, a green apple seed, and it's hers.
-  await expect(body).toHaveAttribute('data-book', 'prize');
-  await expect(body).toHaveAttribute('data-prize', 'seed:green');
-  await expect(page.locator('#book .prize .picture.seed')).toBeVisible();
-  const prizes = await page.evaluate(() =>
-    (window as unknown as { prizes: () => { seeds: Record<string, number> } }).prizes(),
-  );
-  expect(prizes.seeds).toEqual({ green: 1 });
-  await page.getByRole('button', { name: 'Yours!' }).click();
-  // Nothing left to place: she's looking at her book, a new row ready under the full one.
-  await expect(body).toHaveAttribute('data-book', 'look');
-  await expect(body).toHaveAttribute('data-rows', '2');
-  // Saved, each sticker where she put it: across the row in the order she put them.
-  const saved = await page.evaluate((key) => {
-    const written = JSON.parse(localStorage.getItem(key) ?? '{}') as {
-      state?: { stickers?: { sticker: string; at: [number, number] }[] };
-    };
-    return written.state?.stickers ?? [];
-  }, save.key);
-  expect(saved.map((s) => s.sticker)).toEqual(placed);
-  const across = saved.map((s) => s.at[0]);
-  expect([...across].sort((a, b) => a - b)).toEqual(across);
-  // (Nothing left to place, the ✓ pulses, so it's never still: a tap lands anyway.)
-  await page.getByRole('button', { name: 'Close the book' }).click({ force: true });
-  await expect(body).not.toHaveAttribute('data-book');
-  expect(errors).toEqual([]);
-});
+test(
+  '@wide stars become stickers: she fills a row (three) and its prize box opens, saved',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = watchErrors(page);
+    const body = page.locator('body');
+    await openBook(page, stickers.perRow);
+    await expect(body).toHaveAttribute('data-rows', '1');
+    await expect(page.locator('#book [data-pick]')).toHaveCount(stickers.choices);
+    const placed: string[] = [];
+    for (let i = 0; i < stickers.perRow; i++) {
+      // Never one already in the row.
+      const offer = ((await body.getAttribute('data-offer')) ?? '').split(',');
+      expect(offer).toHaveLength(stickers.choices);
+      for (const id of offer) expect(placed).not.toContain(id);
+      placed.push(await dragIn(page, (i + 0.5) / stickers.perRow));
+      await expect(body).toHaveAttribute('data-placed', String(i + 1));
+      await expect(page.locator(`#book .row [data-sticker="${placed[i] ?? ''}"]`)).toBeVisible();
+    }
+    // The row's full: the prize box opens with the first prize, a green apple seed, and it's hers.
+    await expect(body).toHaveAttribute('data-book', 'prize');
+    await expect(body).toHaveAttribute('data-prize', 'seed:green');
+    await expect(page.locator('#book .prize .picture.seed')).toBeVisible();
+    const prizes = await page.evaluate(() =>
+      (window as unknown as { prizes: () => { seeds: Record<string, number> } }).prizes(),
+    );
+    expect(prizes.seeds).toEqual({ green: 1 });
+    await page.getByRole('button', { name: 'Yours!' }).click();
+    // Nothing left to place: she's looking at her book, a new row ready under the full one.
+    await expect(body).toHaveAttribute('data-book', 'look');
+    await expect(body).toHaveAttribute('data-rows', '2');
+    // Saved, each sticker where she put it: across the row in the order she put them.
+    const saved = await page.evaluate((key) => {
+      const written = JSON.parse(localStorage.getItem(key) ?? '{}') as {
+        state?: { stickers?: { sticker: string; at: [number, number] }[] };
+      };
+      return written.state?.stickers ?? [];
+    }, save.key);
+    expect(saved.map((s) => s.sticker)).toEqual(placed);
+    const across = saved.map((s) => s.at[0]);
+    expect([...across].sort((a, b) => a - b)).toEqual(across);
+    // (Nothing left to place, the ✓ pulses, so it's never still: a tap lands anyway.)
+    await page.getByRole('button', { name: 'Close the book' }).click({ force: true });
+    await expect(body).not.toHaveAttribute('data-book');
+    expect(errors).toEqual([]);
+  },
+);
 
 test("row 5's prize is the hearts shirt and row 6's the space buns, each pictured, in her closet", async ({
   page,

@@ -1,0 +1,367 @@
+import { expect, test, type Page } from '@playwright/test';
+import { loadGameData } from '../src/data';
+
+/**
+ * A phone held sideways (the `sideways-chromium` project only: a finger, 640 × 360). Brandon, Dec
+ * 10: the game plays on, with its buttons their full size, moved to the sides. Every screen's
+ * buttons are whole, on the screen, clear of each other and as big as upright; turning the phone
+ * mid-chore keeps her place; and "turn me" (the fallback) shows only when it's switched on.
+ */
+const { scene } = loadGameData();
+const sideways = { width: 640, height: 360 };
+const upright = { width: 360, height: 640 };
+
+/** Calls a ?test hook. */
+async function call(
+  page: Page,
+  name: string,
+  ...args: (number | string | boolean)[]
+): Promise<void> {
+  await page.evaluate(
+    ([n, a]) => {
+      (window as unknown as Record<string, (...x: unknown[]) => void>)[n]?.(...a);
+    },
+    [name, args] as const,
+  );
+}
+
+/** A tap where a ?test hook says something is on the screen. */
+async function tapAt(page: Page, name: string): Promise<void> {
+  const at = await page.evaluate(
+    (fn) => (window as unknown as Record<string, () => [number, number] | null>)[fn]?.() ?? null,
+    name,
+  );
+  if (!at) throw new Error(`${name} has nothing on the screen`);
+  await page.mouse.click(at[0], at[1]);
+}
+
+interface Box {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Every button she can see and tap now (a button under a card that covers the screen isn't one),
+ * with its box (CSS px), once the page's pops and slides have finished.
+ */
+async function buttons(page: Page): Promise<Box[]> {
+  return page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      if (animation.effect?.getComputedTiming().iterations !== Infinity) animation.finish();
+    }
+    const boxes: Box[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>('button')) {
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || style.pointerEvents === 'none') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      // Hers to tap: the top thing at its middle is it (or inside it).
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (!top || !(el === top || el.contains(top))) continue;
+      // A clear button over the whole screen (the gold star's) isn't a button to lay out.
+      if (r.width >= innerWidth) continue;
+      const name = el.getAttribute('aria-label') ?? (el.id || el.className);
+      boxes.push({ name, x: r.x, y: r.y, width: r.width, height: r.height });
+    }
+    return boxes;
+  });
+}
+
+/** Checks a screen's buttons: all on the screen, none overlapping another, none under `least` px. */
+async function expectLaidOut(page: Page, view: string, least: number): Promise<Box[]> {
+  const boxes = await buttons(page);
+  const { width, height } = page.viewportSize() ?? sideways;
+  expect(boxes.length, `${view}: its buttons`).toBeGreaterThan(0);
+  for (const box of boxes) {
+    const where = `${view}: ${box.name}`;
+    expect(box.x, where).toBeGreaterThanOrEqual(0);
+    expect(box.y, where).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, where).toBeLessThanOrEqual(width + 0.5);
+    expect(box.y + box.height, where).toBeLessThanOrEqual(height + 0.5);
+    expect(Math.min(box.width, box.height), where).toBeGreaterThanOrEqual(least);
+  }
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const apart =
+        a.x + a.width <= b.x + 0.5 ||
+        b.x + b.width <= a.x + 0.5 ||
+        a.y + a.height <= b.y + 0.5 ||
+        b.y + b.height <= a.y + 0.5;
+      expect(apart, `${view}: ${a.name} and ${b.name} overlap`).toBe(true);
+    }
+  }
+  return boxes;
+}
+
+/** A button's box by name. */
+function boxOf(boxes: Box[], name: string): Box {
+  const box = boxes.find((b) => b.name === name);
+  if (!box) throw new Error(`No ${name} among ${boxes.map((b) => b.name).join(', ')}`);
+  return box;
+}
+
+/** The page is laid out sideways at full size: its px are whole px. */
+async function expectSideways(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-wide', '');
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--u')),
+  ).toBe('1px');
+}
+
+interface Screen {
+  name: string;
+  at?: string;
+  /** The smallest button on it, upright (the page's px): none is smaller sideways. */
+  least: number;
+  go: (page: Page) => Promise<void>;
+}
+
+const body = (page: Page) => page.locator('body');
+
+const screens: Screen[] = [
+  { name: 'the ranch', least: 72, go: () => Promise.resolve() },
+  {
+    name: 'care, with the tray down the left',
+    at: '/?named&new&test&basket=red:3,green:1',
+    least: scene.tray.button,
+    go: async (page) => {
+      await tapAt(page, 'unicornOnScreen');
+      await expect(body(page)).toHaveAttribute('data-care-ready', '', { timeout: 20_000 });
+    },
+  },
+  {
+    name: "care, with the basket's apples along the bottom",
+    at: '/?named&new&test&basket=red:3,green:1,gold:2',
+    least: scene.tray.row.least,
+    go: async (page) => {
+      await tapAt(page, 'unicornOnScreen');
+      await expect(body(page)).toHaveAttribute('data-care-ready', '', { timeout: 20_000 });
+      await page.getByRole('button', { name: 'Apples', exact: true }).click();
+      await expect(page.locator('#tray')).toHaveAttribute('data-row', '');
+    },
+  },
+  {
+    name: 'a seed plot',
+    at: '/?named&new&test&seed=green',
+    least: scene.tray.button,
+    go: async (page) => {
+      await call(page, 'atPlot', 0);
+      await expect(body(page)).toHaveAttribute('data-plant-ready', '', { timeout: 20_000 });
+    },
+  },
+  {
+    name: "the stable's mirror",
+    at: '/?named&new&test&hearts=40',
+    least: 72,
+    go: async (page) => {
+      await call(page, 'atStable');
+      await expect(body(page)).toHaveAttribute('data-room', 'stable');
+      await tapAt(page, 'mirrorOnScreen');
+      await expect(body(page)).toHaveAttribute('data-room', 'mirror', { timeout: 20_000 });
+    },
+  },
+  {
+    name: 'her mirror at home, hair down the left and shirts down the right',
+    at: '/?named&new&test&closet=loose,buns,braid,sunny,hearts,stars,snowflake',
+    least: 60,
+    go: async (page) => {
+      await call(page, 'atHome');
+      await expect(body(page)).toHaveAttribute('data-room', 'home');
+      await tapAt(page, 'mirrorOnScreen');
+      await expect(body(page)).toHaveAttribute('data-room', 'homeMirror', { timeout: 20_000 });
+    },
+  },
+  {
+    name: "the owl's numbers",
+    at: '/?named&new&test&quick',
+    least: 72,
+    go: async (page) => {
+      await call(page, 'atSchool');
+      await expect(body(page)).toHaveAttribute('data-lesson', 'ask', { timeout: 30_000 });
+    },
+  },
+  {
+    name: "a reading lesson's pictures",
+    at: '/?named&new&test&quick',
+    least: 72,
+    go: async (page) => {
+      await call(page, 'nextLesson', 'reading', true);
+      await expect(body(page)).toHaveAttribute('data-lesson', 'ask', { timeout: 30_000 });
+    },
+  },
+  {
+    name: 'a level-up, its ✗ and ✓ beside the frame',
+    at: '/?named&new&test&hearts=4',
+    least: 96,
+    go: async (page) => {
+      await call(page, 'setHearts', 0, 5);
+      await expect(body(page)).toHaveAttribute('data-offer', '', { timeout: 20_000 });
+    },
+  },
+  {
+    name: 'naming, the names beside the window',
+    at: '/?new&test',
+    least: 76,
+    go: async (page) => {
+      await page.mouse.click(30, 200);
+      await expect(body(page)).toHaveAttribute('data-naming', '0');
+    },
+  },
+];
+
+for (const screen of screens) {
+  test(
+    `sideways, ${screen.name}: every button whole, apart and full size`,
+    { tag: '@sideways' },
+    async ({ page }) => {
+      await page.goto(screen.at ?? '/?named&new&test');
+      await expect(body(page)).toHaveAttribute('data-view', 'ready');
+      await expectSideways(page);
+      await screen.go(page);
+      await expectLaidOut(page, screen.name, screen.least);
+    },
+  );
+}
+
+test(
+  'sideways, the tools are down the left and the ✓ bottom right; upright, along the bottom',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    await page.goto('/?named&new&test&basket=red:3,green:1');
+    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await tapAt(page, 'unicornOnScreen');
+    await expect(body(page)).toHaveAttribute('data-care-ready', '', { timeout: 20_000 });
+    const wide = await expectLaidOut(page, 'care', scene.tray.button);
+    const [hand, brush, basket, done] = ['Hand', 'Brush', 'Apples', 'Done'].map((name) =>
+      boxOf(wide, name),
+    );
+    if (!hand || !brush || !basket || !done) throw new Error('Missing a tool');
+    // A column: one above the next, down the left edge (by their middles: the tool in her hand is
+    // drawn bigger).
+    const midX = (box: Box): number => box.x + box.width / 2;
+    const midY = (box: Box): number => box.y + box.height / 2;
+    expect(midX(hand)).toBeCloseTo(midX(brush), 0);
+    expect(midX(brush)).toBeCloseTo(midX(basket), 0);
+    expect(midY(hand)).toBeLessThan(midY(brush));
+    expect(midY(brush)).toBeLessThan(midY(basket));
+    expect(midX(basket)).toBeLessThan(sideways.width / 4);
+    expect(done.x).toBeGreaterThan(sideways.width * 0.75);
+    expect(done.y).toBeGreaterThan(sideways.height / 2);
+    // Each exactly its upright size.
+    expect(brush.width).toBeCloseTo(scene.tray.button, 0);
+    expect(done.width).toBeCloseTo(84, 0);
+    // Upright: the same tools in a row along the bottom, the same sizes.
+    await page.setViewportSize(upright);
+    await expect(page.locator('html')).not.toHaveAttribute('data-wide');
+    const tall = await expectLaidOut(page, 'care upright', scene.tray.button);
+    expect(midY(boxOf(tall, 'Brush'))).toBeCloseTo(midY(boxOf(tall, 'Apples')), 0);
+    expect(midX(boxOf(tall, 'Brush'))).toBeLessThan(midX(boxOf(tall, 'Apples')));
+    expect(boxOf(tall, 'Brush').width).toBeCloseTo(brush.width, 0);
+    expect(boxOf(tall, 'Done').width).toBeCloseTo(done.width, 0);
+  },
+);
+
+test(
+  "turning the phone mid-chore keeps her place: the valve open, the trough's water, the view",
+  { tag: '@sideways' },
+  async ({ page }) => {
+    await page.setViewportSize(upright);
+    await page.goto('/?named&new&test');
+    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await call(page, 'atTrough');
+    await expect(body(page)).toHaveAttribute('data-water-ready', '', { timeout: 20_000 });
+    await call(page, 'setTrough', 0.4);
+    await expect(body(page)).toHaveAttribute('data-trough', '40');
+    const elapsed = (): Promise<number> =>
+      page.evaluate(() => (window as unknown as { elapsed: () => number }).elapsed());
+    const before = await elapsed();
+    // Onto its side: laid out sideways, still at the trough, as full as it was, the game going on.
+    await page.setViewportSize(sideways);
+    await expectSideways(page);
+    await expect(body(page)).toHaveAttribute('data-watering', '');
+    await expect(body(page)).toHaveAttribute('data-camera', 'water');
+    await expect(body(page)).toHaveAttribute('data-trough', '40');
+    await expect(body(page)).not.toHaveAttribute('data-paused');
+    await expect(body(page)).not.toHaveAttribute('data-turn-me');
+    await expect.poll(elapsed).toBeGreaterThan(before);
+    // The valve's wheel is still on the screen to turn, and the ✓ to finish.
+    const wheel = await page.evaluate(() =>
+      (window as unknown as { wheelAt: () => [number, number] | null }).wheelAt(),
+    );
+    expect(wheel?.[0]).toBeGreaterThan(0);
+    expect(wheel?.[0]).toBeLessThan(sideways.width);
+    expect(wheel?.[1]).toBeGreaterThan(0);
+    expect(wheel?.[1]).toBeLessThan(sideways.height);
+    // And back upright: the same again.
+    await page.setViewportSize(upright);
+    await expect(page.locator('html')).not.toHaveAttribute('data-wide');
+    await expect(body(page)).toHaveAttribute('data-watering', '');
+    await expect(body(page)).toHaveAttribute('data-trough', '40');
+    await page.getByRole('button', { name: 'Done' }).click({ force: true });
+    await expect(body(page)).not.toHaveAttribute('data-watering');
+  },
+);
+
+test(
+  'turning the phone with the apple row open keeps it open, beside the basket',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    await page.setViewportSize(upright);
+    await page.goto('/?named&new&test&basket=red:3,green:1');
+    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await tapAt(page, 'unicornOnScreen');
+    await expect(body(page)).toHaveAttribute('data-care-ready', '', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Apples', exact: true }).click();
+    await expect(page.locator('#tray')).toHaveAttribute('data-row', '');
+    await page.setViewportSize(sideways);
+    await expectSideways(page);
+    await expect(body(page)).toHaveAttribute('data-caring', '0');
+    await expect(page.locator('#tray')).toHaveAttribute('data-row', '');
+    const boxes = await expectLaidOut(page, 'care, turned', scene.tray.row.least);
+    // Its apples in a row to the right of the basket, along the bottom.
+    const basket = boxOf(boxes, 'Apples');
+    const chips = boxes.filter(
+      (b) => b !== basket && b.name !== 'Done' && b.y > sideways.height / 2,
+    );
+    expect(chips.length).toBe(2);
+    for (const chip of chips) expect(chip.x).toBeGreaterThan(basket.x + basket.width - 1);
+  },
+);
+
+test(
+  '"turn me" is off: sideways plays; switched on, it covers the game, which waits behind it',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const elapsed = (): Promise<number> =>
+      page.evaluate(() => (window as unknown as { elapsed: () => number }).elapsed());
+    // Off (as shipped): nothing asks her to turn it.
+    expect(scene.page.turnMe.on).toBe(false);
+    await page.goto('/?named&new&test');
+    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await expect(body(page)).not.toHaveAttribute('data-turn-me');
+    await expect(page.locator('#turn')).toBeHidden();
+    // On (?turnme, to try it): the picture over everything, the game stopped behind it.
+    await page.goto('/?named&new&test&turnme');
+    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await expect(body(page)).toHaveAttribute('data-turn-me', '');
+    await expect(page.locator('#turn')).toBeVisible();
+    const held = await elapsed();
+    await page.mouse.click(320, 250);
+    await page.waitForTimeout(400);
+    expect(await elapsed()).toBe(held);
+    await expect(body(page)).not.toHaveAttribute('data-goal');
+    // Turned upright it goes, and the game carries on; on its side again, it's back.
+    await page.setViewportSize(upright);
+    await expect(body(page)).not.toHaveAttribute('data-turn-me');
+    await expect(page.locator('#turn')).toBeHidden();
+    await expect.poll(elapsed).toBeGreaterThan(held);
+    await page.setViewportSize(sideways);
+    await expect(body(page)).toHaveAttribute('data-turn-me', '');
+    // A tablet or a laptop is never asked to turn.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(body(page)).not.toHaveAttribute('data-turn-me');
+  },
+);
