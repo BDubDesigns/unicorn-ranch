@@ -62,6 +62,23 @@ rules the code follows. Design, decisions, history and progress live in **Notion
   better option; then do what the owner decides. Briefly explain the game dev reasoning behind a
   call when it helps.
 
+### Several agents at once, with the owner away
+
+Brandon often steers from his phone (Remote Control), away from the laptop the agents run on.
+
+- **Never use a tool that waits for him to approve a prompt in the desktop app**, like Claude
+  Code's preview server (`preview_start`) or its in-app browser. The prompt doesn't reach his
+  phone, so the session hangs. Start a dev server from the shell (`npx vite` on its own port, in
+  the background) and take screenshots with Playwright (`tools/shots/`).
+  _Why (Dec 10): the barn builder waited about 50 minutes on an approval he couldn't see._
+- **Push to your branch at each milestone** (a WIP commit is fine), so a fresh or cloud session
+  can carry on from GitHub if the laptop session stops.
+- **Keep the "Resume here" box current** at the top of Progress & Current State: what's merged,
+  what's open (with its branch), what's next, and what not to start without him.
+- **Work that depends on itself goes to one agent, stacked** (the wedding, then growing up).
+- **Trial-merge parallel PRs** in a scratch worktree before the first merges. The agent that wrote
+  the second one merges main in and resolves any clash.
+
 ## Engineering rules
 
 - **Single source of truth, nothing hardcoded.** Every item, rate, cap, threshold, timing, layout
