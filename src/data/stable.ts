@@ -12,11 +12,12 @@ export const stable = {
   // The room: 5 m across, its walls 2.9 m to the eaves, its back wall 2.5 m behind the middle; the
   // floor, walls and roof run on to 6.4 m in front of it, past the camera. The roof rises 1.5 m.
   // Down its left side, a lower lean-to aisle `wing` m wide for the stall row (its roof drops
-  // `wingDrop` m to its outer wall), open to the room between posts.
+  // `wingDrop` m to its outer wall), open to the room between posts: wide enough that the view
+  // can settle with the last stall in its middle on a phone held upright.
   size: [5, 2.9, 5],
   front: 6.4,
   roofRise: 1.5,
-  wing: 4.75,
+  wing: 6.2,
   wingDrop: 0.5,
   colours: {
     floor: 'barnFloor',
@@ -116,10 +117,14 @@ export const stable = {
     inside: { eye: [0.2, 2.4, 5.5], look: [0.2, 1.2, -0.8] },
     // At the mirror: off to its side, the glass in front and the unicorn beside it.
     mirror: { eye: [2.1, 2, 2.2], look: [1.5, 1.1, -1.4] },
-    // Along the stall row: a stall she taps (a unicorn stepping forward) slides to `offset` m left
-    // of the middle of the view, so the next stall along peeks in at the edge (Brandon's walking
-    // idea, Dec 8), easing over about `easeS`; never past `inside`, or the far wall.
-    pan: { offset: 0.55, easeS: 0.45 },
+    // Along the stall row (Brandon, Dec 10, after his first look: "the only way to get to the last
+    // unicorn in a cramped stall is to keep tapping the farthest left unicorn"): she swipes the
+    // row left and right, the view following her finger; let go, it carries on `flickS` of its
+    // speed, then settles (`snap`) with a stall in the middle (or back at the mirror), easing over
+    // about `easeS`. A finger that moves `swipePx` is a swipe, never a tap. A stall she taps (one
+    // stepping forward) slides to the middle too. Never past the mirror end or the last stall.
+    // Guesses for his feel test; `snap: false` if settling feels sticky.
+    pan: { easeS: 0.2, snap: true, flickS: 0.25, swipePx: 12 },
   },
   // Going in and out by the barn's doors (Brandon, Dec 9). In: the doors swing in on their outer
   // hinges over `swingS` (each `openRad` round), then she steps `stepM` in over `stepS`, into the
@@ -207,4 +212,9 @@ export const rest = {
   outside: [1.4, 2.2],
   // Tap targets on the step-forward buttons (🪞 and ☀️), in the page's px.
   buttonPx: 84,
+  // The arrows at the edges of the stall row while there's more of it that way (Brandon, Dec 10:
+  // "a transparent pulsing in size arrow so you could see to swipe"): a finger-sized tap target
+  // `px` across, the arrow see-through (`opacity`), growing `grow` bigger and back every
+  // `pulseS`. A tap moves the row one stall. Guesses.
+  arrows: { px: 72, opacity: 0.6, grow: 0.15, pulseS: 1.3 },
 } satisfies GameDataInput['rest'];

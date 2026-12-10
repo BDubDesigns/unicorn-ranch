@@ -171,6 +171,30 @@ const views = {
       await settle(page, 1200);
     },
   },
+  // Six resting: the row's arrows at its edges, then slid on to the far end.
+  'stall-row': {
+    at: '/?named&test&guests=6',
+    go: async (page) => {
+      await call(page, 'atStable');
+      await has(page, 'room', 'stable');
+      await has(page, 'row-arrows', 'left');
+      await settle(page, 1200);
+    },
+  },
+  'stall-row-end': {
+    at: '/?named&test&guests=6',
+    go: async (page) => {
+      await call(page, 'atStable');
+      await has(page, 'room', 'stable');
+      await has(page, 'row-arrows', 'left');
+      for (let i = 0; i < 8; i++) {
+        if ((await body(page).getAttribute('data-row-arrows')) === 'right') break;
+        await button(page, 'On along the stalls').click();
+        await settle(page, 900);
+      }
+      await settle(page, 600);
+    },
+  },
   'rest-card': {
     at: '/?named&test&guests=3',
     go: async (page) => {

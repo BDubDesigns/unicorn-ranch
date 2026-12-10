@@ -731,6 +731,56 @@ stallTools.querySelector('.to-mirror')?.addEventListener('click', () => {
 stallTools.querySelector('.outside')?.addEventListener('click', () => {
   state = sendOutside(state, data);
 });
+// The stall row's arrows (Brandon, Dec 10), while there's more row that way: a tap moves it a stall.
+// Test hooks: <body>'s data-row-arrows is which show ("left", "right", "left right").
+const rowLeft = document.getElementById('row-left');
+const rowRight = document.getElementById('row-right');
+if (!rowLeft || !rowRight) throw new Error('Missing #row-left or #row-right');
+{
+  const { px, opacity, grow, pulseS } = data.rest.arrows;
+  for (const arrow of [rowLeft, rowRight]) {
+    arrow.style.setProperty('--arrow-px', `calc(${String(px)} * var(--u))`);
+    arrow.style.setProperty('--arrow-opacity', String(opacity));
+    arrow.style.setProperty('--arrow-grow', String(1 + grow));
+    arrow.style.setProperty('--arrow-pulse', `${String(pulseS)}s`);
+  }
+}
+// A swipe can start on an arrow too (it invites one): the row follows the finger, and then the
+// arrow's click is no tap.
+for (const [arrow, way] of [
+  [rowLeft, 'left'],
+  [rowRight, 'right'],
+] as const) {
+  let swiped = false;
+  arrow.addEventListener('pointerdown', (event) => {
+    swiped = false;
+    arrow.setPointerCapture(event.pointerId);
+    view.rowDragStart(event.clientX, event.timeStamp);
+  });
+  arrow.addEventListener('pointermove', (event) => {
+    view.rowDragMove(event.clientX, event.timeStamp);
+  });
+  arrow.addEventListener('pointerup', (event) => {
+    swiped = view.rowDragEnd(event.timeStamp);
+  });
+  arrow.addEventListener('pointercancel', () => {
+    swiped = view.rowDragEnd(Infinity);
+  });
+  arrow.addEventListener('click', () => {
+    if (!swiped) view.rowStep(way);
+    swiped = false;
+  });
+}
+function showRowArrows(): void {
+  const arrows = view.rowArrows;
+  const left = arrows?.left === true;
+  const right = arrows?.right === true;
+  if (rowLeft) rowLeft.hidden = !left;
+  if (rowRight) rowRight.hidden = !right;
+  const now = [left ? 'left' : '', right ? 'right' : ''].filter(Boolean).join(' ');
+  if (now) document.body.dataset['rowArrows'] = now;
+  else delete document.body.dataset['rowArrows'];
+}
 const restCard = new RestCard(restRoot, data, {
   choose: (look: string) => {
     state = chooseRest(state, look, data);
@@ -1385,6 +1435,9 @@ if (params.has('test')) {
     },
     // Where one of her unicorns is on the screen inside the stable (its middle), and the mirror.
     unicornInside: (look: string = data.unicorn.start) => view.insideOnScreen(look),
+    // In the barn: how far along the stall row the view is, where it's settling, and the stall
+    // in its middle, whole (its index), or null.
+    rowView: () => view.rowView(),
     mirrorOnScreen: () => view.mirrorOnScreen(),
     // How far round (radians) the barn's left door has swung in, as drawn.
     doorAngle: () => view.doorAngle,
@@ -1641,6 +1694,7 @@ function frame(now: number): void {
   // (Not the very first frame, which places the camera.)
   view.render(turnMe.shown && ready ? { ...state, paused: true } : state, dtS);
   showThinking();
+  showRowArrows();
 
   if (hud) {
     frames++;

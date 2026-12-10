@@ -5,6 +5,7 @@ import {
   lessonTriggers,
   lookParts,
   stallPartitions,
+  stallX,
   type GameData,
   type VoiceLine,
 } from './schema';
@@ -190,6 +191,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(
       ['stable', 'wing'],
       `Too narrow for ${String(stalls.most)} stalls (to x ${String(lastEdge)})`,
+    );
+  }
+  // Upright, the view can settle with the last stall in its middle (the lean-to runs on past it
+  // at least half the width the view shows there: Brandon, Dec 10, a whole stall in the middle).
+  const rowDepth = stable.camera.inside.eye[2] - stalls.z;
+  const uprightHalf = rowDepth * Math.tan((data.scene.fit.horizontalDeg * Math.PI) / 360);
+  const lastStall = stallX(stalls, stalls.most - 1);
+  if (lastStall - uprightHalf < farWall - 1e-6) {
+    issue(
+      ['stable', 'wing'],
+      `Too narrow to show the last stall in the middle (to x ${String(lastStall - uprightHalf)})`,
     );
   }
   if (stalls.door.height >= stalls.partition[1]) {

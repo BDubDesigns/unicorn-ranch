@@ -6,7 +6,15 @@ import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onPlot, onRoots, plotThirsty, seedPlots, treeStage, treeThirsty } from '../core/orchard';
 import { rewardOf } from '../core/levels';
-import { inStalls, stallOf, stallSpot, stallsBuilt, swapPlaces } from '../core/barn';
+import {
+  inStalls,
+  stallOf,
+  stallSpot,
+  stallsBuilt,
+  swapPlaces,
+  walkerDoorShutting,
+} from '../core/barn';
+import { nextStop, panRange, panToStall, rowArrows, rowMiddle, settleRow } from '../core/stallRow';
 import { buildings, type Building } from '../core/door';
 import { atMirror, type StableState } from '../core/stable';
 import { growth } from '../core/farm';
@@ -269,6 +277,20 @@ export class RanchView {
    */
   #pan = 0;
   #panTo = 0;
+  /** Who the view last slid to (stepped forward, or swapping), to slide only as that changes. */
+  #focused: string | null = null;
+  /**
+   * A finger swiping the stall row: where it went down (x, CSS px) with the view where it was,
+   * whether it's moved far enough to be a swipe, and how fast the view's going (m/s).
+   */
+  #drag: {
+    x0: number;
+    pan0: number;
+    swiping: boolean;
+    at: number;
+    t: number;
+    speed: number;
+  } | null = null;
   /** Whether the stable's mirror shows nobody now (drawn once, as it empties). */
   #mirrorEmpty = false;
   readonly #stepped = new Map<string, number>();
@@ -737,6 +759,8 @@ export class RanchView {
       if (event.button !== 0) return;
       canvas.setPointerCapture(event.pointerId);
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
+      // In the barn's room, a finger can swipe the stall row (see `#placeInside`).
+      this.rowDragStart(event.clientX, event.timeStamp);
       if (this.#close) this.#finger = { x: event.clientX, y: event.clientY };
       // At the apple tree, a tap on a ripe apple picks it; a finger swiping across shakes it.
       if (this.#mode === 'tree') {
@@ -792,6 +816,7 @@ export class RanchView {
         }
       }
       if (this.#mode === 'plant' && this.#work) this.#working(event.clientX, event.clientY, input);
+      this.rowDragMove(event.clientX, event.timeStamp);
       if (!this.#close) return;
       if (!finger) return;
       if (event.clientX !== finger.x || event.clientY !== finger.y) {
@@ -811,11 +836,17 @@ export class RanchView {
       this.#work = null;
       this.#aimIn = false;
     };
-    canvas.addEventListener('pointercancel', lift);
+    canvas.addEventListener('pointercancel', () => {
+      this.rowDragEnd(Infinity);
+      lift();
+    });
     canvas.addEventListener('pointerup', (event) => {
       const was = down;
+      const swiped = this.rowDragEnd(event.timeStamp);
       this.#letGo();
       lift();
+      // A swipe of the stall row is never a tap.
+      if (swiped) return;
       if (!was || this.#close) return;
       const moved = Math.hypot(event.clientX - was.x, event.clientY - was.y);
       const quick = performance.now() - was.t < tapMs;
@@ -1954,7 +1985,10 @@ export class RanchView {
       const open = doorOpenNow(state, building, this.#data);
       door.swing(open, doorOf(building, this.#data).openRad);
       const way = passageOf(state, building)?.way;
-      const tag = open <= 0 ? null : open >= 1 ? 'open' : way === 'out' ? 'shutting' : 'opening';
+      // Shutting behind her going out, or (the barn's) behind one that's gone in to rest.
+      const shutting =
+        way === 'out' || (building === 'stable' && !way && walkerDoorShutting(state, this.#data));
+      const tag = open <= 0 ? null : open >= 1 ? 'open' : shutting ? 'shutting' : 'opening';
       const name =
         building === 'stable'
           ? 'data-doors'
@@ -2511,6 +2545,8 @@ export class RanchView {
     // Out of the barn: next time in, the view starts at the mirror and the plates are drawn anew.
     this.#pan = 0;
     this.#panTo = 0;
+    this.#focused = null;
+    this.#drag = null;
     this.#stepped.clear();
     this.#plates.length = 0;
     const classmate = this.#mode === 'school' ? state.lesson?.classmate : undefined;
@@ -2621,23 +2657,115 @@ export class RanchView {
       figure.body.place(unicorn.at, unicorn.heading, dtS);
       figure.model.move(0);
     }
-    // The view slides along the row to the stall she tapped (or the swap's), so the next one along
-    // peeks in at its edge; it stays where she left it till she taps another, or goes out.
-    const focus = stable.forward ?? swap?.in ?? null;
-    const at = focus === null ? -1 : swap && focus === swap.in ? swap.stall : stallOf(state, focus);
-    if (at >= 0) {
-      const inside = camera.inside;
-      const far = -this.#data.stable.size[0] / 2 - this.#data.stable.wing;
-      const depth = inside.eye[2] + this.#data.stable.size[2] / 2;
-      const across =
-        depth * Math.tan(THREE.MathUtils.degToRad(this.#camera.fov) / 2) * this.#camera.aspect;
-      const lowest = Math.min(0, far + across - inside.look[0]);
-      this.#panTo = Math.min(
-        0,
-        Math.max(lowest, stallX(stalls, at) + camera.pan.offset - inside.look[0]),
-      );
+    // Along the row (Brandon, Dec 10): she swipes it (see `listen`), and let go it settles on a
+    // stop; a stall she taps (or the one a swap's at) slides to the middle; an arrow moves a stop.
+    const built = stallsBuilt(state, this.#data);
+    const half = this.#rowHalf();
+    const focus = stable.forward ?? (swap ? `swap ${swap.out}` : null);
+    if (focus !== this.#focused) {
+      this.#focused = focus;
+      const at = stable.forward !== null ? stallOf(state, stable.forward) : (swap?.stall ?? -1);
+      if (at >= 0) this.#panTo = panToStall(at, built, half, this.#data);
     }
-    this.#pan += (this.#panTo - this.#pan) * (1 - Math.exp(-dtS / camera.pan.easeS));
+    const range = panRange(built, half, this.#data);
+    const drag = this.#drag;
+    if (drag?.swiping) {
+      this.#pan = Math.min(range.max, Math.max(range.min, this.#pan));
+      this.#panTo = this.#pan;
+    } else {
+      this.#panTo = Math.min(range.max, Math.max(range.min, this.#panTo));
+      this.#pan += (this.#panTo - this.#pan) * (1 - Math.exp(-dtS / camera.pan.easeS));
+      // The last few millimetres all at once: settled is settled.
+      if (Math.abs(this.#panTo - this.#pan) < 0.01) this.#pan = this.#panTo;
+    }
+  }
+
+  /** Half the width (m) the room view shows across the stall row, as the camera is now. */
+  #rowHalf(): number {
+    const { camera, stalls } = this.#data.stable;
+    const depth = camera.inside.eye[2] - stalls.z;
+    return depth * Math.tan(THREE.MathUtils.degToRad(this.#camera.fov) / 2) * this.#camera.aspect;
+  }
+
+  /**
+   * A finger goes down on the barn's room (or on one of the row's arrows: a swipe can start
+   * anywhere), at `x` (CSS px), at `t` (ms, the event's time): it may swipe the stall row.
+   */
+  rowDragStart(x: number, t: number): void {
+    const state = this.#state;
+    this.#drag =
+      this.#mode === 'stable' && state?.stable && !state.resting
+        ? { x0: x, pan0: this.#pan, swiping: false, at: this.#pan, t, speed: 0 }
+        : null;
+  }
+
+  /**
+   * The finger moves: once it's gone `pan.swipePx` it's a swipe, and the row follows it (dragged
+   * right, the view goes on along the row, leftward).
+   */
+  rowDragMove(x: number, t: number): void {
+    const drag = this.#drag;
+    if (!drag) return;
+    const dx = x - drag.x0;
+    if (Math.abs(dx) >= this.#data.stable.camera.pan.swipePx) drag.swiping = true;
+    if (!drag.swiping) return;
+    const perPx = (2 * this.#rowHalf()) / Math.max(1, this.canvas.clientWidth);
+    const pan = drag.pan0 - dx * perPx;
+    const dt = (t - drag.t) / 1000;
+    if (dt > 0) drag.speed = drag.speed * 0.3 + ((pan - drag.at) / dt) * 0.7;
+    drag.at = pan;
+    drag.t = t;
+    this.#pan = pan;
+  }
+
+  /**
+   * The finger lifts (at `t`, ms): after a swipe the row settles, carried on a little if it was
+   * flicked (a finger held still first isn't), on a stall in the middle of the view. Whether it
+   * was a swipe (then it's never a tap).
+   */
+  rowDragEnd(t: number): boolean {
+    const drag = this.#drag;
+    this.#drag = null;
+    const state = this.#state;
+    if (!drag?.swiping || !state) return false;
+    const speed = t - drag.t > 120 ? 0 : drag.speed;
+    const built = stallsBuilt(state, this.#data);
+    this.#panTo = settleRow(this.#pan, speed, built, this.#rowHalf(), this.#data);
+    return true;
+  }
+
+  /** In the barn's room view, the state the stall row's arrows show (see `rowArrows`), or null. */
+  get rowArrows(): { left: boolean; right: boolean } | null {
+    const state = this.#state;
+    if (this.#mode !== 'stable' || !state?.stable || state.resting) return null;
+    return rowArrows(this.#panTo, stallsBuilt(state, this.#data), this.#rowHalf(), this.#data);
+  }
+
+  /** A tap on an arrow: the stall row slides one stop that way. */
+  rowStep(way: 'left' | 'right'): void {
+    const state = this.#state;
+    if (this.#mode !== 'stable' || !state?.stable) return;
+    const built = stallsBuilt(state, this.#data);
+    this.#panTo = nextStop(this.#panTo, way, built, this.#rowHalf(), this.#data);
+  }
+
+  /**
+   * For tests: how far along the row the view is (m), where it's going, and the stall in the middle
+   * of the view, whole on the screen (its index), or null if none is.
+   */
+  rowView(): { pan: number; to: number; middle: number | null } | null {
+    const state = this.#state;
+    if (this.#mode !== 'stable' || !state) return null;
+    const { stalls } = this.#data.stable;
+    const half = this.#rowHalf();
+    const middle = rowMiddle(this.#pan, this.#data);
+    let centred: number | null = null;
+    for (let i = 0; i < stallsBuilt(state, this.#data); i++) {
+      const x = stallX(stalls, i);
+      const whole = x - stalls.apart / 2 >= middle - half && x + stalls.apart / 2 <= middle + half;
+      if (whole && Math.abs(x - middle) < stalls.apart * 0.1) centred = i;
+    }
+    return { pan: this.#pan, to: this.#panTo, middle: centred };
   }
 
   /**
@@ -3039,7 +3167,7 @@ export class RanchView {
       const view = this.#mode === 'mirror' ? mirror : inside;
       this.#room.point(...view.eye, eye);
       this.#room.point(...view.look, look);
-      // Along the stall row, slid to the stall she tapped.
+      // Along the stall row, where she's swiped it (or it's settling).
       if (this.#mode === 'stable') {
         eye.x += this.#pan;
         look.x += this.#pan;
@@ -3113,6 +3241,11 @@ export class RanchView {
       this.#eye.lerp(eye, follow);
       this.#look.lerp(look, follow);
       Object.assign(this.#lens, lens);
+      // Along the stall row the view goes with her finger, no lag (it eases its own way settling).
+      if (this.#mode === 'stable') {
+        this.#eye.x = eye.x;
+        this.#look.x = look.x;
+      }
     }
     this.#useLens();
     this.#camera.position.copy(this.#eye);

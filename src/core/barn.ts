@@ -1,6 +1,7 @@
 import { stallX, type GameData } from '../data';
 import { wayRoundManger } from './hay';
 import { stopUnicorn, type GameState, type UnicornState } from './state';
+import { inS, passagePlace } from './door';
 import { headingTo, spotPoint, standPoint, type Goal, type Point } from './walk';
 
 /**
@@ -252,21 +253,66 @@ function toBarnGoal(from: Point, data: GameData): Goal {
 
 /**
  * A moment for the one walking to the barn for a rest: it keeps on to the barn's doors (set off
- * again if anything stopped it, or a save was loaded mid-way), and once there it goes in, to the
- * next stall along.
+ * again if anything stopped it, or a save was loaded mid-way). There (Brandon, Dec 10), the doors
+ * swing open for it, it steps into the doorway, and it's in, to the next stall along; then the
+ * doors swing shut behind it. The same doors, timings and sounds as hers (`stable.door`): already
+ * open for her, they just stay open (see `walkerDoorOpen`).
  */
-export function walkToBarn(state: GameState, data: GameData): GameState {
+export function walkToBarn(state: GameState, dt: number, data: GameData): GameState {
   const look = state.toBarn;
-  if (look === null) return state;
-  const index = state.unicorns.findIndex((u) => u.look === look);
+  const door = data.stable.door;
+  const index = look === null ? -1 : state.unicorns.findIndex((u) => u.look === look);
   const walker = state.unicorns[index];
+  if (state.barnDoorS !== null) {
+    // At the doors: they swing open, it steps in (and is in), they swing shut behind it.
+    const s = state.barnDoorS + dt;
+    const shut = s >= inS(door) + door.swingS;
+    const next = { ...state, barnDoorS: shut ? null : s };
+    if (!walker) return next;
+    if (s >= inS(door)) return { ...intoBarn(next, index, data), toBarn: null };
+    const place = passagePlace({ way: 'in', s }, 'stable', door, data);
+    const stepping = { ...walker, ...place, goal: null, stuckS: 0, slide: 0 };
+    return { ...next, unicorns: next.unicorns.map((u, i) => (i === index ? stepping : u)) };
+  }
+  if (look === null) return state;
   if (!walker) return { ...state, toBarn: null };
-  const door = standPoint('stable', data);
-  const there = Math.hypot(walker.at[0] - door[0], walker.at[1] - door[1]) <= data.walk.arrive * 4;
-  if (there) return { ...intoBarn(state, index, data), toBarn: null };
+  const outside = standPoint('stable', data);
+  const there =
+    Math.hypot(walker.at[0] - outside[0], walker.at[1] - outside[1]) <= data.walk.arrive * 4;
+  if (there) {
+    const waiting = {
+      ...walker,
+      goal: null,
+      heading: headingTo(outside, data.ranch.spots.stable.at),
+    };
+    return {
+      ...state,
+      barnDoorS: 0,
+      unicorns: state.unicorns.map((u, i) => (i === index ? waiting : u)),
+    };
+  }
   if (walker.goal) return state;
   const walking = { ...walker, goal: toBarnGoal(walker.at, data), pace: data.rest.pace };
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === index ? walking : u)) };
+}
+
+/**
+ * How far open the barn's doors are for one walking in to rest (0 shut, 1 swung all the way in):
+ * opening as it gets there, open while it steps in, shutting behind it. 0 with nobody going in.
+ * (Hers, going in or out herself, is `doorOpen`; the doors are as open as the more open of the two.)
+ */
+export function walkerDoorOpen(state: GameState, data: GameData): number {
+  const s = state.barnDoorS;
+  if (s === null) return 0;
+  const door = data.stable.door;
+  const t = (from: number): number => Math.min(1, Math.max(0, (s - from) / door.swingS));
+  const smooth = (x: number): number => x * x * (3 - 2 * x);
+  return s < inS(door) ? smooth(t(0)) : 1 - smooth(t(inS(door)));
+}
+
+/** Whether the barn's doors are swinging shut behind one that's gone in to rest. */
+export function walkerDoorShutting(state: GameState, data: GameData): boolean {
+  return state.barnDoorS !== null && state.barnDoorS >= inS(data.stable.door);
 }
 
 /** One of hers (its index out on the ranch) goes into the barn, to the next stall, its foal with it. */

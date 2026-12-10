@@ -13,6 +13,7 @@ import {
   swapLengths,
   swapPlaces,
 } from '../src/core/barn';
+import { doorwayPoint } from '../src/core/door';
 import { guestLook, guestUnicorn, withGuests } from '../src/core/guests';
 import { withHearts } from '../src/core/levels';
 import { fromSave, toSave } from '../src/core/save';
@@ -25,8 +26,15 @@ import {
   touchMirror,
   wearAtMirror,
 } from '../src/core/stable';
-import { newGame, startCare, step, touchUnicorn, type GameState } from '../src/core/state';
-import { standPoint } from '../src/core/walk';
+import {
+  doorOpenNow,
+  doorSoundsOf,
+  newGame,
+  startCare,
+  step,
+  touchUnicorn,
+  type GameState,
+} from '../src/core/state';
 import { canCome, comeToFence, join } from '../src/core/wild';
 import { loadGameData } from '../src/data';
 
@@ -90,8 +98,8 @@ describe('who is out on the ranch', () => {
     expect(looks(s.unicorns)).toEqual([first, guestLook(0)]);
     expect(looks(s.barn)).toEqual([midnight]);
     expect(stallOf(s, midnight)).toBe(0);
-    // It got there: by the barn's doors when it went in.
-    const door = standPoint('stable', data);
+    // It got there: through the barn's doors, into the doorway, when it went in.
+    const door = doorwayPoint('stable', data.stable.door, data);
     const resting = s.barn[0];
     expect(
       Math.hypot((resting?.at[0] ?? 0) - door[0], (resting?.at[1] ?? 0) - door[1]),
@@ -102,6 +110,42 @@ describe('who is out on the ranch', () => {
     expect(later.barn[0]?.loneliness).toBe(resting?.loneliness);
     expect(later.unicorns[0]?.loneliness).toBeGreaterThan(s.unicorns[0]?.loneliness ?? 1);
     expect(later.resting).toBeNull();
+  });
+
+  it('swings the barn doors open for it, it steps in, and they swing shut behind it', () => {
+    let s = chooseRest(play(arrives(twoOut(), 0), frame), midnight, data);
+    const opens: number[] = [];
+    const sounds: string[] = [];
+    let inAt = -1;
+    for (let i = 0; i < 60 / frame && (s.toBarn !== null || s.barnDoorS !== null); i++) {
+      const before = s;
+      s = step(s, frame, data);
+      opens.push(doorOpenNow(s, 'stable', data));
+      sounds.push(...doorSoundsOf(before, s, 'stable', data));
+      if (inAt < 0 && s.toBarn === null) inAt = opens.length - 1;
+    }
+    expect(looks(s.barn)).toEqual([midnight]);
+    expect(s.barnDoorS).toBeNull();
+    // Shut, opening, wide open as it goes in, then shutting, and shut again.
+    expect(opens[inAt - 1]).toBe(1);
+    expect(Math.max(...opens.slice(0, inAt))).toBe(1);
+    expect(opens.some((o) => o > 0 && o < 1)).toBe(true);
+    expect(opens[opens.length - 1]).toBe(0);
+    expect(opens.filter((o, i) => i > inAt && o > 0 && o < 1).length).toBeGreaterThan(0);
+    // The doors' own sounds: a creak opening, a softer one shutting, a bump as they meet.
+    expect(sounds).toEqual(['open', 'shut', 'bump']);
+  });
+
+  it("leaves the doors open if she's going in herself at the same time", () => {
+    let s = chooseRest(play(arrives(twoOut(), 0), frame), midnight, data);
+    for (let i = 0; i < 60 / frame && s.barnDoorS === null; i++) s = step(s, frame, data);
+    // She's inside (the doors wide open for her): they stay open as it goes in, and after.
+    s = insideStable(s);
+    for (let i = 0; i < 10 / frame && s.barnDoorS !== null; i++) {
+      s = step(s, frame, data);
+      expect(doorOpenNow(s, 'stable', data)).toBe(1);
+    }
+    expect(looks(s.barn)).toEqual([midnight]);
   });
 
   it('never has more than two grown out once she has chosen, however many arrive', () => {

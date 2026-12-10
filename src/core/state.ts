@@ -34,7 +34,7 @@ import {
   type Closet,
   type Placed,
 } from './stickers';
-import { askWhoRests, walkToBarn, type RestCard } from './barn';
+import { askWhoRests, walkerDoorOpen, walkToBarn, type RestCard } from './barn';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { enterHome, stepHome, stopHome, type HomeState } from './home';
 import { barePlot, cover, dig, sow } from './farm';
@@ -178,6 +178,11 @@ export interface GameState {
   barn: UnicornState[];
   /** One of hers out on the ranch walking to the barn for a rest (a name in the herd), or null. */
   toBarn: string | null;
+  /**
+   * How long (s) since the one walking in for a rest got to the barn's doors, while they swing
+   * open, it steps in and they swing shut behind it; null otherwise. Never saved.
+   */
+  barnDoorS: number | null;
   /** The "who goes to rest?" card, while it's up (see barn.ts), or null. */
   resting: RestCard | null;
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
@@ -288,6 +293,7 @@ export function newGame(data: GameData): GameState {
     ],
     barn: [],
     toBarn: null,
+    barnDoorS: null,
     resting: null,
     caring: null,
     wild: null,
@@ -425,6 +431,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
         dt,
         data,
       ),
+      dt,
       data,
     ),
     data,
@@ -1478,7 +1485,9 @@ export { doorOf };
 
 /** How far open a building's door is now (0 shut, 1 swung all the way in). */
 export function doorOpenNow(state: GameState, building: Building, data: GameData): number {
-  return doorOpen(passageOf(state, building), doorOf(building, data));
+  const hers = doorOpen(passageOf(state, building), doorOf(building, data));
+  // The barn's doors swing for one walking in to rest too (the more open of the two).
+  return building === 'stable' ? Math.max(hers, walkerDoorOpen(state, data)) : hers;
 }
 
 /** The sounds a building's door makes from one state to the next (see `doorSoundsBetween`). */

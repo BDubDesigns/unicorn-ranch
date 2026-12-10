@@ -785,6 +785,59 @@
         }
       }
       /*
+       * The stall row's arrows (Brandon, Dec 10: "a transparent pulsing in size arrow so you could
+       * see to swipe"), at its edges while there's more row that way: a finger-sized tap target, a
+       * see-through chevron in it growing a little bigger and back. Sizes and timing from the data
+       * (rest.arrows).
+       */
+      #row-left,
+      #row-right {
+        position: fixed;
+        top: 50%;
+        width: var(--arrow-px);
+        height: var(--arrow-px);
+        margin-top: calc(var(--arrow-px) / -2);
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #row-left {
+        left: max(calc(6 * var(--u)), env(safe-area-inset-left));
+      }
+      #row-right {
+        right: max(calc(6 * var(--u)), env(safe-area-inset-right));
+      }
+      #row-left[hidden],
+      #row-right[hidden] {
+        display: none;
+      }
+      #row-left span,
+      #row-right span {
+        position: absolute;
+        inset: 18%;
+        border: solid #fff;
+        border-width: 0 0 calc(10 * var(--u)) calc(10 * var(--u));
+        border-radius: calc(4 * var(--u));
+        opacity: var(--arrow-opacity);
+        filter: drop-shadow(0 calc(2 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 35%));
+        animation: arrow-pulse var(--arrow-pulse) ease-in-out infinite;
+      }
+      #row-left span {
+        rotate: 45deg;
+        translate: 12% 0;
+      }
+      #row-right span {
+        rotate: -135deg;
+        translate: -12% 0;
+      }
+      @keyframes arrow-pulse {
+        50% {
+          scale: var(--arrow-grow);
+        }
+      }
+      /*
        * The barn (queue 10): the resting unicorn she tapped has stepped forward, with two big picture
        * buttons, 🪞 to the mirror and ☀️ outside, bottom left (the door button bottom right). Their
        * size from the data (rest.buttonPx).
@@ -2018,6 +2071,12 @@
        * left from the bottom corner, as the tools are. The "who goes to rest?" card: the little
        * barn over the portraits, its ✗ (from the barn only) beside them, as a level-up's are.
        */
+      :root[data-wide] #row-left {
+        left: calc(
+          max(calc(16 * var(--u)), env(safe-area-inset-left)) + var(--stall-button-px) + 12 *
+            var(--u)
+        );
+      }
       :root[data-wide] #stall-tools {
         flex-direction: column;
         gap: calc(12 * var(--u));
@@ -2331,6 +2390,12 @@
     </div>
     <div id="fade"></div>
     <div id="mirror-tools" hidden></div>
+    <button id="row-left" type="button" aria-label="On along the stalls" hidden>
+      <span></span>
+    </button>
+    <button id="row-right" type="button" aria-label="Back along the stalls" hidden>
+      <span></span>
+    </button>
     <div id="stall-tools" hidden>
       <button type="button" class="to-mirror" aria-label="To the mirror">🪞</button>
       <button type="button" class="outside" aria-label="Go outside">☀️</button>

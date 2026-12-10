@@ -324,6 +324,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     unicorns: saved.unicorns.map(standing),
     barn: saved.barn.map(standing),
     toBarn: saved.toBarn,
+    barnDoorS: null,
     resting: saved.resting,
     // It waits where its apples brought it; saved part way over the fence, it's landed.
     wild: wild && {

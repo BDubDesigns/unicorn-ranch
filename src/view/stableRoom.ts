@@ -172,7 +172,8 @@ export class StableRoom {
       ]);
     }
     // The lean-to: a rafter down its roof at each tie beam, a plate along its outer wall, and a post
-    // under the main roof's eave at each tie beam clear of the stalls (the room open between them).
+    // under the main roof's eave at each tie beam clear of the stalls and the camera (the room open
+    // between them).
     if (wing > 0) {
       const lean = Math.atan2(wingDrop, wing);
       const stallFront = stable.stalls.z + stable.stalls.partition[0] / 2;
@@ -183,7 +184,9 @@ export class StableRoom {
           [far + wing / 2, low + wingDrop / 2 - r / 2, z],
           [0, 0, lean],
         );
-        if (z > stallFront + 0.2) {
+        // (Not one near the camera: swiping along the row, it would sweep across the whole view.)
+        const nearCamera = z > stable.camera.inside.eye[2] - 2.5;
+        if (z > stallFront + 0.2 && !nearCamera) {
           parts.add(box(0.18, height, 0.18, 0.04), colours.beam, [-half, height / 2, z]);
         }
       }

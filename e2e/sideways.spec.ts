@@ -186,6 +186,15 @@ const screens: Screen[] = [
     },
   },
   {
+    name: "the barn's stall row, its arrows at the edges, one stepped forward",
+    at: '/?named&test&guests=6',
+    least: 72,
+    go: async (page) => {
+      await stepForward(page);
+      await expect(body(page)).toHaveAttribute('data-row-arrows', 'left right');
+    },
+  },
+  {
     name: "the barn's “who goes to rest?” card, its ✗ beside the portraits",
     at: '/?named&test&guests=2',
     least: 64,

@@ -2567,8 +2567,9 @@ const roomSpotSchema = z.object({ at: vec2, yaw: z.number() });
  * The unicorn at the mirror stands at `spots.mirror`; one resting stands in its stall
  * (`spots.stall`: z and facing), or `spots.forward` m out in front of it, easing there over
  * `spots.stepS`, once she's tapped it. `spots.door` (x, z) is the way out, behind the camera.
- * `camera.pan`: along the stall row, the view slides to put the stall she tapped `offset` m left of
- * its middle, easing over `easeS`.
+ * `camera.pan`: she swipes the stall row (a finger that's moved `swipePx` is a swipe, never a tap);
+ * let go, it carries on `flickS` of its speed and, with `snap`, settles with a stall in the middle
+ * (or back at the mirror), easing over `easeS`. A stall she taps slides to the middle too.
  *
  * The mirror stands across the back right-hand corner, facing `mirror.yaw` (radians, 0 toward the
  * camera), its glass `mirror.size` (width, height, m) with its middle at `mirror.at` (x, y, z),
@@ -2661,7 +2662,12 @@ export const stableSchema = z.object({
   camera: z.object({
     inside: z.object({ eye: vec3, look: vec3 }),
     mirror: z.object({ eye: vec3, look: vec3 }),
-    pan: z.object({ offset: z.number(), easeS: positive }),
+    pan: z.object({
+      easeS: positive,
+      snap: z.boolean(),
+      flickS: z.number().min(0),
+      swipePx: positive,
+    }),
   }),
   door: doorSchema,
 });
@@ -2676,7 +2682,9 @@ export const stableSchema = z.object({
  * `ink`; Dad asks with the line `ask` (said `on: 'restAsk'`). In the barn the one going outside
  * trots out at `trot` times a unicorn's walk; on the ranch it stands `outside` (x along the barn's
  * front, z out from its doors, m) and wanders off, and one going in walks there at `pace` times its
- * walk. The step-forward buttons are `buttonPx` across.
+ * walk, the doors swinging open for it and shut behind it (as hers do: `stable.door`). `arrows`:
+ * see-through arrows `px` across at the stall row's edges while there's more of it that way,
+ * `opacity`, pulsing `grow` bigger every `pulseS`. The step-forward buttons are `buttonPx` across.
  */
 export const restSchema = z.object({
   out: z.int().min(1),
@@ -2696,6 +2704,7 @@ export const restSchema = z.object({
   pace: positive,
   outside: vec2,
   buttonPx: positive,
+  arrows: z.object({ px: positive, opacity: share, grow: z.number().min(0), pulseS: positive }),
 });
 
 /** A picture of her doll for the mirror's buttons: centred on `at` (x, y on her doll, m), `half` m to each edge, turned `yaw` (radians) so the camera sees her side. */
