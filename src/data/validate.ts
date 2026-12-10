@@ -52,6 +52,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     for (const [index, key] of traits.mane.entries()) colour(key, at('mane', index));
     colour(traits.mark.colour, at('mark', 'colour'));
   }
+  // A foal's coat always blends (Brandon, Dec 9: pink + blue = lilac), each part named once, and
+  // every range runs low to high.
+  const { mixing } = data.foals;
+  const mixAt = (...path: Path): Path => ['foals', 'mixing', ...path];
+  if (!mixing.blend.includes('coat')) issue(mixAt('blend'), "A foal's coat must blend");
+  if (new Set(mixing.blend).size !== mixing.blend.length) {
+    issue(mixAt('blend'), 'Each body colour once');
+  }
+  for (const range of ['share', 'stripes'] as const) {
+    if (mixing[range].min > mixing[range].max) issue(mixAt(range), 'min is more than max');
+  }
   for (const [apple, { colour: key }] of Object.entries(data.apples)) {
     colour(key, ['apples', apple, 'colour']);
   }

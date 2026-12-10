@@ -139,6 +139,38 @@ export const traitsSchema = z.object({
   favourite: name,
 });
 
+/** A unicorn's body colours: a foal blends some of these from its parents and takes the rest from one. */
+export const bodyParts = ['coat', 'coatLight', 'muzzle', 'hooves'] as const;
+export type BodyPart = (typeof bodyParts)[number];
+
+/** The colour spaces a foal's colours can blend in (see src/core/colour.ts). */
+export const blendSpaces = ['oklab', 'oklch'] as const;
+export type BlendSpace = (typeof blendSpaces)[number];
+
+/**
+ * A foal's looks, mixed from its two parents' traits (queue 25; Brandon, Dec 9: "Yes to both").
+ * See src/core/mixing.ts for the rules. The tuning:
+ * - `blend`: the body colours that blend (the coat must; Claude's guess adds its underside and
+ *   muzzle, which are shades of the coat); the other body colours come from one parent.
+ * - `space`: what they blend in. `oklab` mixes in a straight line, which greys a pink and a blue;
+ *   `oklch` keeps the mix as colourful as its parents, so pink + blue reads lilac.
+ * - `share`: how much of one parent (picked at random) goes in, between `min` and `max`.
+ * - `stripes`: how many stripes its mane has, between `min` and `max`, taken in turn from each
+ *   parent's mane.
+ * - `rerolls`: how many times a trait is switched to the other parent's, if the foal would be a
+ *   straight copy of one.
+ */
+export const mixingSchema = z.object({
+  blend: z.array(z.enum(bodyParts)),
+  space: z.enum(blendSpaces),
+  share: z.object({ min: share, max: share }),
+  stripes: z.object({ min: z.int().min(2), max: z.int().min(2) }),
+  rerolls: z.int().min(1),
+});
+
+/** Foals (M4): how one looks, from its parents. */
+export const foalsSchema = z.object({ mixing: mixingSchema });
+
 /**
  * A frame for the portrait tabs (and the level-up card's big window: the same art, bigger): a
  * round window `windowPx` across (`window` colour behind the portrait), a `ring` round it
@@ -2709,6 +2741,8 @@ export const gameDataShape = z.object({
   wardrobe: wardrobeSchema,
   /** Every unicorn's traits, by name. */
   herd: z.record(z.string(), traitsSchema),
+  /** How a foal looks, from its parents. */
+  foals: foalsSchema,
   /** The marks a unicorn can have on its flank. */
   marks: z.array(z.string().min(1)).min(1),
   /** The apples the tree grows, each its own colour. */
@@ -2752,6 +2786,7 @@ export type HairStyle = z.output<typeof hairStyleSchema>;
 export type ShirtLook = z.output<typeof shirtLookSchema>;
 export type UnicornData = GameData['unicorn'];
 export type Traits = GameData['herd'][string];
+export type Mixing = GameData['foals']['mixing'];
 export type Frame = GameData['frames'][string];
 export type Levels = GameData['levels'];
 export type Reward = z.output<typeof rewardSchema>;
