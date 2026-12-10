@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { tagSeen, watchTag } from './seen';
 import { school } from '../src/data/school';
 import { save } from '../src/data/walk';
 
@@ -90,6 +91,7 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
+  await watchTag(page, 'school-door');
   await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Tap the schoolhouse: she walks to its door and goes in, through the fade, to her desk.
@@ -162,13 +164,15 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
   expect(saved).toBe(1);
   // Out of the door, back on the ranch: the fade, her step out, and the door shuts behind her.
   // (It pulses, so it's never still: a tap lands anyway.)
+  const doorBefore = (await tagSeen(page, 'school-door')).length;
   await page.getByRole('button', { name: 'Out the door' }).click({ force: true });
   await expect(body).toHaveAttribute('data-lesson', 'out');
   await expect(body).not.toHaveAttribute('data-school', { timeout: storyMs });
   await expect(body).toHaveAttribute('data-camera', 'follow');
-  await expect(body).toHaveAttribute('data-school-door', 'shutting', { timeout: storyMs });
   await expect(body).not.toHaveAttribute('data-lesson', { timeout: storyMs });
-  await expect(body).not.toHaveAttribute('data-school-door');
+  await expect(body).not.toHaveAttribute('data-school-door', { timeout: storyMs });
+  // The swing shut is too quick to poll for on a slow machine, so the page records it.
+  expect((await tagSeen(page, 'school-door')).slice(doorBefore)).toContain('shutting');
   expect(await schoolDoorAngle(page)).toBe(0);
   await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
   expect(errors).toEqual([]);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { tagSeen, watchTag } from './seen';
 import { hero } from '../src/data/hero';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
@@ -45,6 +46,7 @@ test('a tap on her house walks her to her door and in; the door button brings he
 }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
+  await watchTag(page, 'house-door');
   await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.getByRole('button', { name: 'Map' }).click();
@@ -52,9 +54,10 @@ test('a tap on her house walks her to her door and in; the door button brings he
   const [x, y] = ((await body.getAttribute('data-map-house')) ?? '').split(',').map(Number);
   await page.mouse.click(x ?? 0, y ?? 0);
   await expect(body).toHaveAttribute('data-goal', 'house');
-  // She walks to her door; it swings open, and through a fade the camera's in her room.
-  await expect(body).toHaveAttribute('data-house-door', 'opening', { timeout: 20_000 });
-  await expect(body).toHaveAttribute('data-room', 'home', { timeout: 10_000 });
+  // She walks to her door; it swings open, and through a fade the camera's in her room. (The swing
+  // is too quick to poll for on a slow machine, so the page records it.)
+  await expect(body).toHaveAttribute('data-room', 'home', { timeout: 30_000 });
+  expect((await tagSeen(page, 'house-door')).slice(0, 2)).toEqual(['opening', 'open']);
   await expect(body).toHaveAttribute('data-home', 'room');
   // No mirror buttons till she's at the mirror; the door button takes her out.
   await expect(page.locator('#mirror-tools')).toBeHidden();
