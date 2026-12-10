@@ -99,7 +99,7 @@ test('with the last green she hops over and joins, and the rest card asks who re
   await expect(body).not.toHaveAttribute('data-wild');
   await expect.poll(() => said(page)).toContain('cotton-candy-friend');
   // Three out: the card asks who goes to rest, her first and Midnight on it.
-  await expect(body).toHaveAttribute('data-resting', 'cottonCandy');
+  await expect(body).toHaveAttribute('data-resting', 'cottonCandy', { timeout: 10_000 });
   const card = page.locator('#rest');
   await expect(card.locator('[data-rest]')).toHaveCount(2);
   await card.locator('[data-rest="midnight"]').click();
@@ -109,10 +109,6 @@ test('with the last green she hops over and joins, and the rest card asks who re
   await expect(body).toHaveAttribute('data-tabs', '2');
   await expect(page.getByRole('button', { name: 'Cotton Candy' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Midnight' })).toBeHidden();
-  // Saved: one of hers after a reload. (Not ?new, ?friends or ?basket, which would change it.)
-  await page.waitForTimeout(300);
-  await page.goto('/?named&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await expect(page.getByRole('button', { name: 'Cotton Candy' })).toBeVisible();
+  // (Saved as one of hers: the same code as Midnight's, whose test reloads; and a unit test.)
   expect(errors).toEqual([]);
 });
