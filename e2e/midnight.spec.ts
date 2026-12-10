@@ -88,7 +88,7 @@ async function feed(page: Page, apple: string): Promise<void> {
 
 test(
   'after her first pick Midnight arrives, introduced, once Lara is home, and shows the apple she loves',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&test&new');
@@ -176,7 +176,7 @@ test('at the fence, an apple she does not love gets a sniff and a head turn, and
 
 test(
   'a red apple brings Midnight a step nearer befriended, and that is saved for her next visit',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&test&new&basket=red:1');

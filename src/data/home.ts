@@ -14,7 +14,7 @@ export const home = {
   size: [4, 2.4, 3.6],
   front: 4.2,
   // Wider than the ranch's 34° across, so a phone held upright sees the room wall to wall.
-  fit: { verticalDeg: 58, horizontalDeg: 40 },
+  fit: { verticalDeg: 58, horizontalDeg: 40, sidewaysDeg: 44 },
   colours: {
     wall: 'roomWall',
     plank: 'roomPlank',

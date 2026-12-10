@@ -151,6 +151,10 @@
         height: calc(60 * var(--u));
         padding: calc(4 * var(--u));
       }
+      /* A row's buttons (upright, no box of its own: they flow along the bottom with the rest). */
+      #mirror-tools .group {
+        display: contents;
+      }
       /* The end of a row (her hair styles, then her shirts above them). */
       #mirror-tools .row-end {
         flex-basis: 100%;
@@ -921,16 +925,6 @@
       #naming .keep:not(:disabled):active {
         transform: scale(0.92);
       }
-      /* A phone on its side: the window on the left, the names and ✓ beside it. */
-      @media (orientation: landscape) {
-        #naming {
-          flex-direction: row;
-          gap: calc(24 * var(--u));
-        }
-        #naming .names {
-          grid-template-columns: repeat(var(--name-columns-sideways), var(--name-button-px));
-        }
-      }
       /*
        * Paused (the phone's back gesture or button: src/view/backGuard.ts): the game dimmed and
        * stopped (the dimming from the data, scene.pause, set by main.ts), and one big ▶ to play on,
@@ -997,18 +991,6 @@
         gap: calc(14 * var(--u));
         translate: -50% 0;
         animation: answers-in 0.35s ease-out;
-      }
-      /* On a screen wider than tall, a column down the right instead, clear of her desk's apples. */
-      @media (min-aspect-ratio: 5/4) {
-        #answers {
-          left: auto;
-          right: max(calc(16 * var(--u)), env(safe-area-inset-right));
-          bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
-          flex-direction: column;
-          gap: calc(10 * var(--u));
-          translate: 0 0;
-          animation: answers-in-side 0.35s ease-out;
-        }
       }
       @keyframes answers-in-side {
         from {
@@ -1426,26 +1408,6 @@
       #words .held.wobble {
         animation: wobble var(--word-wobble-s) ease-in-out;
       }
-      /* On a screen wider than tall, the pictures in a column down the right, as the numbers. */
-      @media (min-aspect-ratio: 5/4) {
-        #words .pictures {
-          left: auto;
-          right: max(calc(16 * var(--u)), env(safe-area-inset-right));
-          bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
-          flex-direction: column;
-          gap: calc(10 * var(--u));
-          translate: 0 0;
-        }
-        #words .pictures.up {
-          animation: answers-in-side 0.35s ease-out;
-        }
-        #words .card {
-          --below: calc(16 * var(--u));
-        }
-        #words .card.spell {
-          --below: calc(max(calc(26 * var(--u)), env(safe-area-inset-bottom)) + var(--tile-px));
-        }
-      }
       /* The sticker book's button in class, under the door: a cover with a book on it. */
       #book-open {
         position: fixed;
@@ -1666,26 +1628,6 @@
       #book .take:active {
         transform: scale(0.92);
       }
-      /* On a screen wider than tall: the page on the left, the three in a column beside it. */
-      @media (min-aspect-ratio: 5/4) {
-        #book {
-          padding-bottom: 0;
-        }
-        #book .spread {
-          flex-direction: row;
-          gap: calc(28 * var(--u));
-        }
-        #book .page {
-          width: min(var(--page-w), calc(100vw - 2 * 12 * var(--u) - var(--pick) - 140 * var(--u)));
-        }
-        #book .rows {
-          max-height: min(calc(var(--row-h) * var(--rows-shown)), calc(100svh - 60 * var(--u)));
-        }
-        #book .picks {
-          flex-direction: column;
-          gap: calc(10 * var(--u));
-        }
-      }
       /*
        * The prize box: a pink present in the middle; its lid pops off and up, and the prize rises
        * out of it, big, with ✓ under it to take it.
@@ -1800,6 +1742,354 @@
         from {
           opacity: 0;
           translate: 0 calc(30 * var(--u));
+        }
+      }
+      /*
+       * Sideways (a phone on its side, a tablet, a laptop: <html data-wide>, set by main.ts from
+       * the data, scene.page.wide). Everything keeps its size and moves to the sides, beside the
+       * subject: tools down the left under the tabs, the ✓ bottom right, cards with their buttons
+       * beside them. Drawn to fit a screen scene.page.wide.shortPx tall.
+       */
+      /* Its card: beside the tabs, not under them (under, it ran off a phone's short side). */
+      :root[data-wide] #card {
+        top: max(calc(12 * var(--u)), env(safe-area-inset-top));
+        left: calc(
+          max(calc(12 * var(--u)), env(safe-area-inset-left)) + var(--tabs, 1) *
+            (var(--tab-size) + 10 * var(--u)) + 8 * var(--u)
+        );
+        padding: calc(8 * var(--u)) calc(14 * var(--u));
+      }
+      :root[data-wide] #card .who,
+      :root[data-wide] #card .level-row {
+        margin-bottom: calc(4 * var(--u));
+      }
+      :root[data-wide] #card .need {
+        margin-top: calc(4 * var(--u));
+      }
+      /*
+       * The tray: a column down the left, under the tabs, its last tool in the bottom corner (on a
+       * screen too short for them all, a second column beside it). The basket's row opens along
+       * the bottom beside it, clear of the ✓.
+       */
+      :root[data-wide] #tray {
+        --tray-top: calc(
+          max(calc(12 * var(--u)), env(safe-area-inset-top)) + var(--tab-size) + 20 * var(--u)
+        );
+        top: var(--tray-top);
+        right: auto;
+        flex-flow: column wrap;
+        justify-content: flex-end;
+        align-items: flex-start;
+        align-content: flex-start;
+        column-gap: var(--tray-gap);
+      }
+      :root[data-wide] #tray .tool {
+        margin-right: 0;
+        margin-top: var(--tray-gap);
+        transition:
+          transform var(--tray-slide),
+          box-shadow var(--tray-slide),
+          opacity var(--tray-slide),
+          height var(--tray-slide),
+          margin var(--tray-slide);
+      }
+      :root[data-wide] #tray.open .tool.hand,
+      :root[data-wide] #tray.open .tool.brush {
+        width: var(--tray-button);
+        height: 0;
+        margin-top: 0;
+      }
+      :root[data-wide] #tray .row {
+        position: absolute;
+        left: calc(var(--tray-button) + var(--tray-gap));
+        bottom: 0;
+        box-sizing: border-box;
+        width: calc(
+          100vw - max(var(--tray-edge), env(safe-area-inset-left)) -
+            max(var(--tray-edge), env(safe-area-inset-right)) - var(--tray-clear) -
+            var(--tray-button) - var(--tray-gap)
+        );
+        justify-content: flex-start;
+      }
+      /*
+       * A mirror's buttons: a block down the left under the tabs, filling in columns from the
+       * bottom corner. Her mirror at home: her hair styles there, her shirts down the right
+       * between the hearts and the ✓, herself in the glass between them.
+       */
+      :root[data-wide] #mirror-tools:not([hidden]),
+      :root[data-wide] #mirror-tools[data-mirror='home']:not([hidden]) {
+        --mirror-top: calc(
+          max(calc(12 * var(--u)), env(safe-area-inset-top)) + var(--tab-size) + 20 * var(--u)
+        );
+        inset: 0;
+        display: block;
+        pointer-events: none;
+      }
+      :root[data-wide] #mirror-tools .group {
+        position: absolute;
+        top: var(--mirror-top);
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        left: max(calc(12 * var(--u)), env(safe-area-inset-left));
+        display: flex;
+        flex-flow: column-reverse wrap;
+        align-content: flex-start;
+        gap: calc(10 * var(--u));
+      }
+      :root[data-wide] #mirror-tools[data-mirror='home'] .group {
+        gap: calc(6 * var(--u));
+      }
+      :root[data-wide] #mirror-tools .group ~ .group {
+        top: calc(max(calc(14 * var(--u)), env(safe-area-inset-top)) + 52 * var(--u));
+        bottom: calc(max(calc(16 * var(--u)), env(safe-area-inset-bottom)) + 96 * var(--u));
+        left: auto;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        flex-wrap: wrap-reverse;
+      }
+      :root[data-wide] #mirror-tools .wear {
+        pointer-events: auto;
+      }
+      /* A level-up: its ✗ and ✓ beside the frame. */
+      :root[data-wide] #levelup {
+        flex-direction: row;
+        gap: calc(36 * var(--u));
+        padding-bottom: 0;
+      }
+      :root[data-wide] #levelup .choices {
+        gap: calc(28 * var(--u));
+      }
+      /*
+       * Naming: a smaller window on the left with the name she's tapped and the ✓ under it, and
+       * the names in a block beside them (fewer across, more rows).
+       */
+      :root[data-wide] #naming:not([hidden]) {
+        display: grid;
+        grid-template-columns: auto auto;
+        grid-template-rows: auto auto auto;
+        place-content: center;
+        place-items: center;
+        gap: calc(6 * var(--u)) calc(22 * var(--u));
+      }
+      :root[data-wide] #naming .top,
+      :root[data-wide] #naming .side {
+        display: contents;
+      }
+      :root[data-wide] #naming .stage {
+        --name-frame-px: var(--name-frame-sideways-px);
+        --name-window-px: var(--name-window-sideways-px);
+        grid-area: 1 / 1;
+      }
+      :root[data-wide] #naming .chosen {
+        grid-area: 2 / 1;
+        margin-top: calc(-10 * var(--u));
+        font-size: calc(30 * var(--u));
+      }
+      :root[data-wide] #naming .keep {
+        grid-area: 3 / 1;
+      }
+      :root[data-wide] #naming .names {
+        grid-area: 1 / 2 / 4 / 3;
+        grid-template-columns: repeat(var(--name-columns-sideways), var(--name-button-px));
+      }
+      /* (Over the window's dimming, which is the stage's shadow.) */
+      :root[data-wide] #naming .chosen,
+      :root[data-wide] #naming .keep,
+      :root[data-wide] #naming .names {
+        position: relative;
+        z-index: 1;
+      }
+      :root[data-wide] #naming.play .stage,
+      :root[data-wide] #naming.play .names {
+        animation: level-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      /*
+       * In class: the door and the sticker book down the left under the tabs (the door in the
+       * bottom corner), and the owl's numbers in a column down the right, clear of her desk's
+       * apples.
+       */
+      :root[data-wide] #leave {
+        top: auto;
+        right: auto;
+        left: max(calc(12 * var(--u)), env(safe-area-inset-left));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+      }
+      :root[data-wide] #book-open {
+        top: auto;
+        right: auto;
+        left: max(calc(12 * var(--u)), env(safe-area-inset-left));
+        bottom: calc(max(calc(16 * var(--u)), env(safe-area-inset-bottom)) + 82 * var(--u));
+      }
+      :root[data-wide] #answers {
+        left: auto;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        top: 0;
+        bottom: 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: calc(10 * var(--u));
+        translate: 0 0;
+        animation: answers-in-side 0.35s ease-out;
+      }
+      @keyframes answers-in-side {
+        from {
+          opacity: 0;
+          translate: calc(30 * var(--u)) 0;
+        }
+      }
+      /* The gold star a little higher, and after it 🔁 and 🚪 either side of the middle, low. */
+      :root[data-wide] #star {
+        top: 44%;
+        width: calc(180 * var(--u));
+        height: calc(180 * var(--u));
+      }
+      :root[data-wide] #after {
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+      }
+      /*
+       * A words lesson: the pictures in a column down the right (as the owl's numbers), the card
+       * low on her desk; spelling's picture beside its slots, over the tiles.
+       */
+      :root[data-wide] #words .pictures {
+        left: auto;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        top: 0;
+        bottom: 0;
+        flex-direction: column;
+        justify-content: center;
+        gap: calc(6 * var(--u));
+        translate: 0 0;
+      }
+      :root[data-wide] #words .pictures.up {
+        animation: answers-in-side 0.35s ease-out;
+      }
+      :root[data-wide] #words .card {
+        --below: calc(14 * var(--u));
+        bottom: var(--below);
+      }
+      :root[data-wide] #words .card.spell {
+        --below: calc(max(calc(14 * var(--u)), env(safe-area-inset-bottom)) + var(--tile-px));
+        bottom: calc(var(--below) + 12 * var(--u));
+        flex-direction: row;
+        gap: calc(16 * var(--u));
+        padding: calc(var(--card-pad) * 0.7) var(--card-pad);
+      }
+      :root[data-wide] #words .card.spell > .pic {
+        width: var(--picture-sideways-px);
+        height: var(--picture-sideways-px);
+        font-size: calc(var(--picture-sideways-px) * 0.85);
+      }
+      :root[data-wide] #words .tiles {
+        bottom: max(calc(14 * var(--u)), env(safe-area-inset-bottom));
+      }
+      /* The sticker book: the page on the left, the three in a column beside it. */
+      :root[data-wide] #book {
+        padding-bottom: 0;
+      }
+      :root[data-wide] #book .spread {
+        flex-direction: row;
+        gap: calc(28 * var(--u));
+      }
+      :root[data-wide] #book .page {
+        width: min(var(--page-w), calc(100vw - 2 * 12 * var(--u) - var(--pick) - 250 * var(--u)));
+      }
+      :root[data-wide] #book .rows {
+        max-height: min(calc(var(--row-h) * var(--rows-shown)), calc(100svh - 60 * var(--u)));
+      }
+      :root[data-wide] #book .picks {
+        flex-direction: column;
+        gap: calc(10 * var(--u));
+      }
+      /* The prize box: its ✓ beside it. */
+      :root[data-wide] #book .prize {
+        flex-direction: row;
+        gap: calc(40 * var(--u));
+      }
+      /*
+       * "Turn me" (src/view/turnMe.ts; scene.page.turnMe, off unless Brandon turns it on): a phone
+       * tipping from on its side to upright, a round arrow behind it the way it goes, a unicorn
+       * peeking over its screen's bottom edge. Over everything, the game dimmed and waiting behind.
+       */
+      #turn {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        display: grid;
+        place-items: center;
+        background: var(--turn-dim);
+        touch-action: none;
+      }
+      #turn[hidden] {
+        display: none;
+      }
+      #turn .arrow,
+      #turn .phone {
+        grid-area: 1 / 1;
+      }
+      #turn .arrow {
+        width: calc(var(--turn-phone-px) * 1.5);
+        height: calc(var(--turn-phone-px) * 1.5);
+        opacity: 0.85;
+      }
+      #turn .arrow path {
+        fill: none;
+        stroke: var(--turn-arrow);
+        stroke-width: 7;
+        stroke-linecap: round;
+        stroke-dasharray: 14 12;
+      }
+      #turn .arrow polygon {
+        fill: var(--turn-arrow);
+      }
+      #turn .phone {
+        box-sizing: border-box;
+        width: calc(var(--turn-phone-px) * 0.54);
+        height: var(--turn-phone-px);
+        padding: calc(var(--turn-phone-px) * 0.07) calc(var(--turn-phone-px) * 0.04);
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: calc(var(--turn-phone-px) * 0.1);
+        background: var(--turn-phone);
+        box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 30%);
+        animation: turn-up var(--turn-s) ease-in-out infinite;
+      }
+      #turn .screen {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border-radius: calc(var(--turn-phone-px) * 0.04);
+        background: var(--turn-screen);
+      }
+      #turn .peek {
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        font-size: calc(var(--turn-phone-px) * 0.34);
+        line-height: 1;
+        translate: -50% 100%;
+        animation: turn-peek var(--turn-s) ease-in-out infinite;
+      }
+      /* On its side, a beat; tipped upright (anticlockwise), a longer beat; and again. */
+      @keyframes turn-up {
+        0%,
+        18% {
+          rotate: 90deg;
+        }
+        48%,
+        100% {
+          rotate: 0deg;
+        }
+      }
+      /* Once it's upright, the unicorn pops up from the bottom of its screen. */
+      @keyframes turn-peek {
+        0%,
+        50% {
+          translate: -50% 100%;
+        }
+        64%,
+        92% {
+          translate: -50% 18%;
+        }
+        100% {
+          translate: -50% 100%;
         }
       }
       /* ?debug: tools for testing (not in her game). */

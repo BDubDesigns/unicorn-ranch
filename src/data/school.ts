@@ -154,6 +154,7 @@ export const school = {
       letterPx: 92,
       soundPx: 120,
       picturePx: 112,
+      sidewaysPicturePx: 84,
       choicePx: 100,
       choicePicturePx: 68,
       slotPx: 70,
@@ -231,7 +232,7 @@ export const school = {
     look: [0, 0.8, 0.22],
     // Wider than the ranch's 34° across, so a phone held upright has room for her unicorn whole
     // beside the owl.
-    fit: { verticalDeg: 58, horizontalDeg: 46 },
+    fit: { verticalDeg: 58, horizontalDeg: 46, sidewaysDeg: 58 },
     desk: { at: [0, 1.15], size: [1.2, 0.56, 0.62] },
     board: { at: [-0.3, 1.45, -2.36], size: [2.2, 1.0] },
     perch: { at: [-0.45, -1.2], height: 0.5, radius: 0.3 },

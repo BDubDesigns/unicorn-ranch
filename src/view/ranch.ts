@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { brushThrows, tuftColour, type BrushPart } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
+import { screenShape, verticalFov } from '../core/fit';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onPlot, onRoots, plotThirsty, seedPlots, treeStage, treeThirsty } from '../core/orchard';
@@ -37,6 +38,7 @@ import { areaAt, spotPoint, type Point } from '../core/walk';
 import { railPoint, wildPose } from '../core/wild';
 import {
   spotNames,
+  type cameraModes,
   type Area,
   type GameData,
   type Joints,
@@ -109,21 +111,17 @@ export type Tap =
  * stable, looking round the room or up at its mirror; in the schoolhouse, at her desk in class; or
  * in her house, looking round her room or over her shoulder into her mirror.
  */
-export type CameraMode =
-  | 'follow'
-  | 'map'
-  | 'care'
-  | 'water'
-  | 'hose'
-  | 'hay'
-  | 'tree'
-  | 'plant'
-  | 'intro'
-  | 'stable'
-  | 'mirror'
-  | 'school'
-  | 'home'
-  | 'homeMirror';
+export type CameraMode = (typeof cameraModes)[number];
+
+/**
+ * The camera's lens: how much it shows up and down (degrees), and how far its picture's moved over
+ * and up on the screen (CSS px: sideways, a view's subject steps clear of the buttons beside it).
+ */
+interface Lens {
+  fov: number;
+  right: number;
+  up: number;
+}
 
 /** A tap with a hose she can be at: its spot, its view's camera, and its moving parts. */
 interface HoseTap {
@@ -382,6 +380,11 @@ export class RanchView {
   /** How far through a swoop between views (s); past `camera.swoopS` it's done. */
   #swoopS = Infinity;
   #placed = false;
+  /** The screen's size (CSS px), and the camera's lens on it: eased with the swoop, as its place. */
+  #size: [number, number] = [1, 1];
+  readonly #lens: Lens = { fov: 50, right: 0, up: 0 };
+  readonly #fromLens: Lens = { fov: 50, right: 0, up: 0 };
+  readonly #toLens: Lens = { fov: 50, right: 0, up: 0 };
   readonly #materials: Materials;
   /** The frame round its portrait tab now (a name in the frames). */
   #framed = '';
@@ -622,6 +625,7 @@ export class RanchView {
     this.#mode = mode;
     this.#fromEye.copy(this.#eye);
     this.#fromLook.copy(this.#look);
+    Object.assign(this.#fromLens, this.#lens);
     this.#swoopS = 0;
     document.body.dataset['camera'] = mode;
     delete document.body.dataset['mapReady'];
@@ -655,17 +659,44 @@ export class RanchView {
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, scene.maxPixelRatio));
     this.#renderer.setSize(width, height, false);
     this.#camera.aspect = width / height;
-    // Wide enough across and tall enough up and down, whichever the screen's shape limits (in
-    // class, the classroom's own: wider).
-    const { verticalDeg, horizontalDeg } =
+    this.#size = [width, height];
+    this.#aimLens(this.#lens);
+    this.#useLens();
+  }
+
+  /**
+   * The lens for the view it's in on this screen, into `lens`: how much it shows up and down (wide
+   * enough across and tall enough up and down, whichever the screen's shape limits, and closer in
+   * on a phone on its side: `core/fit.ts`; in class and in her room, the room's own fit), and, laid
+   * out sideways, how far its subject's moved over to clear the buttons beside it (the view's own
+   * `camera.sideways`, in the page's px).
+   */
+  #aimLens(lens: Lens): void {
+    const { scene, camera } = this.#data;
+    const [width, height] = this.#size;
+    const base =
       this.#mode === 'school'
         ? this.#data.school.room.fit
         : this.#atHome
           ? this.#data.home.fit
           : scene.fit;
-    const across = Math.tan(THREE.MathUtils.degToRad(horizontalDeg) / 2) / this.#camera.aspect;
-    this.#camera.fov = Math.max(verticalDeg, THREE.MathUtils.radToDeg(2 * Math.atan(across)));
-    this.#camera.updateProjectionMatrix();
+    const own = camera.sideways[this.#mode];
+    const fit = own?.deg === undefined ? base : { ...base, sidewaysDeg: own.deg };
+    const { wide, unit } = screenShape(width, height, scene.page);
+    lens.fov = verticalFov(fit, width, height, scene.page);
+    lens.right = wide ? (own?.right ?? 0) * unit : 0;
+    lens.up = wide ? (own?.up ?? 0) * unit : 0;
+  }
+
+  /** Puts the lens on the camera. */
+  #useLens(): void {
+    const camera = this.#camera;
+    const [width, height] = this.#size;
+    const { fov, right, up } = this.#lens;
+    camera.fov = fov;
+    if (right === 0 && up === 0) camera.clearViewOffset();
+    else camera.setViewOffset(width, height, -right, up, width, height);
+    camera.updateProjectionMatrix();
   }
 
   /**
@@ -992,8 +1023,14 @@ export class RanchView {
   #hoseRest(at: HoseTap): HoseRest {
     const { lies, sprays } = at.view.hose;
     const view = this.#restCamera;
-    view.fov = this.#camera.fov;
+    // (The lens the view ends up with, not where a swoop has it now.)
+    const lens = this.#toLens;
+    this.#aimLens(lens);
+    const [width, height] = this.#size;
+    view.fov = lens.fov;
     view.aspect = this.#camera.aspect;
+    if (lens.right === 0 && lens.up === 0) view.clearViewOffset();
+    else view.setViewOffset(width, height, -lens.right, lens.up, width, height);
     view.updateProjectionMatrix();
     const look = new THREE.Vector3();
     this.#tapView(at, view.position, look);
@@ -2884,9 +2921,12 @@ export class RanchView {
       look.set(x, camera.follow.lookAt, z);
       eye.set(x, camera.follow.lookAt + camera.follow.height, z + camera.follow.back);
     }
+    const lens = this.#toLens;
+    this.#aimLens(lens);
     if (!this.#placed) {
       this.#eye.copy(eye);
       this.#look.copy(look);
+      Object.assign(this.#lens, lens);
       this.#placed = true;
       document.body.dataset['camera'] = this.#mode;
       if (this.#inside || this.#atHome) document.body.dataset['room'] = this.#mode;
@@ -2896,6 +2936,11 @@ export class RanchView {
       const eased = t * t * (3 - 2 * t);
       this.#eye.lerpVectors(this.#fromEye, eye, eased);
       this.#look.lerpVectors(this.#fromLook, look, eased);
+      const from = this.#fromLens;
+      this.#lens.fov = THREE.MathUtils.lerp(from.fov, lens.fov, eased);
+      this.#lens.right = THREE.MathUtils.lerp(from.right, lens.right, eased);
+      this.#lens.up = THREE.MathUtils.lerp(from.up, lens.up, eased);
+      this.#useLens();
       if (t >= 1 && this.#mode === 'map') this.#markMap();
       if (t >= 1 && this.#mode === 'care') document.body.dataset['careReady'] = '';
       if (t >= 1 && this.#mode === 'water') document.body.dataset['waterReady'] = '';
@@ -2909,7 +2954,9 @@ export class RanchView {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);
       this.#look.lerp(look, follow);
+      Object.assign(this.#lens, lens);
     }
+    this.#useLens();
     this.#camera.position.copy(this.#eye);
     this.#camera.lookAt(this.#look);
   }

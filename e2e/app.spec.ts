@@ -74,7 +74,7 @@ test('shows the frame-rate readout with ?hud', async ({ page }) => {
 
 test(
   'opens the map, and a tap on the trough there sends Lara to it, to water',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&named');
@@ -146,7 +146,7 @@ async function goCare(page: Page): Promise<void> {
 
 test(
   'a tap on the unicorn takes Lara up close to care for it, and ✓ brings her back',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&test');
@@ -388,7 +388,7 @@ const landsInTrough = {
 
 test(
   'the water lands where she aims: anywhere in the opening, not on the walls or under it',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await goWater(page);
@@ -454,7 +454,7 @@ test('the thirsty unicorn walks to the trough by itself and drinks, its muzzle i
 
 test(
   "the unicorn's tab opens its card (thirsty at first), and a tap outside closes it",
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&test');
@@ -578,7 +578,7 @@ test('a forkful from the pile into the manger fills it; dropped on the grass, it
 
 test(
   'a forkful let go with its middle in front of the front wall, some of it over the rim, goes in',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await goHay(page);
@@ -611,7 +611,7 @@ test('a hungry unicorn walks to the manger and eats', async ({ page }) => {
 
 test(
   'at the apple tree, a tap on each apple picks it into the basket, and ✓ pulses when bare',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&test');
