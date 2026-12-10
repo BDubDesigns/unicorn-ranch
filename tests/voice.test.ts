@@ -92,13 +92,23 @@ const namingLines = rawGameData.voice.lines.filter(
 );
 // The "who goes to rest?" card's line (queue 10).
 const restLines = rawGameData.voice.lines.filter((l) => l.on === 'restAsk');
+// Each wild unicorn's lines (Dad says who's come, and that it's her friend now: each by name).
+const wildLines = rawGameData.voice.lines.filter((l) => l.about !== undefined);
 
 /**
- * The data with these voice lines, then the asking, offering, lesson and naming lines (and the
- * rest of the voice as shipped).
+ * The data with these voice lines, then the asking, offering, lesson, naming, rest and wild
+ * unicorns' lines (and the rest of the voice as shipped).
  */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  const all = [...lines, ...askLines, ...offerLines, ...lessonLines, ...namingLines, ...restLines];
+  const all = [
+    ...lines,
+    ...askLines,
+    ...offerLines,
+    ...lessonLines,
+    ...namingLines,
+    ...restLines,
+    ...wildLines,
+  ];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 
@@ -218,6 +228,7 @@ describe('which line a moment says', () => {
             !lessonLines.includes(l) &&
             !namingLines.includes(l) &&
             !restLines.includes(l) &&
+            !wildLines.includes(l) &&
             l.on !== 'offer',
         )
         .reverse(),
@@ -268,7 +279,7 @@ function withVoice(change: Record<string, unknown>): ReturnType<typeof loadGameD
  */
 function needing(...needs: Partial<UnicornState>[]): GameState {
   let s = newGame(data);
-  if (needs.length > 1) s = join(comeToFence(s, data), data);
+  if (needs.length > 1) s = join(comeToFence(s, 'midnight', data), data);
   const calm = { thirst: 0, hunger: 0, loneliness: 0 };
   const unicorns = s.unicorns.map((u, i) => ({ ...u, ...calm, ...needs[i] }));
   return { ...s, unicorns, hero: { ...s.hero, at: [0, -6] } };
@@ -377,12 +388,12 @@ describe('a unicorn asking for what it needs', () => {
   });
 
   it('a wild one at the fence asks for its favourite apple, and nothing while it is introduced', () => {
-    const atFence = comeToFence(needing({}), data);
+    const atFence = comeToFence(needing({}), 'midnight', data);
     expect(talk(() => atFence, againS).map((h) => [h.id, h.by])).toEqual([
       ['wants-red', 'midnight'],
       ['wants-red-favourite', 'midnight'],
     ]);
-    const thirsty = comeToFence(needing({ thirst: 1 }), data);
+    const thirsty = comeToFence(needing({ thirst: 1 }), 'midnight', data);
     expect(talk(() => ({ ...thirsty, intro: { look: 'midnight', s: 0 } }), 5)).toEqual([]);
   });
 
@@ -438,10 +449,10 @@ describe('the asking lines as data', () => {
     );
     const noHay = rawGameData.voice.lines.filter((l) => l.on !== 'hungry');
     expect(() => withVoice({ lines: noHay })).toThrow(/when it's hungry/);
-    const green = { ...rawGameData.herd['midnight'], favourite: 'green' };
+    const golden = { ...rawGameData.herd['midnight'], favourite: 'golden' };
     expect(() =>
-      parseGameData({ ...rawGameData, herd: { ...rawGameData.herd, midnight: green } }),
-    ).toThrow(/No line for midnight to ask for a green apple/);
+      parseGameData({ ...rawGameData, herd: { ...rawGameData.herd, midnight: golden } }),
+    ).toThrow(/No line for midnight to ask for a golden apple/);
     expect(() => withLines([{ ...line, words: 'Hi!', likes: 'purple' }])).toThrow(
       /voice\.lines\[0\]\.likes/,
     );

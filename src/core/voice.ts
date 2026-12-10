@@ -96,7 +96,7 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
  * - jobDone: the job she's doing up close, the same one, has just become done (the ✓ pulses); not
  *   on arriving at one that's already done
  * - orchard: she's just finished crossing, in the orchard
- * - joins: a wild unicorn has just joined her unicorns (one more of them)
+ * - joins: the wild one at the fence has just joined her unicorns (one of hers now)
  * - wildArrives: a wild unicorn has just arrived at the fence, its introduction beginning
  * - levelUp: one of her unicorns has just started going up a level (its celebration beginning)
  * - offer: a level-up's celebration has just ended, its reward offered (with its level's `ask`)
@@ -126,7 +126,11 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   }
   const fedWild = before.befriending && after.befriending;
   if (fedWild && applesInBasket(after) < applesInBasket(before)) add('treat', after.wild?.look);
-  if (after.unicorns.length > before.unicorns.length) add('joins', after.unicorns.at(-1)?.look);
+  // The wild one at the fence is one of hers now (not just one more out, from the barn).
+  const friend = before.wild?.look;
+  if (friend !== undefined && !after.wild && after.unicorns.some((u) => u.look === friend)) {
+    add('joins', friend);
+  }
   if (after.intro && !before.intro) add('wildArrives', after.intro.look);
   const up = after.levelUp;
   const was = before.levelUp;
@@ -212,12 +216,13 @@ function ready(voice: VoiceState, line: VoiceLine, nowS: number): boolean {
 
 /**
  * Whether a line suits a moment: its own line, if it has one; and a unicorn would say any, but one
- * about a favourite apple only if it's its.
+ * about a favourite apple only if it's its, and one about a unicorn only of that one.
  */
 function suits(line: VoiceLine, moment: Moment, data: GameData): boolean {
   if (moment.line !== undefined && moment.line !== line.id) return false;
   if (line.subject !== undefined && line.subject !== moment.subject) return false;
   const { by } = moment;
+  if (line.about !== undefined && line.about !== by) return false;
   return line.likes === undefined || (by !== null && data.herd[by]?.favourite === line.likes);
 }
 

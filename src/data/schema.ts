@@ -178,7 +178,9 @@ export const foalsSchema = z.object({ mixing: mixingSchema });
  * `scallops.count` puffy scallops like beads (touching, out to the tab's edges), in turn through
  * `scallops.colours`, each with a little `shine` (a dot `shinePx` across), and an `edge` round the
  * lot, `edgePx` wide, like a sticker's. The tab is `size` px square; its level's number sits in a
- * `badge` star `badgePx` across at its bottom right, in `ink`. Colours are palette names.
+ * `badge` star `badgePx` across at its bottom right, in `ink`: its box `badgeAt.right` of its size
+ * in from the tab's right edge (less than 0: past it) and `badgeAt.bottom` up from its bottom, clear
+ * of the name plate under it. Colours are palette names.
  */
 export const frameSchema = z.object({
   size: positive,
@@ -197,6 +199,7 @@ export const frameSchema = z.object({
   edgePx: z.number().min(0),
   badge: paletteKey,
   badgePx: positive,
+  badgeAt: z.object({ right: z.number(), bottom: z.number() }),
   ink: paletteKey,
 });
 
@@ -610,15 +613,14 @@ export const unicornSchema = z.object({
    * easing out.
    */
   /**
-   * Politely declining a treat (it's just had one; a wild one, offered the wrong apple): for the
-   * first `sniffS` it reaches its nose down `sniffDeg` to the apple, then turns its head away from
-   * her `turnDeg` and holds it, easing back by the end of `seconds`.
+   * Politely declining a treat (it's just had one; a wild one, offered the wrong apple): it shakes
+   * its head side to side `shakes` times (each a swing one way and the other, `shakeDeg` either
+   * side at most) over `seconds`, swelling in and easing out. No nod: its head never dips.
    */
   decline: z.object({
     seconds: positive,
-    sniffS: positive,
-    sniffDeg: z.number().min(0).max(45),
-    turnDeg: z.number().min(0).max(60),
+    shakes: z.int().min(1),
+    shakeDeg: z.number().min(0).max(60),
   }),
   wiggle: z.object({
     seconds: positive,
@@ -1630,7 +1632,8 @@ const speechSchema = z.object({
  * `on`, and how long (s of play) before it can play again (so petting doesn't chatter). `{name}`
  * in the words is the hero's name, filled in as it's said, and only ever first or last, set off by
  * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
- * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"). A story sum's
+ * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"), and one
+ * `about` a unicorn (a name in the herd) only of that one ("Look! It's Midnight!"). A story sum's
  * line (`lessonTriggers`) may have `{n}` in its words instead, the number of apples it's about, and
  * its words for just one apple in `one` ("You have one apple."); a words lesson's, `{word}` (the
  * word it's about: one recording per word) or `{sound}` (a letter's sound, one per letter). A line
@@ -1645,6 +1648,7 @@ const lineSchema = z.object({
   on: z.enum(voiceTriggers),
   cooldownS: z.number().min(0),
   likes: z.string().min(1).optional(),
+  about: z.string().min(1).optional(),
   subject: z.enum(subjects).optional(),
 });
 
@@ -2210,16 +2214,18 @@ export const timingSchema = z.object({
 });
 
 /**
- * Wild unicorns at the fence. The first time she picks apples, `look` (a name in the herd) comes to
- * the field and waits by its yard-side rail, `fence.along` m along it from the field's middle,
- * facing the yard, its middle `fence.back[n]` m back from the rail once it's eaten n of its
- * favourite apples: one entry for each apple short of `befriend` (each a step closer). It never
- * comes while `most` unicorns are already out. Lara feeds it standing `fence.stand.out` m out from
- * the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence, `hop.waitS`
- * later (she's back on the ranch to watch for the last `hop.watchS` of that): `hop.seconds` through
- * the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's frame: along it, out
- * from it toward the yard), and joins her unicorns, as thirsty, hungry, lonely and tangled as
- * `start` says.
+ * Wild unicorns at the fence, one at a time. Each of the `arrivals` (`look`, a name in the herd)
+ * comes the first time she picks an apple that `brings` it (in the orchard), if nobody's waiting at
+ * the fence, there's room in her herd and it isn't hers already (the first in the list, if several
+ * are brought by that apple). It waits in the field by its yard-side rail, `fence.along` m along it
+ * from the field's middle, facing the yard, its middle `fence.back.far` m back from the rail with
+ * none of its favourite apples (its traits') eaten and `fence.back.near` with all but the last: a
+ * step closer each, `befriend` of them befriending it. Lara feeds it standing `fence.stand.out` m
+ * out from the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence,
+ * `hop.waitS` later (she's back on the ranch to watch for the last `hop.watchS` of that):
+ * `hop.seconds` through the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's
+ * frame: along it, out from it toward the yard), and joins her unicorns, as thirsty, hungry,
+ * lonely and tangled as `start` says.
  *
  * Her coming is introduced: she's due at the fence from the first pick (in the orchard), and
  * arrives the next time Lara is on the ranch and free (not crossing, not up close), with the camera
@@ -2233,11 +2239,10 @@ export const timingSchema = z.object({
  * the last `card.outS`. Taps do nothing meanwhile; then the camera eases back.
  */
 export const wildSchema = z.object({
-  look: name,
-  befriend: z.int().min(1),
+  arrivals: z.array(z.object({ look: name, brings: name, befriend: z.int().min(1) })).min(1),
   fence: z.object({
     along: z.number(),
-    back: z.array(positive).min(1),
+    back: z.object({ far: positive, near: positive }),
     stand: z.object({ out: positive, along: z.number() }),
   }),
   hop: z.object({
@@ -2679,7 +2684,8 @@ export const stableSchema = z.object({
  * goes to rest?" `card` asks which of the grown ones out goes in: big framed portraits
  * `framePx` across, `gapPx` apart, names `labelPx` under them, a little barn `barnPx` over them, a
  * ✗ `closePx` (only from the barn), over the game dimmed with `dim` at `dimShare`, outlined in
- * `ink`; Dad asks with the line `ask` (said `on: 'restAsk'`). In the barn the one going outside
+ * `ink`; Dad asks with the line `ask` (said `on: 'restAsk'`), but not till `welcomeS` after a wild
+ * one she's befriended lands (Dad says it's her friend first). In the barn the one going outside
  * trots out at `trot` times a unicorn's walk; on the ranch it stands `outside` (x along the barn's
  * front, z out from its doors, m) and wanders off, and one going in walks there at `pace` times its
  * walk, the doors swinging open for it and shut behind it (as hers do: `stable.door`). `arrows`:
@@ -2700,6 +2706,7 @@ export const restSchema = z.object({
     ink: paletteKey,
   }),
   ask: z.string().min(1),
+  welcomeS: z.number().min(0),
   trot: positive,
   pace: positive,
   outside: vec2,

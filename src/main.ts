@@ -30,6 +30,7 @@ import {
   doorSoundsOf,
   dress,
   giveSeed,
+  ripeTree,
   pickingColour,
   pickingTree,
   plotStand,
@@ -128,6 +129,8 @@ const guests = Math.min(mostGuests, Math.max(0, Math.floor(Number(params.get('gu
 const arriving = params.has('arrive');
 const sandbox = params.has('guests') || arriving;
 const data = sandbox ? withGuests(loaded, guests + (arriving ? 1 : 0)) : loaded;
+// The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
+const firstWild = data.wild.arrivals[0]?.look ?? '';
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
 const heartBadge = document.getElementById('hearts');
@@ -257,6 +260,28 @@ if (seedLink !== null) {
   }
 }
 
+// ?tree=green: a green tree grown in the first bare plot, its apples ripe to pick (to try what the
+// first pick of that colour brings, Cotton Candy, without planting and waiting). ?friends=midnight
+// (or ?friends=midnight,cottonCandy): those wild unicorns already befriended, out on the ranch (the
+// "who goes to rest?" card follows with more than two out). Names that aren't in the data are left
+// out with a warning.
+const treeLink = params.get('tree');
+if (treeLink !== null) {
+  for (const seed of treeLink.split(',').filter((s) => s !== '')) {
+    const grown = ripeTree(state, seed, data);
+    if (grown === state) console.warn(`?tree=${seed}: no such seed, planted already or no room`);
+    state = grown;
+  }
+}
+const friendsLink = params.get('friends');
+if (friendsLink !== null) {
+  for (const look of friendsLink.split(',').filter((s) => s !== '')) {
+    const came = comeToFence(state, look, data);
+    if (came === state) console.warn(`?friends=${look}: not a wild one that could come now`);
+    else state = join(came, data);
+  }
+}
+
 // ?hearts=34 gives her first unicorn that many hearts, at the level they reach and wearing all it's
 // earned (no celebrations), so the levels near the top can be tried straight away: one more heart
 // and it goes up.
@@ -289,7 +314,7 @@ const voice = new Voice(data, state);
 // The stand-ins (see ?guests): with her two out (Midnight befriended, as after M2), resting in the
 // barn, a stall each, and one arriving by the barn.
 if (sandbox) {
-  state = join(comeToFence(state, data), data);
+  state = join(comeToFence(state, firstWild, data), data);
   const coming = guestsToCome(state, data);
   for (const guest of coming.slice(0, guests)) {
     state = { ...state, barn: [...state.barn, guestUnicorn(guest, [0, 0], 0, data)] };
@@ -301,12 +326,12 @@ if (sandbox) {
   }
 }
 
-// Her unicorns (out, and resting in the barn), and the wild one that comes to the fence (ready for
-// when it does).
+// Her unicorns (out, and resting in the barn), and the wild ones that may come to the fence (ready
+// for when they do).
+const mine = [...state.unicorns, ...state.barn].map((u) => u.look);
 const looks = [
-  ...state.unicorns.map((u) => u.look),
-  ...state.barn.map((u) => u.look),
-  state.wild?.look ?? data.wild.look,
+  ...mine,
+  ...data.wild.arrivals.map((a) => a.look).filter((look) => !mine.includes(look)),
 ];
 const view = await RanchView.create(host, data, looks);
 // ?pose=crown: every twirl at her mirror is in that dance pose (to show one off, or screenshot and
@@ -513,6 +538,8 @@ function showFrame(): void {
   set('--window-px', px(frame.windowPx));
   set('--ring-px', px(frame.ringPx));
   set('--badge-px', px(frame.badgePx));
+  set('--badge-right', px(frame.badgePx * frame.badgeAt.right));
+  set('--badge-bottom', px(frame.badgePx * frame.badgeAt.bottom));
   set('--meter-colour', cssColour(data.palette, frame.meter));
   set('--badge', cssColour(data.palette, frame.badge));
   set('--ink', cssColour(data.palette, frame.ink));
@@ -1435,19 +1462,21 @@ if (params.has('test')) {
       const progress = { ...state.school.progress, maths: { rung, streak: 0 } };
       state = { ...state, school: { ...state.school, progress } };
     },
-    // The wild one comes to the fence now, with no introduction (as if it had come a while ago).
-    callWild: () => {
-      state = comeToFence(state, data);
+    // A wild one comes to the fence now (Midnight, or the one named), with no introduction (as if
+    // it had come a while ago).
+    callWild: (look: string = firstWild) => {
+      state = comeToFence(state, look, data);
     },
     // The wild one at the fence with this many of its favourite apples eaten (standing where they
     // brought it), so a test of the last needn't feed the others.
     wildFed: (fed: number) => {
       const wild = state.wild;
-      if (wild) state = { ...state, wild: { ...wild, fed, at: wildStand(fed, data) } };
+      if (wild) state = { ...state, wild: { ...wild, fed, at: wildStand(wild.look, fed, data) } };
     },
-    // The wild one comes and joins her straight away (for a test of two unicorns on the ranch).
-    befriend: () => {
-      state = join(comeToFence(state, data), data);
+    // A wild one (Midnight, or the one named) comes and joins her straight away (for a test of two
+    // unicorns on the ranch).
+    befriend: (look: string = firstWild) => {
+      state = join(comeToFence(state, look, data), data);
     },
     // One of her unicorns with this many hearts (its level stays: if they reach the next, it goes
     // up, celebrating, as if she'd just given them).

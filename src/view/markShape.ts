@@ -8,7 +8,7 @@
 export type Outline = [number, number][][];
 
 /** The shapes there are; a mark in the data must be one of these (a unit test checks). */
-export const markShapes = ['heart', 'star', 'snowflake'] as const;
+export const markShapes = ['heart', 'star', 'snowflake', 'flower'] as const;
 
 /** Whether there's a drawing of this shape. */
 export function isMarkShape(shape: string): shape is (typeof markShapes)[number] {
@@ -21,6 +21,7 @@ export function markOutline(shape: string, size: number): Outline {
   if (shape === 'heart') return [heart(s)];
   if (shape === 'star') return [star(s)];
   if (shape === 'snowflake') return snowflake(s);
+  if (shape === 'flower') return flower(s);
   throw new Error(`No drawing of a ${shape} mark`);
 }
 
@@ -110,6 +111,35 @@ function snowflake(s: number): [number, number][][] {
   }
   pieces.push(hub);
   return pieces;
+}
+
+/**
+ * A flower: five round petals, one straight up, round a round middle (overlapping circles, drawn
+ * as one), its outline scalloped so it reads as a flower small.
+ */
+function flower(s: number): [number, number][][] {
+  const pieces: [number, number][][] = [];
+  const petal = s * 0.4;
+  const out = s * 0.56;
+  for (let i = 0; i < 5; i++) {
+    const a = (i * 2 * Math.PI) / 5;
+    pieces.push(circle(Math.sin(a) * out, Math.cos(a) * out, petal));
+  }
+  pieces.push(circle(0, 0, s * 0.42));
+  // Centred on its bounding box, as the others are (five petals sit a little higher than low).
+  const ys = pieces.flat().map(([, y]) => y);
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return pieces.map((ring) => ring.map(([x, y]) => [x, y - cy]));
+}
+
+/** A circle round (x, y), `r` across from its middle (anticlockwise, 24 points). */
+function circle(x: number, y: number, r: number): [number, number][] {
+  const points: [number, number][] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i * 2 * Math.PI) / 24;
+    points.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+  }
+  return points;
 }
 
 /** A bar `width` wide from one point to another, its ends cut square (anticlockwise). */
