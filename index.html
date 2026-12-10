@@ -1972,6 +1972,11 @@
         gap: calc(16 * var(--u));
         padding: calc(var(--card-pad) * 0.7) var(--card-pad);
       }
+      :root[data-wide] #words .card.spell > .pic {
+        width: var(--picture-sideways-px);
+        height: var(--picture-sideways-px);
+        font-size: calc(var(--picture-sideways-px) * 0.85);
+      }
       :root[data-wide] #words .tiles {
         bottom: max(calc(14 * var(--u)), env(safe-area-inset-bottom));
       }

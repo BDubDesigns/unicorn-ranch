@@ -154,6 +154,7 @@ export const school = {
       letterPx: 92,
       soundPx: 120,
       picturePx: 112,
+      sidewaysPicturePx: 84,
       choicePx: 100,
       choicePicturePx: 68,
       slotPx: 70,

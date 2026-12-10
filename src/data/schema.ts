@@ -1808,6 +1808,8 @@ const wordLookSchema = z.object({
   letterPx: positive,
   soundPx: positive,
   picturePx: positive,
+  /** Sideways, spelling's picture is this across instead, beside its slots (a shorter card). */
+  sidewaysPicturePx: positive,
   choicePx: positive,
   choicePicturePx: positive,
   slotPx: positive,

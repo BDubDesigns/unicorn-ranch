@@ -6,7 +6,7 @@
 //     node tools/shots/shots.mjs --out <folder> [--url http://localhost:4324] \
 //       [--sizes 640x360,844x390] [--views ranch,care] [--turn]
 //
-// It writes <folder>/<size>/<view>.png and <folder>/<size>.png (the sheet). --turn also takes each
+// It writes <folder>/<size>/<view>.png and <folder>/<size>.jpg (the sheet). --turn also takes each
 // view after turning the phone there (upright first, then to the size), to show a turn mid-chore
 // keeps her place. It launches a GPU browser, so it takes the e2e lock like any Playwright run.
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -384,7 +384,12 @@ for (const [width, height] of sizes) {
   });
   const page = await context.newPage();
   await page.goto(`file://${path.resolve(file)}`);
-  await page.screenshot({ path: path.join(out, `${size}.png`), fullPage: true });
+  await page.screenshot({
+    path: path.join(out, `${size}.jpg`),
+    type: 'jpeg',
+    quality: 82,
+    fullPage: true,
+  });
   await context.close();
   console.log(`${size}: ${String(names.length)} views`);
 }
