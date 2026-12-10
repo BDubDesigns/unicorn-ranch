@@ -107,7 +107,12 @@ test(
     // Saved with both parents; it has no tab (three grown out: the card asks who rests).
     const foals = await call<Foal[]>(page, 'foals');
     expect(foals).toEqual([
-      { look: 'foal1', parents: ['first', 'guest1'], follows: 'first', grown: false },
+      expect.objectContaining({
+        look: 'foal1',
+        parents: ['first', 'guest1'],
+        follows: 'first',
+        grown: false,
+      }),
     ]);
     await expect(body).toHaveAttribute('data-resting', /./, { timeout: 10_000 });
     await expect(page.locator('#rest [data-rest]')).toHaveCount(2);

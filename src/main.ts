@@ -336,7 +336,9 @@ if (sandbox) {
     const at: [number, number] = first ? [first.at[0] - 0.8, first.at[1] + 0.4] : [0, 0];
     const added = addFoal(state, data.unicorn.start, data.wild.look, at, 0, data);
     if (added) state = added.state;
-    if (params.has('named')) state = nameAll(state, params.get('named') || null, data);
+    // Named (with ?named) the list's second name, not her first unicorn's.
+    const second = data.naming.names[1]?.id ?? null;
+    if (params.has('named')) state = nameAll(state, second, data);
   }
   const next = coming[guestCount];
   if (arriving && next !== undefined) {
@@ -925,7 +927,9 @@ function showGrowing(): void {
   }
   for (const foal of state.foals) {
     const was = grownHeard.foals.find((f) => f.look === foal.look);
-    if (foal.reactS === 0 && was?.reactS !== 0) {
+    // A hop's just begun (the frame's step has already moved it on from 0).
+    const hopping = foal.reactS !== null && (was?.reactS == null || foal.reactS < was.reactS);
+    if (hopping) {
       foalHops++;
       voice.ring(data.foals.squeak);
       document.body.dataset['foalHops'] = String(foalHops);
@@ -1708,6 +1712,8 @@ if (params.has('test')) {
         grown: f.grown,
         ageS: f.ageS,
       })),
+    // Her unicorns out on the ranch, in order (who each is).
+    unicornsOut: () => state.unicorns.map((u) => ({ look: u.look })),
     // Where one of her unicorns is on the screen, by who it is (a foal's middle: it's small).
     unicornAt: (look: string) => {
       const unicorn = state.unicorns.find((u) => u.look === look);
