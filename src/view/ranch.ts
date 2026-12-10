@@ -2445,7 +2445,8 @@ export class RanchView {
     // Each of her unicorns' portraits, in its tab's window (not over an introduction's card, or the
     // "who goes to rest?" card: the tabs step aside for them).
     const picking = state.wedding?.phase === 'pick' || state.wedding?.phase === 'family';
-    const tabs = state.intro || state.resting || picking ? [] : state.unicorns.entries();
+    const covered = state.intro || state.resting || picking || state.grownUp !== null;
+    const tabs = covered ? [] : state.unicorns.entries();
     for (const [index, unicorn] of tabs) {
       const window = this.#portraitWindows[index];
       const figure = this.#figure(unicorn.look);

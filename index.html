@@ -797,6 +797,12 @@
       #grown.play .words {
         animation: level-slam 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) var(--level-pop) both;
       }
+      /* Over the window's dimming (the stage's a stacking context of its own). */
+      #grown .words,
+      #grown .side {
+        position: relative;
+        z-index: 1;
+      }
       #grown .side {
         display: flex;
         flex-direction: column;
