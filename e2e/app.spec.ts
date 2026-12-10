@@ -3,6 +3,7 @@ import { checkHits, nextFrames, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
 import { scene } from '../src/data/scene';
 import { hay, walk } from '../src/data/walk';
+import { tagSeen, watchTag } from './seen';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -699,9 +700,11 @@ test('a tap on the grove on the map walks Lara out to the orchard', async ({ pag
 
 test('taps while Lara walks along the lane to the orchard do not stop her', async ({ page }) => {
   const errors = watchErrors(page);
+  await watchTag(page, 'goal');
   await page.goto('/?named&test');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
+  const goalsBefore = (await tagSeen(page, 'goal')).length;
   await tapOnMap(page, 'grove');
   await expect(body).toHaveAttribute('data-crossing', '');
   // Out past the grove, on the lane (Brandon's playtest: a tap here left her standing on it).
@@ -718,9 +721,11 @@ test('taps while Lara walks along the lane to the orchard do not stop her', asyn
     await page.mouse.click(x, y);
     await page.waitForTimeout(200);
   }
-  await expect(body).toHaveAttribute('data-goal', 'grove');
-  await expect(body).toHaveAttribute('data-crossing', '');
+  // No tap took over: every goal she was given from the grove tap on is the grove. (Checking she's
+  // still crossing here raced: on a slow CI machine she can reach the orchard during the taps.)
+  expect((await tagSeen(page, 'goal')).slice(goalsBefore)).toEqual(['grove']);
   await expect(body).toHaveAttribute('data-arrived', 'grove', { timeout: 25_000 });
+  expect((await tagSeen(page, 'goal')).slice(goalsBefore)).toEqual(['grove']);
   await expect(body).toHaveAttribute('data-area', 'orchard');
   await expect(body).not.toHaveAttribute('data-crossing');
   expect(errors).toEqual([]);
