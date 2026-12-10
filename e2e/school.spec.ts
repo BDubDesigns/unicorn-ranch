@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { tagSeen, watchTag } from './seen';
+import { expectSeen, tagSeen, watchTag } from './seen';
 import { school } from '../src/data/school';
 import { save } from '../src/data/walk';
 
@@ -287,6 +287,7 @@ test('after the gold star, another lesson starts in class, where she is on the l
   test.setTimeout(150_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
+  await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await call(page, 'atSchool');
@@ -306,10 +307,12 @@ test('after the gold star, another lesson starts in class, where she is on the l
   await page.evaluate(() => {
     (window as unknown as { turnOf: (subject: string) => void }).turnOf('maths');
   });
+  const before = (await tagSeen(page, 'lesson')).length;
   await page.getByRole('button', { name: 'Another lesson' }).click();
-  // A fresh lesson, there and then: no door, no fade, the first sum's apples coming.
+  // A fresh lesson, there and then: no door, no fade, the first sum's apples coming. (?quick makes
+  // that a moment, so the page records it.)
   await expect(body).toHaveAttribute('data-subject', 'maths');
-  await expect(body).toHaveAttribute('data-lesson', 'have');
+  await expectSeen(page, 'lesson', 'have', { from: before });
   await expect(body).toHaveAttribute('data-question', '0');
   await expect(body).toHaveAttribute('data-school', '');
   await expect(page.locator('#star')).toBeHidden();
@@ -332,8 +335,13 @@ test('after the gold star, another lesson starts in class, where she is on the l
 });
 
 test("in class, the phone's back pauses the lesson, and ▶ plays on", async ({ page }) => {
+  // The owl's hello and the first apples at their real pace, so allow for slow frames (software
+  // 3D) as the other lesson tests do.
+  test.setTimeout(90_000);
   const body = page.locator('body');
-  await page.goto('/?named&new&test&quick');
+  // At the lesson's real pace (no ?quick): the back press has to land while she's being told the
+  // apples she has, and a quarter of that moment slipped past it on CI.
+  await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Her first tap (it starts the sound, and arms the back guard): the schoolhouse, from the map.
   await page.getByRole('button', { name: 'Map' }).click();
@@ -345,9 +353,12 @@ test("in class, the phone's back pauses the lesson, and ▶ plays on", async ({ 
   const lessonS = () =>
     page.evaluate(() => (window as unknown as { lesson: () => { s: number } }).lesson().s);
   const stopped = await lessonS();
+  // Paused, nothing moves on: the lesson's clock and its step are where the back press left them
+  // (whichever step that was: on a slow machine the press can land a moment late).
+  const step = await body.getAttribute('data-lesson');
   await page.waitForTimeout(800);
   expect(await lessonS()).toBe(stopped);
-  await expect(body).toHaveAttribute('data-lesson', 'have');
+  expect(await body.getAttribute('data-lesson')).toBe(step);
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(body).not.toHaveAttribute('data-paused');
   await expect.poll(lessonS).toBeGreaterThan(stopped);
@@ -363,13 +374,14 @@ test('the owl nudges her once about her untapped gold star, then leaves it to it
     (await said(page)).filter((id) => id === 'owl-tap-star').length;
   const elapsed = (): Promise<number> =>
     page.evaluate(() => (window as unknown as { elapsed: () => number }).elapsed());
+  await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // A key starts the sound (nothing's said before her first tap or key), then into class and on
   // to the lesson's gold star, waiting for her tap.
   await page.keyboard.press('a');
   await call(page, 'atSchool');
-  await expect(body).toHaveAttribute('data-lesson', 'hello', { timeout: storyMs });
+  await expectSeen(page, 'lesson', 'hello', { timeout: storyMs });
   await call(page, 'toStar');
   await expect(body).toHaveAttribute('data-star', 'ready', { timeout: storyMs });
   // Just before it's waited long enough, then past it: the owl nudges her, once.
