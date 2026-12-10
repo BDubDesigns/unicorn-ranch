@@ -77,6 +77,32 @@ export class Portrait {
     before?: (camera: THREE.Camera) => void,
   ): void {
     if (rect.width < 1 || rect.height < 1) return;
+    this.#aim(rect.width / rect.height, dtS);
+    before?.(this.#camera);
+    drawInto(renderer, scene, this.#camera, rect, this.#background);
+  }
+
+  /**
+   * Draws the portrait, settled (no easing), into a picture of its own: a stall door's plate in the
+   * barn (queue 10), which shows it in the room.
+   */
+  drawTo(renderer: THREE.WebGLRenderer, scene: THREE.Scene, target: THREE.WebGLRenderTarget): void {
+    this.#looking = null;
+    this.#at = null;
+    this.#aim(target.width / target.height, 0);
+    const before = renderer.getRenderTarget();
+    renderer.getClearColor(was);
+    const alpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(this.#background);
+    renderer.clear();
+    renderer.render(scene, this.#camera);
+    renderer.setRenderTarget(before);
+    renderer.setClearColor(was, alpha);
+  }
+
+  /** Places its camera on its face, eased after it (all the way at once the first time). */
+  #aim(aspect: number, dtS: number): void {
     // Eased after its face (all the way at once the first time), in its body's frame.
     const { followS, ride } = this.#config;
     const face = this.#face(new THREE.Vector3());
@@ -87,10 +113,8 @@ export class Portrait {
     const root = this.#unicorn.root;
     this.#camera.position.copy(root.localToWorld(this.#at.clone()));
     this.#camera.lookAt(root.localToWorld(this.#looking.clone()));
-    this.#camera.aspect = rect.width / rect.height;
+    this.#camera.aspect = aspect;
     this.#camera.updateProjectionMatrix();
-    before?.(this.#camera);
-    drawInto(renderer, scene, this.#camera, rect, this.#background);
   }
 }
 

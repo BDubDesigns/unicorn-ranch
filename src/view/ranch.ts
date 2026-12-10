@@ -5,7 +5,9 @@ import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onPlot, onRoots, plotThirsty, seedPlots, treeStage, treeThirsty } from '../core/orchard';
 import { rewardOf } from '../core/levels';
+import { inStalls, stallOf, stallSpot, stallsBuilt, swapPlaces } from '../core/barn';
 import { buildings, type Building } from '../core/door';
+import { atMirror, type StableState } from '../core/stable';
 import { growth } from '../core/farm';
 import type { PlotPoint } from '../core/hole';
 import { eating, lessonPassage, sumOf } from '../core/lesson';
@@ -37,6 +39,7 @@ import { areaAt, spotPoint, type Point } from '../core/walk';
 import { railPoint, wildPose } from '../core/wild';
 import {
   spotNames,
+  stallX,
   type Area,
   type GameData,
   type Joints,
@@ -93,12 +96,16 @@ export interface FrameStats {
  * What a tap on the ranch landed on: a spot, one of her unicorns, the wild one at the fence, or a
  * patch of grass.
  */
+/** A 3D layer nothing is on: what an empty mirror shows. */
+const emptyLayer = 31;
+
 export type Tap =
   | { kind: 'spot'; spot: SpotName }
   | { kind: 'unicorn'; index: number }
   | { kind: 'wild' }
   | { kind: 'plot'; index: number }
   | { kind: 'mirror' }
+  | { kind: 'stall'; look: string }
   | { kind: 'ground'; at: Point };
 
 /**
@@ -254,6 +261,21 @@ export class RanchView {
   readonly #lights: THREE.Object3D[];
   /** The elements on the page each unicorn's live portrait is drawn behind (its tab's window). */
   #portraitWindows: HTMLElement[] = [];
+  /** The "who goes to rest?" card's portrait windows (who, and where), while it's up. */
+  #restWindows: readonly { look: string; window: HTMLElement }[] = [];
+  /**
+   * In the barn: how far along the stall row the view has slid (m, 0 as it comes in), and to
+   * where; how far out of its stall each resting unicorn has stepped (0 to 1, eased), and each
+   * stall's door is open (likewise); and what each stall's plate shows now (to draw it again only
+   * when that changes).
+   */
+  #pan = 0;
+  #panTo = 0;
+  /** Whether the stable's mirror shows nobody now (drawn once, as it empties). */
+  #mirrorEmpty = false;
+  readonly #stepped = new Map<string, number>();
+  readonly #stallDoors: number[] = [];
+  readonly #plates: string[] = [];
   /** The element on the page a level-up's unicorn is drawn behind (its card's big window). */
   #levelWindow: HTMLElement | null = null;
   /** The naming card's window, where the unicorn she's naming is drawn. */
@@ -1807,19 +1829,35 @@ export class RanchView {
     return this.#mode === 'stable' || this.#mode === 'mirror';
   }
 
-  /** Inside the stable: one of her unicorns (as they stand in the room), or the mirror's glass. */
+  /**
+   * Inside the stable: the mirror's glass or the unicorn at it (either goes up to it), or one resting
+   * (in its stall, or out in front of it), or its stall (its door, its plate); an empty stall, or
+   * one going out in a swap, is nothing.
+   */
   #hitInside(): Tap | null {
+    const state = this.#state;
+    if (!state) return null;
     const who = new Map<THREE.Object3D, Tap>();
-    for (const [index, unicorn] of this.#state?.unicorns.entries() ?? []) {
+    const mirror = atMirror(state);
+    for (const unicorn of state.barn) {
       const figure = this.#figure(unicorn.look);
-      if (figure) who.set(figure.model.root, { kind: 'unicorn', index });
+      if (figure?.shown && unicorn.look !== mirror?.look) {
+        who.set(figure.model.root, { kind: 'stall', look: unicorn.look });
+      }
+    }
+    const atGlass = this.#figure(mirror?.look);
+    if (atGlass) who.set(atGlass.model.root, { kind: 'mirror' });
+    const resting = inStalls(state);
+    for (const stall of this.#room.stalls) {
+      const look = resting[stall.userData['stall'] as number]?.look;
+      if (look && look !== mirror?.look && stall.visible) who.set(stall, { kind: 'stall', look });
     }
     const hits = this.#raycaster.intersectObjects([...who.keys(), this.#room.glass], true);
     for (const hit of hits) {
       for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
         if (o === this.#room.glass) return { kind: 'mirror' };
-        const unicorn = who.get(o);
-        if (unicorn) return unicorn;
+        const tap = who.get(o);
+        if (tap) return tap;
       }
     }
     return null;
@@ -2181,21 +2219,37 @@ export class RanchView {
   #draw(state: GameState, dtS: number): void {
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
-    // Inside the stable, the mirror shows the unicorn at it.
-    const atMirror = state.stable ? state.unicorns[state.stable.who] : undefined;
-    const reflected = this.#inside ? this.#figure(atMirror?.look) : undefined;
+    // Inside the stable, the mirror shows the unicorn at it, and each stall's plate the one resting
+    // there.
+    const reflected = this.#inside ? this.#figure(atMirror(state)?.look) : undefined;
     if (reflected) this.#room.reflect(this.#renderer, this.#scene, reflected.layer);
+    else if (this.#inside && !this.#mirrorEmpty) {
+      // Nobody at it (the one there went in for a rest): just the glass, once.
+      this.#room.reflect(this.#renderer, this.#scene, emptyLayer);
+    }
+    this.#mirrorEmpty = this.#inside && !reflected;
+    if (this.#inside) this.#drawPlates(state);
     // In her room, her mirror shows her and the room behind her.
     if (this.#atHome) this.#homeRoom.reflect(this.#renderer, this.#scene);
     this.#renderer.render(this.#scene, this.#camera);
     this.#drawCard(state);
-    // Each of her unicorns' portraits, in its tab's window (not over an introduction's card: the
-    // tabs step aside for it).
-    for (const [index, unicorn] of state.intro ? [] : state.unicorns.entries()) {
+    // Each of her unicorns' portraits, in its tab's window (not over an introduction's card, or the
+    // "who goes to rest?" card: the tabs step aside for them).
+    const tabs = state.intro || state.resting ? [] : state.unicorns.entries();
+    for (const [index, unicorn] of tabs) {
       const window = this.#portraitWindows[index];
       const figure = this.#figure(unicorn.look);
       if (!window || !figure) continue;
       figure.portrait.draw(this.#renderer, this.#scene, window.getBoundingClientRect(), dtS);
+    }
+    // The "who goes to rest?" card's portraits, each in its window.
+    for (const { look, window } of state.resting ? this.#restWindows : []) {
+      this.#figure(look)?.portrait.draw(
+        this.#renderer,
+        this.#scene,
+        window.getBoundingClientRect(),
+        dtS,
+      );
     }
     // A level-up's unicorn, in its card's big window (over the game, dimmed behind it).
     const levelUp = state.levelUp;
@@ -2229,11 +2283,42 @@ export class RanchView {
     }
   }
 
-  /** Where one of her unicorns is on the screen while it's in the stable (its middle), for tests. */
-  insideOnScreen(index: number): [number, number] | null {
-    const figure = this.#figure(this.#state?.unicorns[index]?.look);
-    if (!figure || !this.#inside) return null;
+  /**
+   * Where one of her unicorns (by who it is) is on the screen while it's in the stable (its middle,
+   * or null if it isn't in here), for tests.
+   */
+  insideOnScreen(look: string): [number, number] | null {
+    const figure = this.#figure(look);
+    if (!figure?.shown || !this.#inside) return null;
     return this.#screenOfPoint(figure.model.root.localToWorld(new THREE.Vector3(0, 0.9, 0)));
+  }
+
+  /** The "who goes to rest?" card's portrait windows, to draw each one in while it's up. */
+  showRestWindows(windows: readonly { look: string; window: HTMLElement }[]): void {
+    this.#restWindows = windows;
+  }
+
+  /**
+   * Draws each stall's plate again when what it shows has changed (who rests there, and what it
+   * wears), or the first time in: the portrait of the one resting there, or an empty window.
+   */
+  #drawPlates(state: GameState): void {
+    const frame = this.#data.frames[state.frame];
+    const window = this.#materials.colour(frame?.window ?? 'frameWindow');
+    for (const [index, unicorn] of inStalls(state).entries()) {
+      const key = `${unicorn.look} ${unicorn.horn} ${String(unicorn.sparkles)} ${String(unicorn.shimmer)}`;
+      const figure = this.#figure(unicorn.look);
+      const target = this.#room.plateTarget(index);
+      if (this.#plates[index] === key || !figure || !target) continue;
+      this.#plates[index] = key;
+      figure.portrait.drawTo(this.#renderer, this.#scene, target);
+    }
+    for (let index = inStalls(state).length; index < this.#data.stable.stalls.most; index++) {
+      const target = this.#room.plateTarget(index);
+      if (this.#plates[index] === '' || !target) continue;
+      this.#plates[index] = '';
+      this.#room.blankPlate(this.#renderer, index, window);
+    }
   }
 
   /** Where the mirror's glass is on the screen (its middle), in the stable or her room, for tests. */
@@ -2383,9 +2468,14 @@ export class RanchView {
   #placeUnicorns(state: GameState, dtS: number): void {
     for (const figure of this.#figures.values()) figure.shown = false;
     if (this.#inside && state.stable) {
-      this.#placeInside(state, state.stable.who, dtS);
+      this.#placeInside(state, state.stable, dtS);
       return;
     }
+    // Out of the barn: next time in, the view starts at the mirror and the plates are drawn anew.
+    this.#pan = 0;
+    this.#panTo = 0;
+    this.#stepped.clear();
+    this.#plates.length = 0;
     const classmate = this.#mode === 'school' ? state.lesson?.classmate : undefined;
     for (const [index, unicorn] of state.unicorns.entries()) {
       const figure = this.#figure(unicorn.look);
@@ -2430,24 +2520,87 @@ export class RanchView {
   }
 
   /**
-   * Inside the stable, her unicorns came in with her: the one at the mirror stands facing it, the
-   * others each in a stall, facing out. Standing still, heads up. (The rules keep them on the
-   * ranch; this is only where they're drawn while she's in here, and the ranch can't be seen.)
+   * Inside the stable (queue 10): the one at the mirror stands facing it; each resting stands in its
+   * stall facing out (or out in front of it, stepped forward, its door swung open); and a swap plays
+   * where the rules say (the one going out trotting to the door, the one coming in walking to its
+   * stall). Her others out stay out on the ranch. Standing still, heads up. (The rules keep
+   * the one at the mirror on the ranch if it's out; this is only where it's drawn while she's in
+   * here, and the ranch can't be seen.) The view slides along the stall row to the one she tapped.
    */
-  #placeInside(state: GameState, who: number, dtS: number): void {
-    const { spots } = this.#data.stable;
-    let stall = 0;
-    for (const [index, unicorn] of state.unicorns.entries()) {
-      const figure = this.#figure(unicorn.look);
-      if (!figure) continue;
-      const spot = index === who ? spots.mirror : (spots.stalls[stall++] ?? spots.mirror);
+  #placeInside(state: GameState, stable: StableState, dtS: number): void {
+    const { spots, stalls, camera } = this.#data.stable;
+    const swap = stable.swap;
+    const places = swap ? swapPlaces(swap, this.#data) : null;
+    const resting = inStalls(state);
+    this.#room.showStalls(stallsBuilt(state, this.#data));
+    const ease = 1 - Math.exp(-dtS / spots.stepS);
+    const stand = (look: string, at: Point, heading: number, speed = 0): void => {
+      const figure = this.#figure(look);
+      if (!figure) return;
       figure.shown = true;
       figure.model.hop(null);
-      figure.body.place(this.#room.ground(spot.at), spot.yaw, dtS, this.#room.floor);
-      figure.model.move(0);
+      figure.body.place(this.#room.ground(at), heading, dtS, this.#room.floor);
+      figure.model.move(speed);
       figure.model.drink(null);
       figure.model.droop(false);
+    };
+    for (const [index, unicorn] of resting.entries()) {
+      const look = unicorn.look;
+      // Stepped forward (she tapped it), it eases out in front of its stall; else back in.
+      const was = this.#stepped.get(look) ?? 0;
+      const out = was + ((stable.forward === look ? 1 : 0) - was) * ease;
+      this.#stepped.set(look, out);
+      const away = look === stable.who || (swap?.stall === index && swap.in === look);
+      const door = this.#stallDoors[index] ?? 0;
+      const open = away || swap?.stall === index ? 1 : out > 0.02 ? 1 : 0;
+      this.#stallDoors[index] = door + (open - door) * ease;
+      this.#room.openDoor(index, this.#stallDoors[index] ?? 0);
+      if (swap?.in === look && places?.in) {
+        stand(look, places.in.at, places.in.heading, places.in.speed);
+        continue;
+      }
+      if (look === stable.who) continue;
+      const [x, z] = stallSpot(index, false, this.#data);
+      stand(look, [x, z + spots.forward * out], spots.stall.yaw);
     }
+    // Empty stalls' doors swing shut.
+    for (let index = resting.length; index < stalls.most; index++) {
+      const door = this.#stallDoors[index] ?? 0;
+      this.#stallDoors[index] = door * (1 - ease);
+      this.#room.openDoor(index, this.#stallDoors[index] ?? 0);
+    }
+    const mirror = atMirror(state);
+    if (mirror && mirror.look !== swap?.in) {
+      stand(mirror.look, spots.mirror.at, spots.mirror.yaw);
+    }
+    if (swap && places?.out) stand(swap.out, places.out.at, places.out.heading, places.out.speed);
+    // Her others out are on the ranch, drawn where they are (the room's walls hide it), so their
+    // tabs' portraits still show them.
+    for (const unicorn of state.unicorns) {
+      const figure = this.#figure(unicorn.look);
+      if (!figure || figure.shown) continue;
+      figure.shown = true;
+      figure.model.hop(null);
+      figure.body.place(unicorn.at, unicorn.heading, dtS);
+      figure.model.move(0);
+    }
+    // The view slides along the row to the stall she tapped (or the swap's), so the next one along
+    // peeks in at its edge; it stays where she left it till she taps another, or goes out.
+    const focus = stable.forward ?? swap?.in ?? null;
+    const at = focus === null ? -1 : swap && focus === swap.in ? swap.stall : stallOf(state, focus);
+    if (at >= 0) {
+      const inside = camera.inside;
+      const far = -this.#data.stable.size[0] / 2 - this.#data.stable.wing;
+      const depth = inside.eye[2] + this.#data.stable.size[2] / 2;
+      const across =
+        depth * Math.tan(THREE.MathUtils.degToRad(this.#camera.fov) / 2) * this.#camera.aspect;
+      const lowest = Math.min(0, far + across - inside.look[0]);
+      this.#panTo = Math.min(
+        0,
+        Math.max(lowest, stallX(stalls, at) + camera.pan.offset - inside.look[0]),
+      );
+    }
+    this.#pan += (this.#panTo - this.#pan) * (1 - Math.exp(-dtS / camera.pan.easeS));
   }
 
   /**
@@ -2849,6 +3002,11 @@ export class RanchView {
       const view = this.#mode === 'mirror' ? mirror : inside;
       this.#room.point(...view.eye, eye);
       this.#room.point(...view.look, look);
+      // Along the stall row, slid to the stall she tapped.
+      if (this.#mode === 'stable') {
+        eye.x += this.#pan;
+        look.x += this.#pan;
+      }
     } else if (this.#atHome) {
       // In her room: the whole room, or over her shoulder into her mirror.
       const { inside, mirror } = this.#data.home.camera;

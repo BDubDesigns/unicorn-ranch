@@ -20,12 +20,16 @@ async function call(page: Page, name: string): Promise<void> {
 }
 
 /** A ?test hook's answer: where something is on the screen (CSS px). */
-async function onScreen(page: Page, name: string, ...args: number[]): Promise<[number, number]> {
+async function onScreen(
+  page: Page,
+  name: string,
+  ...args: (number | string)[]
+): Promise<[number, number]> {
   const at = await page.evaluate(
     ([fn, rest]) =>
-      (window as unknown as Record<string, (...a: number[]) => [number, number] | null>)[fn]?.(
-        ...rest,
-      ) ?? null,
+      (window as unknown as Record<string, (...a: (number | string)[]) => [number, number] | null>)[
+        fn
+      ]?.(...rest) ?? null,
     [name, args] as const,
   );
   if (!at) throw new Error(`${name} has nothing on the screen`);
@@ -77,7 +81,7 @@ test('a tap on the barn walks her to its door and in; the door button brings her
   // She walks to the doors; through a fade, the camera's inside, with her unicorn.
   await expect(body).toHaveAttribute('data-room', 'stable', { timeout: 20_000 });
   await expect(body).toHaveAttribute('data-stable', 'room');
-  await expect(body).toHaveAttribute('data-at-mirror', '0');
+  await expect(body).toHaveAttribute('data-at-mirror', 'first');
   await page.getByRole('button', { name: 'Go out' }).click();
   await expect(body).not.toHaveAttribute('data-stable');
   await expect(body).not.toHaveAttribute('data-room');
@@ -231,7 +235,7 @@ test('only what it has earned: at level 1, its own horn', async ({ page }) => {
   await expect(page.locator('#mirror-tools .wear')).toHaveAttribute('data-wear', 'horn:classic');
 });
 
-test('with two out, a tap on the one in its stall brings it to the mirror', async ({ page }) => {
+test('with two out, a tap on the other one’s tab brings it to the mirror', async ({ page }) => {
   const body = page.locator('body');
   await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
@@ -239,12 +243,15 @@ test('with two out, a tap on the one in its stall brings it to the mirror', asyn
   await expect(body).toHaveAttribute('data-unicorns', '2');
   await call(page, 'atStable');
   await expect(body).toHaveAttribute('data-room', 'stable');
-  await expect(body).toHaveAttribute('data-at-mirror', '0');
-  const [x, y] = await onScreen(page, 'unicornInside', 1);
+  await expect(body).toHaveAttribute('data-at-mirror', 'first');
+  await page.locator('.tab').nth(1).click();
+  await expect(body).toHaveAttribute('data-at-mirror', 'midnight');
+  // Midnight stands at the mirror now; a tap on her goes up to it.
+  const [x, y] = await onScreen(page, 'unicornInside', 'midnight');
   await page.mouse.click(x, y);
-  await expect(body).toHaveAttribute('data-at-mirror', '1');
-  // Its tab does the same, for the first.
+  await expect(body).toHaveAttribute('data-room', 'mirror');
+  // Its tab does the same, for the first (its card doesn't open in here).
   await page.locator('.tab').first().click();
-  await expect(body).toHaveAttribute('data-at-mirror', '0');
+  await expect(body).toHaveAttribute('data-at-mirror', 'first');
   await expect(body).not.toHaveAttribute('data-card');
 });

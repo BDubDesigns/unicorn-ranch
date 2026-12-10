@@ -92,7 +92,7 @@ export const stable = {
     stall: { z: -1.35, yaw: 0 },
     forward: 1.25,
     stepS: 0.25,
-    door: [0.6, 7.5],
+    door: [1.7, 7.5],
   },
   // A tall mirror, gold framed, across the back right-hand corner, facing the front left: from the
   // door it's in plain sight, and the unicorn at it shows its face in it.
@@ -200,8 +200,10 @@ export const rest = {
   // door (behind the camera) at `trot` times a unicorn's walk, as the one going in walks from the
   // mirror (or in at the door) to its stall and in. On the ranch, one going in for a rest walks to
   // the barn's doors at its usual pace and in; one coming out stands `outside` (x along the
-  // barn's front from its middle, z out from its doors, m) facing away, and wanders off.
+  // barn's front from its middle, z out from its doors, m) facing away, and wanders off. Walking in
+  // for a rest it goes at `pace` times its usual walk (a guess: so she isn't left waiting).
   trot: 2.2,
+  pace: 1.6,
   outside: [1.4, 2.2],
   // Tap targets on the step-forward buttons (🪞 and ☀️), in the page's px.
   buttonPx: 84,

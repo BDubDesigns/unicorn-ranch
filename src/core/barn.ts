@@ -132,7 +132,11 @@ export function chooseRest(state: GameState, look: string, data: GameData): Game
     const index = state.unicorns.findIndex((u) => u.look === look);
     const going = state.unicorns[index];
     if (!going) return state;
-    const walking = { ...stopUnicorn(going, data), goal: toBarnGoal(going.at, data) };
+    const walking = {
+      ...stopUnicorn(going, data),
+      goal: toBarnGoal(going.at, data),
+      pace: data.rest.pace,
+    };
     return {
       ...dropFromCare(state, index),
       unicorns: state.unicorns.map((u, i) => (i === index ? walking : u)),
@@ -261,7 +265,7 @@ export function walkToBarn(state: GameState, data: GameData): GameState {
   const there = Math.hypot(walker.at[0] - door[0], walker.at[1] - door[1]) <= data.walk.arrive * 4;
   if (there) return { ...intoBarn(state, index, data), toBarn: null };
   if (walker.goal) return state;
-  const walking = { ...walker, goal: toBarnGoal(walker.at, data) };
+  const walking = { ...walker, goal: toBarnGoal(walker.at, data), pace: data.rest.pace };
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === index ? walking : u)) };
 }
 

@@ -1,5 +1,5 @@
 import { earned } from '../core/levels';
-import type { MirrorChoice } from '../core/stable';
+import { atMirror, type MirrorChoice } from '../core/stable';
 import type { GameState } from '../core/state';
 import type { GameData } from '../data';
 import { cssColour } from './frameArt';
@@ -18,8 +18,7 @@ export function unicornPicks(
   data: GameData,
   choose: (choice: MirrorChoice) => void,
 ): Picks | null {
-  const stable = state.stable;
-  const unicorn = stable?.mirror ? state.unicorns[stable.who] : undefined;
+  const unicorn = state.stable?.mirror ? atMirror(state) : undefined;
   if (!unicorn) return null;
   const has = earned(unicorn, data);
   const key = [

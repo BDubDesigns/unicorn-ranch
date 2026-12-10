@@ -80,12 +80,16 @@ import {
 } from './core/naming';
 import {
   chooseAtMirror,
+  forwardToMirror,
   insideStable,
   isInside,
+  stepForward,
   stepOut,
   touchMirror,
   wearAtMirror,
 } from './core/stable';
+import { besideBarn, chooseRest, closeRestCard, sendOutside } from './core/barn';
+import { guestsToCome, guestUnicorn, mostGuests, withGuests } from './core/guests';
 import {
   grantCloset,
   insideHome,
@@ -98,6 +102,7 @@ import { loadGameData } from './data';
 import { BackGuard } from './view/backGuard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
+import { RestCard } from './view/restCard';
 import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
 import { outfitPicks } from './view/outfits';
@@ -111,7 +116,16 @@ import { brushIcon, Tray } from './view/tray';
 const params = new URLSearchParams(location.search);
 // Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons
 // faster.
-const data = params.has('quick') ? quickLessons(loadGameData()) : loadGameData();
+const loaded = params.has('quick') ? quickLessons(loadGameData()) : loadGameData();
+// ?guests=3: her two out (Midnight befriended) and three stand-in unicorns resting in the barn's
+// stalls, and ?arrive: one more arriving on the ranch now as a new friend (the "who goes to rest?" card follows, with two out), for the
+// barn's tests and screenshots, and to try it (queue 10: today she can only have two). Stand-ins
+// aren't real unicorns, so a game with them is a sandbox: it starts fresh and never saves, and her
+// own save is left as it was.
+const guests = Math.min(mostGuests, Math.max(0, Math.floor(Number(params.get('guests')) || 0)));
+const arriving = params.has('arrive');
+const sandbox = params.has('guests') || arriving;
+const data = sandbox ? withGuests(loaded, guests + (arriving ? 1 : 0)) : loaded;
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
 const heartBadge = document.getElementById('hearts');
@@ -135,6 +149,7 @@ if (!host || !mapButton || !heartBadge || !doneButton) {
  */
 function load(): GameState {
   try {
+    if (sandbox) return newGame(data);
     if (params.has('new')) localStorage.removeItem(data.save.key);
     const text = localStorage.getItem(data.save.key);
     if (text === null) return newGame(data);
@@ -149,6 +164,7 @@ function load(): GameState {
 
 /** Writes the save; a full or blocked storage just means no save this time. */
 function save(): void {
+  if (sandbox) return;
   try {
     localStorage.setItem(data.save.key, toSave(state));
   } catch (error) {
@@ -248,8 +264,28 @@ if (params.has('named')) state = nameAll(state, params.get('named') || null, dat
 // (text-to-speech or placeholder chimes till the recordings land).
 const voice = new Voice(data, state);
 
-// Her unicorns, and the wild one that comes to the fence (ready for when it does).
-const looks = [...state.unicorns.map((u) => u.look), state.wild?.look ?? data.wild.look];
+// The stand-ins (see ?guests): with her two out (Midnight befriended, as after M2), resting in the
+// barn, a stall each, and one arriving by the barn.
+if (sandbox) {
+  state = join(comeToFence(state, data), data);
+  const coming = guestsToCome(state, data);
+  for (const guest of coming.slice(0, guests)) {
+    state = { ...state, barn: [...state.barn, guestUnicorn(guest, [0, 0], 0, data)] };
+  }
+  const next = coming[guests];
+  if (arriving && next !== undefined) {
+    const friend = guestUnicorn(next, besideBarn(data), 0, data);
+    state = { ...state, unicorns: [...state.unicorns, friend] };
+  }
+}
+
+// Her unicorns (out, and resting in the barn), and the wild one that comes to the fence (ready for
+// when it does).
+const looks = [
+  ...state.unicorns.map((u) => u.look),
+  ...state.barn.map((u) => u.look),
+  state.wild?.look ?? data.wild.look,
+];
 const view = await RanchView.create(host, data, looks);
 // ?pose=crown: every twirl at her mirror is in that dance pose (to show one off, or screenshot and
 // test it), not one at random. A name that isn't in the data is left out with a warning.
@@ -279,13 +315,11 @@ view.listen({
     // buttons and the door are what she taps.
     if (state.intro || state.naming || crossing(state) || state.lesson) return;
     // Inside the stable: a tap on the mirror, or on the unicorn at it (it stands in front of it),
-    // goes up to the mirror; a tap on another unicorn brings it there.
-    const inStable = state.stable;
-    if (inStable) {
+    // goes up to the mirror; a tap on one resting (or its stall) steps it forward, with 🪞 and ☀️.
+    if (state.stable) {
       if (tap.kind === 'mirror') state = touchMirror(state);
-      if (tap.kind === 'unicorn') {
-        state = tap.index === inStable.who ? touchMirror(state) : chooseAtMirror(state, tap.index);
-      }
+      if (tap.kind === 'stall') state = stepForward(state, tap.look);
+      if (tap.kind === 'unicorn') state = chooseAtMirror(state, tap.index);
       return;
     }
     // In her room: a tap on her mirror, or on her standing at it, goes up to it.
@@ -401,7 +435,8 @@ function showTabs(): void {
     button.className = 'tab';
     // Her first by what she is to her (and its name, once she's named it); the others by name.
     const name = nameOf(unicorn, data);
-    const label = index === 0 ? ['Your unicorn', name].filter(Boolean).join(', ') : name;
+    const mine = unicorn.look === data.unicorn.start;
+    const label = mine ? ['Your unicorn', name].filter(Boolean).join(', ') : name;
     button.setAttribute('aria-label', label || unicorn.look);
     button.setAttribute('aria-expanded', 'false');
     const window = document.createElement('span');
@@ -649,6 +684,46 @@ document.addEventListener(
 );
 
 /**
+ * The barn (queue 10): the one she's tapped steps forward with 🪞 (to the mirror) and ☀️ (outside:
+ * the "who goes to rest?" card asks which of the two out comes in, if two are). The card's up for a
+ * new friend's arrival too; Dad asks as it comes up. Test hooks: <body>'s data-forward is who's
+ * stepped forward, data-barn who's in the stalls (in order), data-swap the one going out while a
+ * swap plays.
+ */
+const stallTools = document.getElementById('stall-tools');
+const restRoot = document.getElementById('rest');
+if (!stallTools || !restRoot) throw new Error('Missing #stall-tools or #rest');
+stallTools.style.setProperty('--stall-button-px', `calc(${String(data.rest.buttonPx)} * var(--u))`);
+stallTools.querySelector('.to-mirror')?.addEventListener('click', () => {
+  state = forwardToMirror(state);
+});
+stallTools.querySelector('.outside')?.addEventListener('click', () => {
+  state = sendOutside(state, data);
+});
+const restCard = new RestCard(restRoot, data, {
+  choose: (look: string) => {
+    state = chooseRest(state, look, data);
+    save();
+  },
+  close: () => {
+    state = closeRestCard(state);
+  },
+});
+let restAsked = false;
+function showRest(): void {
+  restCard.show(state);
+  view.showRestWindows(restCard.windows);
+  if (!state.resting) restAsked = false;
+  else if (!restAsked && voice.on) {
+    restAsked = true;
+    voice.say(data.rest.ask, state.elapsedS);
+  }
+  const stable = state.stable;
+  const forward = stable?.way === 'inside' && !stable.mirror ? stable.forward : null;
+  if (stallTools) stallTools.hidden = forward === null || state.resting !== null;
+}
+
+/**
  * The ✓ button: done caring, befriending, watering, hosing, haying, picking or planting, back to
  * walking round.
  */
@@ -757,6 +832,9 @@ function showCaring(): void {
     state.stable?.mirror,
     state.stable?.who,
     state.stable?.way,
+    state.stable?.forward,
+    state.stable?.swap?.out,
+    state.barn.map((u) => u.look).join(','),
     state.home?.mirror,
     state.home?.way,
   ].join(' ');
@@ -817,7 +895,10 @@ function showCaring(): void {
   // "in" and "out" while she's going through its doors, "room" or "mirror" inside.
   const way = state.stable?.way;
   tag('stable', way === 'inside' ? (state.stable?.mirror ? 'mirror' : 'room') : (way ?? null));
-  tag('at-mirror', state.stable ? String(state.stable.who) : null);
+  tag('at-mirror', state.stable ? (state.stable.who ?? '') : null);
+  tag('forward', state.stable?.forward ?? null);
+  tag('swap', state.stable?.swap?.out ?? null);
+  tag('barn', state.barn.map((u) => u.look).join(','));
   // Her house: "in" and "out" through her door, "room" or "mirror" inside.
   const home = state.home?.way;
   tag('home', home === 'inside' ? (state.home?.mirror ? 'mirror' : 'room') : (home ?? null));
@@ -1272,7 +1353,7 @@ if (params.has('test')) {
       };
     },
     // Where one of her unicorns is on the screen inside the stable (its middle), and the mirror.
-    unicornInside: (index = 0) => view.insideOnScreen(index),
+    unicornInside: (look: string = data.unicorn.start) => view.insideOnScreen(look),
     mirrorOnScreen: () => view.mirrorOnScreen(),
     // How far round (radians) the barn's left door has swung in, as drawn.
     doorAngle: () => view.doorAngle,
@@ -1502,6 +1583,7 @@ function frame(now: number): void {
   levelCard.show(state);
   namingCard.show(state);
   askName();
+  showRest();
   showPicker();
   showIntro();
   showHearts();

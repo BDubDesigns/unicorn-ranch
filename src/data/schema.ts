@@ -2567,7 +2567,8 @@ export const stableSchema = z.object({
  * ✗ `closePx` (only from the barn), over the game dimmed with `dim` at `dimShare`, outlined in
  * `ink`; Dad asks with the line `ask` (said `on: 'restAsk'`). In the barn the one going outside
  * trots out at `trot` times a unicorn's walk; on the ranch it stands `outside` (x along the barn's
- * front, z out from its doors, m) and wanders off. The step-forward buttons are `buttonPx` across.
+ * front, z out from its doors, m) and wanders off, and one going in walks there at `pace` times its
+ * walk. The step-forward buttons are `buttonPx` across.
  */
 export const restSchema = z.object({
   out: z.int().min(1),
@@ -2584,6 +2585,7 @@ export const restSchema = z.object({
   }),
   ask: z.string().min(1),
   trot: positive,
+  pace: positive,
   outside: vec2,
   buttonPx: positive,
 });
