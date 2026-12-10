@@ -230,6 +230,7 @@ describe('which line a moment says', () => {
             !lessonLines.includes(l) &&
             !namingLines.includes(l) &&
             !restLines.includes(l) &&
+            !weddingLines.includes(l) &&
             l.on !== 'offer',
         )
         .reverse(),
