@@ -1110,8 +1110,9 @@ export function waterTree(
 
 /**
  * At the tree, she picks an apple (a tap on it), or shakes one loose (a good shake): one off the
- * tree, into her basket. The first time she picks apples, a wild unicorn is due at the fence
- * (Brandon, Dec 7: see `callToFence`), to arrive the next time she's on the ranch.
+ * tree, into her basket. The first time she picks an apple that brings a wild unicorn (Midnight
+ * a red, Cotton Candy a green), it's due at the fence (Brandon, Dec 7 and 9: see `callToFence`), to
+ * arrive the next time she's on the ranch.
  */
 export function pickApple(state: GameState, data: GameData): GameState {
   const tree = pickingTree(state);
@@ -1132,6 +1133,7 @@ export function pickApple(state: GameState, data: GameData): GameState {
       plots,
       basket: { ...state.basket, [colour]: (state.basket[colour] ?? 0) + 1 },
     },
+    colour,
     data,
   );
 }
@@ -1162,6 +1164,23 @@ export function giveSeed(state: GameState, seed: string, data: GameData): GameSt
   if (!data.planting.seeds.includes(seed) || (state.seeds[seed] ?? 0) > 0) return state;
   const planted = state.plots.some((plot) => 'seed' in plot && plot.seed === seed);
   return planted ? state : { ...state, seeds: { ...state.seeds, [seed]: 1 } };
+}
+
+/**
+ * A tree of this colour grown in the first bare plot, its first apples ripe (the ?tree= link: to
+ * try what a first pick of that colour brings without planting and waiting). Not a colour she can
+ * plant, one she's planted already, or no bare plot left: nothing changes.
+ */
+export function ripeTree(state: GameState, seed: string, data: GameData): GameState {
+  if (!data.planting.seeds.includes(seed)) return state;
+  if (state.plots.some((plot) => 'seed' in plot && plot.seed === seed)) return state;
+  const index = state.plots.findIndex((plot) => plot.stage === 'bare');
+  if (index < 0) return state;
+  const tree = { water: 0, grownS: 0, apples: data.orchard.harvest, harvests: 1 };
+  const plots = state.plots.map((plot, i) =>
+    i === index ? { stage: 'tree' as const, seed, tree } : plot,
+  );
+  return { ...state, plots };
 }
 
 /** Whether she has a seed to plant. */

@@ -1,19 +1,25 @@
 import type { GameDataInput } from './schema';
 
-// Wild unicorns at the fence (Brandon, Dec 7 and 8): Midnight comes the first time she picks
-// apples and waits in the field, by its rail; three of her favourite apples, fed by hand over the
-// rail (over as many visits as it takes), befriend her. Each brings her a step closer; on the third
-// she hops the fence and joins. Distances, the hop and where she lands are first guesses for
-// Brandon's feel test.
+// Wild unicorns at the fence (Brandon, Dec 7, 8 and 9). Each comes the first time she picks an
+// apple that `brings` it (Midnight a red, Cotton Candy a green: "as Midnight comes with the first
+// red"), once nobody's waiting at the fence, and waits in the field by its rail; `befriend` of its
+// favourite apples (its traits in the herd), fed by hand over the rail (over as many visits as it
+// takes), befriend it. Each brings it a step closer; with the last it hops the fence and joins. A
+// new wild unicorn is one more line here (and its traits, voice and lines). Distances, the hop and
+// where it lands are first guesses for Brandon's feel test, and the same for all of them.
 export const wild = {
-  look: 'midnight',
-  befriend: 3,
+  arrivals: [
+    { look: 'midnight', brings: 'red', befriend: 3 },
+    // Pink and baby blue (Brandon, Dec 9: "yes on cotton candy m4"), with green apples.
+    { look: 'cottonCandy', brings: 'green', befriend: 3 },
+  ],
   fence: {
     // Left of the yard's middle as she faces the field (m along the fence from its middle).
     along: -2.4,
-    // Her middle this far back from the rail with none, one and two eaten: about 0.35 m a step,
-    // her nose 0.75 m behind the rail at first and just at it by the third.
-    back: [1.85, 1.5, 1.15],
+    // Its middle this far back from the rail with none eaten, and with all but the last: a step
+    // closer each in between (about 0.35 m a step for three, its nose 0.75 m behind the rail at
+    // first and just at it by the third).
+    back: { far: 1.85, near: 1.15 },
     // Lara stands this far out from the rail, toward the yard, and this far along it from her.
     stand: { out: 0.55, along: 0.25 },
   },

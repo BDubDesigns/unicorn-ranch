@@ -253,7 +253,7 @@ describe('a tap on one of two unicorns drinking side by side', () => {
    * thirsty, they walk over and stop where they get to, a little short of their drinking places.
    */
   function atTrough(): GameState {
-    let s = join(comeToFence(newGame(data), data), data);
+    let s = join(comeToFence(newGame(data), 'midnight', data), data);
     s = run(s, 2);
     s = {
       ...s,

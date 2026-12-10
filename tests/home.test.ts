@@ -183,10 +183,10 @@ describe('her house', () => {
   });
 
   it('holds a wild unicorn’s arrival till she comes out', () => {
-    const due = { ...atHome(), wildDue: data.wild.look };
+    const due = { ...atHome(), wildDue: 'midnight' };
     expect(arrivesNow(due, data)).toBe(false);
     let out = stepOutOfHome(due);
     for (let i = 0; i < 30 * 5 && out.home; i++) out = step(out, frame, data);
-    expect(arrivesNow({ ...out, wildDue: data.wild.look }, data)).toBe(true);
+    expect(arrivesNow({ ...out, wildDue: 'midnight' }, data)).toBe(true);
   });
 });

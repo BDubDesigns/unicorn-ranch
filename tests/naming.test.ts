@@ -67,10 +67,10 @@ describe('naming her first unicorn', () => {
 
   it('leaves a wild unicorn its own name: only hers are hers to name', () => {
     const named = nameAll(newGame(data), first, data);
-    const friends = join(comeToFence(named, data), data);
+    const friends = join(comeToFence(named, 'midnight', data), data);
     expect(friends.unicorns).toHaveLength(2);
     expect(unnamed(friends, data)).toBeNull();
-    expect(nameOf(need(friends.unicorns[1]), data)).toBe(data.herd[data.wild.look]?.name);
+    expect(nameOf(need(friends.unicorns[1]), data)).toBe(data.herd['midnight']?.name);
   });
 
   it('names her first straight away with ?named (the list’s first name, or the one given)', () => {

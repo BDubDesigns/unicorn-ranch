@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { wild } from '../src/data/wild';
 
+/** How many of her favourite apples befriend Midnight. */
+const befriend = wild.arrivals.find((a) => a.look === 'midnight')?.befriend ?? 0;
+
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -212,8 +215,8 @@ test('with the last red apple Midnight hops the fence and joins, with a tab of h
   await call(page, 'callWild');
   await page.evaluate((fed) => {
     (window as unknown as { wildFed: (n: number) => void }).wildFed(fed);
-  }, wild.befriend - 1);
-  await expect(body).toHaveAttribute('data-wild', String(wild.befriend - 1));
+  }, befriend - 1);
+  await expect(body).toHaveAttribute('data-wild', String(befriend - 1));
   await goFence(page);
   await feed(page, 'red');
   // She eats it, Lara's back on the ranch to watch, and she hops the fence (checked while she's in

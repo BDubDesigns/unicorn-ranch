@@ -6,8 +6,9 @@ import { bareHand, loves, treatHearts } from './treats';
 import { areaAt, headingTo, type Point } from './walk';
 
 /**
- * A wild unicorn at the fence (Brandon, Dec 7 and 8): it comes the first time she picks apples and
- * waits in the field by its rail, facing the yard. She feeds it by hand over the rail, in the care
+ * A wild unicorn at the fence (Brandon, Dec 7, 8 and 9): each of `wild.arrivals` comes the first
+ * time she picks an apple that brings it (one at a time) and waits in the field by its rail, facing
+ * the yard. She feeds it by hand over the rail, in the care
  * view: its favourite apple brings it a step closer; any other it sniffs and turns its head from
  * (the apple stays in her hand). With its `befriend`th favourite it hops the fence and joins her
  * unicorns. How many it's eaten is saved, so it can take several visits.
@@ -40,11 +41,30 @@ export function wildFacing(data: GameData): number {
   return headingTo(railPoint(0, 0, data), railPoint(0, 1, data));
 }
 
-/** Where it waits having eaten this many of its favourite apples: a step closer to the rail each. */
-export function wildStand(fed: number, data: GameData): Point {
-  const { back } = data.wild.fence;
-  const most = back.length - 1;
-  return railPoint(0, -(back[Math.min(Math.max(fed, 0), most)] ?? 0), data);
+/** A wild unicorn that comes to the fence: who, the apple that brings it, how many befriend it. */
+export type Arrival = GameData['wild']['arrivals'][number];
+
+/** The wild unicorn `look` (a name in the herd), or undefined if it isn't one. */
+export function arrivalOf(look: string, data: GameData): Arrival | undefined {
+  return data.wild.arrivals.find((arrival) => arrival.look === look);
+}
+
+/** How many of its favourite apples befriend this wild one. */
+export function befriendOf(look: string, data: GameData): number {
+  const arrival = arrivalOf(look, data);
+  if (!arrival) throw new Error(`${look} isn't a wild unicorn`);
+  return arrival.befriend;
+}
+
+/**
+ * Where this wild one waits having eaten this many of its favourite apples: from `back.far` with
+ * none to `back.near` with all but the last, a step closer to the rail each.
+ */
+export function wildStand(look: string, fed: number, data: GameData): Point {
+  const { far, near } = data.wild.fence.back;
+  const steps = befriendOf(look, data) - 1;
+  const share = steps <= 0 ? 0 : Math.min(Math.max(fed, 0), steps) / steps;
+  return railPoint(0, -(far + (near - far) * share), data);
 }
 
 /** Where Lara stands to feed it: on the yard side of the rail, a little to its side. */
@@ -60,11 +80,17 @@ export function landing(data: GameData): Point {
 }
 
 /**
- * Whether a wild unicorn would come to the fence now: none there, room in her herd for one more
- * (two out already is fine: joining, the card asks who rests in the barn), not one of hers already.
+ * Whether this wild unicorn would come to the fence now: it's a wild one, nobody's there, there's
+ * room in her herd for one more (two out already is fine: joining, the card asks who rests in the
+ * barn), and it isn't one of hers already.
  */
-export function canCome(state: GameState, data: GameData): boolean {
-  return state.wild === null && roomInHerd(state, data) && !hasUnicorn(state, data.wild.look);
+export function canCome(state: GameState, look: string, data: GameData): boolean {
+  return (
+    arrivalOf(look, data) !== undefined &&
+    state.wild === null &&
+    roomInHerd(state, data) &&
+    !hasUnicorn(state, look)
+  );
 }
 
 /**
@@ -77,12 +103,14 @@ export interface Intro {
 }
 
 /**
- * The first time she picks apples (in the orchard), a wild unicorn is due at the fence (if one
- * would come: see `canCome`): it arrives, introduced, the next time she's on the ranch.
+ * She's picked an apple of this colour (in the orchard): the first wild unicorn it brings that
+ * would come (see `canCome`) is due at the fence, to arrive, introduced, the next time she's on the
+ * ranch. One that can't come yet (someone's at the fence) comes with a later one, once it can.
  */
-export function callToFence(state: GameState, data: GameData): GameState {
-  if (state.wildDue !== null || !canCome(state, data)) return state;
-  return { ...state, wildDue: data.wild.look };
+export function callToFence(state: GameState, apple: string, data: GameData): GameState {
+  if (state.wildDue !== null) return state;
+  const due = data.wild.arrivals.find((a) => a.brings === apple && canCome(state, a.look, data));
+  return due ? { ...state, wildDue: due.look } : state;
 }
 
 /**
@@ -108,7 +136,8 @@ export function arrivesNow(state: GameState, data: GameData): boolean {
  * for `intro.seconds` taps do nothing.
  */
 export function arrive(state: GameState, data: GameData): GameState {
-  const came = comeToFence({ ...state, wildDue: null }, data);
+  if (state.wildDue === null) return state;
+  const came = comeToFence({ ...state, wildDue: null }, state.wildDue, data);
   if (!came.wild) return came;
   const hero = { ...came.hero, goal: null, stuckS: 0, slide: 0 };
   return { ...came, hero, intro: { look: came.wild.look, s: 0 } };
@@ -122,14 +151,14 @@ export function stepIntro(state: GameState, dt: number, data: GameData): GameSta
   return { ...state, intro: s >= data.wild.intro.seconds ? null : { ...intro, s } };
 }
 
-/** A wild unicorn arrives at the fence (if one would: see `canCome`), waiting with none eaten. */
-export function comeToFence(state: GameState, data: GameData): GameState {
-  if (!canCome(state, data)) return state;
+/** This wild unicorn arrives at the fence (if it would: see `canCome`), waiting with none eaten. */
+export function comeToFence(state: GameState, look: string, data: GameData): GameState {
+  if (!canCome(state, look, data)) return state;
   const wild: WildState = {
-    look: data.wild.look,
+    look,
     fed: 0,
     hearts: 0,
-    at: wildStand(0, data),
+    at: wildStand(look, 0, data),
     heading: wildFacing(data),
     hopS: null,
   };
@@ -155,6 +184,7 @@ export function feedWild(state: GameState, data: GameData): GameState {
   // Not one at a time here (Brandon: three reds in a row still befriend her).
   if (!loves(wild.look, apple, data)) return state;
   const fed = wild.fed + 1;
+  const befriend = befriendOf(wild.look, data);
   return {
     ...state,
     held: bareHand,
@@ -163,7 +193,7 @@ export function feedWild(state: GameState, data: GameData): GameState {
       ...wild,
       fed,
       hearts: wild.hearts + treatHearts(wild.look, apple, data),
-      hopS: fed >= data.wild.befriend ? -data.wild.hop.waitS : null,
+      hopS: fed >= befriend ? -data.wild.hop.waitS : null,
     },
   };
 }
@@ -182,7 +212,7 @@ export function wildPose(
   }
   const { seconds, height } = data.wild.hop;
   const t = Math.min(1, wild.hopS / seconds);
-  const from = wildStand(data.wild.befriend - 1, data);
+  const from = wildStand(wild.look, befriendOf(wild.look, data) - 1, data);
   const to = landing(data);
   return {
     at: [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t],
@@ -207,7 +237,7 @@ export function stepWild(state: GameState, dt: number, data: GameData): GameStat
     const away = watch ? { befriending: false, held: bareHand } : {};
     return { ...state, ...away, wild: { ...wild, hopS } };
   }
-  const to = wildStand(wild.fed, data);
+  const to = wildStand(wild.look, wild.fed, data);
   const dx = to[0] - wild.at[0];
   const dz = to[1] - wild.at[1];
   const left = Math.hypot(dx, dz);
@@ -227,7 +257,7 @@ export function join(state: GameState, data: GameData): GameState {
   const wild = state.wild;
   if (!wild) return state;
   const at = landing(data);
-  const heading = headingTo(wildStand(data.wild.befriend - 1, data), at);
+  const heading = headingTo(wildStand(wild.look, befriendOf(wild.look, data) - 1, data), at);
   // How long ago its last apple was (none to go by, loading a save: now).
   const since = wild.hopS === null ? 0 : wild.hopS + data.wild.hop.waitS;
   const friend = {

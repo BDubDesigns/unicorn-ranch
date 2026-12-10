@@ -1630,7 +1630,8 @@ const speechSchema = z.object({
  * `on`, and how long (s of play) before it can play again (so petting doesn't chatter). `{name}`
  * in the words is the hero's name, filled in as it's said, and only ever first or last, set off by
  * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
- * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"). A story sum's
+ * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"), and one
+ * `about` a unicorn (a name in the herd) only of that one ("Look! It's Midnight!"). A story sum's
  * line (`lessonTriggers`) may have `{n}` in its words instead, the number of apples it's about, and
  * its words for just one apple in `one` ("You have one apple."); a words lesson's, `{word}` (the
  * word it's about: one recording per word) or `{sound}` (a letter's sound, one per letter). A line
@@ -1645,6 +1646,7 @@ const lineSchema = z.object({
   on: z.enum(voiceTriggers),
   cooldownS: z.number().min(0),
   likes: z.string().min(1).optional(),
+  about: z.string().min(1).optional(),
   subject: z.enum(subjects).optional(),
 });
 
@@ -2210,16 +2212,18 @@ export const timingSchema = z.object({
 });
 
 /**
- * Wild unicorns at the fence. The first time she picks apples, `look` (a name in the herd) comes to
- * the field and waits by its yard-side rail, `fence.along` m along it from the field's middle,
- * facing the yard, its middle `fence.back[n]` m back from the rail once it's eaten n of its
- * favourite apples: one entry for each apple short of `befriend` (each a step closer). It never
- * comes while `most` unicorns are already out. Lara feeds it standing `fence.stand.out` m out from
- * the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence, `hop.waitS`
- * later (she's back on the ranch to watch for the last `hop.watchS` of that): `hop.seconds` through
- * the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's frame: along it, out
- * from it toward the yard), and joins her unicorns, as thirsty, hungry, lonely and tangled as
- * `start` says.
+ * Wild unicorns at the fence, one at a time. Each of the `arrivals` (`look`, a name in the herd)
+ * comes the first time she picks an apple that `brings` it (in the orchard), if nobody's waiting at
+ * the fence, there's room in her herd and it isn't hers already (the first in the list, if several
+ * are brought by that apple). It waits in the field by its yard-side rail, `fence.along` m along it
+ * from the field's middle, facing the yard, its middle `fence.back.far` m back from the rail with
+ * none of its favourite apples (its traits') eaten and `fence.back.near` with all but the last: a
+ * step closer each, `befriend` of them befriending it. Lara feeds it standing `fence.stand.out` m
+ * out from the rail, `fence.stand.along` along from it. With its `befriend`th it hops the fence,
+ * `hop.waitS` later (she's back on the ranch to watch for the last `hop.watchS` of that):
+ * `hop.seconds` through the air, `hop.height` m up at the top, landing at `hop.land` (in the rail's
+ * frame: along it, out from it toward the yard), and joins her unicorns, as thirsty, hungry,
+ * lonely and tangled as `start` says.
  *
  * Her coming is introduced: she's due at the fence from the first pick (in the orchard), and
  * arrives the next time Lara is on the ranch and free (not crossing, not up close), with the camera
@@ -2233,11 +2237,10 @@ export const timingSchema = z.object({
  * the last `card.outS`. Taps do nothing meanwhile; then the camera eases back.
  */
 export const wildSchema = z.object({
-  look: name,
-  befriend: z.int().min(1),
+  arrivals: z.array(z.object({ look: name, brings: name, befriend: z.int().min(1) })).min(1),
   fence: z.object({
     along: z.number(),
-    back: z.array(positive).min(1),
+    back: z.object({ far: positive, near: positive }),
     stand: z.object({ out: positive, along: z.number() }),
   }),
   hop: z.object({

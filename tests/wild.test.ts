@@ -3,10 +3,13 @@ import { fits } from '../src/core/care';
 import { eatSpots } from '../src/core/hay';
 import { mood, needs, thoughts, wildThoughts } from '../src/core/mood';
 import { fromSave, toSave } from '../src/core/save';
+import { isFoal } from '../src/core/barn';
+import { keepReward, offering } from '../src/core/levels';
 import {
   leave,
   newGame,
   pickApple,
+  ripeTree,
   sendToGround,
   startCare,
   step,
@@ -17,19 +20,22 @@ import {
   type UnicornState,
 } from '../src/core/state';
 import { holdApple, justHadTreat } from '../src/core/treats';
-import { moments } from '../src/core/voice';
+import { moments, newVoice, pickLine } from '../src/core/voice';
 import { areaAt, onGround, spotAt, standPoint, type Point } from '../src/core/walk';
 import { drinkSpots } from '../src/core/water';
 import {
+  befriendOf,
   canCome,
   comeToFence,
   feedWild,
   fenceSpot,
+  join,
   landing,
   wildPose,
   wildStand,
+  callToFence,
 } from '../src/core/wild';
-import { loadGameData } from '../src/data';
+import { loadGameData, parseGameData, rawGameData } from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 30;
@@ -43,7 +49,7 @@ function run(state: GameState, seconds: number): GameState {
 
 /** A new game with the wild one waiting at the fence and her apples in her basket. */
 function atFence(basket: Record<string, number> = { red: 3, green: 1 }): GameState {
-  return { ...comeToFence(newGame(data), data), basket };
+  return { ...comeToFence(newGame(data), 'midnight', data), basket };
 }
 
 /** She walks to the fence (a tap on the wild one) and starts feeding it. */
@@ -66,7 +72,7 @@ describe('a wild unicorn at the fence', () => {
     const game = newGame(data);
     const orchard = { ...game, hero: { ...game.hero, at: standPoint('tree', data) } };
     const picked = pickApple({ ...orchard, picking: true }, data);
-    expect(picked.wildDue).toBe(data.wild.look);
+    expect(picked.wildDue).toBe('midnight');
     expect(picked.wild).toBeNull();
     expect(run(picked, 1).wild).toBeNull();
     // Home on the ranch, and free: it arrives, with its introduction, and she stops to watch.
@@ -76,8 +82,8 @@ describe('a wild unicorn at the fence', () => {
       before = s;
       s = step(s, frame, data);
     }
-    expect(s.wild).toMatchObject({ look: data.wild.look, fed: 0, hopS: null });
-    expect(s.intro).toEqual({ look: data.wild.look, s: 0 });
+    expect(s.wild).toMatchObject({ look: 'midnight', fed: 0, hopS: null });
+    expect(s.intro).toEqual({ look: 'midnight', s: 0 });
     expect(s.wildDue).toBeNull();
     expect(s.hero.goal).toBeNull();
     expect(moments(before, s, data)).toContainEqual({ on: 'wildArrives', by: 'midnight' });
@@ -95,25 +101,25 @@ describe('a wild unicorn at the fence', () => {
   });
 
   it('thinks of the apple it loves while it waits, not while introduced or hopping over', () => {
-    const waiting = comeToFence(newGame(data), data);
+    const waiting = comeToFence(newGame(data), 'midnight', data);
     expect(wildThoughts(waiting)).toEqual(['apple']);
-    const intro = { look: data.wild.look, s: 0 };
+    const intro = { look: 'midnight', s: 0 };
     expect(wildThoughts({ ...waiting, intro })).toEqual([]);
     const wild = waiting.wild ? { ...waiting.wild, hopS: 0 } : null;
     expect(wildThoughts({ ...waiting, wild })).toEqual([]);
   });
 
   it('waits to arrive while she is up close at something on the ranch', () => {
-    const due = { ...newGame(data), wildDue: data.wild.look, watering: true };
+    const due = { ...newGame(data), wildDue: 'midnight', watering: true };
     expect(step(due, frame, data).wild).toBeNull();
-    expect(step({ ...due, watering: false }, frame, data).wild?.look).toBe(data.wild.look);
+    expect(step({ ...due, watering: false }, frame, data).wild?.look).toBe('midnight');
   });
 
   it('is saved as due', () => {
-    const due = { ...newGame(data), wildDue: data.wild.look };
+    const due = { ...newGame(data), wildDue: 'midnight' };
     const loaded = fromSave(toSave(due), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
-    expect(loaded.state.wildDue).toBe(data.wild.look);
+    expect(loaded.state.wildDue).toBe('midnight');
   });
 
   it('the field is the front of the ranch beyond one fence: a tap there walks her to the fence', () => {
@@ -142,19 +148,19 @@ describe('a wild unicorn at the fence', () => {
 
   it("doesn't come once she's one of hers (out, or resting in the barn), nor with the barn full", () => {
     const s = newGame(data);
-    const joined = { ...s, unicorns: [...s.unicorns, { ...first(s), look: data.wild.look }] };
-    expect(canCome(joined, data)).toBe(false);
-    const resting = { ...s, barn: [{ ...first(s), look: data.wild.look }] };
-    expect(canCome(resting, data)).toBe(false);
+    const joined = { ...s, unicorns: [...s.unicorns, { ...first(s), look: 'midnight' }] };
+    expect(canCome(joined, 'midnight', data)).toBe(false);
+    const resting = { ...s, barn: [{ ...first(s), look: 'midnight' }] };
+    expect(canCome(resting, 'midnight', data)).toBe(false);
     // Two out is fine now (the card asks who rests when it joins: queue 10); a full barn isn't.
     const two = { ...s, unicorns: [first(s), { ...first(s), look: 'other' }] };
-    expect(canCome(two, data)).toBe(true);
+    expect(canCome(two, 'midnight', data)).toBe(true);
     const stalls = Array.from({ length: data.stable.stalls.most }, (_, i) => ({
       ...first(s),
       look: `other${String(i)}`,
     }));
-    expect(canCome({ ...two, barn: stalls }, data)).toBe(false);
-    expect(canCome(s, data)).toBe(true);
+    expect(canCome({ ...two, barn: stalls }, 'midnight', data)).toBe(false);
+    expect(canCome(s, 'midnight', data)).toBe(true);
   });
 
   it('a tap on it walks her to the rail in front of it, into the care view there', () => {
@@ -180,8 +186,8 @@ describe('a wild unicorn at the fence', () => {
   it('takes its favourite: one fewer in her basket, hearts, and a step closer each', () => {
     let s = walkToFence(atFence());
     const backs: number[] = [];
-    const rail = wildStand(0, data);
-    for (let n = 1; n < data.wild.befriend; n++) {
+    const rail = wildStand('midnight', 0, data);
+    for (let n = 1; n < befriendOf('midnight', data); n++) {
       const before = s;
       s = feed(s, 'red');
       expect(s.wild?.fed).toBe(n);
@@ -190,16 +196,16 @@ describe('a wild unicorn at the fence', () => {
       expect(moments(before, s, data)).toContainEqual({ on: 'treat', by: 'midnight' });
       s = run(s, 2);
       // It walked its step closer and stands there.
-      expect(apart(s.wild?.at ?? [0, 0], wildStand(n, data))).toBeLessThan(1e-6);
+      expect(apart(s.wild?.at ?? [0, 0], wildStand('midnight', n, data))).toBeLessThan(1e-6);
       backs.push(apart(s.wild?.at ?? [0, 0], rail));
     }
     expect(backs[1] ?? 0).toBeGreaterThan(backs[0] ?? 0);
-    expect(s.wild?.hearts).toBe(data.treats.hearts.favourite * (data.wild.befriend - 1));
+    expect(s.wild?.hearts).toBe(data.treats.hearts.favourite * (befriendOf('midnight', data) - 1));
   });
 
   it('with the last one it hops the fence, lands in the yard and joins her, saved', () => {
-    let s = walkToFence(atFence({ red: data.wild.befriend }));
-    for (let n = 0; n < data.wild.befriend; n++) s = feed(s, 'red');
+    let s = walkToFence(atFence({ red: befriendOf('midnight', data) }));
+    for (let n = 0; n < befriendOf('midnight', data); n++) s = feed(s, 'red');
     const { waitS, watchS, seconds } = data.wild.hop;
     expect(s.wild?.hopS).toBe(-waitS);
     // A moment eating it up close; then she's back on the ranch to watch, before it hops.
@@ -221,8 +227,8 @@ describe('a wild unicorn at the fence', () => {
     expect(s.befriending).toBe(false);
     expect(s.unicorns).toHaveLength(2);
     const friend = s.unicorns[1];
-    expect(friend?.look).toBe(data.wild.look);
-    expect(friend?.hearts).toBe(data.treats.hearts.favourite * data.wild.befriend);
+    expect(friend?.look).toBe('midnight');
+    expect(friend?.hearts).toBe(data.treats.hearts.favourite * befriendOf('midnight', data));
     // Three in a row befriended her (no one-at-a-time at the fence); one of hers now, she's just
     // had a treat (her last apple) like any of them.
     expect(justHadTreat(s, 1)).toBe(true);
@@ -233,7 +239,7 @@ describe('a wild unicorn at the fence', () => {
     expect(fits(landing(data), data.walk.unicorn.radius, data)).toBe(true);
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
-    expect(loaded.state.unicorns.map((u) => u.look)).toEqual([data.unicorn.start, data.wild.look]);
+    expect(loaded.state.unicorns.map((u) => u.look)).toEqual([data.unicorn.start, 'midnight']);
     expect(loaded.state.wild).toBeNull();
   });
 
@@ -242,18 +248,178 @@ describe('a wild unicorn at the fence', () => {
     s = run(feed(s, 'red'), 2);
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
-    expect(loaded.state.wild).toMatchObject({ look: data.wild.look, fed: 1 });
-    expect(loaded.state.wild?.at).toEqual(wildStand(1, data));
+    expect(loaded.state.wild).toMatchObject({ look: 'midnight', fed: 1 });
+    expect(loaded.state.wild?.at).toEqual(wildStand('midnight', 1, data));
     expect(loaded.state.befriending).toBe(false);
   });
 
   it('saved mid-hop, it has landed when the game loads', () => {
-    let s = walkToFence(atFence({ red: data.wild.befriend }));
-    for (let n = 0; n < data.wild.befriend; n++) s = feed(s, 'red');
+    let s = walkToFence(atFence({ red: befriendOf('midnight', data) }));
+    for (let n = 0; n < befriendOf('midnight', data); n++) s = feed(s, 'red');
     const loaded = fromSave(toSave(run(s, 0.2)), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
     expect(loaded.state.wild).toBeNull();
     expect(loaded.state.unicorns).toHaveLength(2);
+  });
+});
+
+/** At a ripe tree of this colour (the red one, or a green grown in a plot), picking. */
+function atTree(apple: string, base: GameState = newGame(data)): GameState {
+  const grown = apple === data.ranch.spots.tree.apple ? base : ripeTree(base, apple, data);
+  const plot = grown.plots.findIndex((p) => p.stage === 'tree' && p.seed === apple);
+  const hero = { ...grown.hero, at: standPoint('tree', data) };
+  return { ...grown, hero, picking: true, plot: plot < 0 ? null : plot };
+}
+
+/** Cotton Candy waiting at the fence, Lara up close at the rail, with these apples. */
+function cottonAtFence(basket: Record<string, number>, base = newGame(data)): GameState {
+  return walkToFence({ ...comeToFence(base, 'cottonCandy', data), basket });
+}
+
+describe('Cotton Candy', () => {
+  const cotton = 'cottonCandy';
+
+  it('is one data entry: pink and baby blue, a green apple brings her and greens befriend her', () => {
+    const arrival = data.wild.arrivals.find((a) => a.look === cotton);
+    expect(arrival).toMatchObject({ brings: 'green' });
+    const traits = data.herd[cotton];
+    expect(traits?.name).toBe('Cotton Candy');
+    expect(traits?.favourite).toBe('green');
+    expect(befriendOf(cotton, data)).toBe(3);
+    // Dad's lines are hers, by name.
+    const about = data.voice.lines.filter((l) => l.about === cotton).map((l) => l.words);
+    expect(about).toContain('Look! It’s Cotton Candy!');
+  });
+
+  it('comes with the first green apple picked, not a red; Midnight with a red', () => {
+    const green = pickApple(atTree('green'), data);
+    expect(green.wildDue).toBe(cotton);
+    expect(green.basket['green']).toBe(1);
+    const red = pickApple(atTree('red'), data);
+    expect(red.wildDue).toBe('midnight');
+    // Midnight hers already: a red brings nobody, a green still brings Cotton Candy.
+    const friends = join(comeToFence(newGame(data), 'midnight', data), data);
+    expect(pickApple(atTree('red', friends), data).wildDue).toBeNull();
+    expect(pickApple(atTree('green', friends), data).wildDue).toBe(cotton);
+    // A golden brings nobody (yet).
+    expect(callToFence(newGame(data), 'golden', data).wildDue).toBeNull();
+  });
+
+  it('arrives introduced once Lara is home, and Dad says her name, not Midnight’s', () => {
+    let s = sendToGround(
+      { ...pickApple(atTree('green'), data), picking: false, plot: null },
+      [0, 3],
+      data,
+    );
+    let before = s;
+    for (let t = 0; t < 30 && !s.wild; t += frame) {
+      before = s;
+      s = step(s, frame, data);
+    }
+    expect(s.wild).toMatchObject({ look: cotton, fed: 0 });
+    expect(s.intro).toEqual({ look: cotton, s: 0 });
+    const said = moments(before, s, data);
+    expect(said).toContainEqual({ on: 'wildArrives', by: cotton });
+    const line = pickLine(newVoice(), said, s.elapsedS, data).line;
+    expect(line?.id).toBe('cotton-candy-arrives');
+    expect(wildThoughts(run(s, data.wild.intro.seconds + frame))).toEqual(['apple']);
+  });
+
+  it('waits her turn while Midnight is at the fence, and comes with a green picked after', () => {
+    const waiting = comeToFence(newGame(data), 'midnight', data);
+    expect(pickApple(atTree('green', waiting), data).wildDue).toBeNull();
+    const joined = join(waiting, data);
+    expect(pickApple(atTree('green', joined), data).wildDue).toBe(cotton);
+  });
+
+  it('sniffs a red and turns her head: it stays in Lara’s hand', () => {
+    const s = cottonAtFence({ red: 1, green: 1 });
+    const sniffed = feed(s, 'red');
+    expect(sniffed.held).toEqual({ kind: 'apple', apple: 'red' });
+    expect(sniffed.basket).toEqual(s.basket);
+    expect(sniffed.wild?.fed).toBe(0);
+  });
+
+  it('three greens befriend her, saved across visits; she joins grown, a step closer each', () => {
+    let s = cottonAtFence({ green: 3 });
+    s = run(feed(s, 'green'), 2);
+    expect(s.wild).toMatchObject({ look: cotton, fed: 1 });
+    expect(apart(s.wild?.at ?? [0, 0], wildStand(cotton, 1, data))).toBeLessThan(1e-6);
+    // Another visit: saved, she's still one green nearer.
+    const loaded = fromSave(toSave(leave(s, data)), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.wild).toMatchObject({ look: cotton, fed: 1 });
+    s = walkToFence(loaded.state);
+    s = feed(s, 'green');
+    s = feed(run(s, 2), 'green');
+    expect(s.wild?.hopS).toBe(-data.wild.hop.waitS);
+    const before = run(s, data.wild.hop.waitS + data.wild.hop.seconds - 0.05);
+    s = run(before, 0.1);
+    expect(s.wild).toBeNull();
+    const friend = s.unicorns.find((u) => u.look === cotton);
+    // Grown, in her own horn; her apples' hearts take her up a level as she joins (as Midnight's do).
+    expect(friend?.horn).toBe(data.herd[cotton]?.horn);
+    expect(s.levelUp).toMatchObject({ index: s.unicorns.indexOf(friend ?? first(s)), level: 2 });
+    expect(friend?.hearts).toBe(data.treats.hearts.favourite * 3);
+    expect(isFoal(s, cotton)).toBe(false);
+    expect(moments(before, s, data)).toContainEqual({ on: 'joins', by: cotton });
+    const joinedLine = pickLine(newVoice(), [{ on: 'joins', by: cotton }], s.elapsedS, data);
+    expect(joinedLine.line?.id).toBe('cotton-candy-friend');
+    const saved = fromSave(toSave(s), data);
+    if (!('state' in saved)) throw new Error(saved.problem);
+    expect(saved.state.unicorns.map((u) => u.look)).toContain(cotton);
+  });
+
+  it('joining with two out, the “who goes to rest?” card follows on its own', () => {
+    const two = join(comeToFence(newGame(data), 'midnight', data), data);
+    let s = cottonAtFence({ green: 3 }, two);
+    for (let n = 0; n < 3; n++) s = feed(s, 'green');
+    s = run(s, data.wild.hop.waitS + data.wild.hop.seconds + 0.1);
+    expect(s.unicorns.map((u) => u.look)).toContain(cotton);
+    // Her level-up plays first (nothing cuts in on it); once Lara's answered, the card comes up.
+    expect(s.levelUp).not.toBeNull();
+    expect(s.resting).toBeNull();
+    for (let t = 0; t < 30 && !offering(s, data); t += frame) s = step(s, frame, data);
+    s = run(keepReward(s, data), 1);
+    expect(s.resting).toEqual({ coming: cotton });
+  });
+
+  it('a unicorn brought out of the barn isn’t a new friend: no “your friend now!”', () => {
+    const s = join(comeToFence(newGame(data), 'midnight', data), data);
+    const [mine, midnight] = s.unicorns;
+    if (!mine || !midnight) throw new Error('Two unicorns');
+    const resting = { ...s, unicorns: [mine], barn: [midnight] };
+    const out = { ...s, unicorns: [mine, midnight], barn: [] };
+    expect(moments(resting, out, data).map((m) => m.on)).not.toContain('joins');
+  });
+
+  it('checks each wild one is in the herd, brought by an apple, named, with its lines', () => {
+    const arrivals = (extra: unknown): unknown => ({
+      ...rawGameData,
+      wild: { ...rawGameData.wild, arrivals: [...rawGameData.wild.arrivals, extra] },
+    });
+    expect(() => parseGameData(arrivals({ look: 'dragon', brings: 'red', befriend: 3 }))).toThrow(
+      /wild\.arrivals\[2\]\.look/,
+    );
+    expect(() => parseGameData(arrivals({ look: 'first', brings: 'plum', befriend: 3 }))).toThrow(
+      /wild\.arrivals\[2\]\.brings/,
+    );
+    expect(() =>
+      parseGameData(arrivals({ look: 'midnight', brings: 'golden', befriend: 3 })),
+    ).toThrow(/midnight comes to the fence twice/);
+    const lines = rawGameData.voice.lines.filter((l) => l.id !== 'cotton-candy-arrives');
+    expect(() => parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines } })).toThrow(
+      /No wildArrives line for cottonCandy/,
+    );
+    expect(() =>
+      parseGameData({
+        ...rawGameData,
+        voice: {
+          ...rawGameData.voice,
+          lines: [{ ...rawGameData.voice.lines[0], about: 'dragon' }, ...lines.slice(1)],
+        },
+      }),
+    ).toThrow(/voice\.lines\[0\]\.about/);
   });
 });
 
@@ -267,7 +433,7 @@ function first(s: GameState): UnicornState {
 /** A game with her two unicorns, these as she wants them. */
 function two(a: Partial<UnicornState>, b: Partial<UnicornState>, base = newGame(data)): GameState {
   const one = first(base);
-  const friend: UnicornState = { ...one, look: data.wild.look, at: landing(data), ...b };
+  const friend: UnicornState = { ...one, look: 'midnight', at: landing(data), ...b };
   return { ...base, unicorns: [{ ...one, ...a }, friend] };
 }
 
