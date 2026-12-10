@@ -115,7 +115,9 @@ test must pass both ways, so write them for both:
   next tap's click.
 - Pin the graphics tier when a test depends on it: an automatic pick chooses High on a GPU.
 - A test that plays a lesson through for what happens, not its timing, loads with `?quick` (lessons
-  paced at a quarter of their length, `timing.quickLessons`). Keep one test at the real pace.
+  paced at a quarter of their length, `timing.quickLessons`). Keep one test at the real pace. A step
+  `?quick` shortens can be over before a poll sees it: check it with `expectSeen` (`e2e/seen.ts`),
+  and leave `?quick` off a test that must act during one (like pressing back mid-lesson).
 - A test hook (`data-*`) changes the frame its state does, never only when some text redraws. The
   page sets `data-view="ready"` on `<body>` after its first frame.
 

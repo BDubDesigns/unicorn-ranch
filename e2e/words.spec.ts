@@ -1,4 +1,5 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
+import { expectSeen, watchTag } from './seen';
 import { school } from '../src/data/school';
 
 /** Collects console errors and uncaught exceptions. */
@@ -91,11 +92,12 @@ test('@wide a reading lesson: the word big on her desk, a wrong picture wobbles,
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
+  await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await lessonOn(page, 'reading');
   await expect(body).toHaveAttribute('data-subject', 'words', { timeout: storyMs });
-  await expect(body).toHaveAttribute('data-lesson', 'hello', { timeout: storyMs });
+  await expectSeen(page, 'lesson', 'hello', { timeout: storyMs });
   await expect.poll(() => said(page)).toContainEqual(expect.objectContaining({ id: 'owl-hello' }));
   // The first question: the word shows as the owl asks, then three pictures come up.
   await expect(body).toHaveAttribute('data-words', 'read', { timeout: storyMs });
@@ -243,13 +245,14 @@ test('words take their turn after sums: 🔁 after a maths star is a words lesso
 }) => {
   test.setTimeout(90_000);
   const body = page.locator('body');
+  await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.evaluate(() => {
     (window as unknown as { atSchool: () => void }).atSchool();
   });
   await expect(body).toHaveAttribute('data-subject', 'maths', { timeout: storyMs });
-  await expect(body).toHaveAttribute('data-lesson', 'have', { timeout: storyMs });
+  await expectSeen(page, 'lesson', 'have', { timeout: storyMs });
   // Words' turn next, and it's saved.
   await expect(body).toHaveAttribute('data-turn', '1');
   // (Straight to the sums' star: the sums have their own tests.)

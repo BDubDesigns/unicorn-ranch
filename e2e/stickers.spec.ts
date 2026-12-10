@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectSeen, watchTag } from './seen';
 import { stickers } from '../src/data/stickers';
 import { save } from '../src/data/walk';
 
@@ -293,13 +294,14 @@ test('after a lesson, she taps her gold star, it swoops into the book, its stick
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
+  await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Her first tap (it starts the sound), then into class and on to the lesson's gold star.
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
   await call(page, 'atSchool');
-  await expect(body).toHaveAttribute('data-lesson', 'hello', { timeout: slowMs });
+  await expectSeen(page, 'lesson', 'hello', { timeout: slowMs });
   await call(page, 'toStar');
   await expect(body).toHaveAttribute('data-lesson', 'star');
   await expect(page.locator('#star')).toBeVisible();
