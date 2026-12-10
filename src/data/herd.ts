@@ -41,8 +41,10 @@ export const herd = {
   },
 } satisfies GameDataInput['herd'];
 
-// The marks a unicorn can have on its flank (drawn from M2's Midnight PR).
-export const marks = ['heart', 'star'] satisfies GameDataInput['marks'];
+// The marks a unicorn can have on its flank (drawn from M2's Midnight PR), and that her shirts can
+// have sewn on the front (the sticker book's prizes): one drawing serves both. No unicorn wears the
+// snowflake yet; it's drawn for the snowflake sweater and ready for Snowball (Christmas lists).
+export const marks = ['heart', 'star', 'snowflake'] satisfies GameDataInput['marks'];
 
 // The apples the tree grows: every unicorn loves one colour best.
 export const apples = {

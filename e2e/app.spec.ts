@@ -41,6 +41,11 @@ const tryOns = [
   ['horn', 'rainbow'],
   ['hair', 'loose'],
   ['shirt', 'sunny'],
+  ['shirt', 'hearts'],
+  ['hair', 'buns'],
+  ['shirt', 'stars'],
+  ['hair', 'braid'],
+  ['shirt', 'snowflake'],
 ] as const;
 for (const [kind, name] of tryOns) {
   test(`puts on the ${name} ${kind} from a try-on link`, async ({ page }) => {

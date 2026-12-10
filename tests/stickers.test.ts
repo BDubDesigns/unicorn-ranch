@@ -142,9 +142,19 @@ describe('the rows', () => {
 describe('the prizes', () => {
   it('are green seed, a hair style, a shirt, golden seed, in that order, 3 stickers a row', () => {
     expect(perRow).toBe(3);
-    expect(prizes.map((p) => p.kind)).toEqual(['seed', 'hair', 'shirt', 'seed']);
+    expect(prizes.slice(0, 4).map((p) => p.kind)).toEqual(['seed', 'hair', 'shirt', 'seed']);
     expect(prizes[0]).toEqual({ kind: 'seed', apple: 'green' });
     expect(prizes[3]).toEqual({ kind: 'seed', apple: 'golden' });
+  });
+
+  it('then rows 5 to 9: hearts shirt, space buns, stars shirt, braid, snowflake sweater', () => {
+    expect(prizes.slice(4)).toEqual([
+      { kind: 'shirt', shirt: 'hearts' },
+      { kind: 'hair', hair: 'buns' },
+      { kind: 'shirt', shirt: 'stars' },
+      { kind: 'hair', hair: 'braid' },
+      { kind: 'shirt', shirt: 'snowflake' },
+    ]);
   });
 
   it('gives each full row the next prize, exactly once, and none past the end of the list', () => {
@@ -163,8 +173,8 @@ describe('the prizes', () => {
     }
     expect(given).toEqual(prizes);
     expect(state.seeds).toEqual({ green: 1, golden: 1 });
-    expect(state.closet.hair).toEqual([data.hero.hair, 'loose']);
-    expect(state.closet.shirts).toEqual([data.hero.shirt, 'sunny']);
+    expect(state.closet.hair).toEqual([data.hero.hair, 'loose', 'buns', 'braid']);
+    expect(state.closet.shirts).toEqual([data.hero.shirt, 'sunny', 'hearts', 'stars', 'snowflake']);
     // The row after the list ran out filled with stickers and gave nothing.
     expect(state.stickers).toHaveLength(perRow * (prizes.length + 1));
     expect(prizeFor(prizes.length, data)).toBeNull();

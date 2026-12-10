@@ -1093,6 +1093,17 @@ if (params.has('test')) {
       state = openBook(state, data);
     },
     book: () => state.book,
+    // The first of the three offered stuck straight into the row she's filling, as if she'd
+    // dragged it to its own place there (any prize box open first shut, as if she'd seen it): to
+    // reach a later row's prize without dragging every sticker before it.
+    stickFirst: () => {
+      state = closePrize(state);
+      const first = state.book?.offer[0];
+      if (!first) return;
+      const inRow = state.stickers.length % data.stickers.perRow;
+      state = chooseSticker(state, first);
+      state = placeSticker(state, [(inRow + 0.5) / data.stickers.perRow, 0.5], data);
+    },
     stickers: () => state.stickers,
     prizes: () => ({ seeds: state.seeds, closet: state.closet }),
     // Her place on the maths ladder (a rung's index), so a test can start on take-aways.
@@ -1251,6 +1262,8 @@ if (params.has('test')) {
     seeds: () => state.seeds,
     // Where Lara is on the ground (x, z), and a walk to a point there as a tap on it would send her.
     heroAt: () => state.hero.at,
+    // Where her chest is on the screen (her shirt's patch), for a close look at what she's wearing.
+    heroOnScreen: () => view.screenOf(state.hero.at, 0.45),
     walkTo: (x: number, z: number) => {
       state = sendToGround(state, [x, z], data);
     },

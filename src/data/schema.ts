@@ -45,7 +45,13 @@ const swingSchema = z.object({ amount: z.number().min(0), hz: positive });
  * - loose: long hair down her back, as columns of puffs hanging from round the back of her head:
  *   each column's angle round from straight behind her (radians), how far out from the head's centre
  *   they hang and from what height, their puffs (radii, m, from the top down) and the gap between.
- * Each pigtail or column swings from its top, a beat behind her head.
+ * - braid: one braid down her back, from where it starts (`at`, behind her head): its puffs from
+ *   the top down (radii, m) and the gap between them, each set `weave` m to one side and then the
+ *   other and tipped `tilt` radians the same way (so they lock together like a braid's twists),
+ *   leaning `lean` radians in toward her back; then a tie (its size) and a little tuft below it.
+ *   (Not the loose style as one column: a straight column of round puffs read as a string of
+ *   beads, Dec 9.)
+ * Each pigtail, column or braid swings from its top, a beat behind her head.
  */
 export const hairStyleSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -67,12 +73,27 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
     step: positive,
     swing: swingSchema,
   }),
+  z.object({
+    kind: z.literal('braid'),
+    at: vec3,
+    puffs: z.array(positive).min(1),
+    step: positive,
+    weave: z.number().min(0),
+    tilt: z.number(),
+    lean: z.number(),
+    tie: positive,
+    tuft: positive,
+    swing: swingSchema,
+  }),
 ]);
 
-/** A shirt: its colour (the sleeves too) and what's sewn on the front. */
+/**
+ * A shirt: its colour (the sleeves too) and what's sewn on the front: her rainbow, nothing, or a
+ * mark (a shape from the marks, the same drawing the unicorns wear on their flanks) in a colour.
+ */
 export const shirtLookSchema = z.object({
   colour: paletteKey,
-  patch: z.enum(['rainbow', 'none']),
+  patch: z.union([z.enum(['rainbow', 'none']), z.object({ mark: name, colour: paletteKey })]),
 });
 
 /** Everything that can be worn: the tables unlocks hand out from. Lists keep their order. */
@@ -170,6 +191,11 @@ export const heroSchema = z.object({
       thickness: positive,
       centreY: positive,
     }),
+    /**
+     * A mark sewn on her shirt instead (a heart, a star…): how wide it is and the height of its
+     * middle (m up from her feet).
+     */
+    patch: z.object({ size: positive, centreY: positive }),
   }),
 });
 
@@ -2114,8 +2140,7 @@ export const prizeSchema = z.discriminatedUnion('kind', [
  * Its `look` (in the page's px): a placed sticker `size` across, one to pick `pickSize`; a row
  * `rowHeight` tall on a page `pageWidth` wide, `rowsShown` rows tall (more scroll); each sticker
  * tilted at random up to `tiltDeg` either way; one held `lift` times bigger, `aboveFingerPx`
- * above her fingertip; the prize box's picture of a hair style (`hairEmoji`); palette colours
- * for its parts; the game dimmed behind it by `dim` at
+ * above her fingertip; palette colours for its parts; the game dimmed behind it by `dim` at
  * `dimShare`.
  *
  * Its `feel` (s): the three float up over `floatS`, `floatGapS` apart, then bob every `bobS`; one
@@ -2140,7 +2165,6 @@ export const stickersSchema = z.object({
     tiltDeg: z.number().min(0).max(45),
     lift: positive,
     aboveFingerPx: z.number().min(0),
-    hairEmoji: z.string().min(1),
     colours: z.object({
       page: paletteKey,
       cover: paletteKey,
