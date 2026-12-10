@@ -30,9 +30,11 @@ export const unicorn = {
   // Fed its favourite: a happy wiggle, rocking side to side three times a second for a second and
   // a bit, with little hops (a first guess, for Brandon's feel test).
   wiggle: { seconds: 1.3, hz: 3, rollDeg: 7, turnDeg: 9, hop: 0.05 },
-  // Politely declining a treat: a quick sniff at the apple, then its head turned away a moment
-  // (first guesses, for Brandon's feel test; Midnight's wrong apple uses the same).
-  decline: { seconds: 1.6, sniffS: 0.45, sniffDeg: 12, turnDeg: 35 },
+  // Politely declining a treat: it shakes its head side to side, twice (Brandon, Dec 10, trying
+  // Cotton Candy: "It should not nod, it should only shake its head a couple times": the old
+  // sniff, its nose down to the apple and back, read as a nod). A wild one offered the wrong apple
+  // does the same. The swing and the time are guesses, for his feel test.
+  decline: { seconds: 1.2, shakes: 2, shakeDeg: 28 },
   // Hopping the fence: nose up going up, nose down coming down.
   hop: { pitchDeg: 18, clip: 'Gallop' },
   // Its mark on each flank, over its hip: drawn simply, a flat shape just proud of its coat.

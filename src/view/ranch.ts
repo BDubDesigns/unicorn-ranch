@@ -1000,7 +1000,7 @@ export class RanchView {
    * She lets go in the care view: an apple she carried from the tray, drawn at the unicorn's mouth,
    * is fed to it (the rules say so; it goes the last of the way in), unless it declines: her own
    * unicorn when it's just had a treat, a wild one at the fence anything but its favourite. Then it
-   * politely declines (a sniff and a turn of its head, the same either way) and the apple goes back
+   * politely declines (a shake of its head, the same either way) and the apple goes back
    * to her basket, still in her hand. Let go anywhere else, it goes back there too.
    */
   #letGo(): void {

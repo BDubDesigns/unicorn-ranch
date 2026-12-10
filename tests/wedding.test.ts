@@ -25,7 +25,7 @@ import { loadGameData, type GameData } from '../src/data';
 const data = withGuests(loadGameData(), 7);
 const frame = 1 / 30;
 const first = data.unicorn.start;
-const midnight = data.wild.look;
+const midnight = data.wild.arrivals[0]?.look ?? '';
 
 /** Steps the game on `seconds` of play (frame by frame). */
 function play(s: GameState, seconds: number, d: GameData = data): GameState {
@@ -43,7 +43,7 @@ function playUntil(s: GameState, until: (s: GameState) => boolean, most = 30): G
 
 /** Her first and Midnight out (Midnight befriended), as after M2, with her first named. */
 function twoOut(): GameState {
-  const s = join(comeToFence(newGame(data), data), data);
+  const s = join(comeToFence(newGame(data), midnight, data), data);
   return { ...s, unicorns: s.unicorns.map((u) => ({ ...u, name: 'twinkle' })) };
 }
 

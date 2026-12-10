@@ -142,10 +142,12 @@ export const voice = {
     },
     // Each unicorn in the herd in its own voice (the unicorn's above, with these changed), so she
     // can tell who's asking with her eyes shut: her first as the unicorn's, Midnight lower and
-    // calmer (Brandon, Dec 8). A guess, to tune by ear; recordings of each come later.
+    // calmer (Brandon, Dec 8), Cotton Candy higher and quicker, the sweetest (Claude's pick: the
+    // Christmas lists don't say). Guesses, to tune by ear; recordings of each come later.
     unicorns: {
       first: {},
       midnight: { pitch: 1.1, rate: 0.95 },
+      cottonCandy: { pitch: 1.8, rate: 1.2 },
     },
   },
   // A unicorn asks for what it needs as the need starts (its bubble appearing), then again every
@@ -412,6 +414,25 @@ export const voice = {
       on: 'lessonBye',
       cooldownS: 0,
     },
+    // A wild unicorn she's befriended hops the fence and joins (placeholders for Brandon to rewrite).
+    // Above the level-up's whinny: her apples' hearts take a new friend up a level as she lands, and
+    // Dad saying she's a friend now matters more than the whinny.
+    {
+      id: 'new-friend',
+      who: 'narrator',
+      words: 'Midnight is your friend now!',
+      on: 'joins',
+      cooldownS: 0,
+      about: 'midnight',
+    },
+    {
+      id: 'cotton-candy-friend',
+      who: 'narrator',
+      words: 'Cotton Candy is your friend now!',
+      on: 'joins',
+      cooldownS: 0,
+      about: 'cottonCandy',
+    },
     // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
     // with the reward on it, Dad asks if she wants it, naming it, as a yes or no for ✓ and ✗ (each
     // rung's `ask` in levels.ts; Brandon, Dec 8: "Do you like it?" confused a kid).
@@ -549,21 +570,22 @@ export const voice = {
     { id: 'name-pudding', who: 'narrator', words: 'Pudding!', on: 'name', cooldownS: 0 },
     { id: 'name-willow', who: 'narrator', words: 'Willow!', on: 'name', cooldownS: 0 },
     { id: 'name-pebble', who: 'narrator', words: 'Pebble!', on: 'name', cooldownS: 0 },
-    // A wild unicorn arrives at the fence: its name (a placeholder for Brandon to rewrite and record).
+    // A wild unicorn arrives at the fence: its name (placeholders for Brandon to rewrite and record).
     {
       id: 'midnight-arrives',
       who: 'narrator',
       words: 'Look! It’s Midnight!',
       on: 'wildArrives',
       cooldownS: 0,
+      about: 'midnight',
     },
-    // A wild unicorn she's befriended hops the fence and joins (a placeholder for Brandon to rewrite).
     {
-      id: 'new-friend',
+      id: 'cotton-candy-arrives',
       who: 'narrator',
-      words: 'Midnight is your friend now!',
-      on: 'joins',
+      words: 'Look! It’s Cotton Candy!',
+      on: 'wildArrives',
       cooldownS: 0,
+      about: 'cottonCandy',
     },
     // Fed an apple from her hand (a first placeholder line, for Brandon to rewrite).
     { id: 'treat', who: 'unicorn', words: 'Crunch! Yum, an apple!', on: 'treat', cooldownS: 5 },
@@ -658,6 +680,22 @@ export const voice = {
       on: 'wantsApple',
       cooldownS: 0,
       likes: 'red',
+    },
+    {
+      id: 'wants-green',
+      who: 'unicorn',
+      words: 'Do you have a green apple?',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'green',
+    },
+    {
+      id: 'wants-green-favourite',
+      who: 'unicorn',
+      words: 'Green apples are my favourite!',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'green',
     },
   ],
 } satisfies GameDataInput['voice'];

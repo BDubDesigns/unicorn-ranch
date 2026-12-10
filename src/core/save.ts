@@ -7,7 +7,7 @@ import { bareHand } from './treats';
 import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
 import { onGround, spotAt, standPoint, type Point } from './walk';
-import { join, wildFacing, wildStand } from './wild';
+import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
 
 /**
  * The save: the game state as plain JSON, written to this device. Before launch there are no save
@@ -275,7 +275,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   }
   const { wild } = saved;
   if (wild) {
-    if (!(wild.look in data.herd)) return { problem: `no wild unicorn ${wild.look} in the herd` };
+    if (!arrivalOf(wild.look, data)) return { problem: `no wild unicorn ${wild.look}` };
     if (looks.includes(wild.look)) return { problem: `${wild.look} is at the fence and hers` };
     if (looks.length - small.size >= out + data.stable.stalls.most) {
       return { problem: 'no room for the wild one' };
@@ -382,12 +382,13 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     // It waits where its apples brought it; saved part way over the fence, it's landed.
     wild: wild && {
       ...wild,
-      at: wildStand(wild.fed, data),
+      at: wildStand(wild.look, wild.fed, data),
       heading: wildFacing(data),
       hopS: null,
     },
-    wildDue: saved.wildDue !== null && saved.wildDue in data.herd ? saved.wildDue : null,
+    wildDue: saved.wildDue !== null && arrivalOf(saved.wildDue, data) ? saved.wildDue : null,
     intro: null,
+    landedS: null,
     levelUp: null,
     naming: null,
     stable: null,
@@ -404,7 +405,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     closet: saved.closet,
     paused: false,
   };
-  return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };
+  const befriended = wild !== null && wild.fed >= befriendOf(wild.look, data);
+  return { state: befriended ? join(loaded, data) : loaded };
 }
 
 /** What's wrong with a saved foal's looks (colours, horn, mark and apple not in the data), or null. */

@@ -103,7 +103,8 @@ export function restChoices(state: GameState): UnicornState[] {
  * Too many out (a new friend's come, with two out already): the card comes up, asking which of
  * the others goes in (the one coming out is the one that came last). It waits till she's on the
  * ranch with nothing else over the game (an introduction, a level-up, the naming card, class, a
- * building), so it never cuts in on one of those.
+ * building), so it never cuts in on one of those; and a wild one that's just become hers lands
+ * first, Dad saying so (`rest.welcomeS`), before the card asks.
  */
 export function askWhoRests(state: GameState, data: GameData): GameState {
   if (state.resting) return state;
@@ -117,7 +118,8 @@ export function askWhoRests(state: GameState, data: GameData): GameState {
     state.lesson !== null ||
     state.stable !== null ||
     state.home !== null ||
-    state.wedding !== null;
+    state.wedding !== null ||
+    (state.landedS !== null && state.elapsedS - state.landedS < data.rest.welcomeS);
   return busy ? state : { ...state, resting: { coming: coming.look } };
 }
 

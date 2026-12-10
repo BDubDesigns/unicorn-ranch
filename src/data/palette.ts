@@ -80,6 +80,15 @@ export const palette = {
   midnightMuzzle: 0x6a78b3,
   silver: 0xd9e0ec,
   silverLight: 0xf3f5fa,
+  // Cotton Candy: a soft pink coat, paler underneath, a rosier muzzle, a baby blue mane with a
+  // paler stripe, pearly hooves and bright pink sparkles (to show against her coat).
+  cottonCoat: 0xffc6df,
+  cottonLight: 0xffdcec,
+  cottonMuzzle: 0xffadd0,
+  cottonBlue: 0x9fd4ff,
+  cottonBlueLight: 0xd2ecff,
+  pearl: 0xf4eef7,
+  cottonSparkle: 0xff6fbf,
   // A wild unicorn's introduction card: light, bright bands behind her.
   cardViolet: 0xa08cff,
   cardPink: 0xff9fd6,

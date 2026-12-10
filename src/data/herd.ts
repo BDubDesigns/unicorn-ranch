@@ -1,7 +1,7 @@
 import type { GameDataInput } from './schema';
 
 // Every unicorn's traits, by name: how it looks and what it loves. The first is hers from the
-// start; the others are wild ones that come to the fence (Midnight in M2, Cotton Candy next).
+// start; the others are wild ones that come to the fence (Midnight in M2, Cotton Candy in M4).
 // Colours are palette names; the horn, mark and favourite name things in the wardrobe's horns,
 // the marks and the apples below. Locked with Brandon on Dec 7 (Unicorns & Foals in Notion).
 export const herd = {
@@ -39,12 +39,30 @@ export const herd = {
     // Red, the only apple there is in M2 (Brandon, Dec 7: golden waits for school-store trees).
     favourite: 'red',
   },
+  // Pink and baby blue (Christmas lists, locked Dec 9): a soft pink coat, a baby blue mane with a
+  // paler stripe through it, like a swirl of the sweet. Her mark and sparkle aren't chosen on the
+  // lists yet, so Claude's picks for Brandon to judge: a baby blue flower (from the lists' marks)
+  // and pink sparkles (from the lists' sparkle colours); pearly hooves, apart from gold and silver.
+  cottonCandy: {
+    name: 'Cotton Candy',
+    coat: 'cottonCoat',
+    coatLight: 'cottonLight',
+    muzzle: 'cottonMuzzle',
+    hooves: 'pearl',
+    mane: ['cottonBlue', 'cottonBlueLight'],
+    horn: 'classic',
+    sparkle: 'cottonSparkle',
+    mark: { shape: 'flower', colour: 'cottonBlue' },
+    // Green (Brandon, Dec 9: befriended with green apples, as the first green picked brings her).
+    favourite: 'green',
+  },
 } satisfies GameDataInput['herd'];
 
 // The marks a unicorn can have on its flank (drawn from M2's Midnight PR), and that her shirts can
 // have sewn on the front (the sticker book's prizes): one drawing serves both. No unicorn wears the
 // snowflake yet; it's drawn for the snowflake sweater and ready for Snowball (Christmas lists).
-export const marks = ['heart', 'star', 'snowflake'] satisfies GameDataInput['marks'];
+// Cotton Candy wears the flower.
+export const marks = ['heart', 'star', 'snowflake', 'flower'] satisfies GameDataInput['marks'];
 
 // The apples the tree grows: every unicorn loves one colour best.
 export const apples = {
@@ -83,6 +101,10 @@ export const frames = {
     edgePx: 3,
     badge: 'cardGold',
     badgePx: 34,
+    // Up on the frame's right edge, clear of the name plate (Brandon, Dec 10: "the star does cover
+    // the end of the names. The star should move north east a bit"): was 0.18 past the edge and
+    // 0.14 below the bottom.
+    badgeAt: { right: -0.24, bottom: 0.4 },
     ink: 'trayCount',
   },
 } satisfies GameDataInput['frames'];
