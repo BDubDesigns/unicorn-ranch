@@ -331,7 +331,9 @@ test('after a lesson, she taps her gold star, it swoops into the book, its stick
     .poll(() => said(page))
     .toContainEqual(expect.stringMatching(/^owl-(another|one-more)/));
   await page.getByRole('button', { name: 'Another lesson' }).click();
-  await expect(body).toHaveAttribute('data-lesson', 'have');
+  // Words' turn after sums (they take turns): its first card, there and then.
+  await expect(body).toHaveAttribute('data-subject', 'words');
+  await expect(body).toHaveAttribute('data-lesson', /show|ask/);
   await expect(body).toHaveAttribute('data-question', '0');
   await expect(page.getByRole('button', { name: 'Go out' })).toBeVisible();
   expect(errors).toEqual([]);

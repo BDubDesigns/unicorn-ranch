@@ -1318,6 +1318,9 @@
         border-radius: calc(26 * var(--u));
         background: #fff6e6;
         box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        /* Solid: Chrome draws a colour emoji with its text colour's alpha, and a disabled button's
+           is faint grey (the right picture would fade as she got it). */
+        color: #000;
         cursor: pointer;
         touch-action: manipulation;
         transition:
