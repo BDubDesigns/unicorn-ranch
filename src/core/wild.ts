@@ -1,4 +1,5 @@
 import type { GameData } from '../data';
+import { hasUnicorn, roomInHerd } from './barn';
 import { newUnicorn } from './herd';
 import type { GameState } from './state';
 import { bareHand, loves, treatHearts } from './treats';
@@ -58,14 +59,12 @@ export function landing(data: GameData): Point {
   return railPoint(x, z, data);
 }
 
-/** Whether a wild unicorn would come to the fence now: none there, room for one more, not one of hers already. */
+/**
+ * Whether a wild unicorn would come to the fence now: none there, room in her herd for one more
+ * (two out already is fine: joining, the card asks who rests in the barn), not one of hers already.
+ */
 export function canCome(state: GameState, data: GameData): boolean {
-  const { look, most } = data.wild;
-  return (
-    state.wild === null &&
-    state.unicorns.length < most &&
-    !state.unicorns.some((unicorn) => unicorn.look === look)
-  );
+  return state.wild === null && roomInHerd(state, data) && !hasUnicorn(state, data.wild.look);
 }
 
 /**
@@ -221,7 +220,8 @@ export function stepWild(state: GameState, dt: number, data: GameData): GameStat
 /**
  * The wild one joins her unicorns, standing where it lands (facing the way it hopped), with the
  * hearts her apples gave it, and as one of hers it's just had a treat (its last apple, at the
- * fence: `treats.cooldownS` from then); she's back on the ranch if she was at the fence.
+ * fence: `treats.cooldownS` from then); she's back on the ranch if she was at the fence. With two
+ * out already, the "who goes to rest?" card follows (see barn.ts).
  */
 export function join(state: GameState, data: GameData): GameState {
   const wild = state.wild;

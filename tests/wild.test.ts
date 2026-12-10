@@ -140,12 +140,20 @@ describe('a wild unicorn at the fence', () => {
     for (const p of out) expect(spotAt(p, data)).toBe('field');
   });
 
-  it("doesn't come once she's one of hers, nor when two are already out", () => {
+  it("doesn't come once she's one of hers (out, or resting in the barn), nor with the barn full", () => {
     const s = newGame(data);
     const joined = { ...s, unicorns: [...s.unicorns, { ...first(s), look: data.wild.look }] };
     expect(canCome(joined, data)).toBe(false);
-    const full = { ...s, unicorns: [first(s), { ...first(s), look: 'other' }] };
-    expect(canCome(full, data)).toBe(false);
+    const resting = { ...s, barn: [{ ...first(s), look: data.wild.look }] };
+    expect(canCome(resting, data)).toBe(false);
+    // Two out is fine now (the card asks who rests when it joins: queue 10); a full barn isn't.
+    const two = { ...s, unicorns: [first(s), { ...first(s), look: 'other' }] };
+    expect(canCome(two, data)).toBe(true);
+    const stalls = Array.from({ length: data.stable.stalls.most }, (_, i) => ({
+      ...first(s),
+      look: `other${String(i)}`,
+    }));
+    expect(canCome({ ...two, barn: stalls }, data)).toBe(false);
     expect(canCome(s, data)).toBe(true);
   });
 

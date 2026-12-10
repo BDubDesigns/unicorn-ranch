@@ -26,6 +26,8 @@ const data = loadGameData();
 const frame = 1 / 30;
 const own = data.herd[data.unicorn.start]?.horn ?? '';
 const top = data.levels.ladder[data.levels.ladder.length - 1]?.hearts ?? NaN;
+/** Just inside: her first unicorn at the mirror, nobody stepped forward, no swap. */
+const justIn = { who: data.unicorn.start, mirror: false, forward: null, swap: null };
 
 /** Her first unicorn. */
 function first(s: GameState): UnicornState {
@@ -44,7 +46,7 @@ describe('the stable', () => {
   it('goes in when she gets to its door (a tap on the barn), her first unicorn at the mirror', () => {
     let s = sendToSpot(newGame(data), 'stable', data);
     for (let i = 0; i < 30 * 30 && !s.stable; i++) s = step(s, frame, data);
-    expect(s.stable).toEqual({ who: 0, mirror: false, way: 'in', s: 0 });
+    expect(s.stable).toEqual({ ...justIn, way: 'in', s: 0 });
     expect(s.hero.goal).toBeNull();
     // Nothing to pulse: the door button isn't a ✓ for a job.
     expect(jobDone(s)).toBe(false);
@@ -69,7 +71,7 @@ describe('the stable', () => {
     }
     expect(sounds).toEqual(['open']);
     expect(opened).toBe(1);
-    expect(s.stable).toEqual({ who: 0, mirror: false, way: 'inside', s: 0 });
+    expect(s.stable).toEqual({ ...justIn, way: 'inside', s: 0 });
     // A step or two in: into the dark doorway, toward the barn.
     expect(Math.hypot(s.hero.at[0] - door[0], s.hero.at[1] - door[1])).toBeCloseTo(stepM, 5);
     expect(s.hero.at[1]).toBeLessThan(door[1]);
@@ -96,16 +98,16 @@ describe('the stable', () => {
 
   it('goes up to the mirror with a tap on it, and the door button steps out one at a time', () => {
     const s = touchMirror(inStable());
-    expect(s.stable).toEqual({ who: 0, mirror: true, way: 'inside', s: 0 });
+    expect(s.stable).toEqual({ ...justIn, mirror: true, way: 'inside', s: 0 });
     const room = stepOut(s);
-    expect(room.stable).toEqual({ who: 0, mirror: false, way: 'inside', s: 0 });
+    expect(room.stable).toEqual({ ...justIn, way: 'inside', s: 0 });
     expect(stepOut(room).stable).toMatchObject({ way: 'out' });
   });
 
   it('brings another of her unicorns to the mirror', () => {
     const two = join(comeToFence(newGame(data), data), data);
     const s = insideStable(two);
-    expect(chooseAtMirror(s, 1).stable?.who).toBe(1);
+    expect(chooseAtMirror(s, 1).stable?.who).toBe(data.wild.look);
     // One she hasn't got, or the one already there: nothing changes.
     expect(chooseAtMirror(s, 5)).toBe(s);
     expect(chooseAtMirror(s, 0)).toBe(s);

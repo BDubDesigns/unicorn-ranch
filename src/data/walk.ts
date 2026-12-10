@@ -43,12 +43,15 @@ export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
   swoopS: 0.9,
   // Sideways, where the shared fit doesn't suit a view (guesses, from screenshots): the tree whole,
-  // to its top apples; a unicorn up close and one at the stable's mirror clear of the buttons down
-  // the left.
+  // to its top apples; a unicorn up close, one at the stable's mirror and the barn's stall row
+  // clear of the buttons down the left.
   sideways: {
     tree: { deg: 48 },
     care: { right: 30 },
     mirror: { deg: 46, right: 130 },
+    // Inside the barn: the room moved right, clear of a resting one's 🪞 and ☀️ down the left
+    // (queue 10, a guess).
+    stable: { right: 60 },
   },
   map: {
     // A little farther back than the ranch needs, so the grove shows at its right edge.

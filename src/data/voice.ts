@@ -39,6 +39,7 @@ export const voice = {
     wildArrives: 'A wild unicorn arrives at the fence',
     nameAsk: 'The naming card comes up (the first time the game opens)',
     name: 'She taps this name on the naming card',
+    restAsk: 'The "who goes to rest?" card comes up (three would be out on the ranch)',
     thirsty: 'A unicorn is thirsty (as it starts, then now and then)',
     hungry: 'A unicorn is hungry (as it starts, then now and then)',
     lonely: 'A unicorn wants petting (as it starts, then now and then)',
@@ -461,6 +462,15 @@ export const voice = {
       who: 'narrator',
       words: 'What will you call your unicorn?',
       on: 'nameAsk',
+      cooldownS: 0,
+    },
+    // The "who goes to rest?" card (queue 10): Dad asks which goes in, and what to do (she can't
+    // read the card). A stand-in for Brandon to rewrite and record.
+    {
+      id: 'rest-ask',
+      who: 'narrator',
+      words: 'Which unicorn would like a rest in the barn? Tap one!',
+      on: 'restAsk',
       cooldownS: 0,
     },
     { id: 'name-twinkle', who: 'narrator', words: 'Twinkle!', on: 'name', cooldownS: 0 },

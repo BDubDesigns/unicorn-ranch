@@ -35,6 +35,20 @@ async function tapAt(page: Page, name: string): Promise<void> {
   await page.mouse.click(at[0], at[1]);
 }
 
+/** In the barn with stand-ins resting (?guests), and the first one stepped forward out of its stall. */
+async function stepForward(page: Page): Promise<void> {
+  await call(page, 'atStable');
+  await expect(body(page)).toHaveAttribute('data-room', 'stable');
+  const at = await page.evaluate(() =>
+    (
+      window as unknown as { unicornInside: (look: string) => [number, number] | null }
+    ).unicornInside('guest1'),
+  );
+  if (!at) throw new Error('guest1 is not in the barn');
+  await page.mouse.click(at[0], at[1]);
+  await expect(body(page)).toHaveAttribute('data-forward', 'guest1');
+}
+
 interface Box {
   name: string;
   x: number;
@@ -161,6 +175,41 @@ const screens: Screen[] = [
       await expect(body(page)).toHaveAttribute('data-room', 'stable');
       await tapAt(page, 'mirrorOnScreen');
       await expect(body(page)).toHaveAttribute('data-room', 'mirror', { timeout: 20_000 });
+    },
+  },
+  {
+    name: 'the barn, a resting one stepped forward, 🪞 and ☀️ down the left',
+    at: '/?named&test&guests=2',
+    least: 72,
+    go: async (page) => {
+      await stepForward(page);
+    },
+  },
+  {
+    name: "the barn's stall row, its arrows at the edges, one stepped forward",
+    at: '/?named&test&guests=6',
+    least: 72,
+    go: async (page) => {
+      await stepForward(page);
+      await expect(body(page)).toHaveAttribute('data-row-arrows', 'left right');
+    },
+  },
+  {
+    name: "the barn's “who goes to rest?” card, its ✗ beside the portraits",
+    at: '/?named&test&guests=2',
+    least: 64,
+    go: async (page) => {
+      await stepForward(page);
+      await page.getByRole('button', { name: 'Go outside' }).click();
+      await expect(body(page)).toHaveAttribute('data-resting', 'guest1');
+    },
+  },
+  {
+    name: "a new friend's “who goes to rest?” card",
+    at: '/?named&test&arrive',
+    least: 120,
+    go: async (page) => {
+      await expect(body(page)).toHaveAttribute('data-resting', 'guest1');
     },
   },
   {

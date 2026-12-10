@@ -5,6 +5,7 @@ import {
   lessonTriggers,
   lookParts,
   stallPartitions,
+  stallX,
   type GameData,
   type VoiceLine,
 } from './schema';
@@ -172,15 +173,51 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (home.planks.wainscot >= h) issue(['home', 'planks', 'wainscot'], 'Over the ceiling');
     if (home.bunting.y >= h) issue(['home', 'bunting', 'y'], 'Over the ceiling');
   }
-  // Inside the stable: its colours, a stall for every unicorn that isn't at the mirror, and the
+  // Inside the stable: its colours, the stall row inside the room (the lean-to holds it), and the
   // mirror inside the room.
   const { stable } = data;
   for (const [part, key] of Object.entries(stable.colours))
     colour(key, ['stable', 'colours', part]);
   colour(stable.mirror.frameColour, ['stable', 'mirror', 'frameColour']);
   colour(stable.mirror.glass, ['stable', 'mirror', 'glass']);
-  if (stable.spots.stalls.length < data.wild.most - 1) {
-    issue(['stable', 'spots', 'stalls'], `A stall for each of ${String(data.wild.most - 1)}`);
+  const { stalls } = stable;
+  colour(stalls.door.colour, ['stable', 'stalls', 'door', 'colour']);
+  colour(stalls.door.board, ['stable', 'stalls', 'door', 'board']);
+  colour(stalls.plate.rimColour, ['stable', 'stalls', 'plate', 'rimColour']);
+  if (stalls.least > stalls.most) issue(['stable', 'stalls', 'least'], 'More than `most`');
+  const farWall = -stable.size[0] / 2 - stable.wing;
+  const lastEdge = Math.min(...stallPartitions(stalls));
+  if (lastEdge - stalls.partition[2] / 2 <= farWall) {
+    issue(
+      ['stable', 'wing'],
+      `Too narrow for ${String(stalls.most)} stalls (to x ${String(lastEdge)})`,
+    );
+  }
+  // Upright, the view can settle with the last stall in its middle (the lean-to runs on past it
+  // at least half the width the view shows there: Brandon, Dec 10, a whole stall in the middle).
+  const rowDepth = stable.camera.inside.eye[2] - stalls.z;
+  const uprightHalf = rowDepth * Math.tan((data.scene.fit.horizontalDeg * Math.PI) / 360);
+  const lastStall = stallX(stalls, stalls.most - 1);
+  if (lastStall - uprightHalf < farWall - 1e-6) {
+    issue(
+      ['stable', 'wing'],
+      `Too narrow to show the last stall in the middle (to x ${String(lastStall - uprightHalf)})`,
+    );
+  }
+  if (stalls.door.height >= stalls.partition[1]) {
+    issue(['stable', 'stalls', 'door', 'height'], 'Over the partitions');
+  }
+  if (stalls.plate.y + stalls.plate.radius + stalls.plate.rim > stalls.door.height) {
+    issue(['stable', 'stalls', 'plate', 'y'], 'Its plate sticks up over its door');
+  }
+  if ((stalls.plate.radius + stalls.plate.rim) * 2 >= stalls.apart) {
+    issue(['stable', 'stalls', 'plate', 'radius'], 'Wider than a stall');
+  }
+  if (stable.spots.door[1] <= stable.camera.inside.eye[2]) {
+    issue(['stable', 'spots', 'door'], 'The way out is behind the camera');
+  }
+  if (stable.wingDrop >= stable.size[1] - stable.stalls.partition[1]) {
+    issue(['stable', 'wingDrop'], 'The lean-to comes down onto the partitions');
   }
   const [roomWidth, roomHeight, roomDepth] = stable.size;
   const [mx, my, mz] = stable.mirror.at;
@@ -200,8 +237,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     y < roomHeight + stable.roofRise * (1 - Math.abs(x) / (roomWidth / 2)) &&
     z > -roomDepth / 2 &&
     z < stable.front;
-  for (const [view, { eye }] of Object.entries(stable.camera)) {
-    if (!inRoom(...eye)) issue(['stable', 'camera', view, 'eye'], 'The camera is outside the room');
+  for (const view of ['inside', 'mirror'] as const) {
+    if (!inRoom(...stable.camera[view].eye)) {
+      issue(['stable', 'camera', view, 'eye'], 'The camera is outside the room');
+    }
   }
   if (!inRoom(...stable.lantern.at)) issue(['stable', 'lantern', 'at'], 'Outside the room');
   if (!inRoom(stable.beam.to[0], 0.01, stable.beam.to[1])) {
@@ -349,6 +388,27 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       ['school', 'words', 'look', 'choicePx'],
       'Its pictures in a column are taller than a phone on its side',
     );
+  }
+  // The barn (queue 10): the "who goes to rest?" card (its little barn over the portraits and
+  // their names; upright, the ✗ under them too) and a resting one's 🪞 and ☀️ in a column down the
+  // left under the tabs, on a phone on its side and held upright.
+  const restCard = data.rest.card;
+  const restTall = restCard.barnPx * 0.8 + restCard.framePx + restCard.labelPx * 1.3 + 2 * 16;
+  if (restTall > wide.shortPx) {
+    issue(
+      ['rest', 'card', 'framePx'],
+      `The card (${String(restTall)} px) is taller than a phone on its side`,
+    );
+  }
+  if (restTall + restCard.closePx + 16 > data.scene.page.tallPx) {
+    issue(['rest', 'card', 'closePx'], 'The card and its ✗ are taller than a phone held upright');
+  }
+  if (2 * restCard.framePx + restCard.gapPx + 28 + restCard.closePx > wide.longPx) {
+    issue(['rest', 'card', 'framePx'], 'The portraits and ✗ are wider than a phone on its side');
+  }
+  const tabsTall = Math.max(...Object.values(data.frames).map((f) => f.size)) + 32;
+  if (2 * data.rest.buttonPx + 12 + 16 + tabsTall > wide.shortPx) {
+    issue(['rest', 'buttonPx'], '🪞 and ☀️ under the tabs are taller than a phone on its side');
   }
   // "Turn me" is for phones on their sides only: anything it could show on is laid out wide.
   if (turnMe.belowPx <= wide.shortPx) {
@@ -763,6 +823,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['naming', 'ask'], `Its line "${naming.ask}" isn't said as the card comes up`);
   colour(naming.card.dim, ['naming', 'card', 'dim']);
   colour(naming.card.ink, ['naming', 'card', 'ink']);
+  // The "who goes to rest?" card: its colours, and Dad's line as it comes up.
+  const { rest } = data;
+  colour(rest.card.dim, ['rest', 'card', 'dim']);
+  colour(rest.card.ink, ['rest', 'card', 'ink']);
+  const restAsk = lineCalled(rest.ask);
+  if (!restAsk) issue(['rest', 'ask'], `No voice line called "${rest.ask}"`);
+  else if (restAsk.on !== 'restAsk') {
+    issue(['rest', 'ask'], `Its line "${rest.ask}" isn't said as the card comes up`);
+  }
 
   // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
   const { wild } = data;

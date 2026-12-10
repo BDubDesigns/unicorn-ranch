@@ -90,13 +90,15 @@ const offerLines = rawGameData.voice.lines.filter((line) => line.on === 'offer')
 const namingLines = rawGameData.voice.lines.filter(
   (line) => line.on === 'name' || line.on === 'nameAsk',
 );
+// The "who goes to rest?" card's line (queue 10).
+const restLines = rawGameData.voice.lines.filter((l) => l.on === 'restAsk');
 
 /**
  * The data with these voice lines, then the asking, offering, lesson and naming lines (and the
  * rest of the voice as shipped).
  */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  const all = [...lines, ...askLines, ...offerLines, ...lessonLines, ...namingLines];
+  const all = [...lines, ...askLines, ...offerLines, ...lessonLines, ...namingLines, ...restLines];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 
@@ -215,6 +217,7 @@ describe('which line a moment says', () => {
             !askLines.includes(l) &&
             !lessonLines.includes(l) &&
             !namingLines.includes(l) &&
+            !restLines.includes(l) &&
             l.on !== 'offer',
         )
         .reverse(),

@@ -6,30 +6,31 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 
 ## Dad
 
-| File                    | Who | Words                                 | When it plays                                            | Recorded |
-| ----------------------- | --- | ------------------------------------- | -------------------------------------------------------- | -------- |
-| `want-sparkles.mp3`     | Dad | Do you want sparkles?                 | After a level-up, Dad offers its reward (yes or no)      |          |
-| `want-gold-horn.mp3`    | Dad | Do you want to wear the gold horn?    | After a level-up, Dad offers its reward (yes or no)      |          |
-| `want-shiny-mane.mp3`   | Dad | Do you want a shiny mane?             | After a level-up, Dad offers its reward (yes or no)      |          |
-| `want-rainbow-horn.mp3` | Dad | Do you want to wear the rainbow horn? | After a level-up, Dad offers its reward (yes or no)      |          |
-| `full-of-love.mp3`      | Dad | Your unicorn loves you!               | A unicorn becomes full of love                           |          |
-| `name-ask.mp3`          | Dad | What will you call your unicorn?      | The naming card comes up (the first time the game opens) |          |
-| `name-twinkle.mp3`      | Dad | Twinkle!                              | She taps this name on the naming card                    |          |
-| `name-sprinkles.mp3`    | Dad | Sprinkles!                            | She taps this name on the naming card                    |          |
-| `name-clover.mp3`       | Dad | Clover!                               | She taps this name on the naming card                    |          |
-| `name-daisy.mp3`        | Dad | Daisy!                                | She taps this name on the naming card                    |          |
-| `name-honey.mp3`        | Dad | Honey!                                | She taps this name on the naming card                    |          |
-| `name-marshmallow.mp3`  | Dad | Marshmallow!                          | She taps this name on the naming card                    |          |
-| `name-biscuit.mp3`      | Dad | Biscuit!                              | She taps this name on the naming card                    |          |
-| `name-juniper.mp3`      | Dad | Juniper!                              | She taps this name on the naming card                    |          |
-| `name-maple.mp3`        | Dad | Maple!                                | She taps this name on the naming card                    |          |
-| `name-pudding.mp3`      | Dad | Pudding!                              | She taps this name on the naming card                    |          |
-| `name-willow.mp3`       | Dad | Willow!                               | She taps this name on the naming card                    |          |
-| `name-pebble.mp3`       | Dad | Pebble!                               | She taps this name on the naming card                    |          |
-| `midnight-arrives.mp3`  | Dad | Look! It’s Midnight!                  | A wild unicorn arrives at the fence                      |          |
-| `new-friend.mp3`        | Dad | Midnight is your friend now!          | A wild unicorn hops the fence and joins her              |          |
-| `good-job.mp3`          | Dad | Good job!                             | A job up close is done (the ✓ pulses)                    |          |
-| `orchard.mp3`           | Dad | Here’s the orchard!                   | She gets to the orchard                                  |          |
+| File                    | Who | Words                                                 | When it plays                                                           | Recorded |
+| ----------------------- | --- | ----------------------------------------------------- | ----------------------------------------------------------------------- | -------- |
+| `want-sparkles.mp3`     | Dad | Do you want sparkles?                                 | After a level-up, Dad offers its reward (yes or no)                     |          |
+| `want-gold-horn.mp3`    | Dad | Do you want to wear the gold horn?                    | After a level-up, Dad offers its reward (yes or no)                     |          |
+| `want-shiny-mane.mp3`   | Dad | Do you want a shiny mane?                             | After a level-up, Dad offers its reward (yes or no)                     |          |
+| `want-rainbow-horn.mp3` | Dad | Do you want to wear the rainbow horn?                 | After a level-up, Dad offers its reward (yes or no)                     |          |
+| `full-of-love.mp3`      | Dad | Your unicorn loves you!                               | A unicorn becomes full of love                                          |          |
+| `name-ask.mp3`          | Dad | What will you call your unicorn?                      | The naming card comes up (the first time the game opens)                |          |
+| `rest-ask.mp3`          | Dad | Which unicorn would like a rest in the barn? Tap one! | The "who goes to rest?" card comes up (three would be out on the ranch) |          |
+| `name-twinkle.mp3`      | Dad | Twinkle!                                              | She taps this name on the naming card                                   |          |
+| `name-sprinkles.mp3`    | Dad | Sprinkles!                                            | She taps this name on the naming card                                   |          |
+| `name-clover.mp3`       | Dad | Clover!                                               | She taps this name on the naming card                                   |          |
+| `name-daisy.mp3`        | Dad | Daisy!                                                | She taps this name on the naming card                                   |          |
+| `name-honey.mp3`        | Dad | Honey!                                                | She taps this name on the naming card                                   |          |
+| `name-marshmallow.mp3`  | Dad | Marshmallow!                                          | She taps this name on the naming card                                   |          |
+| `name-biscuit.mp3`      | Dad | Biscuit!                                              | She taps this name on the naming card                                   |          |
+| `name-juniper.mp3`      | Dad | Juniper!                                              | She taps this name on the naming card                                   |          |
+| `name-maple.mp3`        | Dad | Maple!                                                | She taps this name on the naming card                                   |          |
+| `name-pudding.mp3`      | Dad | Pudding!                                              | She taps this name on the naming card                                   |          |
+| `name-willow.mp3`       | Dad | Willow!                                               | She taps this name on the naming card                                   |          |
+| `name-pebble.mp3`       | Dad | Pebble!                                               | She taps this name on the naming card                                   |          |
+| `midnight-arrives.mp3`  | Dad | Look! It’s Midnight!                                  | A wild unicorn arrives at the fence                                     |          |
+| `new-friend.mp3`        | Dad | Midnight is your friend now!                          | A wild unicorn hops the fence and joins her                             |          |
+| `good-job.mp3`          | Dad | Good job!                                             | A job up close is done (the ✓ pulses)                                   |          |
+| `orchard.mp3`           | Dad | Here’s the orchard!                                   | She gets to the orchard                                                 |          |
 
 ## John Owliver, the owl
 
