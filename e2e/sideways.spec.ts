@@ -269,6 +269,17 @@ const screens: Screen[] = [
       await page.locator('[data-bride="guest1"]').click();
       await page.locator('[data-bride="guest2"]').click();
       await expect(body(page)).toHaveAttribute('data-wedding-card', 'family');
+      // Their bounce together held at its peak, where they're nearest each other: apart then,
+      // apart always (measured mid-bounce, it passed or failed by when it was looked at).
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          if (!(animation instanceof CSSAnimation) || animation.animationName !== 'bounce-together')
+            continue;
+          const { duration } = animation.effect?.getComputedTiming() ?? {};
+          animation.pause();
+          animation.currentTime = typeof duration === 'number' ? duration / 2 : 0;
+        }
+      });
     },
   },
   {

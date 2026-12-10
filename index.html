@@ -1156,7 +1156,8 @@
       }
       @keyframes bounce-together {
         50% {
-          translate: calc(var(--toward, 0) * 10 * var(--u)) calc(-10 * var(--u));
+          /* Toward each other, never touching: under half the gap each. */
+          translate: calc(var(--toward, 0) * var(--wed-gap-px) * 0.4) calc(-10 * var(--u));
         }
       }
       /*

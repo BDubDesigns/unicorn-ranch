@@ -79,7 +79,7 @@ export const wedding = {
   // The camera through it: in the arch's frame, from a little above where she stands, looking at
   // the couple and the owl; for the reveal card, close in on the foal.
   camera: { eye: [0, 3.2, 6.4], look: [0, 0.6, 0.9] },
-  reveal: { eye: [0.4, 0.95, 2.6], look: [0, 0.5, 0.95] },
+  reveal: { eye: [0.4, 0.95, 2.0], look: [0, 0.45, 0] },
   // The reveal card's line for a foal (Unicorns & Foals: "A new friend appeared!").
   line: 'A new friend appeared!',
 } satisfies GameDataInput['wedding'];
