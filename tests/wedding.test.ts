@@ -318,7 +318,7 @@ describe('the arch', () => {
     const { places } = data.wedding;
     for (const p of [
       ...couplePlaces(data),
-      archPoint(0, places.hero, data),
+      archPoint(...places.hero, data),
       standPoint('arch', data),
     ]) {
       expect(onGround(p, data), String(p)).toBe(true);

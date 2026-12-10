@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Colour } from '../core/mixing';
 import type { Scene } from '../data';
 import type { Materials } from './materials';
 
@@ -22,7 +23,8 @@ interface Flying {
  * wisp of hair's strands (see `wisp`); and how much darker than their colours they're shaded (a
  * share; none unless it's given).
  */
-type PopLook = Pick<Scene['hearts'], 'count' | 'size' | 'rise' | 'seconds' | 'colour'> & {
+type PopLook = Pick<Scene['hearts'], 'count' | 'size' | 'rise' | 'seconds'> & {
+  colour: Colour;
   spread?: number;
   wisp?: WispLook;
   shade?: number;
@@ -50,7 +52,7 @@ export class Pops {
   readonly #pool: THREE.Mesh[] = [];
   readonly #flying: Flying[] = [];
   /** Its colours' materials, by palette name. */
-  readonly #looks = new Map<string, THREE.Material>();
+  readonly #looks = new Map<Colour, THREE.Material>();
   #seed = 0;
 
   readonly #tumble: boolean;
@@ -63,7 +65,7 @@ export class Pops {
     config: PopLook,
     shape: 'heart' | 'sparkle' | 'straw' | 'tuft',
     materials: Materials,
-    colours: readonly string[] = [config.colour],
+    colours: readonly Colour[] = [config.colour],
     pool = config.count * 4,
   ) {
     this.#config = config;
@@ -108,7 +110,7 @@ export class Pops {
     scale = 1,
     count = this.#config.count,
     rise = scale,
-    colour?: string,
+    colour?: Colour,
     aim?: Aim,
   ): void {
     const look = colour === undefined ? undefined : this.#looks.get(colour);

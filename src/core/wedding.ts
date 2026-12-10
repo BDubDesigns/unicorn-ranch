@@ -272,7 +272,7 @@ function born(state: GameState, w: Wedding, data: GameData): GameState {
   while (everyone(state).some((u) => u.look === `foal${String(n)}`)) n++;
   const look = `foal${String(n)}`;
   const at: Point = [(pa.at[0] + pb.at[0]) / 2, (pa.at[1] + pb.at[1]) / 2];
-  const toHer = headingTo(at, archPoint(0, data.wedding.places.hero, data));
+  const toHer = headingTo(at, archPoint(...data.wedding.places.hero, data));
   const still = { thirst: 0, hunger: 0, loneliness: 0, tangles: 0 };
   const foal: UnicornState = { ...newUnicorn(look, at, toHer, still, data), horn: looks.horn };
   const record: FoalState = { look, looks, parents: [a, b], follows: a, grown: false, way: [] };
@@ -373,4 +373,24 @@ export function followParent(
     }
   }
   return { foal: { ...standing, at, heading, pace: speed / data.walk.unicorn.speed }, way };
+}
+
+/**
+ * The game's data with a wedding paced at `timing.quickLessons` of its length (the owl's opening,
+ * the nuzzle, the hearts, and the owl's word about family), for tests that play one through for
+ * what happens, not its timing (`?quick`, as lessons').
+ */
+export function quickWedding(data: GameData): GameData {
+  const share = data.timing.quickLessons;
+  const w = data.wedding;
+  return {
+    ...data,
+    wedding: {
+      ...w,
+      vowsS: w.vowsS * share,
+      nuzzleS: w.nuzzleS * share,
+      heartsS: w.heartsS * share,
+      card: { ...w.card, familyS: w.card.familyS * share },
+    },
+  };
 }

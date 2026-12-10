@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import type { Colour } from '../core/mixing';
 import type { Palette, Scene } from '../data';
 
 /**
  * Makes every material, so the whole ranch shares one plush shader: soft toon light steps and a
- * fuzzy rim. Colours come from the palette by name.
+ * fuzzy rim. Colours come from the palette by name, or are a foal's own blended colour (0xRRGGBB).
  */
 export class Materials {
   readonly #palette: Palette;
@@ -23,17 +24,21 @@ export class Materials {
     this.#gradient.needsUpdate = true;
   }
 
-  /** A palette colour by name (checked against the palette when the data loads). */
-  colour(key: string): number {
+  /**
+   * A palette colour by name (checked against the palette when the data loads), or a foal's own
+   * colour as it is.
+   */
+  colour(key: Colour): number {
+    if (typeof key === 'number') return key;
     const value = this.#palette[key];
     if (value === undefined) throw new Error(`No palette colour ${key}`);
     return value;
   }
 
   /** The material for a palette colour; `rim` adds the soft edge light. */
-  get(key: string, options: { rim?: boolean } = {}): THREE.Material {
+  get(key: Colour, options: { rim?: boolean } = {}): THREE.Material {
     const rim = options.rim ?? true;
-    const id = `${key}:${String(rim)}`;
+    const id = `${String(key)}:${String(rim)}`;
     let material = this.#cache.get(id);
     if (!material) {
       material = new THREE.MeshToonMaterial({
@@ -50,7 +55,7 @@ export class Materials {
    * A palette colour's material of its own (not shared, so its own glow can change: a puff of a
    * shimmering mane), in the plush shader with the rim (the same program as the shared ones).
    */
-  plain(key: string): THREE.MeshToonMaterial {
+  plain(key: Colour): THREE.MeshToonMaterial {
     const material = new THREE.MeshToonMaterial({
       color: this.colour(key),
       gradientMap: this.#gradient,

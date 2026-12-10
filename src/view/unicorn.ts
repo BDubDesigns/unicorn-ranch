@@ -10,6 +10,7 @@ import {
   type UnicornData,
   type Wardrobe,
 } from '../data';
+import type { Colour, Looks } from '../core/mixing';
 import { Horn } from './horn';
 import { markGeometry } from './mark';
 import type { Materials } from './materials';
@@ -145,7 +146,7 @@ export class Unicorn {
   static async load(
     config: UnicornData,
     look: string,
-    traits: Traits,
+    traits: Looks,
     horns: Wardrobe['horns'],
     materials: Materials,
   ): Promise<Unicorn> {
@@ -167,7 +168,7 @@ export class Unicorn {
     unicorn.look = look;
     // A part its traits colour (its mane by its first colour), or else a palette colour.
     const parts: readonly string[] = lookParts;
-    const colourOf = (key: string): string => {
+    const colourOf = (key: string): Colour => {
       if (!parts.includes(key)) return key;
       if (key === 'mane') return traits.mane[0] ?? key;
       return traits[key as Exclude<(typeof lookParts)[number], 'mane'>];

@@ -330,6 +330,52 @@ const views = {
       await settle(page, 600);
     },
   },
+  // The wedding (queue 24): the arch's picker (eight to pick from), the owl explaining about
+  // family, the garland waiting for her, and the foal's reveal.
+  'wedding-pick': {
+    at: '/?named&test&guests=6',
+    go: async (page) => {
+      await call(page, 'atArch');
+      await has(page, 'wedding-card', 'pick');
+      await settle(page);
+    },
+  },
+  'wedding-family': {
+    at: '/?named&test&family',
+    go: async (page) => {
+      await call(page, 'atArch');
+      await has(page, 'wedding-card', 'pick');
+      await page.locator('[data-bride="guest1"]').click();
+      await page.locator('[data-bride="guest2"]').click();
+      await has(page, 'wedding-card', 'family');
+      await settle(page, 1200);
+    },
+  },
+  'wedding-garland': {
+    at: '/?named&test&guests=1&quick',
+    go: async (page) => {
+      await call(page, 'atArch');
+      await has(page, 'wedding-card', 'pick');
+      await page.locator('[data-bride="first"]').click();
+      await page.locator('[data-bride="midnight"]').click();
+      await has(page, 'wedding', 'garland');
+      await settle(page, 1200);
+    },
+  },
+  'wedding-reveal': {
+    at: '/?named&test&guests=1&quick',
+    go: async (page) => {
+      await call(page, 'atArch');
+      await has(page, 'wedding-card', 'pick');
+      await page.locator('[data-bride="first"]').click();
+      await page.locator('[data-bride="midnight"]').click();
+      await has(page, 'wedding', 'garland');
+      await settle(page, 600);
+      await tapAt(page, 'garlandAt');
+      await has(page, 'intro-card');
+      await settle(page, 1500);
+    },
+  },
   levelup: {
     at: '/?named&new&test&hearts=4',
     go: async (page) => {

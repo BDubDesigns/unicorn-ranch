@@ -337,7 +337,7 @@ export function standPoint(spot: SpotName, data: GameData): Point {
   if (spot === 'grove') return points[points.length - 1] ?? data.ranch.spots.grove.at;
   if (spot === 'sign') return points[0] ?? data.ranch.spots.sign.at;
   // At the arch she stands back, facing it, the couple between her and it (queue 24).
-  if (spot === 'arch') return spotPoint(data.ranch.spots.arch, 0, data.wedding.places.hero);
+  if (spot === 'arch') return spotPoint(data.ranch.spots.arch, ...data.wedding.places.hero);
   if (spot === 'field') {
     const { at, size } = data.ranch.spots.field;
     return [at[0], at[1] - size[1] / 2 - gap];

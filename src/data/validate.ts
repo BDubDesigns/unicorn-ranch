@@ -857,7 +857,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [i, key] of arch.flowers.entries()) {
     colour(key, ['ranch', 'spots', 'arch', 'flowers', i]);
   }
-  if (wedding.places.couple <= arch.size[2] / 2 || wedding.places.hero <= wedding.places.couple) {
+  if (
+    wedding.places.couple <= arch.size[2] / 2 ||
+    wedding.places.hero[1] <= wedding.places.couple
+  ) {
     issue([...w, 'places'], 'The couple stand in front of the arch, and she in front of them');
   }
 

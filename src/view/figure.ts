@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Looks } from '../core/mixing';
 import type { Thought } from '../core/mood';
 import type { Point } from '../core/walk';
 import type { GameData } from '../data';
@@ -69,6 +70,7 @@ export class Figure {
    */
   constructor(
     readonly model: Unicorn,
+    traits: Looks,
     data: GameData,
     materials: Materials,
     her: THREE.Texture,
@@ -80,8 +82,6 @@ export class Figure {
     const { scene } = data;
     model.root.add(blobShadow(scene.blobShadow.unicorn, data, materials));
     this.body = new Character(model.root);
-    const traits = data.herd[model.look];
-    if (!traits) throw new Error(`No unicorn ${model.look} in the herd`);
     this.sparkles = new Pops({ ...scene.sparkles, colour: traits.sparkle }, 'sparkle', materials);
     const { rainbow } = data.levels.celebration;
     this.rainbow = new Pops(

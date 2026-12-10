@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { brushThrows, tuftColour, type BrushPart } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { screenShape, verticalFov } from '../core/fit';
+import type { Looks } from '../core/mixing';
+import { archPoint, inWedding } from '../core/wedding';
+import { isFoal } from '../core/barn';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onPlot, onRoots, plotThirsty, seedPlots, treeStage, treeThirsty } from '../core/orchard';
@@ -65,6 +68,7 @@ import {
   schoolDoor,
   signpost,
   stable,
+  weddingArch,
   stableDoors,
   tap,
   trough,
@@ -84,6 +88,7 @@ import { Likeness } from './likeness';
 import { Materials } from './materials';
 import { Parts } from './parts';
 import { cardLayer, IntroCard } from './introCard';
+import { WeddingView, type Partner } from './wedding';
 import { Pops } from './pops';
 import { acrossScreen } from './fit';
 import { TreatView } from './treat';
@@ -116,6 +121,7 @@ export type Tap =
   | { kind: 'plot'; index: number }
   | { kind: 'mirror' }
   | { kind: 'stall'; look: string }
+  | { kind: 'garland' }
   | { kind: 'ground'; at: Point };
 
 /**
@@ -202,6 +208,14 @@ export class RanchView {
    * to the fence (drawn, once it joins, by the same figure: it's the same unicorn).
    */
   readonly #figures = new Map<string, Figure>();
+  /** Each unicorn's looks (its traits in the herd, or a foal's own), for its figure. */
+  readonly #looks = new Map<string, Looks>();
+  /** Figures being made for unicorns new mid-game (see `addUnicorn`). */
+  readonly #adding = new Set<string>();
+  /** The wedding: the owl on his stump, the garland, petals and hearts (queue 24). */
+  readonly #wedding: WeddingView;
+  /** Her finger's dragging the garland (it went down on it). */
+  #garlandDrag = false;
   /** Inside the schoolhouse: the classroom, the owl and the apples on her desk. */
   readonly #classroom: Classroom;
   /** Whether one of the owl's lines can be heard now (from the voice): in class, his beak goes. */
@@ -269,6 +283,7 @@ export class RanchView {
   #portraitWindows: HTMLElement[] = [];
   /** The "who goes to rest?" card's portrait windows (who, and where), while it's up. */
   #restWindows: readonly { look: string; window: HTMLElement }[] = [];
+  #archWindows: readonly { look: string; window: HTMLElement }[] = [];
   /**
    * In the barn: how far along the stall row the view has slid (m, 0 as it comes in), and to
    * where; how far out of its stall each resting unicorn has stepped (0 to 1, eased), and each
@@ -441,8 +456,10 @@ export class RanchView {
     unicorns: Unicorn[],
     spots: Map<SpotName, Parts>,
     rest: Parts,
+    looks: readonly { look: string; looks: Looks }[],
   ) {
     this.#materials = materials;
+    for (const { look, looks: own } of looks) this.#looks.set(look, own);
     this.#host = host;
     this.#data = data;
     this.#renderer = renderer;
@@ -493,6 +510,16 @@ export class RanchView {
       school: schoolDoor(schoolHouse),
       house: schoolDoor(home),
     };
+    // The wedding arch's opening is the arch too (a tap through it would land on the grass behind):
+    // an unseen pane across it, the arch's own.
+    const archSpot = data.ranch.spots.arch;
+    const opening = new THREE.Mesh(
+      new THREE.PlaneGeometry(archSpot.size[0], archSpot.size[1]),
+      new THREE.MeshBasicMaterial({ visible: false }),
+    );
+    opening.position.set(archSpot.at[0], archSpot.size[1] / 2, archSpot.at[1]);
+    opening.rotation.y = archSpot.yaw;
+    this.#spots.find((g) => g.userData['spot'] === 'arch')?.add(opening);
     for (const building of buildings) {
       const group = this.#spots.find((g) => g.userData['spot'] === building) ?? this.#scene;
       const spot = data.ranch.spots[building];
@@ -513,27 +540,9 @@ export class RanchView {
     this.#likeness = new Likeness(data, materials);
     const frame = data.frames[data.hero.frame];
     if (!frame) throw new Error(`No frame ${data.hero.frame}`);
-    // Each its own portrait layer (the first after the ranch's), so each tab shows only its own,
-    // and one more for its level-up card (after those).
-    for (const [index, unicorn] of unicorns.entries()) {
-      const window = materials.colour(frame.window);
-      const texture = this.#likeness.texture;
-      const layer = index + 1;
-      const whole = layer + unicorns.length;
-      if (whole >= cardLayer) throw new Error('Too many unicorns for a 3D layer each');
-      const figure = new Figure(
-        unicorn,
-        data,
-        materials,
-        texture,
-        window,
-        this.#lights,
-        layer,
-        whole,
-      );
-      this.#figures.set(unicorn.look, figure);
-      this.#scene.add(...figure.objects);
-    }
+    for (const unicorn of unicorns) this.#addFigure(unicorn);
+    this.#wedding = new WeddingView(data, materials);
+    this.#scene.add(this.#wedding.group);
     this.#scene.add(this.#hearts.group);
     this.#trough = new TroughView(data, materials);
     this.#hay = new HayView(data, materials);
@@ -587,12 +596,14 @@ export class RanchView {
    * Builds the ranch into `host`, once the models have loaded, with a unicorn for each of `looks`
    * (names in the herd): hers, and any wild one that may come to the fence.
    */
-  static async create(host: HTMLElement, data: GameData, looks: string[]): Promise<RanchView> {
-    const herd = [...new Set(looks)].map((look) => {
-      const traits = data.herd[look];
-      if (!traits) throw new Error(`No unicorn ${look} in the herd`);
-      return { look, traits };
-    });
+  static async create(
+    host: HTMLElement,
+    data: GameData,
+    looks: readonly { look: string; looks: Looks }[],
+  ): Promise<RanchView> {
+    const herd = looks
+      .filter((u, i) => looks.findIndex((v) => v.look === u.look) === i)
+      .map(({ look, looks: traits }) => ({ look, traits }));
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.info.autoReset = false;
     // Clipping planes cut a forkful's shadow where it falls across the manger's edge (see HayView).
@@ -621,12 +632,13 @@ export class RanchView {
       ['grove', grove(spots.grove, nature)],
       ['tap', tap(spots.tap)],
       ['sign', signpost(spots.sign)],
+      ['arch', weddingArch(spots.arch, data.wedding.places.stump)],
     ]);
     const rest = new Parts()
       .take(scenery(data.ranch, nature))
       .take(plots(data.ranch))
       .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
-    return new RanchView(host, data, renderer, materials, unicorns, built, rest);
+    return new RanchView(host, data, renderer, materials, unicorns, built, rest, looks);
   }
 
   /** The canvas, for listening to taps on. */
@@ -636,6 +648,48 @@ export class RanchView {
 
   get mode(): CameraMode {
     return this.#mode;
+  }
+
+  /**
+   * A figure for a unicorn, on its own portrait layer (so its tab shows only it) and one more for
+   * its level-up card (all of it), two each after the ranch's.
+   */
+  #addFigure(unicorn: Unicorn): void {
+    const frame = this.#data.frames[this.#data.hero.frame];
+    if (!frame) throw new Error(`No frame ${this.#data.hero.frame}`);
+    const layer = 1 + this.#figures.size * 2;
+    const whole = layer + 1;
+    if (whole >= cardLayer) throw new Error('Too many unicorns for a 3D layer each');
+    const looks = this.#looks.get(unicorn.look);
+    if (!looks) throw new Error(`No looks for ${unicorn.look}`);
+    const figure = new Figure(
+      unicorn,
+      looks,
+      this.#data,
+      this.#materials,
+      this.#likeness.texture,
+      this.#materials.colour(frame.window),
+      this.#lights,
+      layer,
+      whole,
+    );
+    this.#figures.set(unicorn.look, figure);
+    this.#scene.add(...figure.objects);
+  }
+
+  /**
+   * A unicorn new to her mid-game (a foal, born at a wedding): its figure, made from its own looks
+   * (the model's loaded once, so this is quick). Until it's ready it isn't drawn.
+   */
+  async addUnicorn(look: string, looks: Looks): Promise<void> {
+    if (this.#figures.has(look) || this.#adding.has(look)) return;
+    this.#adding.add(look);
+    const { unicorn: config, wardrobe } = this.#data;
+    const model = await Unicorn.load(config, look, looks, wardrobe.horns, this.#materials);
+    model.play(config.clips[0] ?? 'Idle');
+    this.#looks.set(look, looks);
+    this.#addFigure(model);
+    this.#adding.delete(look);
   }
 
   /** The figure drawing a unicorn, by who it is. */
@@ -761,6 +815,8 @@ export class RanchView {
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
       // In the barn's room, a finger can swipe the stall row (see `#placeInside`).
       this.rowDragStart(event.clientX, event.timeStamp);
+      // At a wedding, a finger on the garland picks it up, to drag onto the couple.
+      this.#garlandDrag = this.#mode === 'wedding' && this.#onGarland(event.clientX, event.clientY);
       if (this.#close) this.#finger = { x: event.clientX, y: event.clientY };
       // At the apple tree, a tap on a ripe apple picks it; a finger swiping across shakes it.
       if (this.#mode === 'tree') {
@@ -817,6 +873,7 @@ export class RanchView {
       }
       if (this.#mode === 'plant' && this.#work) this.#working(event.clientX, event.clientY, input);
       this.rowDragMove(event.clientX, event.timeStamp);
+      if (this.#garlandDrag) this.#wedding.hold(this.#garlandUnder(event.clientX, event.clientY));
       if (!this.#close) return;
       if (!finger) return;
       if (event.clientX !== finger.x || event.clientY !== finger.y) {
@@ -838,11 +895,28 @@ export class RanchView {
     };
     canvas.addEventListener('pointercancel', () => {
       this.rowDragEnd(Infinity);
+      this.#garlandDrag = false;
+      this.#wedding.hold(null);
       lift();
     });
     canvas.addEventListener('pointerup', (event) => {
       const was = down;
       const swiped = this.rowDragEnd(event.timeStamp);
+      // The garland let go: over the couple (nearer them than where it waits), it's theirs;
+      // anywhere else it floats back to wait.
+      if (this.#garlandDrag && this.#wedding.holding) {
+        this.#garlandDrag = false;
+        this.#wedding.hold(null);
+        const couple = this.coupleOnScreen();
+        const wait = this.#screenOfPoint(this.#wedding.waiting(new THREE.Vector3()));
+        const near = (p: [number, number]): number =>
+          Math.hypot(event.clientX - p[0], event.clientY - p[1]);
+        if (couple && near(couple) < near(wait)) input.tap({ kind: 'garland' });
+        lift();
+        down = undefined;
+        return;
+      }
+      this.#garlandDrag = false;
       this.#letGo();
       lift();
       // A swipe of the stall row is never a tap.
@@ -1859,6 +1933,7 @@ export class RanchView {
     );
     this.#raycaster.setFromCamera(ndc, this.#camera);
     if (this.#inside) return this.#hitInside();
+    if (this.#mode === 'wedding') return this.#hitWedding(clientX, clientY);
     if (this.#atHome) return this.#hitHome();
     // Her unicorns and the wild one at the fence, by their models.
     const who = new Map<THREE.Object3D, Tap>();
@@ -1890,6 +1965,52 @@ export class RanchView {
     }
     const ground = this.#raycaster.intersectObject(this.#ground)[0];
     return ground ? { kind: 'ground', at: [ground.point.x, ground.point.z] } : null;
+  }
+
+  /**
+   * At a wedding: the garland waiting for her (anywhere within a finger's width of it: its middle's
+   * a hole), or the couple themselves (a tap on either puts it over their necks); anything else is
+   * nothing.
+   */
+  #hitWedding(clientX: number, clientY: number): Tap | null {
+    if (this.#onGarland(clientX, clientY)) return { kind: 'garland' };
+    const couple = (this.#state?.wedding?.picked ?? []).flatMap((look) => {
+      const figure = this.#figure(look);
+      return figure ? [figure.model.root] : [];
+    });
+    const targets = this.#wedding.garlandTargets;
+    if (targets.length === 0) return null;
+    return this.#raycaster.intersectObjects([...targets, ...couple], true).length > 0
+      ? { kind: 'garland' }
+      : null;
+  }
+
+  /** Whether a finger here is on the garland waiting for her (within a finger's width of it). */
+  #onGarland(clientX: number, clientY: number): boolean {
+    if (this.#wedding.garlandTargets.length === 0) return false;
+    const [x, y] = this.garlandOnScreen();
+    return Math.hypot(clientX - x, clientY - y) <= this.#data.rest.buttonPx * this.#unit;
+  }
+
+  /** The page's px in CSS px (the page scales with the screen: see index.html's --u). */
+  get #unit(): number {
+    return (
+      Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 1
+    );
+  }
+
+  /** Where the garland goes under her finger: on the upright plane through where it waits. */
+  #garlandUnder(clientX: number, clientY: number): THREE.Vector3 | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.#raycaster.setFromCamera(ndc, this.#camera);
+    const at = this.#wedding.waiting(new THREE.Vector3());
+    const facing = this.#camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(facing, at);
+    return this.#raycaster.ray.intersectPlane(plane, new THREE.Vector3());
   }
 
   /** Whether the camera's inside the stable now (the room, or at its mirror). */
@@ -2098,9 +2219,13 @@ export class RanchView {
     // A wild one's introduction: in on it, then back to where the camera was (following her, or
     // the map).
     else if (state.intro && this.#mode !== 'intro') {
-      this.#beforeIntro = this.#mode === 'map' ? 'map' : 'follow';
+      this.#beforeIntro = this.#mode === 'map' || this.#mode === 'wedding' ? this.#mode : 'follow';
       this.setMode('intro');
     } else if (!state.intro && this.#mode === 'intro') this.setMode(this.#beforeIntro);
+    // A wedding (queue 24): from when the couple set off for the arch to the naming card's ✓, the
+    // camera's on the arch (but for the foal's reveal card, above).
+    else if (!state.intro && ceremony(state) && this.#mode !== 'wedding') this.setMode('wedding');
+    else if (!ceremony(state) && this.#mode === 'wedding') this.setMode('follow');
     else if (close && this.#mode !== close) this.setMode(close);
     else if (!close && this.#close) this.setMode('follow');
     this.#state = state;
@@ -2109,6 +2234,15 @@ export class RanchView {
     this.#hero.walk(this.#placeHero(state, dtS), dtS);
     this.#placeUnicorns(state, dtS);
     this.#levels(state, dtS);
+    const foal = this.#figure(state.wedding?.foal ?? undefined);
+    this.#wedding.owl.speaking = this.owlSpeaking;
+    this.#wedding.show(
+      state.wedding,
+      this.#couple(),
+      foal ? foal.model.root.position : null,
+      this.#camera,
+      dtS,
+    );
     this.#trough.fill(state.trough);
     this.#hay.fill(state.manger, dtS);
     const apple = this.#data.ranch.spots.tree.apple;
@@ -2306,7 +2440,8 @@ export class RanchView {
     this.#drawCard(state);
     // Each of her unicorns' portraits, in its tab's window (not over an introduction's card, or the
     // "who goes to rest?" card: the tabs step aside for them).
-    const tabs = state.intro || state.resting ? [] : state.unicorns.entries();
+    const picking = state.wedding?.phase === 'pick' || state.wedding?.phase === 'family';
+    const tabs = state.intro || state.resting || picking ? [] : state.unicorns.entries();
     for (const [index, unicorn] of tabs) {
       const window = this.#portraitWindows[index];
       const figure = this.#figure(unicorn.look);
@@ -2321,6 +2456,16 @@ export class RanchView {
         window.getBoundingClientRect(),
         dtS,
       );
+    }
+    // The wedding arch's picker's portraits, each in its window: resting ones too (drawn for the
+    // moment: a portrait sees only its own layer, so where it was last doesn't show).
+    for (const { look, window } of picking ? this.#archWindows : []) {
+      const figure = this.#figure(look);
+      if (!figure) continue;
+      const shown = figure.shown;
+      figure.model.root.visible = true;
+      figure.portrait.draw(this.#renderer, this.#scene, window.getBoundingClientRect(), dtS);
+      figure.model.root.visible = shown;
     }
     // A level-up's unicorn, in its card's big window (over the game, dimmed behind it).
     const levelUp = state.levelUp;
@@ -2362,6 +2507,11 @@ export class RanchView {
     const figure = this.#figure(look);
     if (!figure?.shown || !this.#inside) return null;
     return this.#screenOfPoint(figure.model.root.localToWorld(new THREE.Vector3(0, 0.9, 0)));
+  }
+
+  /** The wedding arch's picker's portrait windows, to draw each one in while it's up. */
+  showArchWindows(windows: readonly { look: string; window: HTMLElement }[]): void {
+    this.#archWindows = windows;
   }
 
   /** The "who goes to rest?" card's portrait windows, to draw each one in while it's up. */
@@ -2563,8 +2713,12 @@ export class RanchView {
         figure.model.droop(false);
         continue;
       }
-      const moved = figure.body.place(unicorn.at, unicorn.heading, dtS);
-      figure.model.move(dtS > 0 ? moved / dtS : 0);
+      // A foal's the plush model shrunk (queue 24).
+      figure.model.root.scale.setScalar(isFoal(state, unicorn.look) ? this.#data.foals.small : 1);
+      // At their wedding, from the nuzzle on, the couple lean in nose to nose.
+      const at = this.#nuzzling(state, unicorn);
+      const moved = figure.body.place(at, unicorn.heading, dtS);
+      figure.model.move(dtS > 0 && at === unicorn.at ? moved / dtS : 0);
       // At the trough with water, it drinks (its head down in it, lapping); at the manger with hay,
       // it eats (its muzzle in the hay, chewing). Thirsty or hungry otherwise, it droops (waiting
       // by an empty trough or manger too), except while she's caring for it.
@@ -2578,7 +2732,8 @@ export class RanchView {
         isHungry(unicorn, this.#data) ||
         unicorn.drinking ||
         unicorn.eating;
-      figure.model.droop(needy && !drinking && !eating && state.caring !== index);
+      const marrying = inWedding(state, unicorn.look);
+      figure.model.droop(needy && !drinking && !eating && state.caring !== index && !marrying);
     }
     const wild = state.wild;
     const figure = this.#figure(wild?.look);
@@ -2590,6 +2745,26 @@ export class RanchView {
     figure.model.move(dtS > 0 && pose.t === null ? moved / dtS : 0);
     figure.model.drink(null);
     figure.model.droop(false);
+  }
+
+  /**
+   * Where one of a couple is drawn at their wedding: from the nuzzle on, leaning `wedding.lean` m
+   * toward the other (eased in), so their noses touch. Anyone else, where the rules say.
+   */
+  #nuzzling(state: GameState, unicorn: GameState['unicorns'][number]): Point {
+    const w = state.wedding;
+    const phase = w?.phase;
+    if (!w || !inWedding(state, unicorn.look)) return unicorn.at;
+    if (phase === 'walk' || phase === 'vows' || phase === 'garland') return unicorn.at;
+    const other = state.unicorns.find((u) => u.look !== unicorn.look && w.picked.includes(u.look));
+    if (!other) return unicorn.at;
+    const t = phase === 'nuzzle' ? Math.min(1, w.s / 0.6) : 1;
+    const eased = t * t * (3 - 2 * t);
+    const dx = other.at[0] - unicorn.at[0];
+    const dz = other.at[1] - unicorn.at[1];
+    const apart = Math.hypot(dx, dz) || 1;
+    const lean = this.#data.wedding.lean * eased;
+    return [unicorn.at[0] + (dx / apart) * lean, unicorn.at[1] + (dz / apart) * lean];
   }
 
   /**
@@ -3178,6 +3353,15 @@ export class RanchView {
       const view = this.#mode === 'homeMirror' ? mirror : inside;
       this.#homeRoom.point(...view.eye, eye);
       this.#homeRoom.point(...view.look, look);
+    } else if (this.#mode === 'wedding') {
+      // At the arch: from behind her, a little above, the couple and the owl in front of it.
+      const { eye: e, look: l } = this.#data.wedding.camera;
+      this.#archView(e, l, null, eye, look);
+    } else if (this.#mode === 'intro' && state.wedding?.foal) {
+      // A foal's reveal: close in on it, between its parents at the arch.
+      const foal = this.#figure(state.wedding.foal);
+      const { eye: e, look: l } = this.#data.wedding.reveal;
+      this.#archView(e, l, foal?.model.root.position ?? null, eye, look);
     } else if (this.#mode === 'intro') {
       // A wild one's introduction: close in on its face over the fence, from the yard.
       const { eye: e, look: l } = camera.intro;
@@ -3250,6 +3434,59 @@ export class RanchView {
     this.#useLens();
     this.#camera.position.copy(this.#eye);
     this.#camera.lookAt(this.#look);
+  }
+
+  /**
+   * A camera in the arch's frame (m: x across it, y up, z out of its front), its middle moved to
+   * `at` (a foal's reveal) if it's given.
+   */
+  #archView(
+    e: readonly [number, number, number],
+    l: readonly [number, number, number],
+    at: THREE.Vector3 | null,
+    eye: THREE.Vector3,
+    look: THREE.Vector3,
+  ): void {
+    const { arch } = this.#data.ranch.spots;
+    const [ox, oz] = at ? [at.x - arch.at[0], at.z - arch.at[1]] : [0, 0];
+    const [ex, ez] = archPoint(e[0], e[2], this.#data);
+    const [lx, lz] = archPoint(l[0], l[2], this.#data);
+    eye.set(ex + ox, e[1], ez + oz);
+    look.set(lx + ox, l[1], lz + oz);
+  }
+
+  /** Where the garland is on the screen (its middle, CSS px), for tests. */
+  garlandOnScreen(): [number, number] {
+    return this.#screenOfPoint(this.#wedding.garlandAt(new THREE.Vector3()));
+  }
+
+  /** Where the couple's necks are on the screen (between them), for tests. */
+  coupleOnScreen(): [number, number] | null {
+    const middle = this.#coupleMiddle();
+    return middle ? this.#screenOfPoint(middle) : null;
+  }
+
+  /** The couple as drawn now (where each stands and its head is). */
+  #couple(): Partner[] {
+    const w = this.#state?.wedding;
+    if (!w) return [];
+    return w.picked.flatMap((look) => {
+      const figure = this.#figure(look);
+      if (!figure?.shown) return [];
+      return [
+        {
+          forehead: figure.model.foreheadPosition(new THREE.Vector3()),
+          at: figure.model.root.position.clone(),
+        },
+      ];
+    });
+  }
+
+  /** Between the couple's heads, at the garland's height. */
+  #coupleMiddle(): THREE.Vector3 | null {
+    const [a, b] = this.#couple();
+    if (!a || !b) return null;
+    return a.forehead.clone().lerp(b.forehead, 0.5).setY(this.#data.wedding.garland.neck);
   }
 
   /**
@@ -3330,6 +3567,15 @@ function point3(v: THREE.Vector3): Point3 {
 }
 
 /** Sets a test hook on <body> (an attribute), or takes it away (null), only when it changes. */
+/**
+ * Whether a wedding's under way at the arch (the couple set off, or there; not the picker, nor
+ * while the owl explains about family), so the camera's on it.
+ */
+function ceremony(state: GameState): boolean {
+  const phase = state.wedding?.phase;
+  return phase !== undefined && phase !== 'pick' && phase !== 'family';
+}
+
 function tag(attribute: string, value: string | null): void {
   const body = document.body;
   if (value === null) body.removeAttribute(attribute);

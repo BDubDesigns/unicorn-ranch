@@ -25,7 +25,7 @@ export const wedding = {
     few: 'owl-wed-few',
   },
   // The picker (as the "who goes to rest?" card, in the page's px): big framed portraits `framePx`
-  // across, up to `columns` a row upright, names under them, a little arch over them, a ✗. A
+  // across, `columns` a row (upright, and sideways), names under them, a little arch over them, a ✗. A
   // picked one is ringed in `picked` and lifts. Family: the two bounce together in a little drawn
   // house for `familyS`, and the second pick clears.
   card: {
@@ -34,7 +34,7 @@ export const wedding = {
     labelPx: 15,
     closePx: 64,
     archPx: 64,
-    columns: 3,
+    columns: { upright: 3, sideways: 4 },
     picked: 'heart',
     dim: 'cardInk',
     dimShare: 0.45,
@@ -43,16 +43,16 @@ export const wedding = {
   },
   // Where they stand, in the arch's frame (m: x across it, z out of its front toward where she
   // stands): the couple `apart` apart at `couple`, facing each other; the owl's stump at `stump`;
-  // her at `hero`. They come down the lane and walk in to their places (a unicorn's walk, at `pace`
+  // her at `hero` (x, z: a little to the side, so she doesn't hide the owl). They come down the lane and walk in to their places (a unicorn's walk, at `pace`
   // times it), and give up at `walkS` (it carries on where they got to).
-  places: { couple: 0.95, apart: 1.5, stump: 0.25, hero: 2.6, pace: 1.6, walkS: 9 },
+  places: { couple: 0.95, apart: 2.1, stump: 0.3, hero: [-1.1, 2.4], pace: 1.6, walkS: 9 },
   // How long each part plays (s): the owl's opening, the nuzzle (petals, his line, noses touch),
   // the hearts swirling before the pop.
   vowsS: 5.5,
   nuzzleS: 3.6,
   heartsS: 2.4,
   // How far each leans in for the nuzzle (m, their noses meeting between them).
-  lean: 0.35,
+  lean: 0.42,
   // The garland: a ring of flowers `count` round, of `radius` m (stretched `stretch` times long to
   // go round both necks), in turns through `colours`; it waits floating `wait` (x, y, z in the
   // arch's frame), pulsing `pulse` bigger every `pulseS`, with the green glow of her cues. A tap
@@ -65,7 +65,7 @@ export const wedding = {
     stretch: 2.3,
     colours: ['stickerPink', 'cloud', 'rainbowYellow', 'stickerLilac'],
     leafColour: 'leaf',
-    wait: [0, 1.25, 1.75],
+    wait: [0.3, 0.85, 2.5],
     pulse: 0.12,
     pulseS: 1.2,
     placeS: 0.7,
@@ -78,7 +78,7 @@ export const wedding = {
   pop: { count: 18, size: 0.12, rise: 1.2, seconds: 1.0, spread: 0.6, colour: 'sparkle' },
   // The camera through it: in the arch's frame, from a little above where she stands, looking at
   // the couple and the owl; for the reveal card, close in on the foal.
-  camera: { eye: [0, 2.3, 5.6], look: [0, 0.75, 0.9] },
+  camera: { eye: [0, 3.2, 6.4], look: [0, 0.6, 0.9] },
   reveal: { eye: [0.4, 0.95, 2.6], look: [0, 0.5, 0.95] },
   // The reveal card's line for a foal (Unicorns & Foals: "A new friend appeared!").
   line: 'A new friend appeared!',
