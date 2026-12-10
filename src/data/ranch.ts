@@ -171,7 +171,7 @@ export const ranch = {
     // twined with flowers. A tap walks her to stand in front of it (`wedding.places.hero`), and the
     // picker comes up. Its look and spot are guesses.
     arch: {
-      at: [19.8, 1.1],
+      at: [19.8, 2.3],
       yaw: 0,
       size: [1.7, 2.2, 0.3],
       post: 0.07,
@@ -346,7 +346,7 @@ export const ranch = {
     // clear of the plots, the path, the tap and the sign: an old stump, a log, a rock, mushrooms,
     // tufts of long grass and patches of flowers.
     { model: 'stump_round', at: [16.5, 3.3], yaw: 0.4, scale: 2.2 },
-    { model: 'log', at: [22.0, 3.6], yaw: 1.3, scale: 2.0 },
+    { model: 'log', at: [23.2, 3.9], yaw: 1.3, scale: 2.0 },
     { model: 'stone_largeA', at: [22.4, 2.5], yaw: 0.8, scale: 1.3 },
     { model: 'mushroom_redGroup', at: [17.7, 3.2], yaw: 0.9, scale: 2.2 },
     { model: 'mushroom_redGroup', at: [21.6, 3.4], yaw: 2.3, scale: 2 },

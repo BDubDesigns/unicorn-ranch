@@ -45,7 +45,7 @@ export const wedding = {
   // stands): the couple `apart` apart at `couple`, facing each other; the owl's stump at `stump`;
   // her at `hero` (x, z: a little to the side, so she doesn't hide the owl). They come down the lane and walk in to their places (a unicorn's walk, at `pace`
   // times it), and give up at `walkS` (it carries on where they got to).
-  places: { couple: 0.95, apart: 2.1, stump: 0.3, hero: [-1.1, 2.4], pace: 1.6, walkS: 9 },
+  places: { couple: 0.95, apart: 2.1, stump: 0.3, hero: [-1.1, 1.8], pace: 1.6, walkS: 9 },
   // How long each part plays (s): the owl's opening, the nuzzle (petals, his line, noses touch),
   // the hearts swirling before the pop.
   vowsS: 5.5,

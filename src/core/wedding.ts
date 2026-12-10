@@ -138,7 +138,7 @@ export function couplePlaces(data: GameData): [Point, Point] {
 /** A step in front of a place at the arch (a unicorn's length out), to come in to it from. */
 function inFront(place: Point, data: GameData): Point {
   const { arch } = data.ranch.spots;
-  const out = data.walk.unicorn.radius * 2;
+  const out = data.walk.unicorn.radius;
   return [place[0] + Math.sin(arch.yaw) * out, place[1] + Math.cos(arch.yaw) * out];
 }
 
