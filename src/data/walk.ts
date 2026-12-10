@@ -42,6 +42,14 @@ export const walk = {
 export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
   swoopS: 0.9,
+  // Sideways, where the shared fit doesn't suit a view (guesses, from screenshots): the tree whole,
+  // to its top apples; a unicorn up close and one at the stable's mirror clear of the buttons down
+  // the left.
+  sideways: {
+    tree: { deg: 48 },
+    care: { right: 30 },
+    mirror: { deg: 46, right: 130 },
+  },
   map: {
     // A little farther back than the ranch needs, so the grove shows at its right edge.
     ranch: { eye: [0.4, 18.2, 19.8], look: [0.4, 0, 0.4] },

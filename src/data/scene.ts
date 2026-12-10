@@ -9,13 +9,33 @@ export const scene = {
   fog: { near: 30, far: 62 },
   // Paused, the game shows dimmed behind the ▶ (as behind a level-up's card, a little darker).
   pause: { dim: 'cardInk', dimShare: 0.55 },
-  fit: { verticalDeg: 54, horizontalDeg: 34 },
-  // The page's sizes are drawn for a 360 px wide phone. The level-up card is the tallest stack:
-  // its 250 px frame, a 26 px gap and the 96 px ✓ and ✗ (372 px), centred over all but 6% of the
-  // screen, with room for its star poking 12 px over the frame (372 + 2 × 12 px over 94%: 421). A
-  // phone on its side (about 340 to 410 px tall in the browser) shrinks them to fit; held upright
-  // it never does.
-  page: { shortPx: 360, tallPx: 425 },
+  // On a phone on its side the view narrows from 54° up and down to 40° at most (34° would draw
+  // things exactly as big as upright, but the ranch's subjects need the room above and below: the
+  // tree to its top, the unicorn's horn and its thought bubble). A guess, from screenshots.
+  fit: { verticalDeg: 54, horizontalDeg: 34, sidewaysDeg: 40 },
+  // The page's sizes are drawn for a 360 px wide phone. Upright, the level-up card is the tallest
+  // stack: its 250 px frame, a 26 px gap and the 96 px ✓ and ✗ (372 px), centred over all but 6% of
+  // the screen, with room for its star poking 12 px over the frame (372 + 2 × 12 px over 94%: 421);
+  // a phone held upright never shrinks them.
+  // Wider than 5:4 (a phone on its side, a tablet, a laptop), the sideways layouts: drawn to fit a
+  // screen 320 px tall and 568 wide at full size (a small phone on its side, or a 360 px one with
+  // the browser's bar showing).
+  // "Turn me" is the fallback, off (Brandon, Dec 10: try playing sideways first): on, a phone on
+  // its side (under 500 px on its short side: a tablet is 600 and up) shows the picture instead.
+  page: {
+    shortPx: 360,
+    tallPx: 425,
+    wide: { aspect: 1.25, shortPx: 320, longPx: 568 },
+    turnMe: {
+      on: false,
+      belowPx: 500,
+      phonePx: 150,
+      turnS: 2.4,
+      dim: 'cardInk',
+      dimShare: 0.7,
+      colours: { phone: 'trayFace', screen: 'sky', arrow: 'trim' },
+    },
+  },
   maxPixelRatio: 2,
   hemi: { sky: 0xffffff, ground: 0xb7d99a, strength: 1.4 },
   sun: { from: [2.5, 5, 4], strength: 2.2 },

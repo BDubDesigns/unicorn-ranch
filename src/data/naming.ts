@@ -49,8 +49,10 @@ export const naming = {
     labelPx: 10,
     gapPx: 8,
     keepPx: 84,
-    // Four across held upright (three rows of twelve), six across on its side (two).
-    columns: { upright: 4, sideways: 6 },
+    // Four across (three rows of twelve). Sideways the names are a block beside a smaller window,
+    // the name and the ✓ under it: all of it fits a phone on its side (scene.page.wide).
+    columns: { upright: 4, sideways: 4 },
+    sidewaysFramePx: 150,
     // Dimmed behind as the level-up card dims it; the name she taps big and white, outlined in the
     // ink of Midnight's introduction.
     dim: 'cardInk',

@@ -1,0 +1,395 @@
+// Screenshots of every view at every screen size, one labelled sheet per size: the way to judge a
+// layout change on every screen at once (a phone upright and sideways, a tablet, a laptop).
+//
+//   npm run dev -- --port 4324 --strictPort          (or a preview of the build)
+//   timeout 1800 flock /tmp/unicorn-ranch-e2e.lock \
+//     node tools/shots/shots.mjs --out <folder> [--url http://localhost:4324] \
+//       [--sizes 640x360,844x390] [--views ranch,care] [--turn]
+//
+// It writes <folder>/<size>/<view>.png and <folder>/<size>.png (the sheet). --turn also takes each
+// view after turning the phone there (upright first, then to the size), to show a turn mid-chore
+// keeps her place. It launches a GPU browser, so it takes the e2e lock like any Playwright run.
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from '@playwright/test';
+
+const args = process.argv.slice(2);
+const arg = (name, fallback) => {
+  const at = args.indexOf(`--${name}`);
+  return at < 0 ? fallback : args[at + 1];
+};
+const origin = arg('url', 'http://localhost:4324');
+const out = arg('out');
+if (!out) throw new Error('--out <folder> is needed');
+const sizes = arg('sizes', '360x640,640x360,844x390,1024x768,1280x800')
+  .split(',')
+  .map((size) => size.split('x').map(Number));
+const only = arg('views', '').split(',').filter(Boolean);
+const turn = args.includes('--turn');
+
+const body = (page) => page.locator('body');
+/** Waits for a test hook on <body> (data-*), to a value if one's given. */
+async function has(page, name, value) {
+  const selector =
+    value === undefined ? `body[data-${name}]` : `body[data-${name}="${String(value)}"]`;
+  await page.waitForSelector(selector, { state: 'attached', timeout: 40_000 });
+}
+const call = (page, name, ...rest) => page.evaluate(([n, a]) => window[n]?.(...a), [name, rest]);
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+/** A tap where a ?test hook says something is on the screen. */
+async function tapAt(page, name, ...rest) {
+  const at = await call(page, name, ...rest);
+  if (!at) throw new Error(`${name} has nothing on the screen`);
+  await page.mouse.click(at[0], at[1]);
+}
+/** Lets the camera and the page's animations settle. */
+const settle = (page, ms = 900) => page.waitForTimeout(ms);
+
+/** Every view: the address it starts from, and how to get there once the page is ready. */
+const views = {
+  ranch: { go: async (page) => settle(page, 300) },
+  'ranch-two': {
+    go: async (page) => {
+      await call(page, 'befriend');
+      await has(page, 'tabs', 2);
+      await settle(page);
+    },
+  },
+  map: {
+    go: async (page) => {
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+    },
+  },
+  card: {
+    go: async (page) => {
+      await page.getByRole('button', { name: /Your unicorn/ }).click();
+      await has(page, 'card', 0);
+      await settle(page, 300);
+    },
+  },
+  care: {
+    at: '/?named&new&test&basket=red:3,green:1',
+    go: async (page) => {
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  'care-apples': {
+    at: '/?named&new&test&basket=red:3,green:1,gold:2',
+    go: async (page) => {
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await button(page, 'Apples').click();
+      await settle(page);
+    },
+  },
+  'care-thought': {
+    go: async (page) => {
+      await call(page, 'setNeeds', 0, { thirst: 1 });
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await settle(page, 4000);
+    },
+  },
+  trough: {
+    go: async (page) => {
+      await call(page, 'atTrough');
+      await has(page, 'water-ready');
+      await settle(page);
+    },
+  },
+  hay: {
+    go: async (page) => {
+      await call(page, 'atManger');
+      await has(page, 'hay-ready');
+      await settle(page);
+    },
+  },
+  orchard: {
+    go: async (page) => {
+      await call(page, 'atTree');
+      await has(page, 'tree-ready');
+      await button(page, 'Done').click({ force: true });
+      await has(page, 'camera', 'follow');
+      await settle(page, 1500);
+    },
+  },
+  tree: {
+    go: async (page) => {
+      await call(page, 'atTree');
+      await has(page, 'tree-ready');
+      await settle(page);
+    },
+  },
+  tap: {
+    go: async (page) => {
+      await call(page, 'atTap');
+      await has(page, 'hose-ready');
+      await settle(page);
+    },
+  },
+  planting: {
+    at: '/?named&new&test&seed=green',
+    go: async (page) => {
+      await call(page, 'atPlot', 0);
+      await has(page, 'plant-ready');
+      await settle(page);
+    },
+  },
+  fence: {
+    at: '/?named&new&test&basket=red:3,green:1',
+    go: async (page) => {
+      await call(page, 'callWild');
+      await has(page, 'wild');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      await tapAt(page, 'wildOnScreen');
+      await has(page, 'befriending');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  barn: {
+    go: async (page) => {
+      await call(page, 'atStable');
+      await has(page, 'room', 'stable');
+      await settle(page, 1500);
+    },
+  },
+  mirror: {
+    at: '/?named&new&test&hearts=40',
+    go: async (page) => {
+      await call(page, 'atStable');
+      await has(page, 'room', 'stable');
+      await settle(page, 800);
+      await tapAt(page, 'mirrorOnScreen');
+      await has(page, 'room', 'mirror');
+      await settle(page, 1800);
+    },
+  },
+  house: {
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'room', 'home');
+      await settle(page, 1500);
+    },
+  },
+  'house-mirror': {
+    at: '/?named&new&test&closet=loose,buns,braid,sunny,hearts,stars,snowflake',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'room', 'home');
+      await settle(page, 800);
+      await tapAt(page, 'mirrorOnScreen');
+      await has(page, 'room', 'homeMirror');
+      await settle(page, 1800);
+    },
+  },
+  school: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'atSchool');
+      await has(page, 'lesson', 'ask');
+      await settle(page, 600);
+    },
+  },
+  reading: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'nextLesson', 'reading', true);
+      await has(page, 'lesson', 'ask');
+      await settle(page, 600);
+    },
+  },
+  sounds: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'nextLesson', 'first-sounds', true);
+      await has(page, 'lesson', 'ask');
+      await settle(page, 600);
+    },
+  },
+  spelling: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'nextLesson', 'spelling', true);
+      await has(page, 'lesson', 'ask');
+      await settle(page, 600);
+    },
+  },
+  star: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'atSchool');
+      await has(page, 'lesson');
+      await call(page, 'toStar');
+      await has(page, 'star', 'ready');
+      await settle(page, 600);
+    },
+  },
+  book: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'giveStars', 3);
+      await call(page, 'atSchool');
+      await has(page, 'lesson', 'ask');
+      await call(page, 'openBook');
+      await has(page, 'book', 'pick');
+      for (let i = 0; i < 2; i++) await call(page, 'stickFirst');
+      await settle(page, 1200);
+    },
+  },
+  prize: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'giveStars', 5);
+      await call(page, 'atSchool');
+      await has(page, 'lesson', 'ask');
+      await call(page, 'openBook');
+      await has(page, 'book', 'pick');
+      for (let i = 0; i < 3; i++) {
+        await call(page, 'stickFirst');
+        await settle(page, 600);
+      }
+      await has(page, 'prize');
+      await settle(page, 1800);
+    },
+  },
+  after: {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'atSchool');
+      await has(page, 'lesson');
+      await call(page, 'toStar');
+      await has(page, 'star', 'ready');
+      await page.mouse.click(40, 200);
+      await has(page, 'book', 'pick');
+      await call(page, 'stickFirst');
+      await settle(page, 400);
+      await page.getByRole('button', { name: 'Close the book' }).click({ force: true });
+      await has(page, 'lesson', 'done');
+      await settle(page, 600);
+    },
+  },
+  levelup: {
+    at: '/?named&new&test&hearts=4',
+    go: async (page) => {
+      await call(page, 'setHearts', 0, 5);
+      await has(page, 'offer');
+      await settle(page, 600);
+    },
+  },
+  reveal: {
+    go: async (page) => {
+      await call(page, 'atTree');
+      await has(page, 'tree-ready');
+      await tapAt(page, 'appleAt', 0);
+      await has(page, 'basket', 1);
+      await button(page, 'Done').click({ force: true });
+      await call(page, 'goHome');
+      await has(page, 'intro-card');
+      await settle(page, 700);
+    },
+  },
+  naming: {
+    at: '/?new&test',
+    go: async (page) => {
+      await page.mouse.click(30, 200);
+      await has(page, 'naming', 0);
+      await settle(page, 600);
+      await page.locator('#naming .name').first().click();
+      await settle(page, 500);
+    },
+  },
+  'turn-me': {
+    at: '/?named&new&test&turnme',
+    go: async (page) => {
+      await settle(page, 1700);
+    },
+  },
+  paused: {
+    go: async (page) => {
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await page.goBack();
+      await has(page, 'paused');
+      await settle(page, 300);
+    },
+  },
+};
+
+const launch = {
+  args: [
+    '--use-angle=vulkan',
+    '--enable-features=Vulkan',
+    '--ignore-gpu-blocklist',
+    '--enable-gpu',
+  ],
+};
+const browser = await chromium.launch(launch);
+const names = Object.keys(views).filter((name) => only.length === 0 || only.includes(name));
+const failed = [];
+
+for (const [width, height] of sizes) {
+  const size = `${String(width)}x${String(height)}`;
+  const folder = path.join(out, size);
+  await mkdir(folder, { recursive: true });
+  // A phone (a finger) under 600 px on its short side; a mouse otherwise.
+  const phone = Math.min(width, height) < 600;
+  // A few at a time: more GPU pages than that slow each other's frames.
+  const queue = [...names];
+  const worker = async () => {
+    for (let name = queue.shift(); name; name = queue.shift()) {
+      const view = views[name];
+      const start = turn ? { width: height, height: width } : { width, height };
+      const context = await browser.newContext({ viewport: start, hasTouch: phone });
+      const page = await context.newPage();
+      try {
+        await page.goto(origin + (view.at ?? '/?named&new&test'));
+        await has(page, 'view', 'ready');
+        await view.go(page);
+        if (turn) {
+          await page.setViewportSize({ width, height });
+          await settle(page, 1200);
+        }
+        await page.screenshot({ path: path.join(folder, `${name}.png`) });
+      } catch (error) {
+        failed.push(`${size} ${name}: ${String(error).split('\n')[0]}`);
+        await page.screenshot({ path: path.join(folder, `${name}.png`) }).catch(() => undefined);
+      }
+      await context.close();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+
+  // The sheet: every view at this size, labelled, on one page.
+  const columns = width > height ? (width > 900 ? 3 : 4) : 6;
+  const shown = Math.min(width, width > 900 ? 480 : width);
+  const cells = names
+    .map(
+      (name) =>
+        `<figure><figcaption>${name}</figcaption><img src="file://${path.resolve(folder, `${name}.png`)}" width="${String(shown)}"></figure>`,
+    )
+    .join('');
+  const sheet = `<!doctype html><body style="margin:8px;font:600 15px system-ui;background:#fff">
+    <h3 style="margin:4px">${size}${turn ? ' (turned there from upright)' : ''}</h3>
+    <div style="display:grid;grid-template-columns:repeat(${String(columns)},${String(shown)}px);gap:8px">${cells}</div>
+    <style>figure{margin:0}figcaption{padding:2px 4px}img{display:block}</style></body>`;
+  const file = path.join(out, `${size}.html`);
+  await writeFile(file, sheet);
+  const context = await browser.newContext({
+    viewport: { width: columns * (shown + 8) + 16, height: 600 },
+  });
+  const page = await context.newPage();
+  await page.goto(`file://${path.resolve(file)}`);
+  await page.screenshot({ path: path.join(out, `${size}.png`), fullPage: true });
+  await context.close();
+  console.log(`${size}: ${String(names.length)} views`);
+}
+await browser.close();
+if (failed.length > 0) {
+  console.error(`Not reached:\n  ${failed.join('\n  ')}`);
+  process.exitCode = 1;
+}
