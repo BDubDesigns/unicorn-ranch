@@ -46,16 +46,25 @@ export class MirrorPicker {
     this.#shown = now;
     this.#root.hidden = offer === null;
     if (offer) this.#root.dataset['mirror'] = offer.mirror;
+    // Each row's buttons in a group of their own: upright the groups aren't boxes at all (their
+    // buttons flow along the bottom, a row each: `row-end`); sideways each is a block of its own.
     const shown: HTMLElement[] = [];
+    let group: HTMLElement | undefined;
     let row: string | undefined;
     for (const pick of offer ? offer.picks() : []) {
-      if (shown.length > 0 && pick.row !== row) {
+      if (group && pick.row !== row) {
         const end = document.createElement('span');
         end.className = 'row-end';
         shown.push(end);
+        group = undefined;
+      }
+      if (!group) {
+        group = document.createElement('div');
+        group.className = 'group';
+        shown.push(group);
       }
       row = pick.row;
-      shown.push(button(pick));
+      group.append(button(pick));
     }
     this.#root.replaceChildren(...shown);
   }

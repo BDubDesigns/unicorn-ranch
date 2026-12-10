@@ -118,6 +118,12 @@ test must pass both ways, so write them for both:
   paced at a quarter of their length, `timing.quickLessons`). Keep one test at the real pace. A step
   `?quick` shortens can be over before a poll sees it: check it with `expectSeen` (`e2e/seen.ts`),
   and leave `?quick` off a test that must act during one (like pressing back mid-lesson).
+- Every screen is laid out twice: upright, and sideways (`<html data-wide>`: a phone on its side, a
+  tablet, a laptop; `scene.page.wide`, `core/fit.ts`). A new button or card needs both, at full
+  size on a 568 × 320 screen, and a line in `e2e/sideways.spec.ts`'s list (it checks every button
+  is whole, clear of the others and as big as upright). Look at it on every screen with
+  `tools/shots/shots.mjs` (a labelled sheet of every view per size; add a new view to its list),
+  and prove a size wasn't touched with `tools/shots/boxes.mjs` against `main`.
 - A test hook (`data-*`) changes the frame its state does, never only when some text redraws. The
   page sets `data-view="ready"` on `<body>` after its first frame.
 

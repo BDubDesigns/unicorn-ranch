@@ -8,6 +8,25 @@ const colour = z.number().int().min(0).max(0xffffff);
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 /** A colour by its name in the palette (checked against the palette at startup). */
 const paletteKey = z.string().min(1);
+
+/**
+ * How much a camera shows, as angles (degrees), whatever the screen's shape: at least `verticalDeg`
+ * up and down and `horizontalDeg` across. A phone held upright runs out of width first, a wide
+ * screen out of height, and the view widens until both fit; so a tall wide screen (a tablet, a
+ * laptop) keeps every subject the same share of its height and shows more of the world sideways.
+ *
+ * A short wide screen (a phone on its side) would draw everything about half the size that way, so
+ * there the view narrows up and down instead, till a subject is as big (in the page's px) as on a
+ * phone held upright `scene.page.shortPx` across, but never narrower than `sidewaysDeg` (the least
+ * that still shows the view's subject whole, top to bottom, clear of the buttons): see
+ * `core/fit.ts`.
+ */
+const fitShape = z.object({
+  verticalDeg: z.number().min(10).max(120),
+  horizontalDeg: z.number().min(10).max(120),
+  sidewaysDeg: z.number().min(10).max(120),
+});
+export type Fit = z.infer<typeof fitShape>;
 /** A name in one of the data's tables (checked against that table at startup). */
 const name = z.string().min(1);
 
@@ -119,6 +138,38 @@ export const traitsSchema = z.object({
   mark: z.object({ shape: name, colour: paletteKey }),
   favourite: name,
 });
+
+/** A unicorn's body colours: a foal blends some of these from its parents and takes the rest from one. */
+export const bodyParts = ['coat', 'coatLight', 'muzzle', 'hooves'] as const;
+export type BodyPart = (typeof bodyParts)[number];
+
+/** The colour spaces a foal's colours can blend in (see src/core/colour.ts). */
+export const blendSpaces = ['oklab', 'oklch'] as const;
+export type BlendSpace = (typeof blendSpaces)[number];
+
+/**
+ * A foal's looks, mixed from its two parents' traits (queue 25; Brandon, Dec 9: "Yes to both").
+ * See src/core/mixing.ts for the rules. The tuning:
+ * - `blend`: the body colours that blend (the coat must; Claude's guess adds its underside and
+ *   muzzle, which are shades of the coat); the other body colours come from one parent.
+ * - `space`: what they blend in. `oklab` mixes in a straight line, which greys a pink and a blue;
+ *   `oklch` keeps the mix as colourful as its parents, so pink + blue reads lilac.
+ * - `share`: how much of one parent (picked at random) goes in, between `min` and `max`.
+ * - `stripes`: how many stripes its mane has, between `min` and `max`, taken in turn from each
+ *   parent's mane.
+ * - `rerolls`: how many times a trait is switched to the other parent's, if the foal would be a
+ *   straight copy of one.
+ */
+export const mixingSchema = z.object({
+  blend: z.array(z.enum(bodyParts)),
+  space: z.enum(blendSpaces),
+  share: z.object({ min: share, max: share }),
+  stripes: z.object({ min: z.int().min(2), max: z.int().min(2) }),
+  rerolls: z.int().min(1),
+});
+
+/** Foals (M4): how one looks, from its parents. */
+export const foalsSchema = z.object({ mixing: mixingSchema });
 
 /**
  * A frame for the portrait tabs (and the level-up card's big window: the same art, bigger): a
@@ -686,18 +737,42 @@ export const sceneSchema = z.object({
    * colour) at `dimShare`.
    */
   pause: z.object({ dim: paletteKey, dimShare: share }),
-  fit: z.object({
-    verticalDeg: z.number().min(10).max(120),
-    horizontalDeg: z.number().min(10).max(120),
-  }),
+  fit: fitShape,
   /**
    * The page's buttons and cards: every size of theirs is in px as drawn for a phone held upright
-   * `shortPx` across (a 360 × 640 phone). On a screen whose short side is shorter than that, or
-   * too short to hold `tallPx` (the tallest stack of them up and down, centred: the level-up card, its star
-   * and its ✓ and ✗) they all shrink together to fit; never bigger, so a phone held upright never
-   * changes, and on a Chromebook they're as big as on the phone.
+   * `shortPx` across (a 360 × 640 phone). Upright, on a screen whose short side is shorter than
+   * that, or too short to hold `tallPx` (the tallest stack of them up and down, centred: the
+   * level-up card, its star and its ✓ and ✗) they all shrink together to fit; never bigger, so a
+   * phone held upright never changes, and on a Chromebook they're as big as on the phone.
+   *
+   * `wide`: a screen at least `aspect` times as wide as it is tall (a phone on its side, a tablet,
+   * a laptop) is laid out sideways instead: the buttons, the tray and the cards move to the sides,
+   * beside the subject, and keep their full size (Brandon, Dec 10: "The buttons don't have to be
+   * half size we can make them the size on both") down to a screen `shortPx` tall and `longPx`
+   * wide, the least the sideways layouts are drawn for (a small phone on its side with the
+   * browser's bar showing); only under that do they shrink.
+   *
+   * `turnMe`: the fallback if playing sideways doesn't work on a real phone (Brandon's call after
+   * trying it), off unless `on`: a phone on its side (laid out wide, and under `belowPx` on its
+   * short side, so never a tablet or a laptop) shows a picture asking her to turn it upright (a
+   * phone turning, a unicorn peeking, no words) over the game, which waits, paused, behind it
+   * (dimmed with the palette's `dim` at `dimShare`). The picture: a phone `phonePx` tall, tipping
+   * from on its side to upright and back every `turnS`.
    */
-  page: z.object({ shortPx: positive, tallPx: positive }),
+  page: z.object({
+    shortPx: positive,
+    tallPx: positive,
+    wide: z.object({ aspect: z.number().min(1), shortPx: positive, longPx: positive }),
+    turnMe: z.object({
+      on: z.boolean(),
+      belowPx: positive,
+      phonePx: positive,
+      turnS: positive,
+      dim: paletteKey,
+      dimShare: share,
+      colours: z.object({ phone: paletteKey, screen: paletteKey, arrow: paletteKey }),
+    }),
+  }),
   /** Cap on devicePixelRatio: cheap phones with 3x screens can't fill every pixel. */
   maxPixelRatio: z.number().min(1).max(4),
   /** Lights: the hemisphere's sky and ground colours and strength, and the sun's. */
@@ -1767,6 +1842,8 @@ const wordLookSchema = z.object({
   letterPx: positive,
   soundPx: positive,
   picturePx: positive,
+  /** Sideways, spelling's picture is this across instead, beside its slots (a shorter card). */
+  sidewaysPicturePx: positive,
   choicePx: positive,
   choicePicturePx: positive,
   slotPx: positive,
@@ -1886,10 +1963,7 @@ const roomSchema = z.object({
   size: vec3,
   eye: vec3,
   look: vec3,
-  fit: z.object({
-    verticalDeg: z.number().min(10).max(120),
-    horizontalDeg: z.number().min(10).max(120),
-  }),
+  fit: fitShape,
   desk: z.object({ at: vec2, size: vec3 }),
   board: z.object({ at: vec3, size: vec2 }),
   perch: z.object({ at: vec2, height: positive, radius: positive }),
@@ -1998,7 +2072,40 @@ const hoseViewSchema = z.object({
   }),
 });
 
+/** Every view the camera has (the view's `CameraMode`). */
+export const cameraModes = [
+  'follow',
+  'map',
+  'care',
+  'water',
+  'hose',
+  'hay',
+  'tree',
+  'plant',
+  'intro',
+  'stable',
+  'mirror',
+  'school',
+  'home',
+  'homeMirror',
+] as const;
+
 export const cameraSchema = z.object({
+  /**
+   * Laid out sideways (a phone on its side, a tablet, a laptop: `scene.page.wide`), a view's own
+   * framing where the shared rule (`scene.fit`, or its room's) doesn't suit it: `deg` instead of
+   * the fit's `sidewaysDeg` (how narrow it gets up and down on a phone on its side: wider for a
+   * tall subject), and its picture moved `right` and `up` on the screen (the page's px), so its
+   * subject stands clear of the buttons down the left or along the bottom.
+   */
+  sideways: z.partialRecord(
+    z.enum(cameraModes),
+    z.object({
+      deg: z.number().min(10).max(120).optional(),
+      right: z.number().optional(),
+      up: z.number().optional(),
+    }),
+  ),
   follow: z.object({ height: positive, back: positive, lookAt: z.number().min(0), ease: share }),
   swoopS: positive,
   /** The map: the whole of the area she's in, from `eye` looking at `look` (in the world, m). */
@@ -2393,6 +2500,7 @@ export const namingSchema = z.object({
     gapPx: z.number().min(0),
     keepPx: positive,
     columns: z.object({ upright: z.int().min(1), sideways: z.int().min(1) }),
+    sidewaysFramePx: positive,
     dim: paletteKey,
     dimShare: share,
     ink: paletteKey,
@@ -2631,10 +2739,7 @@ export const homeSchema = z.object({
   at: vec3,
   size: vec3,
   front: positive,
-  fit: z.object({
-    verticalDeg: z.number().min(20).max(100),
-    horizontalDeg: z.number().min(20).max(100),
-  }),
+  fit: fitShape,
   colours: z.object({
     wall: paletteKey,
     plank: paletteKey,
@@ -2705,6 +2810,8 @@ export const gameDataShape = z.object({
   wardrobe: wardrobeSchema,
   /** Every unicorn's traits, by name. */
   herd: z.record(z.string(), traitsSchema),
+  /** How a foal looks, from its parents. */
+  foals: foalsSchema,
   /** The marks a unicorn can have on its flank. */
   marks: z.array(z.string().min(1)).min(1),
   /** The apples the tree grows, each its own colour. */
@@ -2749,6 +2856,7 @@ export type HairStyle = z.output<typeof hairStyleSchema>;
 export type ShirtLook = z.output<typeof shirtLookSchema>;
 export type UnicornData = GameData['unicorn'];
 export type Traits = GameData['herd'][string];
+export type Mixing = GameData['foals']['mixing'];
 export type Frame = GameData['frames'][string];
 export type Levels = GameData['levels'];
 export type Reward = z.output<typeof rewardSchema>;

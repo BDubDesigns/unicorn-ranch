@@ -86,65 +86,71 @@ async function tiles(page: Page): Promise<string[]> {
     .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset['letter'] ?? ''));
 }
 
-test('@wide a reading lesson: the word big on her desk, a wrong picture wobbles, and on to the gold star', async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  const errors = watchErrors(page);
-  const body = page.locator('body');
-  await watchTag(page, 'lesson');
-  await page.goto('/?named&new&test&quick');
-  await expect(body).toHaveAttribute('data-view', 'ready');
-  await lessonOn(page, 'reading');
-  await expect(body).toHaveAttribute('data-subject', 'words', { timeout: storyMs });
-  await expectSeen(page, 'lesson', 'hello', { timeout: storyMs });
-  await expect.poll(() => said(page)).toContainEqual(expect.objectContaining({ id: 'owl-hello' }));
-  // The first question: the word shows as the owl asks, then three pictures come up.
-  await expect(body).toHaveAttribute('data-words', 'read', { timeout: storyMs });
-  const word = (await body.getAttribute('data-word')) ?? '';
-  const sayingIt = new RegExp(`\\b${word}\\b`, 'i');
-  await expect(page.locator('#words .card .word')).toHaveText(word);
-  // He never says the word before she's read it.
-  for (const line of await said(page)) expect(line.words).not.toMatch(sayingIt);
-  await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
-  const pictures = page.locator('#words .choice');
-  await expect(pictures).toHaveCount(school.words.choices);
-  // A wrong one wobbles, "Hoo, try again!", and he's still asking.
-  const wrong = page.locator(`#words .choice:not([data-word="${word}"])`).first();
-  await wrong.click();
-  await expect(body).toHaveAttribute('data-wobble', '1');
-  await expect(wrong).toHaveClass(/wobble/);
-  await expect
-    .poll(() => said(page))
-    .toContainEqual(expect.objectContaining({ id: 'owl-try-again' }));
-  await expect(body).toHaveAttribute('data-lesson', 'ask');
-  // A miss steps her down to first sounds.
-  await expect(body).toHaveAttribute('data-word-rung', '0');
-  // The right one glows, and he says the word.
-  await page.locator(`#words .choice[data-word="${word}"]`).click();
-  await expect(body).toHaveAttribute('data-lesson', 'right');
-  await expect(page.locator(`#words .choice[data-word="${word}"]`)).toHaveClass(/right/);
-  await expect.poll(async () => (await said(page)).some((l) => sayingIt.test(l.words))).toBe(true);
-  // The next two from the ladder (first sounds now, after the miss): picture questions too.
-  for (let question = 1; question < school.questions; question++) {
-    await expect(body).toHaveAttribute('data-question', String(question), { timeout: storyMs });
+test(
+  '@wide a reading lesson: the word big on her desk, a wrong picture wobbles, and on to the gold star',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    test.setTimeout(180_000);
+    const errors = watchErrors(page);
+    const body = page.locator('body');
+    await watchTag(page, 'lesson');
+    await page.goto('/?named&new&test&quick');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await lessonOn(page, 'reading');
+    await expect(body).toHaveAttribute('data-subject', 'words', { timeout: storyMs });
+    await expectSeen(page, 'lesson', 'hello', { timeout: storyMs });
+    await expect
+      .poll(() => said(page))
+      .toContainEqual(expect.objectContaining({ id: 'owl-hello' }));
+    // The first question: the word shows as the owl asks, then three pictures come up.
+    await expect(body).toHaveAttribute('data-words', 'read', { timeout: storyMs });
+    const word = (await body.getAttribute('data-word')) ?? '';
+    const sayingIt = new RegExp(`\\b${word}\\b`, 'i');
+    await expect(page.locator('#words .card .word')).toHaveText(word);
+    // He never says the word before she's read it.
+    for (const line of await said(page)) expect(line.words).not.toMatch(sayingIt);
     await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
-    await expect(body).toHaveAttribute('data-words', /sound|read/);
-    const next = (await body.getAttribute('data-word')) ?? '';
-    if ((await body.getAttribute('data-words')) === 'sound') {
-      await expect(page.locator('#words .card .letter')).toHaveText(next[0] ?? '');
-    }
-    await page.locator(`#words .choice[data-word="${next}"]`).click();
+    const pictures = page.locator('#words .choice');
+    await expect(pictures).toHaveCount(school.words.choices);
+    // A wrong one wobbles, "Hoo, try again!", and he's still asking.
+    const wrong = page.locator(`#words .choice:not([data-word="${word}"])`).first();
+    await wrong.click();
+    await expect(body).toHaveAttribute('data-wobble', '1');
+    await expect(wrong).toHaveClass(/wobble/);
+    await expect
+      .poll(() => said(page))
+      .toContainEqual(expect.objectContaining({ id: 'owl-try-again' }));
+    await expect(body).toHaveAttribute('data-lesson', 'ask');
+    // A miss steps her down to first sounds.
+    await expect(body).toHaveAttribute('data-word-rung', '0');
+    // The right one glows, and he says the word.
+    await page.locator(`#words .choice[data-word="${word}"]`).click();
     await expect(body).toHaveAttribute('data-lesson', 'right');
-  }
-  // The gold star, as after sums; the words card's gone.
-  await expect(body).toHaveAttribute('data-star', 'ready', { timeout: storyMs });
-  await expect(page.locator('#words')).toBeHidden();
-  await expect(body).toHaveAttribute('data-stars', '1');
-  // Maths's turn next.
-  await expect(body).toHaveAttribute('data-turn', '0');
-  expect(errors).toEqual([]);
-});
+    await expect(page.locator(`#words .choice[data-word="${word}"]`)).toHaveClass(/right/);
+    await expect
+      .poll(async () => (await said(page)).some((l) => sayingIt.test(l.words)))
+      .toBe(true);
+    // The next two from the ladder (first sounds now, after the miss): picture questions too.
+    for (let question = 1; question < school.questions; question++) {
+      await expect(body).toHaveAttribute('data-question', String(question), { timeout: storyMs });
+      await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
+      await expect(body).toHaveAttribute('data-words', /sound|read/);
+      const next = (await body.getAttribute('data-word')) ?? '';
+      if ((await body.getAttribute('data-words')) === 'sound') {
+        await expect(page.locator('#words .card .letter')).toHaveText(next[0] ?? '');
+      }
+      await page.locator(`#words .choice[data-word="${next}"]`).click();
+      await expect(body).toHaveAttribute('data-lesson', 'right');
+    }
+    // The gold star, as after sums; the words card's gone.
+    await expect(body).toHaveAttribute('data-star', 'ready', { timeout: storyMs });
+    await expect(page.locator('#words')).toBeHidden();
+    await expect(body).toHaveAttribute('data-stars', '1');
+    // Maths's turn next.
+    await expect(body).toHaveAttribute('data-turn', '0');
+    expect(errors).toEqual([]);
+  },
+);
 
 test('a spelling question: a tile says its sound, a wrong one slides back, the right ones drop in', async ({
   page,

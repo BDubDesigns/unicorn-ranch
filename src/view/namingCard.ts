@@ -133,5 +133,12 @@ export class NamingCard {
     set('--name-frame', frameImage(frame, this.#data.palette, px));
     set('--name-frame-px', `calc(${String(px)} * var(--u))`);
     set('--name-window-px', `calc(${String(frame.windowPx * scale)} * var(--u))`);
+    // Sideways, a smaller one (the same art, scaled by the page).
+    const sideways = this.#data.naming.card.sidewaysFramePx;
+    set('--name-frame-sideways-px', `calc(${String(sideways)} * var(--u))`);
+    set(
+      '--name-window-sideways-px',
+      `calc(${String((frame.windowPx * sideways) / frame.size)} * var(--u))`,
+    );
   }
 }

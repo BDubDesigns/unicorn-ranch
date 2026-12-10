@@ -148,7 +148,7 @@ async function framing(
 // machines.
 for (const [index, { reward }] of levels.ladder.entries()) {
   // The horn's card (level 3) on a wide screen too: its camera frames by its window, any screen.
-  const wide = index === 1 ? { tag: '@wide' } : {};
+  const wide = index === 1 ? { tag: ['@wide', '@sideways'] } : {};
   test(
     `the level ${String(index + 2)} card centres its ${reward.kind}, all of it in the window`,
     wide,

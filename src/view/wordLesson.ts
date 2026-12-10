@@ -71,6 +71,7 @@ export class WordLesson {
       '--word-px': px(look.letterPx),
       '--sound-px': px(look.soundPx),
       '--picture-px': px(look.picturePx),
+      '--picture-sideways-px': px(look.sidewaysPicturePx),
       '--choice-px': px(look.choicePx),
       '--choice-picture-px': px(look.choicePicturePx),
       '--slot-px': px(look.slotPx),

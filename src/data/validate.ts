@@ -52,6 +52,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     for (const [index, key] of traits.mane.entries()) colour(key, at('mane', index));
     colour(traits.mark.colour, at('mark', 'colour'));
   }
+  // A foal's coat always blends (Brandon, Dec 9: pink + blue = lilac), each part named once, and
+  // every range runs low to high.
+  const { mixing } = data.foals;
+  const mixAt = (...path: Path): Path => ['foals', 'mixing', ...path];
+  if (!mixing.blend.includes('coat')) issue(mixAt('blend'), "A foal's coat must blend");
+  if (new Set(mixing.blend).size !== mixing.blend.length) {
+    issue(mixAt('blend'), 'Each body colour once');
+  }
+  for (const range of ['share', 'stripes'] as const) {
+    if (mixing[range].min > mixing[range].max) issue(mixAt(range), 'min is more than max');
+  }
   for (const [apple, { colour: key }] of Object.entries(data.apples)) {
     colour(key, ['apples', apple, 'colour']);
   }
@@ -318,6 +329,105 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       ['scene', 'page', 'tallPx'],
       `Shorter than the level-up card and its star (${String(framePx + overStar)} px)`,
     );
+  }
+
+  // Sideways (a phone on its side): the layouts are drawn for a screen `wide.shortPx` tall and
+  // `wide.longPx` wide, so what's laid out from the data must fit one (else it runs off a real
+  // phone): the level-up card's frame and star, and the naming card's window, name and ✓ beside
+  // its block of names.
+  const { wide, turnMe } = data.scene.page;
+  if (wide.longPx < wide.shortPx * wide.aspect) {
+    issue(['scene', 'page', 'wide', 'longPx'], 'Narrower than the narrowest screen laid out wide');
+  }
+  if (framePx + 2 * overStar > wide.shortPx) {
+    issue(
+      ['scene', 'page', 'wide', 'shortPx'],
+      `Shorter than the level-up card and its star (${String(framePx + 2 * overStar)} px)`,
+    );
+  }
+  const nameCard = data.naming.card;
+  const nameRows = Math.ceil(data.naming.names.length / nameCard.columns.sideways);
+  const namesTall = nameRows * nameCard.buttonPx + (nameRows - 1) * nameCard.gapPx;
+  const namesWide =
+    nameCard.columns.sideways * nameCard.buttonPx +
+    (nameCard.columns.sideways - 1) * nameCard.gapPx;
+  if (namesTall > wide.shortPx) {
+    issue(
+      ['naming', 'card', 'columns', 'sideways'],
+      `${String(nameRows)} rows of names (${String(namesTall)} px) are taller than a phone on its side`,
+    );
+  }
+  if (nameCard.sidewaysFramePx + namesWide > wide.longPx) {
+    issue(
+      ['naming', 'card', 'columns', 'sideways'],
+      `Its window and names (${String(nameCard.sidewaysFramePx + namesWide)} px) are wider than a phone on its side`,
+    );
+  }
+  if (nameCard.sidewaysFramePx + nameCard.keepPx > wide.shortPx) {
+    issue(
+      ['naming', 'card', 'sidewaysFramePx'],
+      'Its window and ✓ are taller than a phone on its side',
+    );
+  }
+  // A word lesson's pictures, in a column down the side.
+  const { look: wordLook } = data.school.words;
+  if (data.school.words.choices * wordLook.choicePx > wide.shortPx) {
+    issue(
+      ['school', 'words', 'look', 'choicePx'],
+      'Its pictures in a column are taller than a phone on its side',
+    );
+  }
+  // The barn (queue 10): the "who goes to rest?" card (its little barn over the portraits and
+  // their names; upright, the ✗ under them too) and a resting one's 🪞 and ☀️ in a column down the
+  // left under the tabs, on a phone on its side and held upright.
+  const restCard = data.rest.card;
+  const restTall = restCard.barnPx * 0.8 + restCard.framePx + restCard.labelPx * 1.3 + 2 * 16;
+  if (restTall > wide.shortPx) {
+    issue(
+      ['rest', 'card', 'framePx'],
+      `The card (${String(restTall)} px) is taller than a phone on its side`,
+    );
+  }
+  if (restTall + restCard.closePx + 16 > data.scene.page.tallPx) {
+    issue(['rest', 'card', 'closePx'], 'The card and its ✗ are taller than a phone held upright');
+  }
+  if (2 * restCard.framePx + restCard.gapPx + 28 + restCard.closePx > wide.longPx) {
+    issue(['rest', 'card', 'framePx'], 'The portraits and ✗ are wider than a phone on its side');
+  }
+  const tabsTall = Math.max(...Object.values(data.frames).map((f) => f.size)) + 32;
+  if (2 * data.rest.buttonPx + 12 + 16 + tabsTall > wide.shortPx) {
+    issue(['rest', 'buttonPx'], '🪞 and ☀️ under the tabs are taller than a phone on its side');
+  }
+  // "Turn me" is for phones on their sides only: anything it could show on is laid out wide.
+  if (turnMe.belowPx <= wide.shortPx) {
+    issue(['scene', 'page', 'turnMe', 'belowPx'], 'No phone on its side is this short');
+  }
+  for (const key of ['dim'] as const) colour(turnMe[key], ['scene', 'page', 'turnMe', key]);
+  for (const [part, key] of Object.entries(turnMe.colours)) {
+    colour(key, ['scene', 'page', 'turnMe', 'colours', part]);
+  }
+  // A view never narrows past what it shows on a tall wide screen (its fit's `verticalDeg`): its
+  // own `sidewaysDeg`, and any view's own in `camera.sideways`.
+  const fits = { scene: data.scene.fit, school: data.school.room.fit, home: data.home.fit };
+  for (const [name, fit] of Object.entries(fits)) {
+    if (fit.sidewaysDeg > fit.verticalDeg) {
+      const at = name === 'school' ? ['school', 'room', 'fit'] : [name, 'fit'];
+      issue(
+        [...at, 'sidewaysDeg'],
+        'More than it shows up and down on a tall screen (verticalDeg)',
+      );
+    }
+  }
+  for (const [mode, own] of Object.entries(data.camera.sideways)) {
+    const fit =
+      mode === 'school'
+        ? fits.school
+        : mode === 'home' || mode === 'homeMirror'
+          ? fits.home
+          : fits.scene;
+    if (own.deg !== undefined && own.deg > fit.verticalDeg) {
+      issue(['camera', 'sideways', mode, 'deg'], 'More than its view shows on a tall screen');
+    }
   }
 
   // Every colour named anywhere must be in the palette.

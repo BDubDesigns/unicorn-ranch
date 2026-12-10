@@ -1,6 +1,7 @@
 // Single source of truth: every number, item, timing and piece of feel tuning lives in src/data.
 // Code reads these; it never repeats them.
 
+import { foals } from './foals';
 import { hero } from './hero';
 import { home } from './home';
 import { apples, frames, herd, marks } from './herd';
@@ -29,6 +30,7 @@ export const rawGameData: GameDataInput = {
   palette,
   wardrobe,
   herd,
+  foals,
   marks,
   apples,
   frames,

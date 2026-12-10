@@ -51,12 +51,21 @@ export default defineConfig({
     {
       name: 'mobile-chromium',
       use: { ...devices['Pixel 7'], deviceScaleFactor: 1 },
-      testIgnore: 'wide.spec.ts',
+      testIgnore: ['wide.spec.ts', 'sideways.spec.ts'],
     },
     {
       name: 'wide-chromium',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
       grep: /@wide/,
+      testIgnore: 'sideways.spec.ts',
+    },
+    // And a phone held sideways (a finger, 640 × 360: the same pixels as upright, so no slower):
+    // sideways.spec.ts (every screen's layout, turning the phone mid-chore, "turn me") and the
+    // tests tagged @sideways.
+    {
+      name: 'sideways-chromium',
+      use: { ...devices['Pixel 7'], deviceScaleFactor: 1, viewport: { width: 640, height: 360 } },
+      grep: /@sideways/,
     },
   ],
   webServer: {

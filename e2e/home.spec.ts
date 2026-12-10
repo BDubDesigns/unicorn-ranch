@@ -82,7 +82,7 @@ test('her mirror offers only her first hair and shirt in a new game', async ({ p
 
 test(
   'at her mirror she puts on a shirt and hair she has earned, and wears them on the ranch',
-  { tag: '@wide' },
+  { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
     const body = page.locator('body');

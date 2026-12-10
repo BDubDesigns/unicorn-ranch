@@ -11,6 +11,7 @@ import {
   sumOf,
   wordOf,
 } from './core/lesson';
+import { screenShape } from './core/fit';
 import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
@@ -110,6 +111,7 @@ import { MirrorPicker } from './view/picker';
 import { RanchView, type Tap } from './view/ranch';
 import { StarSwoop } from './view/starSwoop';
 import { StickerBook } from './view/stickerBook';
+import { TurnMe } from './view/turnMe';
 import { WordLesson } from './view/wordLesson';
 import { brushIcon, Tray } from './view/tray';
 
@@ -133,15 +135,35 @@ const doneButton = document.getElementById('done');
 if (!host || !mapButton || !heartBadge || !doneButton) {
   throw new Error('Missing #app, #map, #hearts or #done');
 }
-// The page's px as drawn for a phone held upright, shrinking together on a screen too short for
-// them (scene.page); index.html sizes everything in these.
-{
-  const { shortPx, tallPx } = data.scene.page;
-  document.documentElement.style.setProperty(
-    '--u',
-    `min(1px, 100svmin / ${String(shortPx)}, 100svh / ${String(tallPx)})`,
+/**
+ * The page's shape, from the screen's (scene.page, core/fit.ts), kept up as the phone turns or the
+ * window's resized: `--u`, one of the page's px as drawn for a phone held upright (index.html
+ * sizes everything in these), and data-wide on <html> while it's laid out sideways (a phone on its
+ * side, a tablet, a laptop), which index.html's sideways layouts hang on. Measured by the small
+ * viewport (what's left with the browser's bars showing), so nothing's ever under a bar.
+ */
+const smallViewport = document.createElement('div');
+smallViewport.style.cssText =
+  'position:fixed;left:0;top:0;width:100svw;height:100svh;visibility:hidden;pointer-events:none';
+document.body.appendChild(smallViewport);
+/**
+ * "Turn me", the fallback for a phone on its side if playing sideways doesn't work out (off in the
+ * data; ?turnme switches it on, to try it).
+ */
+const turnMe = new TurnMe(document.body, data);
+const turnMeOn = data.scene.page.turnMe.on || params.has('turnme');
+function shapePage(): void {
+  const shape = screenShape(
+    smallViewport.clientWidth || innerWidth,
+    smallViewport.clientHeight || innerHeight,
+    data.scene.page,
   );
+  const root = document.documentElement;
+  root.style.setProperty('--u', `${String(shape.unit)}px`);
+  root.toggleAttribute('data-wide', shape.wide);
+  turnMe.show(turnMeOn && shape.phoneSideways);
 }
+shapePage();
 
 /**
  * The game this device was playing, or a fresh one: ?new starts over (and clears the save). A save
@@ -295,7 +317,10 @@ if (poseLink !== null && !view.pinPose(poseLink)) {
     `No pose called ${poseLink} (there are: ${data.home.poses.map((p) => p.id).join(', ')})`,
   );
 }
+// Turning the phone (or resizing the window) only lays the page out again and fits the camera:
+// the game carries on where it was.
 window.addEventListener('resize', () => {
+  shapePage();
   view.resize();
 });
 
@@ -465,7 +490,10 @@ function showTabs(): void {
   tabs.replaceChildren(...tabButtons);
   view.showPortraits(tabButtons.map((button) => button.querySelector('.window') ?? button));
   levelsShown = [];
-  document.body.dataset['tabs'] = String(tabButtons.filter((button) => !button.hidden).length);
+  const shownTabs = tabButtons.filter((button) => !button.hidden).length;
+  document.body.dataset['tabs'] = String(shownTabs);
+  // (How many, for the page: sideways, its card sits beside them.)
+  document.body.style.setProperty('--tabs', String(shownTabs));
   openCard(cardFor !== null && cardFor < tabButtons.length ? cardFor : null);
 }
 
@@ -1571,7 +1599,8 @@ function frame(now: number): void {
   last = now;
   const going = state.hero.goal;
   const before = state;
-  state = step(state, dtS, data);
+  // (Behind "turn me" the game waits where it is, as if paused, and carries on when it's gone.)
+  if (!turnMe.shown || !ready) state = step(state, dtS, data);
   // The barn's and the schoolhouse's doors creak as they swing, and bump as they meet.
   for (const building of buildings) {
     const { sounds } = doorOf(building, data);
@@ -1598,7 +1627,7 @@ function frame(now: number): void {
   stickerBook.show(state);
   tray.show(state);
   // Paused, the unicorns say nothing.
-  if (!state.paused) voice.hear(state, view.onScreen(state));
+  if (!state.paused && !turnMe.shown) voice.hear(state, view.onScreen(state));
   showCard();
   showFrame();
   if (state.elapsedS - savedAtS >= data.save.everyS) {
@@ -1608,7 +1637,9 @@ function frame(now: number): void {
   // The owl's beak goes while one of his lines can be heard.
   view.owlSpeaking = voice.speaking === 'owl';
   // (Paused, the view only draws the frame again, as it was.)
-  view.render(state, dtS);
+  // (And behind "turn me", as paused: drawn as it was.)
+  // (Not the very first frame, which places the camera.)
+  view.render(turnMe.shown && ready ? { ...state, paused: true } : state, dtS);
   showThinking();
 
   if (hud) {
