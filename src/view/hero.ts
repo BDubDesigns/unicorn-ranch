@@ -1,11 +1,28 @@
 import * as THREE from 'three';
-import type { HairStyle, Hero, Wardrobe } from '../data';
+import type { HairStyle, Hero, Joints, Limb, Wardrobe } from '../data';
 import { hairLayout } from './hairLayout';
 import { markGeometry } from './mark';
 import type { Materials } from './materials';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
 const shirt = { radius: 0.16, length: 0.12, y: 0.42, depth: 0.85 };
+
+/**
+ * An arm or a leg: hung from its shoulder or hip, where the walk swings it (`root`) and a pose
+ * raises it (`socket`: swung forward first, then raised, so `forward` is always how far in front
+ * of her side it is, however high it's raised); turned about its own length (`twist`), and bent at
+ * its elbow or knee (`joint`). With the pose at rest, it's the one swinging piece it always was.
+ */
+interface Jointed {
+  readonly root: THREE.Group;
+  readonly socket: THREE.Group;
+  readonly twist: THREE.Group;
+  readonly joint: THREE.Group;
+  /** Which way it bends at its joint at no twist: 1 back (a knee), −1 forward (an elbow). */
+  readonly bends: 1 | -1;
+}
+
+const degrees = Math.PI / 180;
 
 /**
  * The hero as a plush doll, built from round shapes (no pack has a child; the base characters are
@@ -31,9 +48,14 @@ export class HeroDoll {
   readonly #cloth: THREE.Mesh[] = [];
   readonly #rainbow = new THREE.Group();
   #mark: THREE.Mesh | null = null;
-  /** Legs and arms, each hung from its hip or shoulder so it can swing when she walks. */
-  readonly #legs: THREE.Group[] = [];
-  readonly #arms: THREE.Group[] = [];
+  /**
+   * Legs and arms (her right first, then her left), each hung from its hip or shoulder so it can
+   * swing when she walks, and bent at its knee or elbow for a pose.
+   */
+  readonly #legs: Jointed[] = [];
+  readonly #arms: Jointed[] = [];
+  /** How her arms and legs are set now (as they hang, unless she's striking a pose). */
+  #joints: Joints;
   /** How far through her stride she is (radians: a full turn is a step with each foot). */
   #stride = 0;
   /** How much she's walking (0 standing, 1 walking), eased so she starts and stops softly. */
@@ -47,15 +69,22 @@ export class HeroDoll {
     const m = (key: string): THREE.Material => materials.get(key);
 
     this.root.add(this.#body);
+    const { arm: restArm, leg: restLeg } = config.rest;
+    this.#joints = {
+      arms: { left: restArm, right: restArm },
+      legs: { left: restLeg, right: restLeg },
+    };
 
-    // Legs (her unicorn pants) and shoes, hung from the hip.
-    const hip = 0.27;
+    // Legs (her unicorn pants) and shoes, hung from the hip, with a knee halfway down: the thigh's
+    // and the shin's round ends meet at the knee, so the leg is one smooth piece however it bends.
+    const [hip, knee] = [0.27, 0.1];
     for (const side of [-1, 1]) {
-      const leg = new THREE.Group();
-      leg.position.set(side * 0.075, hip, 0);
-      this.#body.add(leg);
-      add(leg, capsule(0.075, 0.14), m('pants'), [0, 0.17 - hip, 0]);
-      add(leg, sphere(0.085), m('shoes'), [side * 0.003, 0.055 - hip, 0.03], [1, 0.65, 1.35]);
+      const leg = jointed(this.#body, [side * 0.075, hip, 0], knee, 1);
+      const pants = m('pants');
+      add(leg.twist, capsule(0.075, 0.07), pants, [0, -0.065, 0]);
+      add(leg.joint, capsule(0.075, 0.07), pants, [0, -0.035, 0]);
+      const shoe: [number, number, number] = [side * 0.003, 0.055 - hip + knee, 0.03];
+      add(leg.joint, sphere(0.085), m('shoes'), shoe, [1, 0.65, 1.35]);
       this.#legs.push(leg);
     }
     // Body: a soft, round shirt, with a patch sewn on the front.
@@ -77,15 +106,14 @@ export class HeroDoll {
       );
       this.#rainbow.add(arc);
     }
-    // Arms hang a little out from her sides, with round mitten hands.
+    // Arms hang a little out from her sides (`rest`), with round mitten hands, and an elbow halfway
+    // down, made as the knees are.
     for (const side of [-1, 1]) {
-      const arm = new THREE.Group();
-      arm.position.set(side * 0.15, 0.53, 0);
-      arm.rotation.z = side * 0.38;
-      this.#body.add(arm);
+      const arm = jointed(this.#body, [side * 0.15, 0.53, 0], 0.1, -1);
       this.#arms.push(arm);
-      this.#cloth.push(add(arm, capsule(0.052, 0.13), m('shirt'), [0, -0.1, 0]));
-      add(arm, sphere(0.058), m('skin'), [0, -0.21, 0]);
+      this.#cloth.push(add(arm.twist, capsule(0.052, 0.065), m('shirt'), [0, -0.0675, 0]));
+      this.#cloth.push(add(arm.joint, capsule(0.052, 0.065), m('shirt'), [0, -0.0325, 0]));
+      add(arm.joint, sphere(0.058), m('skin'), [0, -0.11, 0]);
     }
 
     // The head: big and round, as plush toys are.
@@ -186,6 +214,14 @@ export class HeroDoll {
   }
 
   /**
+   * Sets her arms and legs at their joints (a dance pose, part way into one, or as they hang): the
+   * walk still swings them from her shoulders and hips.
+   */
+  pose(joints: Joints): void {
+    this.#joints = joints;
+  }
+
+  /**
    * Moves her stride on by how far she walked this frame (m): her legs and arms swing in time with
    * the ground going by, so her feet don't slide. She eases into walking and out of it.
    */
@@ -202,10 +238,25 @@ export class HeroDoll {
     // Walking: legs and arms swing opposite ways, and she bobs up on each step.
     const { legSwing, armSwing, bob } = config.walk;
     const swing = Math.sin(this.#stride) * this.#walking;
-    for (const [index, leg] of this.#legs.entries())
-      leg.rotation.x = swing * legSwing * (index === 0 ? 1 : -1);
-    for (const [index, arm] of this.#arms.entries())
-      arm.rotation.x = swing * armSwing * (index === 0 ? -1 : 1);
+    const { arms, legs } = this.#joints;
+    for (const [index, leg] of this.#legs.entries()) {
+      const right = index === 0;
+      setLimb(
+        leg,
+        right ? legs.right : legs.left,
+        right ? -1 : 1,
+        swing * legSwing * (right ? 1 : -1),
+      );
+    }
+    for (const [index, arm] of this.#arms.entries()) {
+      const right = index === 0;
+      setLimb(
+        arm,
+        right ? arms.right : arms.left,
+        right ? -1 : 1,
+        swing * armSwing * (right ? -1 : 1),
+      );
+    }
     this.#body.position.y = Math.abs(Math.sin(this.#stride)) * bob * this.#walking;
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);
     this.#body.scale.set(
@@ -246,6 +297,41 @@ export class HeroDoll {
       return group;
     });
   }
+}
+
+/**
+ * An arm or leg hung from `at` on `parent`, its elbow or knee `jointAt` m down it (pieces go on its
+ * `twist` above the joint, on its `joint` below).
+ */
+function jointed(
+  parent: THREE.Object3D,
+  at: readonly [number, number, number],
+  jointAt: number,
+  bends: 1 | -1,
+): Jointed {
+  const root = new THREE.Group();
+  root.position.set(...at);
+  parent.add(root);
+  const socket = new THREE.Group();
+  socket.rotation.order = 'ZYX';
+  root.add(socket);
+  const twist = new THREE.Group();
+  socket.add(twist);
+  const joint = new THREE.Group();
+  joint.position.y = -jointAt;
+  twist.add(joint);
+  return { root, socket, twist, joint, bends };
+}
+
+/**
+ * Sets an arm or leg at its joints (see `limbSchema`), on her left (`side` 1) or mirrored on her
+ * right (−1), swung forward or back by the walk's `swing` (radians).
+ */
+function setLimb(limb: Jointed, joints: Limb, side: 1 | -1, swing: number): void {
+  limb.root.rotation.x = swing;
+  limb.socket.rotation.set(-joints.forward * degrees, 0, side * joints.out * degrees);
+  limb.twist.rotation.y = side * joints.twist * degrees;
+  limb.joint.rotation.x = limb.bends * joints.bend * degrees;
 }
 
 function sphere(r: number): THREE.SphereGeometry {

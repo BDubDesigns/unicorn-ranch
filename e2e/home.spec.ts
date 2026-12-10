@@ -118,3 +118,20 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+test('a ?pose= link pins the dance pose she twirls in at her mirror', async ({ page }) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.goto('/?named&new&test&closet=sunny&pose=swirl');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await atMirror(page);
+  // Standing at her mirror, she isn't posing.
+  await expect(body).not.toHaveAttribute('data-pose');
+  // Each new thing she puts on, she twirls in the pinned pose, then her arms and legs come back.
+  for (const shirt of ['sunny', hero.shirt]) {
+    await page.locator(`[data-wear="shirt:${shirt}"]`).click();
+    await expect(body).toHaveAttribute('data-pose', 'swirl');
+    await expect(body).not.toHaveAttribute('data-pose', { timeout: 10_000 });
+  }
+  expect(errors).toEqual([]);
+});

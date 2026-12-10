@@ -128,6 +128,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [i, key] of home.bunting.colours.entries()) {
     colour(key, ['home', 'bunting', 'colours', i]);
   }
+  // Her dance poses: each its own name (for ?pose= links), and she's into one before her turn ends.
+  for (const [i, pose] of home.poses.entries()) {
+    if (home.poses.findIndex((other) => other.id === pose.id) !== i) {
+      issue(['home', 'poses', i, 'id'], `Two poses called "${pose.id}"`);
+    }
+  }
+  if (home.pose.inS > home.twirlS) {
+    issue(['home', 'pose', 'inS'], 'She must be into her pose before her turn ends');
+  }
   colour(home.mirror.frameColour, ['home', 'mirror', 'frameColour']);
   colour(home.mirror.glass, ['home', 'mirror', 'glass']);
   {

@@ -85,7 +85,67 @@ export const home = {
   },
   stand: { apart: 0.62, foot: 0.4 },
   spot: [0.86, -0.5],
-  twirlS: 0.7,
+  // Her twirl at the mirror, about 1.75× as slow as it was (0.7 s), so a pose has time to show
+  // (Brandon and Cassie, Dec 10). The pose's timings are first guesses for Brandon's feel test.
+  twirlS: 1.2,
+  pose: { inS: 0.3, holdS: 0.3, outS: 0.4, seed: 'twirl' },
+  // Her dance poses (Brandon and Cassie, Dec 10, from photos of themselves; the words are the
+  // spec): angles in degrees, for her left arm and leg and her right (see limbSchema in schema.ts).
+  // First guesses, tuned from screenshots at a phone's size.
+  poses: [
+    {
+      // "Her arms out straight and one leg up against the other": a tree pose, arms level with her
+      // shoulders, her left foot tucked against the inside of her right leg.
+      id: 'tree',
+      arms: {
+        left: { out: 90, forward: 0, twist: 90, bend: 10 },
+        right: { out: 90, forward: 0, twist: 90, bend: 10 },
+      },
+      legs: {
+        left: { out: 65, forward: 20, twist: 90, bend: 120 },
+        right: { out: 0, forward: 0, twist: 0, bend: 0 },
+      },
+    },
+    {
+      // "Both hands rounded on the head making a circle": her elbows up and out, her hands on her
+      // head. (Her arms are far shorter than her plush head is round, so they can't meet over it.)
+      id: 'crown',
+      arms: {
+        left: { out: 140, forward: 25, twist: 90, bend: 45 },
+        right: { out: 140, forward: 25, twist: 90, bend: 45 },
+      },
+      legs: {
+        left: { out: 0, forward: 0, twist: 0, bend: 0 },
+        right: { out: 0, forward: 0, twist: 0, bend: 0 },
+      },
+    },
+    {
+      // "One arm out in front curved around and the other around the back curled and one leg
+      // raised": her left arm curved round in front at her chest, her right curled behind her
+      // back, her left knee up.
+      id: 'swirl',
+      arms: {
+        left: { out: 5, forward: 75, twist: -90, bend: 55 },
+        right: { out: 25, forward: -45, twist: -90, bend: 90 },
+      },
+      legs: {
+        left: { out: 10, forward: 75, twist: 0, bend: 100 },
+        right: { out: 0, forward: 0, twist: 0, bend: 0 },
+      },
+    },
+    {
+      // "Both arms bowed out": elbows out to her sides, her hands on her hips, feet a little apart.
+      id: 'bowed',
+      arms: {
+        left: { out: 55, forward: 10, twist: -90, bend: 90 },
+        right: { out: 55, forward: 10, twist: -90, bend: 90 },
+      },
+      legs: {
+        left: { out: 6, forward: 0, twist: 0, bend: 0 },
+        right: { out: 6, forward: 0, twist: 0, bend: 0 },
+      },
+    },
+  ],
   picture: {
     px: 192,
     hair: { at: [0, 0.82], half: 0.36, yaw: 0.65 },
