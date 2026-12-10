@@ -105,6 +105,8 @@ test('a new friend with two out: she picks who rests, and it walks into the barn
   await expect(body).toHaveAttribute('data-unicorns', '3');
   await page.locator('#rest [data-rest="first"]').click();
   await expect(body).not.toHaveAttribute('data-resting');
+  // She's chosen: its tab's gone at once, as it walks off.
+  await expect(body).toHaveAttribute('data-tabs', '2');
   // It walks to the barn's doors and in, to the first stall.
   await expect(body).toHaveAttribute('data-barn', 'first', { timeout: 40_000 });
   await expect(body).toHaveAttribute('data-unicorns', '2');

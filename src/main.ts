@@ -426,7 +426,8 @@ let tabLooks = '';
 let cardFor: number | null = null;
 function showTabs(): void {
   if (!tabs) return;
-  const now = state.unicorns.map((unicorn) => `${unicorn.look}:${nameOf(unicorn, data)}`).join(' ');
+  const names = state.unicorns.map((unicorn) => `${unicorn.look}:${nameOf(unicorn, data)}`);
+  const now = `${names.join(' ')} ${state.toBarn ?? ''}`;
   if (now === tabLooks) return;
   tabLooks = now;
   tabButtons = state.unicorns.map((unicorn, index) => {
@@ -452,6 +453,8 @@ function showTabs(): void {
     plate.textContent = name;
     plate.hidden = name === '';
     button.append(ring, window, level, plate);
+    // One walking to the barn for a rest: she's chosen, so its tab's gone already (queue 10).
+    button.hidden = unicorn.look === state.toBarn;
     button.addEventListener('click', () => {
       // In the stable, its tab brings it to the mirror; elsewhere it opens its card.
       if (state.stable) state = chooseAtMirror(state, index);
@@ -462,7 +465,7 @@ function showTabs(): void {
   tabs.replaceChildren(...tabButtons);
   view.showPortraits(tabButtons.map((button) => button.querySelector('.window') ?? button));
   levelsShown = [];
-  document.body.dataset['tabs'] = String(tabButtons.length);
+  document.body.dataset['tabs'] = String(tabButtons.filter((button) => !button.hidden).length);
   openCard(cardFor !== null && cardFor < tabButtons.length ? cardFor : null);
 }
 
