@@ -24,4 +24,24 @@ export const foals = {
   // kept as points `step` m apart. Guesses.
   small: 0.5,
   follow: { gap: 0.8, far: 1.6, catchUp: 1.8, step: 0.15 },
+  // Growing up (queue 26; Brandon, Dec 9: "it grows with time", then "Yes to all"): it grows while
+  // it's out with her, over `grownS` of play (about 10 minutes), in three visible sizes (`sizes`,
+  // of a grown one's: the first is `small`), each step up a little pop over `popS`; then the
+  // "All grown up!" card (Dad says `line`), and it's a unicorn like any other, its needs starting
+  // at a new unicorn's. With both parents out it trots over to the other every `switchS` (between
+  // the two, at random; Brandon, Dec 10: "maybe every 30 seconds or minute"). A tap on it: it hops
+  // `hop.height` m over `hop.seconds`, turns to her and squeaks (`squeak`, a placeholder till a
+  // recording). All guesses.
+  growth: { grownS: 600, sizes: [0.5, 0.66, 0.82], popS: 0.6, line: 'grown-up' },
+  switchS: { min: 30, max: 60 },
+  hop: { seconds: 0.45, height: 0.22 },
+  squeak: {
+    wave: 'sine',
+    notes: [1568, 2093],
+    noteS: 0.07,
+    attackS: 0.005,
+    ringS: 0.12,
+    bend: 1.25,
+    volume: 0.22,
+  },
 } satisfies GameDataInput['foals'];

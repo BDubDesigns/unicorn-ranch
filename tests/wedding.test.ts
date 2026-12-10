@@ -13,6 +13,7 @@ import {
   followParent,
   isMarried,
   kinOf,
+  newFoal,
   openArch,
   pickBride,
   placeGarland,
@@ -66,7 +67,7 @@ function atArch(s: GameState): GameState {
 function family(s: GameState, child: string, parents: [string, string], grown: boolean): GameState {
   const looks = data.herd[child];
   if (!looks) throw new Error(`no ${child}`);
-  const foal: FoalState = { look: child, looks, parents, follows: parents[0], grown, way: [] };
+  const foal = newFoal(child, looks, parents, data.foals.switchS.min, data, grown);
   return { ...s, foals: [...s.foals, foal] };
 }
 
@@ -238,8 +239,12 @@ describe('a foal', () => {
     expect(foal?.thirst).toBe(0);
     expect(foal?.hunger).toBe(0);
     expect(foal?.loneliness).toBe(0);
+    // A tap: no care view, a hop instead (queue 26).
     const index = s.unicorns.findIndex((u) => u.look === look);
-    expect(touchUnicorn(s, index, data)).toBe(s);
+    const tapped = touchUnicorn(s, index, data);
+    expect(tapped.caring).toBeNull();
+    expect(tapped.hero.goal).toEqual(s.hero.goal);
+    expect(tapped.foals[0]?.reactS).toBe(0);
   });
 
   it('follows its parent home and is never left behind', () => {
@@ -294,12 +299,13 @@ describe('a foal', () => {
     const s = wed(twoOut(), first, midnight);
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
-    const kept = (f: FoalState): Omit<FoalState, 'way'> => ({
+    const kept = (f: FoalState): Omit<FoalState, 'way' | 'switchS' | 'reactS'> => ({
       look: f.look,
       looks: f.looks,
       parents: f.parents,
       follows: f.follows,
       grown: f.grown,
+      ageS: f.ageS,
     });
     expect(loaded.state.foals.map(kept)).toEqual(s.foals.map(kept));
   });

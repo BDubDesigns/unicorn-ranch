@@ -1,3 +1,4 @@
+import type { Looks } from './mixing';
 import type { GameData, Reward } from '../data';
 import type { GameState, UnicornState } from './state';
 
@@ -80,13 +81,15 @@ export function wearReward(unicorn: UnicornState, reward: Reward): UnicornState 
 
 /**
  * Everything a unicorn has earned to wear: the horns (its own first, then each a level gave it, in
- * order) and whether it's earned its sparkles and its shimmer.
+ * order) and whether it's earned its sparkles and its shimmer. `looks`: its own, for a grown foal
+ * (it isn't in the herd).
  */
 export function earned(
   unicorn: Pick<UnicornState, 'look' | 'level'>,
   data: GameData,
+  looks: Looks | undefined = data.herd[unicorn.look],
 ): { horns: string[]; sparkles: boolean; shimmer: boolean } {
-  const own = data.herd[unicorn.look]?.horn;
+  const own = looks?.horn;
   const horns = own === undefined ? [] : [own];
   let sparkles = false;
   let shimmer = false;

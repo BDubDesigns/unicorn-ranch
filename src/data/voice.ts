@@ -42,6 +42,7 @@ export const voice = {
     restAsk: 'The "who goes to rest?" card comes up (three would be out on the ranch)',
     weddingAsk: 'She taps the wedding arch: the picker comes up (who will marry?)',
     wedding: 'The owl through a wedding: each line as its part starts',
+    grownUp: 'A foal has grown up: the "All grown up!" card comes up',
     thirsty: 'A unicorn is thirsty (as it starts, then now and then)',
     hungry: 'A unicorn is hungry (as it starts, then now and then)',
     lonely: 'A unicorn wants petting (as it starts, then now and then)',
@@ -537,6 +538,8 @@ export const voice = {
       on: 'wedding',
       cooldownS: 0,
     },
+    // Growing up (queue 26): a stand-in for Dad's recording.
+    { id: 'grown-up', who: 'narrator', words: 'All grown up!', on: 'grownUp', cooldownS: 0 },
     { id: 'name-twinkle', who: 'narrator', words: 'Twinkle!', on: 'name', cooldownS: 0 },
     { id: 'name-sprinkles', who: 'narrator', words: 'Sprinkles!', on: 'name', cooldownS: 0 },
     { id: 'name-clover', who: 'narrator', words: 'Clover!', on: 'name', cooldownS: 0 },

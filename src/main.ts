@@ -71,6 +71,7 @@ import {
   brides,
   closeArch,
   looksOf,
+  newFoal,
   openArch,
   pickBride,
   placeGarland,
@@ -315,18 +316,8 @@ if (sandbox) {
     const sisters = coming.slice(0, 2).flatMap((guest) => {
       const look = guestLook(guest);
       const looks = data.herd[look];
-      return looks
-        ? [
-            {
-              look,
-              looks,
-              parents: [first, data.wild.look] as [string, string],
-              follows: first,
-              grown: true,
-              way: [],
-            },
-          ]
-        : [];
+      const parents: [string, string] = [first, data.wild.look];
+      return looks ? [newFoal(look, looks, parents, data.foals.switchS.min, data, true)] : [];
     });
     state = { ...state, foals: sisters };
   }

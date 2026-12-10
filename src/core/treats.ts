@@ -1,3 +1,5 @@
+import type { Looks } from './mixing';
+import { looksOf } from './wedding';
 import type { GameData } from '../data';
 import type { GameState } from './state';
 
@@ -32,14 +34,24 @@ export function holdHand(state: GameState): GameState {
 }
 
 /** Whether a unicorn that looks like this (a name in the herd) loves this apple best. */
-export function loves(look: string, apple: string, data: GameData): boolean {
-  return data.herd[look]?.favourite === apple;
+export function loves(
+  look: string,
+  apple: string,
+  data: GameData,
+  looks: Looks | undefined = data.herd[look],
+): boolean {
+  return looks?.favourite === apple;
 }
 
 /** How many hearts an apple gives a unicorn that looks like this: its favourite, the most. */
-export function treatHearts(look: string, apple: string, data: GameData): number {
+export function treatHearts(
+  look: string,
+  apple: string,
+  data: GameData,
+  looks: Looks | undefined = data.herd[look],
+): number {
   const { hearts } = data.treats;
-  return loves(look, apple, data) ? hearts.favourite : hearts.other;
+  return loves(look, apple, data, looks) ? hearts.favourite : hearts.other;
 }
 
 /**
@@ -86,7 +98,8 @@ export function feedApple(state: GameState, data: GameData): GameState {
   if (have <= 0) return { ...state, held: bareHand };
   const fed = {
     ...unicorn,
-    hearts: unicorn.hearts + treatHearts(unicorn.look, apple, data),
+    hearts:
+      unicorn.hearts + treatHearts(unicorn.look, apple, data, looksOf(state, unicorn.look, data)),
     hunger: Math.max(0, unicorn.hunger - data.treats.food),
     treatUntilS: state.elapsedS + data.treats.cooldownS,
   };

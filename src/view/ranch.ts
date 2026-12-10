@@ -1021,7 +1021,7 @@ export class RanchView {
     if (this.#mode !== 'care' || !at || apple === null || !state || !near) return;
     const mouth = this.#mouth();
     if (!atMouth(point3(at), point3(mouth), this.#data)) return;
-    const loved = loves(near.model.look, apple, this.#data);
+    const loved = loves(near.model.look, apple, this.#data, this.#looks.get(near.model.look));
     // At the fence, befriending isn't one treat at a time: three reds in a row befriend her.
     const declined = state.befriending ? !loved : declines(state);
     if (declined) near.model.decline();
@@ -3138,9 +3138,10 @@ export class RanchView {
         const ahead = fingers.clone().addScaledVector(back, tufts.fly.out).normalize();
         const side = new THREE.Vector3().crossVectors(back, fingers).normalize();
         const { part, share } = this.#touchedHair;
-        const colour = tuftColour(unicorn.look, part, share, this.#data);
+        const own = this.#looks.get(unicorn.look);
+        const colour = tuftColour(unicorn.look, part, share, this.#data, own);
         near?.tufts.burst(root, 1, tufts.count, 1, colour, { ahead, side, fan: tufts.fly.fan });
-        this.#tuftColour = colour;
+        this.#tuftColour = String(colour);
         this.#tuftPart = part;
         this.#tuftBursts++;
       } else {

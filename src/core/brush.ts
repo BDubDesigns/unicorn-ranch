@@ -1,3 +1,4 @@
+import type { Colour, Looks } from './mixing';
 import type { GameData } from '../data';
 import type { GameState, UnicornState } from './state';
 
@@ -38,8 +39,13 @@ export function brushThrows(unicorn: UnicornState): 'tufts' | 'sparkles' {
  * mane, the band of its mane colours there, `share` of the way along it from its forehead (0) to
  * its withers (1), the bands running along it as its mane's puffs are coloured.
  */
-export function tuftColour(look: string, part: BrushPart, share: number, data: GameData): string {
-  const traits = data.herd[look];
+export function tuftColour(
+  look: string,
+  part: BrushPart,
+  share: number,
+  data: GameData,
+  traits: Looks | undefined = data.herd[look],
+): Colour {
   if (!traits) throw new Error(`No unicorn ${look} in the herd`);
   if (part === 'coat') return traits.coat;
   const { mane } = traits;

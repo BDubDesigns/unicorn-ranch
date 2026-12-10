@@ -176,6 +176,15 @@ export const foalsSchema = z.object({
   mixing: mixingSchema,
   small: z.number().positive().max(1),
   follow: z.object({ gap: positive, far: positive, catchUp: positive, step: positive }),
+  growth: z.object({
+    grownS: positive,
+    sizes: z.array(z.number().positive().max(1)).min(1),
+    popS: positive,
+    line: name,
+  }),
+  switchS: z.object({ min: positive, max: positive }),
+  hop: z.object({ seconds: positive, height: positive }),
+  squeak: z.lazy(() => chimeSchema),
 });
 
 /** A burst of little things (petals, hearts, sparkles): how many, how big, how high and long, how far out, in what colour. */
@@ -1563,6 +1572,7 @@ export type Speaker = (typeof speakers)[number];
  *   on it (each name's own line, `naming.names`). The card says these straight away, cutting off
  *   any line still speaking, never waiting their turn.
  * - restAsk: the "who goes to rest?" card has come up (`rest.ask`), said straight away too.
+ * - grownUp: a foal's grown up, the "All grown up!" card coming up (`foals.growth.line`).
  * - weddingAsk / wedding: the wedding's picker has come up (Dad asks who's getting married) / the
  *   owl's lines through a wedding (`wedding.lines`), each said straight away as its part starts.
  * And the owl's lesson (`lessonTriggers`), in its script's order: lessonHello (she's sat down in
@@ -1612,6 +1622,7 @@ export const voiceTriggers = [
   'restAsk',
   'weddingAsk',
   'wedding',
+  'grownUp',
   'thirsty',
   'hungry',
   'lonely',

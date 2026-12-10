@@ -31,8 +31,30 @@ export interface FoalState {
   follows: string;
   /** Grown up (queue 26): a unicorn like any other, no longer following. */
   grown: boolean;
+  /** How long it's been out with her since it was born (s of play): it grows with this. */
+  ageS: number;
+  /** How long (s) till it trots over to its other parent (with both out). Never saved. */
+  switchS: number;
+  /** How far through the hop she's tapped it into (s), or null. Never saved. */
+  reactS: number | null;
   /** The way its parent's gone since it last caught up, to follow (points, oldest first). Never saved. */
   way: Point[];
+}
+
+/**
+ * A foal's record, new: born to `parents`, with the first (just born, not grown; or grown, for a
+ * try-out link's grown-up family), and `switchS` till it first trots to the other.
+ */
+export function newFoal(
+  look: string,
+  looks: Looks,
+  parents: [string, string],
+  switchS: number,
+  data: GameData,
+  grown = false,
+): FoalState {
+  const ageS = grown ? data.foals.growth.grownS : 0;
+  return { look, looks, parents, follows: parents[0], grown, way: [], ageS, switchS, reactS: null };
 }
 
 /** Why two can't marry: one is the other's parent, or they're brothers or sisters. */
@@ -275,7 +297,8 @@ function born(state: GameState, w: Wedding, data: GameData): GameState {
   const toHer = headingTo(at, archPoint(...data.wedding.places.hero, data));
   const still = { thirst: 0, hunger: 0, loneliness: 0, tangles: 0 };
   const foal: UnicornState = { ...newUnicorn(look, at, toHer, still, data), horn: looks.horn };
-  const record: FoalState = { look, looks, parents: [a, b], follows: a, grown: false, way: [] };
+  const { min, max } = data.foals.switchS;
+  const record = newFoal(look, looks, [a, b], rng.range(min, max), data);
   return {
     ...state,
     rng: rng.state,

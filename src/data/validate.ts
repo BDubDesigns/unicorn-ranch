@@ -864,6 +864,24 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue([...w, 'places'], 'The couple stand in front of the arch, and she in front of them');
   }
 
+  // Growing up: three sizes from the smallest, each bigger, a sensible switch, and Dad's line.
+  const { foals } = data;
+  const f = ['foals'];
+  if (foals.growth.sizes[0] !== foals.small) {
+    issue([...f, 'growth', 'sizes', 0], 'A foal starts at its small size (`foals.small`)');
+  }
+  for (const [i, size] of foals.growth.sizes.entries()) {
+    if (i > 0 && size <= (foals.growth.sizes[i - 1] ?? 0)) {
+      issue([...f, 'growth', 'sizes', i], 'Each size is bigger than the last');
+    }
+  }
+  if (foals.switchS.min > foals.switchS.max) issue([...f, 'switchS'], 'min is more than max');
+  const grownLine = lineCalled(foals.growth.line);
+  if (!grownLine) issue([...f, 'growth', 'line'], `No voice line called "${foals.growth.line}"`);
+  else if (grownLine.on !== 'grownUp') {
+    issue([...f, 'growth', 'line'], `Its line "${foals.growth.line}" isn't said on grownUp`);
+  }
+
   // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
   const { wild } = data;
   const { field } = ranch.spots;

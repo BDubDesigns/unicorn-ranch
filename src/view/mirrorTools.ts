@@ -1,3 +1,4 @@
+import { looksOf } from '../core/wedding';
 import { earned } from '../core/levels';
 import { atMirror, type MirrorChoice } from '../core/stable';
 import type { GameState } from '../core/state';
@@ -20,7 +21,7 @@ export function unicornPicks(
 ): Picks | null {
   const unicorn = state.stable?.mirror ? atMirror(state) : undefined;
   if (!unicorn) return null;
-  const has = earned(unicorn, data);
+  const has = earned(unicorn, data, looksOf(state, unicorn.look, data));
   const key = [
     'stable',
     unicorn.look,
@@ -32,7 +33,7 @@ export function unicornPicks(
     unicorn.shimmer,
   ].join(' ');
   const picks = (): Pick[] => {
-    const traits = data.herd[unicorn.look];
+    const traits = looksOf(state, unicorn.look, data);
     // Outlined in the tabs' frame's ink, with its shine (the same family of pictures).
     const frame = data.frames[state.frame];
     const ink = cssColour(data.palette, frame?.ink ?? 'trayCount');

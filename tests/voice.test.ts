@@ -92,9 +92,9 @@ const namingLines = rawGameData.voice.lines.filter(
 );
 // The "who goes to rest?" card's line (queue 10).
 const restLines = rawGameData.voice.lines.filter((l) => l.on === 'restAsk');
-// The wedding's lines (queue 24).
+// The wedding's lines (queue 24), and growing up's (26).
 const weddingLines = rawGameData.voice.lines.filter(
-  (l) => l.on === 'weddingAsk' || l.on === 'wedding',
+  (l) => l.on === 'weddingAsk' || l.on === 'wedding' || l.on === 'grownUp',
 );
 
 /**
