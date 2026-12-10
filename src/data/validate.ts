@@ -641,10 +641,6 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       `A harvest of ${String(data.orchard.harvest)} apples would fill its belly (hay fills it)`,
     );
   }
-  const { decline } = data.unicorn;
-  if (decline.sniffS >= decline.seconds) {
-    issue(['unicorn', 'decline', 'sniffS'], 'The sniff comes before it turns its head away');
-  }
   const { row } = data.scene.tray;
   if (row.least > row.chip) {
     issue(['scene', 'tray', 'row', 'least'], 'Its apples shrink to fit, never grow');

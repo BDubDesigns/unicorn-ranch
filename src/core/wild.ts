@@ -9,7 +9,7 @@ import { areaAt, headingTo, type Point } from './walk';
  * A wild unicorn at the fence (Brandon, Dec 7, 8 and 9): each of `wild.arrivals` comes the first
  * time she picks an apple that brings it (one at a time) and waits in the field by its rail, facing
  * the yard. She feeds it by hand over the rail, in the care
- * view: its favourite apple brings it a step closer; any other it sniffs and turns its head from
+ * view: its favourite apple brings it a step closer; any other it shakes its head at
  * (the apple stays in her hand). With its `befriend`th favourite it hops the fence and joins her
  * unicorns. How many it's eaten is saved, so it can take several visits.
  */
@@ -168,8 +168,8 @@ export function comeToFence(state: GameState, look: string, data: GameData): Gam
 /**
  * She feeds the apple in her hand to the wild one, over the rail. Its favourite: it eats it (one
  * fewer in her basket), it gives hearts as any apple does, and it's a step nearer befriended; with
- * the last one it's about to hop the fence (`hop.waitS` from now). Any other it declines (a sniff
- * and a turn of its head, as her own do when they've just had a treat): the apple stays in her
+ * the last one it's about to hop the fence (`hop.waitS` from now). Any other it declines (a shake
+ * of its head, as her own do when they've just had a treat): the apple stays in her
  * hand, not used up. Unlike her own, it takes its favourite one after another. Nothing in her
  * hand, or not at the fence: nothing changes.
  */

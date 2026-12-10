@@ -101,6 +101,10 @@ export const frames = {
     edgePx: 3,
     badge: 'cardGold',
     badgePx: 34,
+    // Up on the frame's right edge, clear of the name plate (Brandon, Dec 10: "the star does cover
+    // the end of the names. The star should move north east a bit"): was 0.18 past the edge and
+    // 0.14 below the bottom.
+    badgeAt: { right: -0.24, bottom: 0.4 },
     ink: 'trayCount',
   },
 } satisfies GameDataInput['frames'];

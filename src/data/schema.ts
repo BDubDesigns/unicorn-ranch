@@ -178,7 +178,9 @@ export const foalsSchema = z.object({ mixing: mixingSchema });
  * `scallops.count` puffy scallops like beads (touching, out to the tab's edges), in turn through
  * `scallops.colours`, each with a little `shine` (a dot `shinePx` across), and an `edge` round the
  * lot, `edgePx` wide, like a sticker's. The tab is `size` px square; its level's number sits in a
- * `badge` star `badgePx` across at its bottom right, in `ink`. Colours are palette names.
+ * `badge` star `badgePx` across at its bottom right, in `ink`: its box `badgeAt.right` of its size
+ * in from the tab's right edge (less than 0: past it) and `badgeAt.bottom` up from its bottom, clear
+ * of the name plate under it. Colours are palette names.
  */
 export const frameSchema = z.object({
   size: positive,
@@ -197,6 +199,7 @@ export const frameSchema = z.object({
   edgePx: z.number().min(0),
   badge: paletteKey,
   badgePx: positive,
+  badgeAt: z.object({ right: z.number(), bottom: z.number() }),
   ink: paletteKey,
 });
 
@@ -610,15 +613,14 @@ export const unicornSchema = z.object({
    * easing out.
    */
   /**
-   * Politely declining a treat (it's just had one; a wild one, offered the wrong apple): for the
-   * first `sniffS` it reaches its nose down `sniffDeg` to the apple, then turns its head away from
-   * her `turnDeg` and holds it, easing back by the end of `seconds`.
+   * Politely declining a treat (it's just had one; a wild one, offered the wrong apple): it shakes
+   * its head side to side `shakes` times (each a swing one way and the other, `shakeDeg` either
+   * side at most) over `seconds`, swelling in and easing out. No nod: its head never dips.
    */
   decline: z.object({
     seconds: positive,
-    sniffS: positive,
-    sniffDeg: z.number().min(0).max(45),
-    turnDeg: z.number().min(0).max(60),
+    shakes: z.int().min(1),
+    shakeDeg: z.number().min(0).max(60),
   }),
   wiggle: z.object({
     seconds: positive,

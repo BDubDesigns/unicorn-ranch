@@ -40,9 +40,7 @@ test('the first green apple picked brings Cotton Candy, introduced by name', asy
   expect(errors).toEqual([]);
 });
 
-test('at the fence a red gets a sniff and a head turn, and stays in Lara’s hand', async ({
-  page,
-}) => {
+test('at the fence a red gets a shake of her head, and stays in Lara’s hand', async ({ page }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
   await watchTag(page, 'decline');
@@ -112,3 +110,44 @@ test('with the last green she hops over and joins, and the rest card asks who re
   // (Saved as one of hers: the same code as Midnight's, whose test reloads; and a unit test.)
   expect(errors).toEqual([]);
 });
+
+test(
+  'each tab’s level star sits on its frame, clear of its name and of the next tab',
+  { tag: ['@wide', '@sideways'] },
+  async ({ page }) => {
+    // Brandon, Dec 10: the star covered the end of "Cotton Candy" and "Midnight".
+    const errors = watchErrors(page);
+    await page.goto('/?named&test&new&friends=cottonCandy');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expect(body).toHaveAttribute('data-tabs', '2');
+    const tabs = page.locator('#tabs .tab');
+    type Box = { x: number; y: number; width: number; height: number };
+    const boxOf = async (locator: ReturnType<typeof page.locator>): Promise<Box> => {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error('Not on the screen');
+      return box;
+    };
+    const overlap = (a: Box, b: Box): boolean =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    const all = await Promise.all([0, 1].map((i) => boxOf(tabs.nth(i))));
+    for (const i of [0, 1]) {
+      const star = await boxOf(tabs.nth(i).locator('.level'));
+      const plate = await boxOf(tabs.nth(i).locator('.plate'));
+      const tab = all[i];
+      if (!tab) throw new Error('No tab');
+      expect(overlap(star, plate), `tab ${String(i)}: star over its name`).toBe(false);
+      // Its own: its middle on its tab.
+      const middle = {
+        x: star.x + star.width / 2,
+        y: star.y + star.height / 2,
+        width: 0,
+        height: 0,
+      };
+      expect(overlap(middle, tab), `tab ${String(i)}: star off its tab`).toBe(true);
+      const next = all[i + 1];
+      if (next) expect(overlap(star, next), `tab ${String(i)}: star on the next tab`).toBe(false);
+    }
+    expect(errors).toEqual([]);
+  },
+);

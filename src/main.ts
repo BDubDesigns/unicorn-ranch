@@ -538,6 +538,8 @@ function showFrame(): void {
   set('--window-px', px(frame.windowPx));
   set('--ring-px', px(frame.ringPx));
   set('--badge-px', px(frame.badgePx));
+  set('--badge-right', px(frame.badgePx * frame.badgeAt.right));
+  set('--badge-bottom', px(frame.badgePx * frame.badgeAt.bottom));
   set('--meter-colour', cssColour(data.palette, frame.meter));
   set('--badge', cssColour(data.palette, frame.badge));
   set('--ink', cssColour(data.palette, frame.ink));

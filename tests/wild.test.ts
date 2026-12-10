@@ -174,7 +174,7 @@ describe('a wild unicorn at the fence', () => {
     expect(leave(s, data).befriending).toBe(false);
   });
 
-  it('sniffs an apple it does not love and turns away: it stays in her hand, the basket keeps it', () => {
+  it('shakes its head at an apple it does not love: it stays in her hand, the basket keeps it', () => {
     const s = walkToFence(atFence());
     const sniffed = feed(s, 'green');
     expect(sniffed.held).toEqual({ kind: 'apple', apple: 'green' });
@@ -332,7 +332,7 @@ describe('Cotton Candy', () => {
     expect(pickApple(atTree('green', joined), data).wildDue).toBe(cotton);
   });
 
-  it('sniffs a red and turns her head: it stays in Lara’s hand', () => {
+  it('shakes her head at a red: it stays in Lara’s hand', () => {
     const s = cottonAtFence({ red: 1, green: 1 });
     const sniffed = feed(s, 'red');
     expect(sniffed.held).toEqual({ kind: 'apple', apple: 'red' });

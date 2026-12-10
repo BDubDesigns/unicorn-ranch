@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { call, feed, goFence, onScreen, watchErrors } from './fence';
+import { expectSeen, watchTag } from './seen';
 import { wild } from '../src/data/wild';
 
 /** How many of her favourite apples befriend Midnight. */
@@ -56,10 +57,11 @@ test(
   },
 );
 
-test('at the fence, an apple she does not love gets a sniff and a head turn, and stays in her hand', async ({
+test('at the fence, an apple she does not love gets a shake of her head, and stays in her hand', async ({
   page,
 }) => {
   const errors = watchErrors(page);
+  await watchTag(page, 'decline');
   await page.goto('/?named&test&new&basket=red:3,green:1');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
@@ -80,9 +82,9 @@ test('at the fence, an apple she does not love gets a sniff and a head turn, and
   await page.mouse.up();
   await expect(body).toHaveAttribute('data-hearts', '0');
   await feed(page, 'green');
-  // The sniff and head turn (the same polite decline as a unicorn that's just had a treat),
-  // checked while it happens (it lasts a second and a half).
-  await expect(body).toHaveAttribute('data-decline', '');
+  // The head shake (the same polite decline as a unicorn that's just had a treat): recorded as it
+  // goes, since it's over in about a second.
+  await expectSeen(page, 'decline', '');
   await expect(body).toHaveAttribute('data-held', 'green');
   await expect(body).not.toHaveAttribute('data-decline');
   // Still in her hand, still in her basket, and none eaten.

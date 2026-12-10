@@ -63,7 +63,7 @@ export function justHadTreat(state: GameState, index: number): boolean {
 
 /**
  * Whether the unicorn she's caring for would decline the apple in her hand now (it's just had a
- * treat). The view asks, to show a polite sniff and a turn of its head rather than a gulp.
+ * treat). The view asks, to show a polite shake of its head rather than a gulp.
  */
 export function declines(state: GameState): boolean {
   return state.caring !== null && state.held.kind === 'apple' && justHadTreat(state, state.caring);
