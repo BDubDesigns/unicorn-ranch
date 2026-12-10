@@ -11,7 +11,17 @@ export const voice = {
   // the line without the name, and her name in the speaker's voice, public/voice/names/<speaker>-
   // <name>.mp3, `nameGapS` apart. The files load after the first tap; each is decoded as it's first
   // said, and only the last `keepDecoded` are kept decoded (a budget phone's memory).
-  recordings: { dir: 'voice', names: 'names', ext: 'mp3', nameGapS: 0.05, keepDecoded: 6 },
+  // The owl's words and letter sounds (reading and spelling) are spliced on the same way, each
+  // recorded once: public/voice/words/owl-cat.mp3, public/voice/sounds/owl-c.mp3.
+  recordings: {
+    dir: 'voice',
+    names: 'names',
+    words: 'words',
+    sounds: 'sounds',
+    ext: 'mp3',
+    nameGapS: 0.05,
+    keepDecoded: 6,
+  },
   // Who says each speaker's lines, for the recording list (npm run voice:list).
   cast: { narrator: 'Dad', owl: 'John Owliver, the owl', unicorn: 'A unicorn' },
   // When each moment comes, in a few words, for the recording list.
@@ -41,13 +51,18 @@ export const voice = {
     sumMunch: 'Her unicorn in class eats the apples',
     askAdd: 'The owl asks how many (adding)',
     askTake: 'The owl asks how many are left (taking away)',
+    askSound: 'First sounds: the owl asks which picture starts with a sound',
+    askRead: 'Reading: a word shows on her desk, and the owl asks which picture it is',
+    askSpell: 'Spelling: a picture shows on her desk, and the owl asks her to spell it',
     sumRight: 'She taps the right number',
-    tryAgain: 'She taps a wrong number',
+    wordRight: 'She taps the right picture, or spells the word',
+    tryAgain: 'She taps a wrong number or picture, or drops a wrong letter',
     goldStar: 'The gold star at the end of a lesson',
     tapStar: 'She hasn’t tapped her gold star yet (once, a while after it comes)',
     anotherAsk:
       'Her sticker book shut after the gold star, the owl asks if she wants another lesson',
     lessonBye: 'She taps the door to leave class',
+    letterSound: 'She touches a letter tile in spelling: its sound',
   },
   gapS: 1.5,
   // A first guess at each speaker's chime, distinct enough to tell apart with eyes shut.
@@ -156,6 +171,7 @@ export const voice = {
       words: '{name}, how lovely to see you! Shall we count some apples?',
       on: 'lessonHello',
       cooldownS: 0,
+      subject: 'maths',
     },
     {
       id: 'owl-hello-ready',
@@ -163,6 +179,23 @@ export const voice = {
       words: 'Hello, hello! Are you ready to count, {name}?',
       on: 'lessonHello',
       cooldownS: 0,
+      subject: 'maths',
+    },
+    {
+      id: 'owl-hello-words',
+      who: 'owl',
+      words: '{name}, how lovely to see you! Shall we read some words?',
+      on: 'lessonHello',
+      cooldownS: 0,
+      subject: 'words',
+    },
+    {
+      id: 'owl-hello-read',
+      who: 'owl',
+      words: 'Hello, hello! Are you ready to read, {name}?',
+      on: 'lessonHello',
+      cooldownS: 0,
+      subject: 'words',
     },
     {
       id: 'owl-you-have',
@@ -242,6 +275,70 @@ export const voice = {
       on: 'askTake',
       cooldownS: 0,
     },
+    // Words (queue item 19): he asks which picture starts with a sound ({sound}: the letter's
+    // sound, school.words.sounds), which picture a word is (never saying it: she reads it), and
+    // to spell a word ({word}); then names the word as she gets it. The word or sound always ends
+    // the line: each is recorded once and spliced on, as her name is.
+    {
+      id: 'owl-starts-with',
+      who: 'owl',
+      words: 'Which one starts with {sound}?',
+      on: 'askSound',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-find-sound',
+      who: 'owl',
+      words: 'Can you find the one that starts with {sound}?',
+      on: 'askSound',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-read-word',
+      who: 'owl',
+      words: 'Can you read this word? Which picture is it?',
+      on: 'askRead',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-what-says',
+      who: 'owl',
+      words: 'What does this word say? Tap its picture.',
+      on: 'askRead',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-spell',
+      who: 'owl',
+      words: 'Can you spell {word}?',
+      on: 'askSpell',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-spell-letters',
+      who: 'owl',
+      words: 'Pop the letters in to spell {word}!',
+      on: 'askSpell',
+      cooldownS: 0,
+    },
+    { id: 'owl-yes-word', who: 'owl', words: 'Yes! {word}!', on: 'wordRight', cooldownS: 0 },
+    {
+      id: 'owl-thats-word',
+      who: 'owl',
+      words: 'Well done, that’s {word}!',
+      on: 'wordRight',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-brilliant-word',
+      who: 'owl',
+      words: 'Brilliant! It’s {word}!',
+      on: 'wordRight',
+      cooldownS: 0,
+    },
+    // A spelling tile she touches says its letter's sound, straight away (Claude's addition, in
+    // the plan Brandon OK'd, Dec 10): in the owl's voice, the same recording as first sounds'.
+    { id: 'letter-sound', who: 'owl', words: '{sound}', on: 'letterSound', cooldownS: 0 },
     { id: 'owl-well-done', who: 'owl', words: 'Well done!', on: 'sumRight', cooldownS: 0 },
     {
       id: 'owl-brilliant',

@@ -79,8 +79,8 @@ const askLines = rawGameData.voice.lines.filter((line) =>
 );
 
 /** The owl's lesson lines, as shipped (every moment of a lesson must have one). */
-const lessonLines = rawGameData.voice.lines.filter((line) =>
-  (lessonTriggers as readonly string[]).includes(line.on),
+const lessonLines = rawGameData.voice.lines.filter(
+  (line) => (lessonTriggers as readonly string[]).includes(line.on) || line.on === 'letterSound',
 );
 
 /** The lines offering each level's reward, as shipped (each level names its own). */

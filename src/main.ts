@@ -2,7 +2,7 @@ import { Voice } from './audio/voice';
 import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
 import { buildings } from './core/door';
-import { asking, choicesFor, starReady } from './core/lesson';
+import { asking, choicesFor, nextLessonOn, starReady, sumOf, wordOf } from './core/lesson';
 import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, toSave } from './core/save';
@@ -43,6 +43,8 @@ import {
   startLesson,
   step,
   tapAnswer,
+  tapPicture,
+  placeTile,
   tapStar,
   pour,
   salt,
@@ -95,6 +97,7 @@ import { MirrorPicker } from './view/picker';
 import { RanchView, type Tap } from './view/ranch';
 import { StarSwoop } from './view/starSwoop';
 import { StickerBook } from './view/stickerBook';
+import { WordLesson } from './view/wordLesson';
 import { brushIcon, Tray } from './view/tray';
 
 // Bad data throws here, at startup, with every problem listed.
@@ -216,6 +219,15 @@ if (params.has('hearts') && Number.isInteger(heartsLink) && heartsLink >= 0) {
     ...state,
     unicorns: state.unicorns.map((u, i) => (i === 0 ? withHearts(u, heartsLink, data) : u)),
   };
+}
+
+// ?lesson=spelling (any rung's id: first-sounds, reading, spelling, add-5…): her next lesson is
+// that subject, on that rung, so Brandon can try each step on his phone straight away.
+const lessonLink = params.get('lesson');
+if (lessonLink) {
+  const school = nextLessonOn(state.school, lessonLink, data);
+  if (school) state = { ...state, school };
+  else console.warn(`?lesson=${lessonLink}: no rung called that`);
 }
 
 // ?named (or ?named=clover, an id in naming.names): her first unicorn already named, with no naming
@@ -895,6 +907,42 @@ anotherButton?.addEventListener('click', () => {
 });
 
 /**
+ * A words lesson's question (reading and spelling, queue item 19): its card, pictures and tiles
+ * (see `WordLesson`). A tile she touches says its letter's sound at once, in the owl's voice, and
+ * the right one dropping into its slot tocks; tapping a first sound's or spelling's card, the owl
+ * asks again.
+ */
+const letterLine = data.voice.lines.find((line) => line.on === 'letterSound');
+const wordLesson = new WordLesson(schoolRoot, data, {
+  pick: (index) => {
+    state = tapPicture(state, index, data);
+  },
+  touch: (tile) => {
+    const letter = wordOf(state.lesson)?.choices[tile];
+    if (letter && letterLine) voice.say(letterLine.id, state.elapsedS, letter);
+  },
+  drop: (tile, slot) => {
+    const before = state.lesson;
+    state = placeTile(state, tile, slot, data);
+    const after = state.lesson;
+    if (!before || !after) return 'back';
+    if (after.wrong > before.wrong) return 'wrong';
+    if (after.slots[slot] === tile) {
+      voice.ring(data.school.words.placed);
+      return 'in';
+    }
+    return 'back';
+  },
+  again: () => {
+    const task = wordOf(state.lesson);
+    if (!task || state.lesson?.phase !== 'ask') return;
+    const on = task.kind === 'sound' ? 'askSound' : 'askSpell';
+    const line = data.voice.lines.find((l) => l.on === on);
+    if (line) voice.say(line.id, state.elapsedS, task.kind === 'sound' ? task.word[0] : task.word);
+  },
+});
+
+/**
  * Her sticker book, opened from the schoolhouse (the 📖 under the door, any time in class), and as
  * a lesson's gold star lands in it (she taps the star: see `StarSwoop`): she takes one of three
  * stickers and drags it into her row, where it sticks with a squish (saved at once, where she put
@@ -956,6 +1004,10 @@ function showLesson(): void {
   const tags = document.body.dataset;
   const rung = String(state.school.progress.maths.rung);
   if (tags['rung'] !== rung) tags['rung'] = rung;
+  const wordRung = String(state.school.progress.words.rung);
+  if (tags['wordRung'] !== wordRung) tags['wordRung'] = wordRung;
+  const turn = String(state.school.turn);
+  if (tags['turn'] !== turn) tags['turn'] = turn;
   const stars = String(state.school.stars);
   if (tags['stars'] !== stars) {
     // A gold star is saved the moment she's given it.
@@ -969,7 +1021,8 @@ function showLesson(): void {
     lesson?.question,
     lesson?.wrong,
     lesson?.tapped,
-    lesson?.sum.choices.join(','),
+    lesson?.subject,
+    lesson?.task.choices.join(','),
   ].join(' ');
   if (now === lessonShown) return;
   lessonShown = now;
@@ -979,12 +1032,15 @@ function showLesson(): void {
     else document.body.setAttribute(`data-${name}`, value);
   };
   tag('lesson', lesson?.phase ?? null);
+  tag('subject', lesson?.subject ?? null);
   tag('question', lesson ? String(lesson.question) : null);
   tag('wobble', lesson ? String(lesson.wrong) : null);
-  answerRow.hidden = !(asking(lesson) || lesson?.phase === 'right');
+  // The number buttons are a sum's (a words question has its own: see `WordLesson`).
+  const sum = sumOf(lesson);
+  answerRow.hidden = !sum || !(asking(lesson) || lesson?.phase === 'right');
   const right = lesson?.phase === 'right';
   for (const [index, button] of answerButtons.entries()) {
-    const n = lesson?.sum.choices[index];
+    const n = sum?.choices[index];
     button.dataset['n'] = n === undefined ? '' : String(n);
     button.textContent = n === undefined ? '' : String(n);
     button.setAttribute('aria-label', n === undefined ? '' : String(n));
@@ -995,8 +1051,8 @@ function showLesson(): void {
   }
   // A wrong tap: its button wobbles (again, at each one).
   const wrong = lesson?.wrong ?? 0;
-  if (lesson && wrong > wobbled) {
-    const index = lesson.sum.choices.indexOf(lesson.tapped ?? NaN);
+  if (sum && lesson && wrong > wobbled) {
+    const index = sum.choices.indexOf(lesson.tapped ?? NaN);
     const button = answerButtons[index];
     if (button) {
       // Off and on again, with a layout between, so its animation starts over.
@@ -1110,7 +1166,7 @@ if (params.has('test')) {
       const choices = choicesFor(answer, new Rng(state.rng), data);
       state = {
         ...state,
-        lesson: { ...lesson, sum: { kind: 'take', have, change, answer, choices } },
+        lesson: { ...lesson, task: { kind: 'take', have, change, answer, choices } },
       };
     },
     // Straight to the lesson's gold star, as if she'd just answered its last sum right (so a test
@@ -1154,6 +1210,23 @@ if (params.has('test')) {
     },
     stickers: () => state.stickers,
     prizes: () => ({ seeds: state.seeds, closet: state.closet }),
+    // Her next lesson on this rung (its id, on either ladder: 'spelling', 'add-5'…), that
+    // subject's turn next; and straight into class for it, if `go`.
+    nextLesson: (id: string, go = false) => {
+      const school = nextLessonOn(state.school, id, data);
+      if (!school) throw new Error(`No rung called "${id}"`);
+      state = { ...state, school };
+      if (go) {
+        const hero = { ...state.hero, at: standPoint('school', data), goal: null };
+        state = startLesson({ ...leave(state, data), hero }, data);
+      }
+    },
+    // Whose turn the next lesson is (a subject), where she is on its ladder untouched.
+    turnOf: (subject: string) => {
+      const turn = data.school.turns.findIndex((t) => t === subject);
+      if (turn < 0) throw new Error(`No turn for ${subject}`);
+      state = { ...state, school: { ...state.school, turn } };
+    },
     // Her place on the maths ladder (a rung's index), so a test can start on take-aways.
     setRung: (rung: number) => {
       const progress = { ...state.school.progress, maths: { rung, streak: 0 } };
@@ -1417,6 +1490,7 @@ function frame(now: number): void {
   showHearts();
   showCaring();
   showLesson();
+  wordLesson.update(state.lesson, view.inClass);
   showBookButton();
   starSwoop.show(state);
   stickerBook.show(state);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { applesShown, eating, type LessonState, type Sum } from '../core/lesson';
+import { applesShown, eating, sumOf, type LessonState, type Sum } from '../core/lesson';
 import type { Point } from '../core/walk';
 import type { GameData } from '../data';
 import { box } from './buildings';
@@ -214,7 +214,7 @@ export class Classroom {
     }
     this.#wrong = lesson?.wrong ?? 0;
 
-    const sum = lesson?.sum ?? null;
+    const sum = sumOf(lesson);
     if (sum !== this.#sum) {
       // A new sum: its apples laid out afresh, none there yet.
       this.#sum = sum;

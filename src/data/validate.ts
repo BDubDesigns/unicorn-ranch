@@ -548,12 +548,35 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // spliced on), and no other blanks to fill in.
   // A story sum's line has its number, {n}, once, and its words for one apple; no other line has
   // either.
+  // A words lesson's line has its word, {word}, once (asking her to spell it, or as she gets it),
+  // or a letter's sound, {sound}, once (asking for a first sound, or a tile she touches); no other
+  // line has either.
   const named = /^(\{name\}, [^{}]+|[^{}]+, \{name\}[.!?]?|[^{}]+)$/;
   const counted: readonly string[] = ['sumHave', 'sumMore', 'sumHungry'];
+  const fills = [
+    { fill: '{word}', on: ['askSpell', 'wordRight'], as: 'cat', what: 'word' },
+    { fill: '{sound}', on: ['askSound', 'letterSound'], as: 'cuh', what: 'letter’s sound' },
+  ] as const;
   for (const [index, line] of data.voice.lines.entries()) {
     const at: Path = ['voice', 'lines', index];
     const numbers = line.words.split('{n}').length - 1;
-    if (!named.test(line.words.replace('{n}', '3'))) {
+    let filled = line.words.replace('{n}', '3');
+    for (const { fill, on, as, what } of fills) {
+      const times = line.words.split(fill).length - 1;
+      const says = (on as readonly string[]).includes(line.on);
+      if (says && times !== 1)
+        issue([...at, 'words'], `A ${line.on} line says its ${what}, ${fill}, once`);
+      // Last (or all of it), so its recording splices on the end, as a name does.
+      if (times > 0 && !new RegExp(`(^| )\\${fill.slice(0, -1)}\\}[.!?]?$`).test(line.words)) {
+        issue([...at, 'words'], `${fill} ends the line, so its recording can be spliced on`);
+      }
+      if (!says && times > 0) issue([...at, 'words'], `Only ${on.join(' and ')} lines say ${fill}`);
+      filled = filled.replace(fill, as);
+    }
+    if (line.subject !== undefined && !(lessonTriggers as readonly string[]).includes(line.on)) {
+      issue([...at, 'subject'], 'Only a lesson’s lines are for one subject');
+    }
+    if (!named.test(filled)) {
       issue([...at, 'words'], 'Only {name}, first or last and set off by a comma, is filled in');
     }
     if (counted.includes(line.on)) {
@@ -718,7 +741,27 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       }
     }
   }
-  const { maths, room, owl } = data.school;
+  // A lesson's moment said in more than one subject has a line for each subject that takes a turn
+  // (a hello for words as well as sums).
+  const { turns } = data.school;
+  for (const trigger of lessonTriggers) {
+    const lines = data.voice.lines.filter((line) => line.on === trigger);
+    if (lines.every((line) => line.subject === undefined)) continue;
+    for (const subject of new Set(turns)) {
+      if (!lines.some((line) => line.subject === undefined || line.subject === subject)) {
+        issue(['voice', 'lines'], `No ${trigger} line for a ${subject} lesson`);
+      }
+    }
+  }
+  // The tile she touches says its sound: one line for it, the owl's.
+  const letterLines = data.voice.lines.filter((line) => line.on === 'letterSound');
+  if (letterLines.length !== 1) issue(['voice', 'lines'], 'One line says a tile’s letter sound');
+  for (const line of letterLines) {
+    if (line.who !== 'owl') {
+      issue(['voice', 'lines', data.voice.lines.indexOf(line), 'who'], 'The owl says the sounds');
+    }
+  }
+  const { maths, words, room, owl } = data.school;
   const rungIds = new Set<string>();
   for (const [index, rung] of maths.ladder.entries()) {
     const at = (...path: Path): Path => ['school', 'maths', 'ladder', index, ...path];
@@ -732,6 +775,61 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     if (rung.kinds.includes('take') && rung.most < maths.fewest + maths.fewestLeft) {
       issue(at('most'), `No take-away fits in ${String(rung.most)} apples`);
+    }
+  }
+  if (maths.start >= maths.ladder.length) {
+    issue(['school', 'maths', 'start'], 'She starts on a rung that isn’t on the ladder');
+  }
+  // Words: rung ids their own across both ladders (a test hook and the ?lesson link name them);
+  // she starts on a rung there is; every word its own, plain letters each with its sound; words
+  // kept apart are words there are; enough first letters for a first sound's choices, and enough
+  // other letters for spelling's spare tiles; the pictures' folder under public/.
+  for (const [index, rung] of words.ladder.entries()) {
+    if (rungIds.has(rung.id)) {
+      issue(['school', 'words', 'ladder', index, 'id'], `Two rungs called "${rung.id}"`);
+    }
+    rungIds.add(rung.id);
+  }
+  if (words.start >= words.ladder.length) {
+    issue(['school', 'words', 'start'], 'She starts on a rung that isn’t on the ladder');
+  }
+  const wordSet = new Set<string>();
+  const letters = new Set<string>();
+  for (const [index, entry] of words.list.entries()) {
+    const at = (...path: Path): Path => ['school', 'words', 'list', index, ...path];
+    if (wordSet.has(entry.word)) issue(at('word'), `"${entry.word}" is listed twice`);
+    wordSet.add(entry.word);
+    if (!entry.word.endsWith(entry.family)) {
+      issue(at('family'), `"${entry.word}" doesn't end in "${entry.family}"`);
+    }
+    for (const letter of entry.word) {
+      letters.add(letter);
+      if (!(letter in words.sounds)) issue(at('word'), `No sound for its "${letter}"`);
+    }
+  }
+  for (const [index, entry] of words.list.entries()) {
+    for (const [i, other] of entry.notWith.entries()) {
+      const at: Path = ['school', 'words', 'list', index, 'notWith', i];
+      if (!wordSet.has(other)) issue(at, `No word "${other}" in the list`);
+      else if (!words.list.find((w) => w.word === other)?.notWith.includes(entry.word)) {
+        issue(at, `"${other}" doesn't keep apart from "${entry.word}" too`);
+      }
+    }
+  }
+  const firsts = new Set(words.list.map((entry) => entry.word[0]));
+  if (firsts.size < words.choices) {
+    issue(
+      ['school', 'words', 'list'],
+      `Too few first letters for ${String(words.choices)} pictures`,
+    );
+  }
+  if (words.list.length < words.choices + 2) {
+    issue(['school', 'words', 'list'], `Too few words for ${String(words.choices)} pictures`);
+  }
+  for (const entry of words.list) {
+    const others = [...letters].filter((letter) => !entry.word.includes(letter));
+    if (others.length < words.spares) {
+      issue(['school', 'words', 'spares'], `Too few other letters to spare beside "${entry.word}"`);
     }
   }
   // An answer at either end (0 or the highest) still has a button's worth of others near it.

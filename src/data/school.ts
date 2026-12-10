@@ -58,6 +58,9 @@ export const school = {
   },
   questions: 3,
   upAfter: 2,
+  // Maths and words take turns, a lesson each (Brandon, Dec 10: "Take turns, then build"); she
+  // doesn't choose, and the turn is saved.
+  turns: ['maths', 'words'],
   maths: {
     // Brandon, Dec 9 ("That's fantastic yes"): add within 5, add within 10, take away within 10,
     // then a mix. Lara adds and subtracts to 10 on her fingers.
@@ -67,6 +70,7 @@ export const school = {
       { id: 'take-10', kinds: ['take'], most: 10 },
       { id: 'mixed-10', kinds: ['add', 'take'], most: 10 },
     ],
+    start: 0,
     // Never "you have no apples" or "you get none"; a take-away leaves at least one on the desk
     // (her unicorn never clears it: a guess, so "how many are left?" always has apples to count).
     fewest: 1,
@@ -75,6 +79,101 @@ export const school = {
     // The other buttons within 2 of the answer: close enough that she has to count, not guess.
     near: 2,
     highest: 10,
+  },
+  // Reading and spelling (queue item 19). Brandon, Dec 9 ("That's fantastic yes"): reading
+  // replaces first sounds, spelling is the step up, first sounds stays as the bottom step; Dec 10:
+  // she starts on reading. Lara sounds out easy CVC words (dad, mom, sat).
+  words: {
+    ladder: [
+      { id: 'first-sounds', kind: 'sound' },
+      { id: 'reading', kind: 'read' },
+      { id: 'spelling', kind: 'spell' },
+    ],
+    start: 1,
+    // The 20 agreed (Brandon, Dec 9: "Good idea"), in rhyming families. Pictures are stand-ins
+    // till his felt-style sheets: an emoji where one reads clearly, drawn in code where none does
+    // (src/view/wordArt.ts). The art drops in as `{ file: 'cat.webp' }` (public/words/).
+    list: [
+      { word: 'cat', family: 'at', picture: { emoji: '🐱' } },
+      { word: 'hat', family: 'at', picture: { emoji: '🎩' }, notWith: ['cap'] },
+      { word: 'bat', family: 'at', picture: { emoji: '🦇' } },
+      { word: 'bug', family: 'ug', picture: { emoji: '🐛' } },
+      { word: 'mug', family: 'ug', picture: { drawn: 'mug' }, notWith: ['cup'] },
+      { word: 'rug', family: 'ug', picture: { drawn: 'rug' } },
+      { word: 'dog', family: 'og', picture: { emoji: '🐕' }, notWith: ['pup'] },
+      { word: 'log', family: 'og', picture: { emoji: '🪵' } },
+      { word: 'pig', family: 'ig', picture: { emoji: '🐷' } },
+      { word: 'wig', family: 'ig', picture: { drawn: 'wig' } },
+      { word: 'fox', family: 'ox', picture: { emoji: '🦊' } },
+      { word: 'box', family: 'ox', picture: { emoji: '📦' } },
+      { word: 'hen', family: 'en', picture: { emoji: '🐔' } },
+      { word: 'pen', family: 'en', picture: { emoji: '🖊️' } },
+      { word: 'cup', family: 'up', picture: { emoji: '☕' }, notWith: ['mug'] },
+      { word: 'pup', family: 'up', picture: { emoji: '🐶' }, notWith: ['dog'] },
+      { word: 'sun', family: 'un', picture: { emoji: '🌞' } },
+      { word: 'bun', family: 'un', picture: { drawn: 'bun' } },
+      { word: 'map', family: 'ap', picture: { emoji: '🗺️' } },
+      { word: 'cap', family: 'ap', picture: { emoji: '🧢' }, notWith: ['hat'] },
+    ],
+    choices: 3,
+    // Spelling's tiles: the word's three and two more (one of them, where it can be, the first
+    // letter of a word that rhymes with it, so the first sound is what she has to listen for). A
+    // guess: one spare may be kinder to start with.
+    spares: 2,
+    // Each letter's sound, as text-to-speech should say it (a tile she touches says it). Spelt as
+    // a syllable, never one bare letter: some voices read a single letter as its name ("see"), and
+    // a run of consonants ("ks") as letters too. Stand-ins till Brandon records the real sounds.
+    sounds: {
+      a: 'ah',
+      b: 'buh',
+      c: 'cuh',
+      d: 'duh',
+      e: 'eh',
+      f: 'fuh',
+      g: 'guh',
+      h: 'huh',
+      i: 'ih',
+      l: 'luh',
+      m: 'mmm',
+      n: 'nuh',
+      o: 'aw',
+      p: 'puh',
+      r: 'ruh',
+      s: 'suh',
+      t: 'tuh',
+      u: 'uh',
+      w: 'wuh',
+      x: 'ecks',
+    },
+    pictures: 'words',
+    // Guesses for Brandon's feel test (the page's px, drawn for a 360 px wide phone): letters big
+    // enough to read across the room, tiles and pictures big enough for small fingers.
+    look: {
+      font: 'system-ui, sans-serif',
+      card: { width: 250, pad: 14 },
+      letterPx: 92,
+      soundPx: 120,
+      picturePx: 112,
+      choicePx: 100,
+      choicePicturePx: 68,
+      slotPx: 70,
+      tilePx: 60,
+      tileGapPx: 8,
+      tileLetterPx: 42,
+      aboveFingerPx: 34,
+      backS: 0.3,
+      wobbleS: 0.55,
+    },
+    // A tile dropping into its slot: a soft wooden "tock" (E6 to A6).
+    placed: {
+      wave: 'triangle',
+      notes: [1319, 1760],
+      noteS: 0.06,
+      attackS: 0.005,
+      ringS: 0.22,
+      bend: 1,
+      volume: 0.2,
+    },
   },
   // A sum takes about 8 s to tell; a whole lesson about a minute.
   pace: {
@@ -86,6 +185,9 @@ export const school = {
     // Each apple her unicorn eats: its muzzle down to it, a munch, and it's gone into its mouth.
     munch: { reachS: 0.45, chewS: 0.5, gulpS: 0.3 },
     rightS: 2.4,
+    // A words question: the card pops onto her desk as the owl asks; the pictures or tiles come
+    // up once he's said most of it.
+    showS: 1.4,
   },
   // The gold star is hers to tap (Brandon, Dec 9: "Tapping the screen should collect the gold star
   // in a fun way"), and it swoops into her sticker book. First guesses for his feel test: the owl

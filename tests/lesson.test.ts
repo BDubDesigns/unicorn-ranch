@@ -19,9 +19,11 @@ import {
   phaseLength,
   starReady,
   stepLesson,
+  sumOf,
   swoopS,
   type LessonState,
   type SchoolState,
+  type Sum,
 } from '../src/core/lesson';
 import { Rng } from '../src/core/rng';
 import { fromSave, toSave } from '../src/core/save';
@@ -48,6 +50,13 @@ import { loadGameData, parseGameData, rawGameData } from '../src/data';
 
 const data = loadGameData();
 const { maths, pace, door, star } = data.school;
+
+/** The sum a maths lesson's on (it is one). */
+function sumIn(lesson: LessonState | null): Sum {
+  const sum = sumOf(lesson);
+  if (!sum) throw new Error('Not a sum');
+  return sum;
+}
 const seeds = 400;
 
 /** A rung of the maths ladder, by its place on it. */
@@ -191,9 +200,12 @@ describe('quietly adaptive', () => {
   });
 
   it('counts only her first try at a question: a wrong tap steps down once, the right one after it not at all', () => {
-    const school: SchoolState = { ...newSchool(), progress: { maths: { rung: 2, streak: 1 } } };
+    const school: SchoolState = {
+      ...newSchool(data),
+      progress: { ...newSchool(data).progress, maths: { rung: 2, streak: 1 } },
+    };
     const lesson: LessonState = { ...newLesson(school, 'first', new Rng(3), data), phase: 'ask' };
-    const wrongChoice = lesson.sum.choices.find((n) => n !== lesson.sum.answer) ?? -1;
+    const wrongChoice = sumIn(lesson).choices.find((n) => n !== sumIn(lesson).answer) ?? -1;
     const once = answer(lesson, school, wrongChoice, data);
     expect(once.school.progress.maths).toEqual({ rung: 1, streak: 0 });
     expect(once.lesson).toMatchObject({
@@ -205,15 +217,15 @@ describe('quietly adaptive', () => {
     const twice = answer(once.lesson, once.school, wrongChoice, data);
     expect(twice.school.progress.maths).toEqual({ rung: 1, streak: 0 });
     expect(twice.lesson.wrong).toBe(2);
-    const right = answer(twice.lesson, twice.school, lesson.sum.answer, data);
+    const right = answer(twice.lesson, twice.school, sumIn(lesson).answer, data);
     expect(right.school.progress.maths).toEqual({ rung: 1, streak: 0 });
     expect(right.lesson.phase).toBe('right');
   });
 
   it('ignores a tap while the owl is still telling the sum', () => {
-    const school = newSchool();
+    const school = newSchool(data);
     const lesson: LessonState = { ...newLesson(school, 'first', new Rng(3), data), phase: 'have' };
-    expect(answer(lesson, school, lesson.sum.answer, data)).toEqual({ lesson, school });
+    expect(answer(lesson, school, sumIn(lesson).answer, data)).toEqual({ lesson, school });
   });
 });
 
@@ -225,7 +237,7 @@ describe('a lesson', () => {
     for (let q = 0; q < data.school.questions; q++) {
       s = until(s, 'ask');
       expect(s.lesson?.question).toBe(q);
-      const sum = s.lesson?.sum;
+      const sum = sumOf(s.lesson);
       if (!sum) throw new Error('No sum');
       s = tapAnswer(s, sum.answer, data);
       expect(s.lesson?.phase).toBe('right');
@@ -247,7 +259,7 @@ describe('a lesson', () => {
 
   it('a wrong tap asks again and the lesson still ends with a star', () => {
     let s = until(inClass(), 'ask');
-    const sum = s.lesson?.sum;
+    const sum = sumOf(s.lesson);
     if (!sum) throw new Error('No sum');
     const wrong = sum.choices.find((n) => n !== sum.answer) ?? -1;
     s = tapAnswer(s, wrong, data);
@@ -257,7 +269,7 @@ describe('a lesson', () => {
     s = tapAnswer(s, sum.answer, data);
     for (let q = 1; q < data.school.questions; q++) {
       s = until(s, 'ask');
-      s = tapAnswer(s, s.lesson?.sum.answer ?? -1, data);
+      s = tapAnswer(s, sumIn(s.lesson).answer, data);
     }
     s = until(s, 'star');
     expect(s.school.stars).toBe(1);
@@ -317,13 +329,13 @@ describe('a lesson', () => {
 });
 
 describe('the apples, in step with the story', () => {
-  const school = newSchool();
+  const school = newSchool(data);
   const base = newLesson(school, 'first', new Rng(1), data);
 
   it('come one at a time as the owl says how many she has, then the more beside them', () => {
     const lesson: LessonState = {
       ...base,
-      sum: { kind: 'add', have: 3, change: 2, answer: 5, choices: [4, 5, 6] },
+      task: { kind: 'add', have: 3, change: 2, answer: 5, choices: [4, 5, 6] },
       phase: 'have',
       s: 0,
     };
@@ -342,7 +354,7 @@ describe('the apples, in step with the story', () => {
   it('vanish one at a time as her unicorn munches, a take-away', () => {
     const lesson: LessonState = {
       ...base,
-      sum: { kind: 'take', have: 5, change: 2, answer: 3, choices: [2, 3, 4] },
+      task: { kind: 'take', have: 5, change: 2, answer: 3, choices: [2, 3, 4] },
       phase: 'hungry',
       s: 0,
     };
@@ -363,7 +375,7 @@ describe('the apples, in step with the story', () => {
     for (let have = 1; have <= 10; have++) {
       const lesson: LessonState = {
         ...base,
-        sum: { kind: 'take', have, change: 1, answer: have - 1, choices: [0, 1, 2] },
+        task: { kind: 'take', have, change: 1, answer: have - 1, choices: [0, 1, 2] },
         phase: 'have',
       };
       const end = phaseLength(lesson, data) ?? 0;
@@ -373,18 +385,18 @@ describe('the apples, in step with the story', () => {
 });
 
 describe('the eating', () => {
-  const school = newSchool();
+  const school = newSchool(data);
   const base = newLesson(school, 'first', new Rng(1), data);
   const munch: LessonState = {
     ...base,
-    sum: { kind: 'take', have: 6, change: 3, answer: 3, choices: [2, 3, 4] },
+    task: { kind: 'take', have: 6, change: 3, answer: 3, choices: [2, 3, 4] },
     phase: 'munch',
     s: 0,
   };
   const { reachS, chewS, gulpS } = pace.munch;
 
   it('eats the last of hers first, then the one before, and never one it leaves', () => {
-    expect([0, 1, 2].map((k) => eatenApple(munch.sum, k))).toEqual([5, 4, 3]);
+    expect([0, 1, 2].map((k) => eatenApple(sumIn(munch), k))).toEqual([5, 4, 3]);
     const all = new Set<number>();
     for (let s = 0; s < (phaseLength(munch, data) ?? 0); s += 0.05) {
       const now = eating({ ...munch, s }, data);
@@ -475,7 +487,7 @@ describe('the schoolhouse door', () => {
 
   it('is the same door the barn has: in, inside, out', () => {
     expect(lessonPassage(null)).toBeNull();
-    const lesson = newLesson(newSchool(), 'first', new Rng(1), data);
+    const lesson = newLesson(newSchool(data), 'first', new Rng(1), data);
     expect(lessonPassage(lesson)).toEqual({ way: 'in', s: 0 });
     expect(lessonPassage({ ...lesson, phase: 'ask' })).toEqual({ way: 'inside', s: 0 });
     expect(lessonPassage({ ...lesson, phase: 'out', s: 0.2 })).toEqual({ way: 'out', s: 0.2 });
@@ -490,7 +502,7 @@ describe('another lesson', () => {
     let s = inClass();
     for (let q = 0; q < data.school.questions; q++) {
       s = until(s, 'ask');
-      s = tapAnswer(s, s.lesson?.sum.answer ?? -1, data);
+      s = tapAnswer(s, sumIn(s.lesson).answer, data);
     }
     return collect(until(s, 'star'));
   }
@@ -525,19 +537,21 @@ describe('another lesson', () => {
   });
 
   it('starts a fresh three-sum lesson in place, from where she is on the ladder', () => {
-    const s = toDone();
+    // Maths's turn again (as if words had only one turn in three): a sum lesson in place.
+    const finished = toDone();
+    const s = { ...finished, school: { ...finished.school, turn: 0 } };
     const done = s.lesson;
     if (!done) throw new Error('No lesson');
     const again = anotherLesson(s, data);
     expect(again.lesson).toMatchObject({ phase: 'have', question: 0, wrong: 0, missed: false });
     expect(again.lesson?.classmate).toBe(done.classmate);
-    // Where she's got to on the ladder stays: the next sum's from her rung now.
-    expect(again.school).toBe(s.school);
+    // Where she's got to on the ladder stays: the next sum's from her rung now; the turn moves on.
+    expect(again.school).toEqual({ ...s.school, turn: 1 });
     const rung = rungAt(s.school.progress.maths.rung);
-    expect(rung.kinds).toContain(again.lesson?.sum.kind);
+    expect(rung.kinds).toContain(sumIn(again.lesson).kind);
     // Never the same sum straight after the last.
-    const last = done.sum;
-    const next = again.lesson?.sum;
+    const last = sumIn(done);
+    const next = sumOf(again.lesson);
     expect(
       next && next.kind === last.kind && next.have === last.have && next.change === last.change,
     ).toBe(false);
@@ -548,7 +562,7 @@ describe('another lesson', () => {
     let t = again;
     for (let q = 0; q < data.school.questions; q++) {
       t = until(t, 'ask');
-      t = tapAnswer(t, t.lesson?.sum.answer ?? -1, data);
+      t = tapAnswer(t, sumIn(t.lesson).answer, data);
     }
     t = until(t, 'star');
     expect(t.school.stars).toBe(2);
@@ -576,11 +590,11 @@ describe('the owl’s lines', () => {
     const heard: string[] = [];
     let n: number | undefined;
     for (let t = 0; t < 60 && last.lesson?.phase !== 'star'; t += 1 / 30) {
-      if (s.lesson?.phase === 'ask') s = tapAnswer(s, s.lesson.sum.answer, data);
+      if (s.lesson?.phase === 'ask') s = tapAnswer(s, sumIn(s.lesson).answer, data);
       s = step(s, 1 / 30, data);
       for (const m of moments(last, s, data)) {
         heard.push(m.on);
-        if (m.on === 'sumHave') n = m.n;
+        if (m.on === 'sumHave' && typeof m.fill === 'number') n = m.fill;
         if (m.on === 'sumMunch') expect(m.by).toBe(s.lesson?.classmate);
       }
       last = s;
@@ -593,7 +607,7 @@ describe('the owl’s lines', () => {
 
   it('say "Hoo, try again!" at each wrong tap', () => {
     const before = until(inClass(), 'ask');
-    const sum = before.lesson?.sum;
+    const sum = sumOf(before.lesson);
     const wrong = sum?.choices.find((c) => c !== sum.answer) ?? -1;
     const after = tapAnswer(before, wrong, data);
     expect(lessonMoments(before.lesson, after.lesson, data).map((m) => m.on)).toEqual(['tryAgain']);
@@ -630,7 +644,11 @@ describe('the save', () => {
     const s = newGame(data);
     const saved = {
       ...s,
-      school: { progress: { maths: { rung: 2, streak: 1 } }, stars: 4 },
+      school: {
+        progress: { maths: { rung: 2, streak: 1 }, words: { rung: 2, streak: 1 } },
+        turn: 1,
+        stars: 4,
+      },
       lastCared: 'first',
     };
     const loaded = fromSave(toSave(saved), data);
@@ -649,7 +667,10 @@ describe('the save', () => {
 
   it('throws away a save on a rung the ladder doesn’t have', () => {
     const s = newGame(data);
-    const bad = { ...s, school: { progress: { maths: { rung: 99, streak: 0 } }, stars: 0 } };
+    const bad = {
+      ...s,
+      school: { ...s.school, progress: { ...s.school.progress, maths: { rung: 99, streak: 0 } } },
+    };
     expect('problem' in fromSave(toSave(bad), data)).toBe(true);
   });
 });
@@ -676,12 +697,12 @@ describe('the school’s data', () => {
   });
 
   it('is played to the star by stepLesson alone, the star counted once', () => {
-    let lesson: LessonState | null = newLesson(newSchool(), 'first', new Rng(9), data);
-    let school = newSchool();
+    let lesson: LessonState | null = newLesson(newSchool(data), 'first', new Rng(9), data);
+    let school = newSchool(data);
     let rng = 9;
     for (let t = 0; t < 120 && lesson && lesson.phase !== 'done'; t += 0.05) {
       if (lesson.phase === 'ask') {
-        const tapped = answer(lesson, school, lesson.sum.answer, data);
+        const tapped = answer(lesson, school, sumIn(lesson).answer, data);
         lesson = tapped.lesson;
         school = tapped.school;
       }
@@ -703,7 +724,7 @@ describe('the gold star', () => {
     let now = s;
     for (let q = 0; q < data.school.questions; q++) {
       now = until(now, 'ask');
-      now = tapAnswer(now, now.lesson?.sum.answer ?? -1, data);
+      now = tapAnswer(now, sumIn(now.lesson).answer, data);
     }
     return until(now, 'star');
   }

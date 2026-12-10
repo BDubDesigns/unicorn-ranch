@@ -12,9 +12,12 @@ import {
   bookShut,
   collectStar,
   goOut,
+  dropTile,
   lessonPassage,
   newLesson,
   newSchool,
+  nextTurn,
+  pickPicture,
   stepLesson,
   type LessonState,
   type SchoolState,
@@ -283,7 +286,7 @@ export function newGame(data: GameData): GameState {
     home: null,
     befriending: false,
     lesson: null,
-    school: newSchool(),
+    school: newSchool(data),
     lastCared: first,
     stickers: [],
     book: null,
@@ -1393,7 +1396,8 @@ function inClass(state: GameState, unicorn: UnicornState): boolean {
 
 /**
  * She goes into the schoolhouse for a lesson (she's at its door), with the unicorn she last cared
- * for (her first, if that one isn't out on the ranch): it stops where it is and waits for her.
+ * for (her first, if that one isn't out on the ranch): it stops where it is and waits for her. The
+ * lesson's in the subject whose turn it is, and the turn moves on.
  */
 export function startLesson(state: GameState, data: GameData): GameState {
   const looks = state.unicorns.map((u) => u.look);
@@ -1407,6 +1411,7 @@ export function startLesson(state: GameState, data: GameData): GameState {
     hero: { ...state.hero, goal: null, stuckS: 0, slide: 0 },
     unicorns: state.unicorns.map((u) => (u.look === classmate ? stop(u, data) : u)),
     lesson,
+    school: nextTurn(state.school, data),
     rng: rng.state,
   };
 }
@@ -1459,12 +1464,30 @@ export function doorSoundsOf(
   return doorSoundsBetween(doorOpenNow(before, building, data), doorOpenNow(after, building, data));
 }
 
-/** She taps 🔁 after the gold star: another lesson, there and then (see `another`). */
+/**
+ * She taps 🔁 after the gold star: another lesson, there and then, in the subject whose turn it is
+ * (see `another`), and the turn moves on.
+ */
 export function anotherLesson(state: GameState, data: GameData): GameState {
   if (!state.lesson) return state;
   const rng = new Rng(state.rng);
   const lesson = another(state.lesson, state.school, rng, data);
-  return lesson === state.lesson ? state : { ...state, lesson, rng: rng.state };
+  if (lesson === state.lesson) return state;
+  return { ...state, lesson, school: nextTurn(state.school, data), rng: rng.state };
+}
+
+/** She taps one of the pictures, answering a first sound or reading question (see `pickPicture`). */
+export function tapPicture(state: GameState, index: number, data: GameData): GameState {
+  if (!state.lesson) return state;
+  const tapped = pickPicture(state.lesson, state.school, index, data);
+  return { ...state, lesson: tapped.lesson, school: tapped.school };
+}
+
+/** She drops a letter tile on one of spelling's slots (see `dropTile`). */
+export function placeTile(state: GameState, tile: number, slot: number, data: GameData): GameState {
+  if (!state.lesson) return state;
+  const dropped = dropTile(state.lesson, state.school, tile, slot, data);
+  return { ...state, lesson: dropped.lesson, school: dropped.school };
 }
 
 /** She taps a number on one of the big buttons, answering the owl (see `answer`). */
