@@ -464,11 +464,12 @@ export const voice = {
       on: 'nameAsk',
       cooldownS: 0,
     },
-    // The "who goes to rest?" card (queue 10): a stand-in for Brandon to rewrite and record.
+    // The "who goes to rest?" card (queue 10): Dad asks which goes in, and what to do (she can't
+    // read the card). A stand-in for Brandon to rewrite and record.
     {
       id: 'rest-ask',
       who: 'narrator',
-      words: 'Who would like a rest in the barn?',
+      words: 'Which unicorn would like a rest in the barn? Tap one!',
       on: 'restAsk',
       cooldownS: 0,
     },

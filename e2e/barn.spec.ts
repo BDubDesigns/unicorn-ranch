@@ -46,6 +46,7 @@ test(
   async ({ page }) => {
     const errors = watchErrors(page);
     const body = page.locator('body');
+    await watchTag(page, 'said');
     await page.goto('/?named&test&guests=1');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await expect(body).toHaveAttribute('data-unicorns', '2');
@@ -59,6 +60,8 @@ test(
     // ☀️: the card asks which of the two out comes in for a rest.
     await page.getByRole('button', { name: 'Go outside' }).click();
     await expect(body).toHaveAttribute('data-resting', 'guest1');
+    // Dad asks out loud as it comes up (her taps have turned the sound on already).
+    await expectSeen(page, 'said', 'rest-ask');
     const card = page.locator('#rest');
     await expect(card.locator('[data-rest]')).toHaveCount(2);
     await expect(card.locator('[data-rest="first"]')).toBeVisible();
@@ -109,13 +112,23 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await watchTag(page, 'doors');
+    await watchTag(page, 'said');
     await page.goto('/?named&test&arrive');
     await expect(body).toHaveAttribute('data-view', 'ready');
     // Nobody leaves without her choosing: the card's up, with no ✗.
     await expect(body).toHaveAttribute('data-resting', 'guest1');
     await expect(page.getByRole('button', { name: 'Not now' })).toBeHidden();
     await expect(body).toHaveAttribute('data-unicorns', '3');
-    await page.locator('#rest [data-rest="first"]').click();
+    // Up before she's touched anything, the sound's still off (a phone's rule), so it can't ask
+    // yet: her first tap turns the sound on and Dad asks, and the card stays up (Brandon, Dec 10:
+    // "It should also actually ask out loud which unicorn should go to the barn").
+    expect(await tagSeen(page, 'said')).not.toContain('rest-ask');
+    const first = page.locator('#rest [data-rest="first"]');
+    await first.click();
+    await expectSeen(page, 'said', 'rest-ask');
+    await expect(body).toHaveAttribute('data-resting', 'guest1');
+    // Now a tap chooses.
+    await first.click();
     await expect(body).not.toHaveAttribute('data-resting');
     // She's chosen: its tab's gone at once, as it walks off.
     await expect(body).toHaveAttribute('data-tabs', '2');

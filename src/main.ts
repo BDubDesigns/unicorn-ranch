@@ -743,6 +743,8 @@ if (!rowLeft || !rowRight) throw new Error('Missing #row-left or #row-right');
     arrow.style.setProperty('--arrow-opacity', String(opacity));
     arrow.style.setProperty('--arrow-grow', String(1 + grow));
     arrow.style.setProperty('--arrow-pulse', `${String(pulseS)}s`);
+    // The shared see-through green of her cues (the trough's and manger's rims), never a copy.
+    arrow.style.setProperty('--arrow-colour', cssColour(data.palette, data.scene.glow.colour));
   }
 }
 // A swipe can start on an arrow too (it invites one): the row follows the finger, and then the
@@ -781,24 +783,46 @@ function showRowArrows(): void {
   if (now) document.body.dataset['rowArrows'] = now;
   else delete document.body.dataset['rowArrows'];
 }
+/**
+ * Dad asks as the card comes up ("which unicorn…?"), and it must be heard: a phone keeps the sound
+ * off till her first touch, and a new friend's card can come up before she's touched anything
+ * (Brandon, Dec 10: "It didn't say it out loud when I did the ?arrive flag"). So till he's asked,
+ * her first tap on the card asks instead of choosing (that tap turns the sound on; the card stays
+ * up, and her next tap chooses); and a tap on the card's barn or round it asks again any time.
+ * Only one tap is held back, so a phone whose sound never comes on can still choose.
+ */
+let restAsked = false;
+let restHeldBack = false;
+function askRest(): void {
+  if (!voice.on) return;
+  restAsked = true;
+  voice.say(data.rest.ask, state.elapsedS);
+}
 const restCard = new RestCard(restRoot, data, {
   choose: (look: string) => {
+    if (!restAsked && !restHeldBack) {
+      restHeldBack = true;
+      // The sound's coming on with this very tap: ask as soon as it's on (see showRest).
+      askRest();
+      return;
+    }
     state = chooseRest(state, look, data);
     save();
   },
   close: () => {
     state = closeRestCard(state);
   },
+  ask: () => {
+    if (voice.on) voice.say(data.rest.ask, state.elapsedS);
+  },
 });
-let restAsked = false;
 function showRest(): void {
   restCard.show(state);
   view.showRestWindows(restCard.windows);
-  if (!state.resting) restAsked = false;
-  else if (!restAsked && voice.on) {
-    restAsked = true;
-    voice.say(data.rest.ask, state.elapsedS);
-  }
+  if (!state.resting) {
+    restAsked = false;
+    restHeldBack = false;
+  } else if (!restAsked) askRest();
   const stable = state.stable;
   const forward = stable?.way === 'inside' && !stable.mirror ? stable.forward : null;
   if (stallTools) stallTools.hidden = forward === null || state.resting !== null;

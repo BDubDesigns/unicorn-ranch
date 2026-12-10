@@ -215,6 +215,7 @@ export const rest = {
   // The arrows at the edges of the stall row while there's more of it that way (Brandon, Dec 10:
   // "a transparent pulsing in size arrow so you could see to swipe"): a finger-sized tap target
   // `px` across, the arrow see-through (`opacity`), growing `grow` bigger and back every
-  // `pulseS`. A tap moves the row one stall. Guesses.
+  // `pulseS`, in the shared green of her cues (`scene.glow.colour`; Brandon: "tinted the same
+  // color green we use for getting her attention"). A tap moves the row one stall. Guesses.
   arrows: { px: 72, opacity: 0.6, grow: 0.15, pulseS: 1.3 },
 } satisfies GameDataInput['rest'];

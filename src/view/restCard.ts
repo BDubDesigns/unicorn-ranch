@@ -10,6 +10,8 @@ export interface RestTaps {
   choose: (look: string) => void;
   /** ✗: not now (only when she sent one outside from the barn). */
   close: () => void;
+  /** A tap on the card's little barn, or round the portraits: Dad asks again. */
+  ask: () => void;
 }
 
 /**
@@ -18,9 +20,10 @@ export interface RestTaps {
  * are (the view draws each into its window, live), each name small under it for the grown-ups.
  * She taps one and it goes in for a rest. The same card for a new friend's arrival (no way to wave
  * it off: nobody leaves without her choosing) and for sending one outside from the barn (with a
- * ✗ to change her mind). Sizes and colours from the data (`rest.card`), in the page's px. Test
- * hooks: <body>'s data-resting is who's coming out while it's up, and each portrait button's
- * data-rest is who it is.
+ * ✗ to change her mind). Dad asks as it comes up, and again at a tap on its barn or round it (see
+ * main.ts: till he's asked, her first tap asks instead of choosing). Sizes and colours from the
+ * data (`rest.card`), in the page's px. Test hooks: <body>'s data-resting is who's coming out
+ * while it's up, and each portrait button's data-rest is who it is.
  */
 export class RestCard {
   readonly #root: HTMLElement;
@@ -63,6 +66,13 @@ export class RestCard {
     barn.innerHTML = barnPicture(data);
     close.addEventListener('click', () => {
       taps.close();
+    });
+    // A tap anywhere on the card but a portrait or the ✗ (its barn, the dimmed game round it)
+    // asks again.
+    root.addEventListener('click', (event) => {
+      const target = event.target as Element | null;
+      if (target?.closest('.choice, .close')) return;
+      taps.ask();
     });
   }
 

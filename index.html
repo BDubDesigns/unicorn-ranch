@@ -787,8 +787,9 @@
       /*
        * The stall row's arrows (Brandon, Dec 10: "a transparent pulsing in size arrow so you could
        * see to swipe"), at its edges while there's more row that way: a finger-sized tap target, a
-       * see-through chevron in it growing a little bigger and back. Sizes and timing from the data
-       * (rest.arrows).
+       * see-through chevron in it growing a little bigger and back, tinted the shared green of her
+       * cues (scene.glow: "the same color green we use for getting her attention"). Sizes, timing
+       * and colour from the data (rest.arrows, scene.glow).
        */
       #row-left,
       #row-right {
@@ -817,7 +818,7 @@
       #row-right span {
         position: absolute;
         inset: 18%;
-        border: solid #fff;
+        border: solid var(--arrow-colour);
         border-width: 0 0 calc(10 * var(--u)) calc(10 * var(--u));
         border-radius: calc(4 * var(--u));
         opacity: var(--arrow-opacity);
