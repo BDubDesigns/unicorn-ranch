@@ -7,6 +7,7 @@ import {
   type VoiceLine,
   type VoiceTrigger,
 } from '../data';
+import { isFoal } from './barn';
 import { thoughts, wildThoughts, type Thought } from './mood';
 import { crossing, isFull, jobDone, type GameState, type UnicornState } from './state';
 import { offering } from './levels';
@@ -126,8 +127,13 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   }
   const fedWild = before.befriending && after.befriending;
   if (fedWild && applesInBasket(after) < applesInBasket(before)) add('treat', after.wild?.look);
-  if (after.unicorns.length > before.unicorns.length) add('joins', after.unicorns.at(-1)?.look);
-  if (after.intro && !before.intro) add('wildArrives', after.intro.look);
+  // (Only a wild one joining, hopping the fence: not one coming out of the barn, nor a foal.)
+  const joined = before.wild && !after.wild ? before.wild.look : null;
+  if (joined !== null && after.unicorns.some((u) => u.look === joined)) add('joins', joined);
+  // (A foal's reveal card has its own line on the card, and the owl's just spoken.)
+  if (after.intro && !before.intro && !isFoal(after, after.intro.look)) {
+    add('wildArrives', after.intro.look);
+  }
   const up = after.levelUp;
   const was = before.levelUp;
   const upLook = up ? after.unicorns[up.index]?.look : undefined;

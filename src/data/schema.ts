@@ -168,8 +168,91 @@ export const mixingSchema = z.object({
   rerolls: z.int().min(1),
 });
 
-/** Foals (M4): how one looks, from its parents. */
-export const foalsSchema = z.object({ mixing: mixingSchema });
+/**
+ * Foals (M4): how one looks, from its parents; how small it is (`small` of a grown one's size);
+ * and how it follows the parent it's with (see src/data/foals.ts).
+ */
+export const foalsSchema = z.object({
+  mixing: mixingSchema,
+  small: z.number().positive().max(1),
+  follow: z.object({ gap: positive, far: positive, catchUp: positive, step: positive }),
+});
+
+/** A burst of little things (petals, hearts, sparkles): how many, how big, how high and long, how far out, in what colour. */
+const burstSchema = z.object({
+  count: z.int().min(1),
+  size: positive,
+  rise: z.number(),
+  seconds: positive,
+  spread: positive,
+  colour: paletteKey,
+});
+
+/**
+ * The wedding (queue 24; Brandon, Dec 9). See src/data/wedding.ts: the owl's opening `joke` at
+ * `every` wedding or her `first` only; the `lines` said (ids in the voice's lines); the picker
+ * `card`; where everyone stands (`places`, in the arch's frame); how long each part plays; the
+ * garland, petals, hearts and pop; the camera through it and for the foal's reveal (`eye` and
+ * `look` in the arch's frame); and the reveal card's `line` for a foal.
+ */
+export const weddingSchema = z.object({
+  joke: z.enum(['every', 'first']),
+  lines: z.object({
+    ask: name,
+    joke: name,
+    plain: name,
+    garland: name,
+    nuzzle: name,
+    parent: name,
+    sibling: name,
+    few: name,
+  }),
+  card: z.object({
+    framePx: positive,
+    gapPx: positive,
+    labelPx: positive,
+    closePx: positive,
+    archPx: positive,
+    columns: z.int().min(2),
+    picked: paletteKey,
+    dim: paletteKey,
+    dimShare: share,
+    ink: paletteKey,
+    familyS: positive,
+  }),
+  places: z.object({
+    couple: positive,
+    apart: positive,
+    stump: z.number(),
+    hero: positive,
+    pace: positive,
+    walkS: positive,
+  }),
+  vowsS: positive,
+  nuzzleS: positive,
+  heartsS: positive,
+  lean: z.number().min(0),
+  garland: z.object({
+    count: z.int().min(3),
+    radius: positive,
+    flower: positive,
+    leaf: positive,
+    stretch: positive,
+    colours: z.array(paletteKey).min(1),
+    leafColour: paletteKey,
+    wait: vec3,
+    pulse: z.number().min(0),
+    pulseS: positive,
+    placeS: positive,
+    neck: positive,
+  }),
+  petals: burstSchema,
+  hearts: burstSchema,
+  pop: burstSchema,
+  camera: z.object({ eye: vec3, look: vec3 }),
+  reveal: z.object({ eye: vec3, look: vec3 }),
+  line: z.string().min(1),
+});
 
 /**
  * A frame for the portrait tabs (and the level-up card's big window: the same art, bigger): a
@@ -425,6 +508,13 @@ export const ranchSchema = z.object({
      * little picture of the stable on it. A tap on it walks her back to the ranch.
      */
     sign: fixtureSchema.extend({ height: positive }),
+    /**
+     * The wedding arch in the orchard (queue 24): two posts `post` m thick and a round top, `size`
+     * its width, height and depth (m), twined with `flowers` (palette names, in turns), and the
+     * owl's little stump in front (`colours.stump`, its top `colours.stumpTop`). A tap on it walks
+     * her to stand in front of it, and the picker comes up.
+     */
+    arch: fixtureSchema.extend({ post: positive, flowers: z.array(paletteKey).min(1) }),
     /**
      * The field: the open grass at the front of the ranch (toward the camera), beyond one long
      * fence across its whole width, where wild unicorns come. Its middle `at`, its width and depth
@@ -1473,6 +1563,8 @@ export type Speaker = (typeof speakers)[number];
  *   on it (each name's own line, `naming.names`). The card says these straight away, cutting off
  *   any line still speaking, never waiting their turn.
  * - restAsk: the "who goes to rest?" card has come up (`rest.ask`), said straight away too.
+ * - weddingAsk / wedding: the wedding's picker has come up (Dad asks who's getting married) / the
+ *   owl's lines through a wedding (`wedding.lines`), each said straight away as its part starts.
  * And the owl's lesson (`lessonTriggers`), in its script's order: lessonHello (she's sat down in
  * class), sumHave (the first apples of a story sum come), sumMore (more come, in an adding sum),
  * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
@@ -1518,6 +1610,8 @@ export const voiceTriggers = [
   'nameAsk',
   'name',
   'restAsk',
+  'weddingAsk',
+  'wedding',
   'thirsty',
   'hungry',
   'lonely',
@@ -2088,6 +2182,7 @@ export const cameraModes = [
   'school',
   'home',
   'homeMirror',
+  'wedding',
 ] as const;
 
 export const cameraSchema = z.object({
@@ -2821,6 +2916,7 @@ export const gameDataShape = z.object({
   herd: z.record(z.string(), traitsSchema),
   /** How a foal looks, from its parents. */
   foals: foalsSchema,
+  wedding: weddingSchema,
   /** The marks a unicorn can have on its flank. */
   marks: z.array(z.string().min(1)).min(1),
   /** The apples the tree grows, each its own colour. */
@@ -2906,6 +3002,7 @@ export const spotNames = [
   'grove',
   'tap',
   'sign',
+  'arch',
 ] as const satisfies readonly SpotName[];
 /** The world's areas: the ranch, and the orchard through the grove at its right edge. */
 export type Area = keyof Walk['areas'];

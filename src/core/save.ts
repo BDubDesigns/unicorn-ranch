@@ -14,9 +14,9 @@ import { join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 17: words lessons (reading and spelling): her place on the word ladder, and whose turn is next
-// (16 is the sticker book and what she's unlocked to wear).
-const version = 18;
+// 19: foals (queue 24): each foal's own looks, its parents (the married couple) and the parent
+// it's with (18 is the barn: who's resting).
+const version = 19;
 
 const point = z.tuple([z.number(), z.number()]);
 const treeSchema = z.object({
@@ -68,6 +68,26 @@ const unicornSchema = z.object({
   fullUntilS: z.number(),
   treatUntilS: z.number(),
 });
+/** A colour: a palette name, or a foal's blended colour of its own (0xRRGGBB). */
+const colour = z.union([z.string(), z.int().min(0).max(0xffffff)]);
+/** One of her foals (see core/wedding.ts): its looks, its parents, the one it's with, grown. */
+const foalSchema = z.object({
+  look: z.string(),
+  looks: z.object({
+    coat: colour,
+    coatLight: colour,
+    muzzle: colour,
+    hooves: colour,
+    mane: z.array(z.string()).min(1),
+    horn: z.string(),
+    sparkle: z.string(),
+    mark: z.object({ shape: z.string(), colour: z.string() }),
+    favourite: z.string(),
+  }),
+  parents: z.tuple([z.string(), z.string()]),
+  follows: z.string(),
+  grown: z.boolean(),
+});
 const savedSchema = z.object({
   version: z.literal(version),
   state: z.object({
@@ -88,6 +108,9 @@ const savedSchema = z.object({
     barn: z.array(unicornSchema),
     toBarn: z.string().nullable(),
     resting: z.object({ coming: z.string() }).nullable(),
+    // Her foals, each with its looks and parents: the married couples (Brandon, Dec 9: each
+    // marries once, forever, and has one foal).
+    foals: z.array(foalSchema),
     // A wild unicorn at the fence: who, and how far she's got befriending it (Brandon, Dec 8:
     // over several visits if need be).
     wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
@@ -153,6 +176,13 @@ export function toSave(state: GameState): string {
         state.resting && !state.barn.some((u) => u.look === state.resting?.coming)
           ? state.resting
           : null,
+      foals: state.foals.map(({ look, looks, parents, follows, grown }) => ({
+        look,
+        looks,
+        parents,
+        follows,
+        grown,
+      })),
       wildDue: state.wildDue,
       school: state.school,
       lastCared: state.lastCared,
@@ -205,16 +235,35 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       return { problem: `${String(plot.heaps.length)} heaps round a hole (${String(sectors)})` };
     }
   }
-  // Who's out and who's resting (queue 10): at most `rest.out` out, or one more while the card
-  // asks who goes in or one walks there; a stall each for the rest; nobody twice.
+  // Her foals: each well made (see `foalProblem`), with parents of hers, following one of them.
+  const small = new Set(saved.foals.filter((f) => !f.grown).map((f) => f.look));
+  const hers = new Set([...saved.unicorns, ...saved.barn].map((u) => u.look));
+  const foalLooks = saved.foals.map((f) => f.look);
+  if (new Set(foalLooks).size !== foalLooks.length) return { problem: 'a foal saved twice' };
+  for (const foal of saved.foals) {
+    const problem = foalProblem(foal, data);
+    if (problem) return { problem };
+    if (!hers.has(foal.look)) return { problem: `foal ${foal.look} isn't hers` };
+    if (foal.look in data.herd) return { problem: `foal ${foal.look} is in the herd` };
+    const [a, b] = foal.parents;
+    if (a === b || !hers.has(a) || !hers.has(b)) return { problem: `${foal.look}'s parents` };
+    if (!foal.parents.includes(foal.follows)) return { problem: `${foal.look} follows a stranger` };
+  }
+  const married = saved.foals.flatMap((f) => f.parents);
+  if (new Set(married).size !== married.length) return { problem: 'one married twice' };
+  // Who's out and who's resting (queue 10): at most `rest.out` grown out, or one more while the
+  // card asks who goes in or one walks there, and foals; a stall each for the grown ones resting;
+  // nobody twice.
   const { out } = data.rest;
   const waiting = saved.toBarn !== null || saved.resting !== null;
-  if (saved.unicorns.length > out + (waiting ? 1 : 0)) {
-    return { problem: `${String(saved.unicorns.length)} unicorns out (at most ${String(out)})` };
+  const grownOut = saved.unicorns.filter((u) => !small.has(u.look)).length;
+  if (grownOut > out + (waiting ? 1 : 0)) {
+    return { problem: `${String(grownOut)} unicorns out (at most ${String(out)})` };
   }
-  if (saved.barn.length > data.stable.stalls.most) {
+  const resting = saved.barn.filter((u) => !small.has(u.look)).length;
+  if (resting > data.stable.stalls.most) {
     return {
-      problem: `${String(saved.barn.length)} resting (${String(data.stable.stalls.most)} stalls)`,
+      problem: `${String(resting)} resting (${String(data.stable.stalls.most)} stalls)`,
     };
   }
   const looks = [...saved.unicorns, ...saved.barn].map((u) => u.look);
@@ -228,12 +277,14 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   if (wild) {
     if (!(wild.look in data.herd)) return { problem: `no wild unicorn ${wild.look} in the herd` };
     if (looks.includes(wild.look)) return { problem: `${wild.look} is at the fence and hers` };
-    if (looks.length >= out + data.stable.stalls.most) {
+    if (looks.length - small.size >= out + data.stable.stalls.most) {
       return { problem: 'no room for the wild one' };
     }
   }
   for (const unicorn of [...saved.unicorns, ...saved.barn]) {
-    if (!(unicorn.look in data.herd)) return { problem: `no unicorn ${unicorn.look} in the herd` };
+    if (!(unicorn.look in data.herd) && !foalLooks.includes(unicorn.look)) {
+      return { problem: `no unicorn ${unicorn.look} in the herd` };
+    }
     if (!(unicorn.horn in wardrobe.horns)) return { problem: `no horn ${unicorn.horn}` };
     const { name } = unicorn;
     if (name !== null && !data.naming.names.some((choice) => choice.id === name)) {
@@ -326,6 +377,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     toBarn: saved.toBarn,
     barnDoorS: null,
     resting: saved.resting,
+    foals: saved.foals.map((foal) => ({ ...foal, way: [] })),
+    wedding: null,
     // It waits where its apples brought it; saved part way over the fence, it's landed.
     wild: wild && {
       ...wild,
@@ -352,6 +405,19 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     paused: false,
   };
   return { state: wild && wild.fed >= data.wild.befriend ? join(loaded, data) : loaded };
+}
+
+/** What's wrong with a saved foal's looks (colours, horn, mark and apple not in the data), or null. */
+function foalProblem(foal: z.output<typeof foalSchema>, data: GameData): string | null {
+  const { looks } = foal;
+  const colours = [looks.coat, looks.coatLight, looks.muzzle, looks.hooves, ...looks.mane];
+  for (const c of [...colours, looks.sparkle, looks.mark.colour]) {
+    if (typeof c === 'string' && !(c in data.palette)) return `${foal.look}: no colour ${c}`;
+  }
+  if (!(looks.horn in data.wardrobe.horns)) return `${foal.look}: no horn ${looks.horn}`;
+  if (!data.marks.includes(looks.mark.shape)) return `${foal.look}: no mark ${looks.mark.shape}`;
+  if (!(looks.favourite in data.apples)) return `${foal.look}: no apple ${looks.favourite}`;
+  return null;
 }
 
 /** Whether `at` is on her way through a building's door: between where she stands at it and its doorway. */

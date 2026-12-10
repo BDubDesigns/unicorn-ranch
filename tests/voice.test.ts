@@ -92,13 +92,25 @@ const namingLines = rawGameData.voice.lines.filter(
 );
 // The "who goes to rest?" card's line (queue 10).
 const restLines = rawGameData.voice.lines.filter((l) => l.on === 'restAsk');
+// The wedding's lines (queue 24).
+const weddingLines = rawGameData.voice.lines.filter(
+  (l) => l.on === 'weddingAsk' || l.on === 'wedding',
+);
 
 /**
  * The data with these voice lines, then the asking, offering, lesson and naming lines (and the
  * rest of the voice as shipped).
  */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
-  const all = [...lines, ...askLines, ...offerLines, ...lessonLines, ...namingLines, ...restLines];
+  const all = [
+    ...lines,
+    ...askLines,
+    ...offerLines,
+    ...lessonLines,
+    ...namingLines,
+    ...restLines,
+    ...weddingLines,
+  ];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
 

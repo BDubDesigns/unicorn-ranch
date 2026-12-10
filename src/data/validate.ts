@@ -833,6 +833,34 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['rest', 'ask'], `Its line "${rest.ask}" isn't said as the card comes up`);
   }
 
+  // The wedding: its colours, and each of its lines said on the right moment (Dad's as the picker
+  // comes up; the owl's through the wedding).
+  const { wedding } = data;
+  const w = ['wedding'];
+  colour(wedding.card.dim, [...w, 'card', 'dim']);
+  colour(wedding.card.ink, [...w, 'card', 'ink']);
+  colour(wedding.card.picked, [...w, 'card', 'picked']);
+  for (const [i, key] of wedding.garland.colours.entries()) {
+    colour(key, [...w, 'garland', 'colours', i]);
+  }
+  colour(wedding.garland.leafColour, [...w, 'garland', 'leafColour']);
+  for (const burst of ['petals', 'hearts', 'pop'] as const) {
+    colour(wedding[burst].colour, [...w, burst, 'colour']);
+  }
+  for (const [part, id] of Object.entries(wedding.lines)) {
+    const line = lineCalled(id);
+    const on = part === 'ask' ? 'weddingAsk' : 'wedding';
+    if (!line) issue([...w, 'lines', part], `No voice line called "${id}"`);
+    else if (line.on !== on) issue([...w, 'lines', part], `Its line "${id}" isn't said on ${on}`);
+  }
+  const { arch } = ranch.spots;
+  for (const [i, key] of arch.flowers.entries()) {
+    colour(key, ['ranch', 'spots', 'arch', 'flowers', i]);
+  }
+  if (wedding.places.couple <= arch.size[2] / 2 || wedding.places.hero <= wedding.places.couple) {
+    issue([...w, 'places'], 'The couple stand in front of the arch, and she in front of them');
+  }
+
   // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
   const { wild } = data;
   const { field } = ranch.spots;
