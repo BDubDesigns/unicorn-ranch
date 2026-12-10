@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import {
+  grantCloset,
+  insideHome,
+  lookInMirror,
+  offered,
+  stepOutOfHome,
+  wearAtHome,
+} from '../src/core/home';
+import { fromSave, toSave } from '../src/core/save';
+import { award } from '../src/core/stickers';
+import {
+  doorOpenNow,
+  doorSoundsOf,
+  jobDone,
+  newGame,
+  sendToSpot,
+  step,
+  type GameState,
+} from '../src/core/state';
+import { standPoint } from '../src/core/walk';
+import { arrivesNow } from '../src/core/wild';
+import { loadGameData, type GameData } from '../src/data';
+
+const data = loadGameData();
+const frame = 1 / 30;
+
+/** A game with these put in her closet (as full sticker rows would), in her room. */
+function atHome(...names: string[]): GameState {
+  const s = newGame(data);
+  return insideHome({ ...s, closet: grantCloset(s.closet, names, data).closet });
+}
+
+/** Walks her to her front door, till she's in (or going in, with `way`). */
+function walkIn(until: 'in' | 'inside'): GameState {
+  let s = sendToSpot(newGame(data), 'house', data);
+  for (let i = 0; i < 30 * 30 && s.home?.way !== until; i++) s = step(s, frame, data);
+  return s;
+}
+
+describe('her closet at the mirror', () => {
+  it('offers only what she has earned: her first hair and shirt to start', () => {
+    expect(offered(newGame(data).closet, data)).toEqual({
+      hair: [data.hero.hair],
+      shirts: [data.hero.shirt],
+    });
+  });
+
+  it('offers each prize the sticker book gives, in the order she got them, once each', () => {
+    let closet = newGame(data).closet;
+    closet = award(closet, { kind: 'shirt', shirt: 'sunny' });
+    closet = award(closet, { kind: 'hair', hair: 'loose' });
+    expect(offered(closet, data)).toEqual({
+      hair: [data.hero.hair, 'loose'],
+      shirts: [data.hero.shirt, 'sunny'],
+    });
+    // A doubled name (an old save) shows once; a name the wardrobe hasn't got, not at all.
+    const odd = { hair: ['loose', 'loose', 'mohawk'], shirts: [data.hero.shirt] };
+    expect(offered(odd, data).hair).toEqual(['loose']);
+  });
+
+  it('offers new wardrobe items with nothing more to add (data only)', () => {
+    const pigtails = data.wardrobe.hair[data.hero.hair];
+    if (!pigtails) throw new Error('No first hair');
+    const more: GameData = {
+      ...data,
+      wardrobe: {
+        ...data.wardrobe,
+        hair: { ...data.wardrobe.hair, bob: pigtails },
+        shirts: { ...data.wardrobe.shirts, dots: { colour: 'shirt', patch: 'rainbow' } },
+      },
+    };
+    const closet = grantCloset(newGame(more).closet, ['bob', 'dots'], more).closet;
+    expect(offered(closet, more)).toEqual({
+      hair: [data.hero.hair, 'bob'],
+      shirts: [data.hero.shirt, 'dots'],
+    });
+  });
+
+  it('grants a closet from a test link, by name or kind:name, and lists what is not there', () => {
+    const start = newGame(data).closet;
+    const { closet, unknown } = grantCloset(
+      start,
+      ['loose', 'shirt:sunny', 'cape', 'hair:sunny'],
+      data,
+    );
+    expect(closet).toEqual({ hair: [data.hero.hair, 'loose'], shirts: [data.hero.shirt, 'sunny'] });
+    expect(unknown).toEqual(['cape', 'hair:sunny']);
+    // Granting what she has already changes nothing.
+    expect(grantCloset(closet, ['loose'], data).closet).toEqual(closet);
+  });
+});
+
+describe('her house', () => {
+  it('goes in when she gets to her front door (a tap on her house)', () => {
+    const s = walkIn('in');
+    expect(s.home).toEqual({ mirror: false, way: 'in', s: 0 });
+    expect(s.hero.goal).toBeNull();
+    // Nothing to pulse: the door button isn't a ✓ for a job.
+    expect(jobDone(s)).toBe(false);
+  });
+
+  it('swings her door in with a creak, steps her into the doorway, then she is in her room', () => {
+    let s = walkIn('in');
+    const door = standPoint('house', data);
+    const sounds: string[] = [];
+    let before = s;
+    for (let i = 0; i < 30 * 5 && s.home?.way !== 'inside'; i++) {
+      s = step(s, frame, data);
+      sounds.push(...doorSoundsOf(before, s, 'house', data));
+      before = s;
+    }
+    expect(sounds).toEqual(['open']);
+    expect(s.home).toEqual({ mirror: false, way: 'inside', s: 0 });
+    expect(doorOpenNow(s, 'house', data)).toBe(1);
+    const into = Math.hypot(s.hero.at[0] - door[0], s.hero.at[1] - door[1]);
+    expect(into).toBeCloseTo(data.home.door.stepM, 5);
+  });
+
+  it('looks in the mirror with a tap, and the door button steps out one at a time', () => {
+    const s = lookInMirror(atHome());
+    expect(s.home).toEqual({ mirror: true, way: 'inside', s: 0 });
+    const room = stepOutOfHome(s);
+    expect(room.home).toEqual({ mirror: false, way: 'inside', s: 0 });
+    let out = stepOutOfHome(room);
+    expect(out.home).toMatchObject({ way: 'out' });
+    // Taps on the mirror do nothing on her way out.
+    expect(lookInMirror(out)).toBe(out);
+    const sounds: string[] = [];
+    let before = out;
+    for (let i = 0; i < 30 * 5 && out.home; i++) {
+      out = step(out, frame, data);
+      sounds.push(...doorSoundsOf(before, out, 'house', data));
+      before = out;
+    }
+    expect(out.home).toBeNull();
+    expect(sounds).toEqual(['shut', 'bump']);
+    const door = standPoint('house', data);
+    expect(Math.hypot(out.hero.at[0] - door[0], out.hero.at[1] - door[1])).toBeLessThan(1e-6);
+  });
+
+  it('puts on only what is in her closet, and only at the mirror', () => {
+    const room = atHome('loose', 'sunny');
+    expect(wearAtHome(room, { kind: 'shirt', shirt: 'sunny' }, data)).toBe(room);
+    const mirror = lookInMirror(room);
+    let s = wearAtHome(mirror, { kind: 'shirt', shirt: 'sunny' }, data);
+    s = wearAtHome(s, { kind: 'hair', hair: 'loose' }, data);
+    expect(s.hero).toMatchObject({ hair: 'loose', shirt: 'sunny' });
+    // Back into her first ones.
+    s = wearAtHome(s, { kind: 'hair', hair: data.hero.hair }, data);
+    expect(s.hero.hair).toBe(data.hero.hair);
+    // Not earned: nothing changes.
+    const none = lookInMirror(atHome());
+    expect(wearAtHome(none, { kind: 'shirt', shirt: 'sunny' }, data)).toBe(none);
+    expect(wearAtHome(none, { kind: 'hair', hair: 'loose' }, data)).toBe(none);
+  });
+
+  it('keeps what she put on in the save, and wears it out on the ranch (her room is not saved)', () => {
+    let s = lookInMirror(atHome('sunny'));
+    s = wearAtHome(s, { kind: 'shirt', shirt: 'sunny' }, data);
+    s = stepOutOfHome(stepOutOfHome(s));
+    for (let i = 0; i < 30 * 5 && s.home; i++) s = step(s, frame, data);
+    expect(s.hero.shirt).toBe('sunny');
+    const loaded = fromSave(toSave(s), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.hero.shirt).toBe('sunny');
+    expect(loaded.state.closet.shirts).toContain('sunny');
+    expect(loaded.state.home).toBeNull();
+  });
+
+  it('saved in her room (she is in the doorway), loads back out at her door', () => {
+    const s = walkIn('inside');
+    expect(s.home?.way).toBe('inside');
+    const loaded = fromSave(toSave(s), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    const door = standPoint('house', data);
+    expect(loaded.state.hero.at[0]).toBeCloseTo(door[0], 6);
+    expect(loaded.state.hero.at[1]).toBeCloseTo(door[1], 6);
+  });
+
+  it('leaves her house when she is sent off somewhere else', () => {
+    expect(sendToSpot(atHome(), 'trough', data).home).toBeNull();
+  });
+
+  it('holds a wild unicorn’s arrival till she comes out', () => {
+    const due = { ...atHome(), wildDue: data.wild.look };
+    expect(arrivesNow(due, data)).toBe(false);
+    let out = stepOutOfHome(due);
+    for (let i = 0; i < 30 * 5 && out.home; i++) out = step(out, frame, data);
+    expect(arrivesNow({ ...out, wildDue: data.wild.look }, data)).toBe(true);
+  });
+});

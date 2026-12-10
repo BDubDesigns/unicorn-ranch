@@ -143,6 +143,11 @@ export class HeroDoll {
     return this.#shirtWorn;
   }
 
+  /** Shows or hides her head (with its hair): a picture of her shirt alone, for her mirror's buttons. */
+  set headShown(shown: boolean) {
+    this.#head.visible = shown;
+  }
+
   /** Puts on a hairstyle from the wardrobe. */
   wearHair(name: string): void {
     const style = this.#wardrobe.hair[name];

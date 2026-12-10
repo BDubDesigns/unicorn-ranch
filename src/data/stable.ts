@@ -86,6 +86,7 @@ export const stable = {
     depth: 1.1,
     fov: 52,
     px: 256,
+    tilt: 0,
   },
   camera: {
     // The whole room from inside its front: stalls left, mirror right, the loft and rafters above.

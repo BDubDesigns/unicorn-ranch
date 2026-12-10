@@ -3,7 +3,9 @@ import { Rng } from '../core/rng';
 import { stallPartitions, type GameData } from '../data';
 import { box, horseshoe, horseshoeShapes } from './buildings';
 import type { Materials } from './materials';
+import { Mirror } from './mirror';
 import { Parts } from './parts';
+import { instanced, slat, softDot } from './roomKit';
 
 type Stable = GameData['stable'];
 
@@ -23,12 +25,7 @@ export class StableRoom {
   /** The mirror's glass (a tap on it goes up to the mirror). */
   readonly glass: THREE.Mesh;
   readonly #stable: Stable;
-  readonly #target: THREE.WebGLRenderTarget;
-  readonly #camera: THREE.PerspectiveCamera;
-  readonly #glassColour: THREE.Color;
-  readonly #was = new THREE.Color();
-  /** Which way the mirror faces, into the room. */
-  readonly #out = new THREE.Vector3();
+  readonly #mirror: Mirror;
 
   constructor(data: GameData, materials: Materials) {
     const stable = data.stable;
@@ -282,56 +279,9 @@ export class StableRoom {
     }
     this.group.add(instanced(strands, materials, colours.hay, colours.hayDark));
 
-    // The mirror's frame: a gold border round the glass, with an arch on top (a storybook mirror).
-    const { mirror } = stable;
-    const [mx, my, mz] = mirror.at;
-    const [glassWidth, glassHeight] = mirror.size;
-    const f = mirror.frame;
-    // Which way it faces (into the room), and a step that way or back.
-    const out = this.#out;
-    out.set(Math.sin(mirror.yaw), 0, Math.cos(mirror.yaw));
-    const step = (by: number, y = my): [number, number, number] => [
-      mx + out.x * by,
-      y,
-      mz + out.z * by,
-    ];
-    const facing = [0, mirror.yaw, 0] as const;
-    parts.add(
-      box(glassWidth + 2 * f, glassHeight + 2 * f, 0.08, 0.03),
-      mirror.frameColour,
-      step(-0.04),
-      facing,
-    );
-    // The arch: an arc from one top corner to the other, as flat as `arch` says.
-    const span = (glassWidth + f) / 2;
-    const archRadius = span / Math.sin(mirror.arch / 2);
-    const arch = new THREE.TorusGeometry(archRadius, f / 2, 8, 24, mirror.arch);
-    parts.add(
-      arch,
-      mirror.frameColour,
-      step(-0.02, my + glassHeight / 2 + f / 2 - archRadius * Math.cos(mirror.arch / 2)),
-      [0, mirror.yaw, Math.PI / 2 - mirror.arch / 2],
-    );
     for (const mesh of parts.merge(materials)) this.group.add(mesh);
-
-    // The glass, just in front of the frame, facing into the room.
-    this.#target = new THREE.WebGLRenderTarget(
-      mirror.px,
-      Math.round(mirror.px * (glassHeight / glassWidth)),
-    );
-    const picture = this.#target.texture;
-    // A reflection: left and right swapped.
-    picture.repeat.x = -1;
-    picture.offset.x = 1;
-    this.glass = new THREE.Mesh(
-      new THREE.PlaneGeometry(glassWidth, glassHeight),
-      new THREE.MeshBasicMaterial({ map: picture, fog: false }),
-    );
-    this.glass.position.set(...step(0.01));
-    this.glass.rotation.y = mirror.yaw;
-    this.group.add(this.glass);
-    this.#glassColour = new THREE.Color(materials.colour(mirror.glass));
-    this.#camera = new THREE.PerspectiveCamera(mirror.fov, glassWidth / glassHeight, 0.05, 20);
+    this.#mirror = new Mirror(stable.mirror, materials, this.group, stable.at);
+    this.glass = this.#mirror.glass;
     this.group.position.set(...stable.at);
   }
 
@@ -352,68 +302,10 @@ export class StableRoom {
     return this.#stable.at[1];
   }
 
-  /**
-   * Draws the unicorn on this 3D layer into the mirror's picture, from behind the glass looking
-   * out into the room (the picture is flipped, as a reflection is).
-   */
+  /** Draws the unicorn on this 3D layer into the mirror's picture (see `Mirror.reflect`). */
   reflect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, layer: number): void {
-    const { at, depth } = this.#stable.mirror;
-    const glass = this.point(at[0], at[1], at[2]);
-    this.#camera.position.copy(glass).addScaledVector(this.#out, -depth);
-    this.#camera.lookAt(glass.add(this.#out));
-    this.#camera.layers.set(layer);
-    renderer.getClearColor(this.#was);
-    const alpha = renderer.getClearAlpha();
-    renderer.setRenderTarget(this.#target);
-    renderer.setClearColor(this.#glassColour);
-    renderer.clear();
-    renderer.render(scene, this.#camera);
-    renderer.setRenderTarget(null);
-    renderer.setClearColor(this.#was, alpha);
+    this.#mirror.reflect(renderer, scene, layer);
   }
-}
-
-/** Where one plank (or board, or strand of straw) goes: its middle, its size, turned about y. */
-function slat(
-  at: readonly [number, number, number],
-  size: readonly [number, number, number],
-  yaw = 0,
-): THREE.Matrix4 {
-  return new THREE.Matrix4().compose(
-    new THREE.Vector3(...at),
-    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw),
-    new THREE.Vector3(...size),
-  );
-}
-
-/**
- * Many plain boxes as one instanced mesh (one draw for them all) in `colour`, every other one in
- * `other` instead (a darker board, a darker strand), without the plush rim (seen edge on, it glows).
- */
-function instanced(
-  at: THREE.Matrix4[],
-  materials: Materials,
-  colour: string,
-  other: string,
-): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    materials.get(colour, { rim: false }),
-    at.length,
-  );
-  const base = new THREE.Color(materials.colour(colour));
-  const shade = new THREE.Color(materials.colour(other));
-  // The other colour as a tint on this one (instance colours multiply the material's).
-  const tint = new THREE.Color(shade.r / base.r, shade.g / base.g, shade.b / base.b);
-  const plain = new THREE.Color(1, 1, 1);
-  for (const [i, matrix] of at.entries()) {
-    mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, i % 2 === 1 ? tint : plain);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  mesh.computeBoundingSphere();
-  return mesh;
 }
 
 /** A hay bale: a soft block of hay with two darker bands of twine round it, turned `yaw`. */
@@ -487,31 +379,4 @@ function lightBeam(stable: Stable, daylight: number, z: number): THREE.Group {
   poolMesh.position.copy(to);
   group.add(poolMesh);
   return group;
-}
-
-/** A small soft round glow (white in the middle, fading to nothing), for the lantern's halo. */
-function softDot(): THREE.Texture {
-  const size = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (context) {
-    const gradient = context.createRadialGradient(
-      size / 2,
-      size / 2,
-      0,
-      size / 2,
-      size / 2,
-      size / 2,
-    );
-    gradient.addColorStop(0, 'rgba(255,255,255,0.9)');
-    gradient.addColorStop(0.35, 'rgba(255,255,255,0.35)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, size, size);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
 }

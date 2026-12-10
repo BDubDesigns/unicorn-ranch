@@ -43,7 +43,12 @@ export const ranch = {
         door: 'door',
         window: 'window',
         chimney: 'chimney',
+        doorway: 'doorway',
+        knob: 'brass',
       },
+      // Her door's in the middle now, with a window either side, and swings in as the
+      // schoolhouse's does (queue item 21), so the doorway's deep enough for it to.
+      doorway: { size: [0.72, 1.3], depth: 0.75 },
     },
     school: {
       at: [5.1, -2.55],

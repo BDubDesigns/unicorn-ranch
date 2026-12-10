@@ -76,12 +76,22 @@ import {
   touchMirror,
   wearAtMirror,
 } from './core/stable';
+import {
+  grantCloset,
+  insideHome,
+  isHome,
+  lookInMirror,
+  stepOutOfHome,
+  wearAtHome,
+} from './core/home';
 import { loadGameData } from './data';
 import { BackGuard } from './view/backGuard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { NamingCard } from './view/namingCard';
-import { MirrorTools } from './view/mirrorTools';
+import { unicornPicks } from './view/mirrorTools';
+import { outfitPicks } from './view/outfits';
+import { MirrorPicker } from './view/picker';
 import { RanchView, type Tap } from './view/ranch';
 import { StarSwoop } from './view/starSwoop';
 import { StickerBook } from './view/stickerBook';
@@ -156,6 +166,20 @@ if (tryOn.unknown.length > 0) console.warn(`Not in the data: ${tryOn.unknown.joi
 if (params.has('tangled')) {
   const { messy } = data.brush.tangles;
   state = { ...state, unicorns: state.unicorns.map((u) => ({ ...u, tangles: messy })) };
+}
+// ?closet=loose,sunny puts those hair styles and shirts in her closet, as the sticker book's rows
+// would (to try her mirror at home without filling rows first); write hair:name or shirt:name if a
+// name is both. Names that aren't in the wardrobe are left out with a warning.
+const closetLink = params.get('closet');
+if (closetLink !== null) {
+  const granted = grantCloset(
+    state.closet,
+    closetLink.split(',').filter((name) => name !== ''),
+    data,
+  );
+  state = { ...state, closet: granted.closet };
+  if (granted.unknown.length > 0)
+    console.warn(`Not in the wardrobe: ${granted.unknown.join(', ')}`);
 }
 // ?basket=red:3,green:2 puts those apples in her basket (to try apples she can't grow yet, or feed
 // without picking first). Apples that aren't in the data are left out with a warning.
@@ -233,6 +257,11 @@ view.listen({
       if (tap.kind === 'unicorn') {
         state = tap.index === inStable.who ? touchMirror(state) : chooseAtMirror(state, tap.index);
       }
+      return;
+    }
+    // In her room: a tap on her mirror, or on her standing at it, goes up to it.
+    if (state.home) {
+      if (tap.kind === 'mirror') state = lookInMirror(state);
       return;
     }
     const before = state;
@@ -595,16 +624,27 @@ document.addEventListener(
  * walking round.
  */
 doneButton.addEventListener('click', () => {
-  // In the stable it's the door: from the mirror back to the room, from the room out.
-  state = state.stable ? stepOut(state) : leave(state, data);
+  // In the stable or her house it's the door: from the mirror back to the room, from the room out.
+  state = state.stable ? stepOut(state) : state.home ? stepOutOfHome(state) : leave(state, data);
 });
 
-/** The stable mirror's buttons: put on a horn or sparkle the unicorn at it has earned. */
+/**
+ * The mirror's buttons, one picker for both mirrors: in the stable, the horns and sparkles the
+ * unicorn at it has earned; at home, the hair and shirts in her closet.
+ */
 const mirrorRoot = document.getElementById('mirror-tools');
 if (!mirrorRoot) throw new Error('Missing #mirror-tools');
-const mirrorTools = new MirrorTools(mirrorRoot, data, (choice) => {
-  state = wearAtMirror(state, choice, data);
-});
+const picker = new MirrorPicker(mirrorRoot);
+function showPicker(): void {
+  picker.show(
+    unicornPicks(state, data, (choice) => {
+      state = wearAtMirror(state, choice, data);
+    }) ??
+      outfitPicks(state, data, view.outfits, (choice) => {
+        state = wearAtHome(state, choice, data);
+      }),
+  );
+}
 
 /** The map button: the whole of the area she's in to tap on, or back to following Lara. */
 function showMode(): void {
@@ -688,6 +728,8 @@ function showCaring(): void {
     state.stable?.mirror,
     state.stable?.who,
     state.stable?.way,
+    state.home?.mirror,
+    state.home?.way,
   ].join(' ');
   if (now === shown) return;
   shown = now;
@@ -699,18 +741,21 @@ function showCaring(): void {
     state.haying ||
     state.picking ||
     state.planting ||
-    isInside(state);
+    isInside(state) ||
+    isHome(state);
   if (doneButton) {
     doneButton.hidden = !close;
     doneButton.classList.toggle('done', done);
-    // In the stable, a door out (at the mirror, ✓ back to the room).
-    const door = isInside(state) && state.stable?.mirror === false;
+    // In the stable or her house, a door out (at the mirror, ✓ back to the room).
+    const door =
+      (isInside(state) && state.stable?.mirror === false) ||
+      (isHome(state) && state.home?.mirror === false);
     doneButton.classList.toggle('door', door);
     doneButton.textContent = door ? '🚪' : '✓';
     doneButton.setAttribute('aria-label', door ? 'Go out' : 'Done');
   }
-  // Going in or out of the stable's doors, neither (she's on her way).
-  if (mapButton) mapButton.hidden = close || state.stable !== null;
+  // Going in or out of the stable's doors (or her own), neither (she's on her way).
+  if (mapButton) mapButton.hidden = close || state.stable !== null || state.home !== null;
   const tag = (name: string, value: string | null): void => {
     if (value === null) document.body.removeAttribute(`data-${name}`);
     else document.body.setAttribute(`data-${name}`, value);
@@ -744,6 +789,9 @@ function showCaring(): void {
   const way = state.stable?.way;
   tag('stable', way === 'inside' ? (state.stable?.mirror ? 'mirror' : 'room') : (way ?? null));
   tag('at-mirror', state.stable ? String(state.stable.who) : null);
+  // Her house: "in" and "out" through her door, "room" or "mirror" inside.
+  const home = state.home?.way;
+  tag('home', home === 'inside' ? (state.home?.mirror ? 'mirror' : 'room') : (home ?? null));
 }
 
 /**
@@ -1213,6 +1261,16 @@ if (params.has('test')) {
       };
       state = insideStable(state);
     },
+    // Straight into her house, at her front door (so a test of her mirror needn't walk there).
+    atHome: () => {
+      state = {
+        ...leave(state, data),
+        hero: { ...state.hero, at: standPoint('house', data), goal: null },
+      };
+      state = insideHome(state);
+    },
+    // What she has on, and what's in her closet.
+    outfit: () => ({ hair: state.hero.hair, shirt: state.hero.shirt, closet: state.closet }),
     // Straight to the apple tree, in the tree view.
     atTree: () => {
       state = { ...leave(state, data), picking: true };
@@ -1354,7 +1412,7 @@ function frame(now: number): void {
   levelCard.show(state);
   namingCard.show(state);
   askName();
-  mirrorTools.show(state);
+  showPicker();
   showIntro();
   showHearts();
   showCaring();
