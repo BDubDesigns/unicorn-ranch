@@ -151,6 +151,43 @@ test('@wide stars become stickers: she fills a row (three) and its prize box ope
   expect(errors).toEqual([]);
 });
 
+test("row 5's prize is the hearts shirt and row 6's the space buns, each pictured, in her closet", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  const fifth = stickers.perRow * 5;
+  await openBook(page, fifth + stickers.perRow);
+  // Rows 1 to 4 and all but the last of row 5 stuck by the test hook; the last dragged in.
+  for (let i = 0; i < fifth - 1; i++) await call(page, 'stickFirst');
+  await expect(body).toHaveAttribute('data-placed', String(fifth - 1));
+  await expect(body).toHaveAttribute('data-rows', '5');
+  await dragIn(page, 1 - 0.5 / stickers.perRow);
+  await expect(body).toHaveAttribute('data-book', 'prize');
+  await expect(body).toHaveAttribute('data-prize', 'shirt:hearts');
+  // The shirt's own picture: pink, with its heart sewn on.
+  await expect(page.locator('#book .prize .picture.shirt svg path')).toHaveCount(2);
+  const closet = (): Promise<{ hair: string[]; shirts: string[] }> =>
+    page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            prizes: () => { closet: { hair: string[]; shirts: string[] } };
+          }
+        ).prizes().closet,
+    );
+  expect((await closet()).shirts).toEqual(['rainbow', 'sunny', 'hearts']);
+  await page.getByRole('button', { name: 'Yours!' }).click();
+  // Row 6: the space buns, pictured on her head (not a stand-in emoji).
+  for (let i = 0; i < stickers.perRow - 1; i++) await call(page, 'stickFirst');
+  await dragIn(page, 1 - 0.5 / stickers.perRow);
+  await expect(body).toHaveAttribute('data-prize', 'hair:buns');
+  await expect(page.locator('#book .prize .picture.hair svg ellipse').first()).toBeVisible();
+  expect((await closet()).hair).toEqual(['pigtails', 'loose', 'buns']);
+  expect(errors).toEqual([]);
+});
+
 /** Each sticker in the book as saved: its id and where in its row (shares across and down). */
 async function savedStickers(page: Page): Promise<{ sticker: string; at: [number, number] }[]> {
   return page.evaluate((key) => {

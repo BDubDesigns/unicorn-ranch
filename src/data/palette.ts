@@ -19,6 +19,15 @@ export const palette = {
   eyeBrown: 0x3f2a20,
   shirt: 0xfff0f5,
   shirtSunny: 0xffe58f,
+  // The sticker book's shirts (rows 5, 7 and 9): pink with a deep rose heart sewn on, lilac (pinker
+  // and paler than her pants, so the two don't run together) with a gold star, and an icy blue
+  // sweater with a white snowflake.
+  shirtPink: 0xffc4dc,
+  patchRose: 0xf2508a,
+  shirtLilac: 0xe8d2ff,
+  patchGold: 0xffd23d,
+  shirtIce: 0xa9dcf5,
+  patchSnow: 0xffffff,
   pants: 0xc9b6f2,
   shoes: 0xf28fb8,
   cheeks: 0xf7a1a1,

@@ -1,0 +1,82 @@
+import type { HairStyle } from '../data';
+
+/**
+ * A puff of hair (or a tie): where its middle is in its strand (m, x across, y up, z forward), its
+ * radius, how it's stretched (x, y, z) and tipped (radians about z), and whether it's a tie.
+ */
+export interface Puff {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  scale: [number, number, number];
+  tilt: number;
+  tie: boolean;
+}
+
+/** A strand of hair (a pigtail, a column, a braid): where it hangs from, how it leans, its puffs. */
+export interface Strand {
+  from: [number, number, number];
+  /** Leaning in toward her back (radians about x). */
+  lean: number;
+  puffs: Puff[];
+}
+
+/**
+ * Where a hairstyle's puffs go, in her head's own space, with no three.js in it: the doll builds
+ * its hair from this and the prize box draws its picture of the style from it, so the two always
+ * match. Each strand swings from where it hangs.
+ */
+export function hairLayout(style: HairStyle): Strand[] {
+  if (style.kind === 'pigtails') {
+    // One each side, each a tie and a chain of puffs that starts out sideways and curls down.
+    return [-1, 1].map((side) => {
+      const puffs: Puff[] = [round(0, 0, style.tie, true)];
+      let angle = style.out;
+      let x = 0;
+      let y = 0;
+      for (const [index, r] of style.puffs.entries()) {
+        const step = index === 0 ? style.tie + r * 0.6 : style.step;
+        x += Math.sin(angle) * step * side;
+        y -= Math.cos(angle) * step;
+        puffs.push({ ...round(x, y, r), scale: [1, 1.1, 1] });
+        angle = Math.max(0, angle - style.curl);
+      }
+      return { from: [side * style.at[0], style.at[1], style.at[2]], lean: 0, puffs };
+    });
+  }
+  if (style.kind === 'braid') {
+    // Puffs stepping down, each to one side and then the other and tipped the same way, wider
+    // than tall, so they lock together like a braid's twists; then a tie and a tuft.
+    const puffs: Puff[] = style.puffs.map((r, index) => {
+      const side = index % 2 === 0 ? 1 : -1;
+      return {
+        ...round(side * style.weave, -index * style.step, r),
+        scale: [1.3, 0.85, 0.75],
+        tilt: side * style.tilt,
+      };
+    });
+    const last = style.puffs.at(-1) ?? style.tie;
+    const tieY = -(style.puffs.length - 1) * style.step - last * 0.7 - style.tie * 0.5;
+    puffs.push(round(0, tieY, style.tie, true));
+    puffs.push({
+      ...round(0, tieY - style.tie - style.tuft * 0.7, style.tuft),
+      scale: [1, 1.3, 0.8],
+    });
+    return [{ from: style.at, lean: style.lean, puffs }];
+  }
+  // Long hair down her back: columns of puffs hanging from round the back of her head.
+  return style.columns.map((angle) => ({
+    from: [Math.sin(angle) * style.ring, style.top, -Math.cos(angle) * style.ring],
+    lean: 0,
+    puffs: style.puffs.map((r, index) => ({
+      ...round(0, -index * style.step, r),
+      scale: [1, 1.1, 0.8],
+    })),
+  }));
+}
+
+/** A round puff (or tie) here, untipped. */
+function round(x: number, y: number, r: number, tie = false): Puff {
+  return { x, y, z: 0, r, scale: [1, 1, 1], tilt: 0, tie };
+}

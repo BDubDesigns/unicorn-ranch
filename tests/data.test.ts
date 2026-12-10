@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameDataError, loadGameData, parseGameData, rawGameData } from '../src/data';
+import { isMarkShape, markPath } from '../src/view/markShape';
 
 describe('game data', () => {
   it('is valid as shipped', () => {
@@ -20,6 +21,27 @@ describe('game data', () => {
   it('needs a hero with a name', () => {
     const bad = { ...rawGameData, hero: { ...rawGameData.hero, name: '  ' } };
     expect(() => parseGameData(bad)).toThrow(/hero\.name/);
+  });
+
+  it('has a drawing for every mark (the unicorns wear them, and her shirts have them sewn on)', () => {
+    for (const mark of rawGameData.marks) {
+      expect(isMarkShape(mark), mark).toBe(true);
+      expect(markPath(mark, 10)).toMatch(/^M.*Z$/);
+    }
+  });
+
+  it('checks the mark sewn on a shirt is one of the marks, in a palette colour', () => {
+    const shirts = (patch: unknown): unknown => ({
+      ...rawGameData,
+      wardrobe: { ...rawGameData.wardrobe, shirts: { odd: { colour: 'shirt', patch } } },
+    });
+    expect(() => parseGameData(shirts({ mark: 'moon', colour: 'heart' }))).toThrow(
+      /No mark called "moon"/,
+    );
+    expect(() => parseGameData(shirts({ mark: 'heart', colour: 'plaid' }))).toThrow(
+      /No palette colour called "plaid"/,
+    );
+    expect(() => parseGameData(shirts('stripes'))).toThrow(GameDataError);
   });
 
   it('starts her in clothes that are in the wardrobe', () => {

@@ -45,7 +45,13 @@ const swingSchema = z.object({ amount: z.number().min(0), hz: positive });
  * - loose: long hair down her back, as columns of puffs hanging from round the back of her head:
  *   each column's angle round from straight behind her (radians), how far out from the head's centre
  *   they hang and from what height, their puffs (radii, m, from the top down) and the gap between.
- * Each pigtail or column swings from its top, a beat behind her head.
+ * - braid: one braid down her back, from where it starts (`at`, behind her head): its puffs from
+ *   the top down (radii, m) and the gap between them, each set `weave` m to one side and then the
+ *   other and tipped `tilt` radians the same way (so they lock together like a braid's twists),
+ *   leaning `lean` radians in toward her back; then a tie (its size) and a little tuft below it.
+ *   (Not the loose style as one column: a straight column of round puffs read as a string of
+ *   beads, Dec 9.)
+ * Each pigtail, column or braid swings from its top, a beat behind her head.
  */
 export const hairStyleSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -67,12 +73,27 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
     step: positive,
     swing: swingSchema,
   }),
+  z.object({
+    kind: z.literal('braid'),
+    at: vec3,
+    puffs: z.array(positive).min(1),
+    step: positive,
+    weave: z.number().min(0),
+    tilt: z.number(),
+    lean: z.number(),
+    tie: positive,
+    tuft: positive,
+    swing: swingSchema,
+  }),
 ]);
 
-/** A shirt: its colour (the sleeves too) and what's sewn on the front. */
+/**
+ * A shirt: its colour (the sleeves too) and what's sewn on the front: her rainbow, nothing, or a
+ * mark (a shape from the marks, the same drawing the unicorns wear on their flanks) in a colour.
+ */
 export const shirtLookSchema = z.object({
   colour: paletteKey,
-  patch: z.enum(['rainbow', 'none']),
+  patch: z.union([z.enum(['rainbow', 'none']), z.object({ mark: name, colour: paletteKey })]),
 });
 
 /** Everything that can be worn: the tables unlocks hand out from. Lists keep their order. */
@@ -170,6 +191,11 @@ export const heroSchema = z.object({
       thickness: positive,
       centreY: positive,
     }),
+    /**
+     * A mark sewn on her shirt instead (a heart, a star…): how wide it is and the height of its
+     * middle (m up from her feet).
+     */
+    patch: z.object({ size: positive, centreY: positive }),
   }),
 });
 
@@ -899,10 +925,11 @@ export const sceneSchema = z.object({
    * tall with two leaves `leaf` m long, in `colour`), a `sapling` (a trunk `height` m tall under a
    * leafy puff `puff` m across) and then the tree, its crown growing from `tree.from` of its size to
    * full. Her `shovel`, in her fist as the brush is: a `blade` (width, length) past her fingertips
-   * on a `handle` m long, in its `colours`; its tip is `aimUp` of the screen's height above her
-   * finger, `bite` m into the soil while she drags it. It points on from her `shoulder` (m in the
-   * camera's frame: right, up, back), seen from above, tipped down `pitchDeg` (resting, digging),
-   * her sleeve leaving her wrist tipped `sleeveTilt` back up toward her shoulder.
+   * on a `handle` m long and `grip` m thick (its radius; the collar and knob are sized from it), in
+   * its `colours`; its tip is `aimUp` of the screen's height above her finger, `bite` m into the
+   * soil while she drags it. It points on from her `shoulder` (m in the camera's frame: right, up,
+   * back), seen from above, tipped down `pitchDeg` (resting, digging), her sleeve leaving her
+   * wrist tipped `sleeveTilt` back up toward her shoulder.
    */
   plot: z.object({
     soil: z.object({
@@ -948,6 +975,7 @@ export const sceneSchema = z.object({
     shovel: z.object({
       blade: z.tuple([positive, positive]),
       handle: positive,
+      grip: positive,
       colours: z.object({ blade: paletteKey, handle: paletteKey }),
       aimUp: share,
       bite: positive,
@@ -1325,7 +1353,7 @@ export type Speaker = (typeof speakers)[number];
  * sumHungry (her unicorn's hungry, in a take-away), sumMunch (it eats them: said by her unicorn),
  * askAdd / askTake (the owl asks how many), sumRight (she tapped the right number), tryAgain (a
  * wrong one), goldStar (the lesson's gold star), tapStar (she hasn't tapped her star yet: the
- * owl nudges her), anotherAsk (the owl asks if she'd like another lesson, once her sticker book's
+ * owl nudges her, once), anotherAsk (the owl asks if she'd like another lesson, once her sticker book's
  * shut) and lessonBye (she's going out of the door).
  * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
  */
@@ -1650,8 +1678,9 @@ const paceSchema = z.object({
  * The gold star at the end of a lesson, hers to collect with a tap (Brandon, Dec 9: "Tapping the
  * screen should collect the gold star in a fun way"; it lands in her sticker book). It pops in
  * over `readyS` (a tap counts from then: anywhere on the screen, she's 5), then waits for her,
- * never going on by itself: if she hasn't tapped after `nudgeS`, the owl nudges her (`tapStar`),
- * and again every `nudgeS` after.
+ * never going on by itself: if she hasn't tapped after `nudgeAfterS`, the owl nudges her
+ * (`tapStar`), once only for that star (Brandon, Dec 9: no nagging; its pulse is the reminder after
+ * that).
  *
  * Tapped, it swoops into the 📖: it squashes (`look.squash.wide` times as wide, `flat` as tall)
  * and spins over `squashS`, flies to the 📖 over `flyS` on an arc bowing up `look.arc` of the way
@@ -1665,7 +1694,7 @@ const paceSchema = z.object({
  */
 const starSchema = z.object({
   readyS: z.number().min(0),
-  nudgeS: positive,
+  nudgeAfterS: positive,
   squashS: positive,
   flyS: positive,
   landS: positive,
@@ -2123,8 +2152,7 @@ export const prizeSchema = z.discriminatedUnion('kind', [
  * Its `look` (in the page's px): a placed sticker `size` across, one to pick `pickSize`; a row
  * `rowHeight` tall on a page `pageWidth` wide, `rowsShown` rows tall (more scroll); each sticker
  * tilted at random up to `tiltDeg` either way; one held `lift` times bigger, `aboveFingerPx`
- * above her fingertip; the prize box's picture of a hair style (`hairEmoji`); palette colours
- * for its parts; the game dimmed behind it by `dim` at
+ * above her fingertip; palette colours for its parts; the game dimmed behind it by `dim` at
  * `dimShare`.
  *
  * Its `feel` (s): the three float up over `floatS`, `floatGapS` apart, then bob every `bobS`; one
@@ -2149,7 +2177,6 @@ export const stickersSchema = z.object({
     tiltDeg: z.number().min(0).max(45),
     lift: positive,
     aboveFingerPx: z.number().min(0),
-    hairEmoji: z.string().min(1),
     colours: z.object({
       page: paletteKey,
       cover: paletteKey,

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { HairStyle, Hero, Wardrobe } from '../data';
+import { hairLayout } from './hairLayout';
+import { markGeometry } from './mark';
 import type { Materials } from './materials';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
@@ -25,9 +27,10 @@ export class HeroDoll {
   #swing: HairStyle['swing'] = { amount: 0, hz: 1 };
   #hairWorn = '';
   #shirtWorn = '';
-  /** The shirt's cloth (body and sleeves) and the patch on its front. */
+  /** The shirt's cloth (body and sleeves), and what's sewn on its front: her rainbow, or a mark. */
   readonly #cloth: THREE.Mesh[] = [];
-  readonly #patch = new THREE.Group();
+  readonly #rainbow = new THREE.Group();
+  #mark: THREE.Mesh | null = null;
   /** Legs and arms, each hung from its hip or shoulder so it can swing when she walks. */
   readonly #legs: THREE.Group[] = [];
   readonly #arms: THREE.Group[] = [];
@@ -65,14 +68,14 @@ export class HeroDoll {
         [1, 1, shirt.depth],
       ),
     );
-    this.#body.add(this.#patch);
+    this.#body.add(this.#rainbow);
     for (const [index, key] of config.rainbow.arcs.entries()) {
       const { radius, thickness, centreY } = config.rainbow;
       const arc = new THREE.Mesh(
         rainbowArc(radius - index * thickness, thickness, centreY),
         materials.get(key, { rim: false }),
       );
-      this.#patch.add(arc);
+      this.#rainbow.add(arc);
     }
     // Arms hang a little out from her sides, with round mitten hands.
     for (const side of [-1, 1]) {
@@ -156,7 +159,7 @@ export class HeroDoll {
       this.#hair.remove(piece);
     }
     this.#swing = style.swing;
-    this.#swinging = style.kind === 'pigtails' ? this.#pigtails(style) : this.#loose(style);
+    this.#swinging = this.#strands(style);
     for (const piece of this.#swinging) this.#hair.add(piece);
     this.#hairWorn = name;
   }
@@ -167,7 +170,18 @@ export class HeroDoll {
     if (!look) throw new Error(`No shirt ${name} in the wardrobe`);
     const cloth = this.#materials.get(look.colour);
     for (const mesh of this.#cloth) mesh.material = cloth;
-    this.#patch.visible = look.patch === 'rainbow';
+    this.#rainbow.visible = look.patch === 'rainbow';
+    if (this.#mark) {
+      this.#mark.geometry.dispose();
+      this.#body.remove(this.#mark);
+      this.#mark = null;
+    }
+    if (typeof look.patch === 'object') {
+      const { size, centreY } = this.#config.patch;
+      const geometry = sewnOn(markGeometry(look.patch.mark, size), centreY);
+      this.#mark = new THREE.Mesh(geometry, this.#materials.get(look.patch.colour, { rim: false }));
+      this.#body.add(this.#mark);
+    }
     this.#shirtWorn = name;
   }
 
@@ -210,38 +224,26 @@ export class HeroDoll {
     for (const eye of this.#eyes) eye.scale.y = blinking ? 0.12 : 1;
   }
 
-  /** Twin pigtails: each a pink tie and a chain of puffs that starts out sideways and curls down. */
-  #pigtails(style: Extract<HairStyle, { kind: 'pigtails' }>): THREE.Object3D[] {
+  /**
+   * The style's strands (`hairLayout`): twin pigtails, each a pink tie and a chain of puffs;
+   * columns of puffs hanging down her back; or a braid. Each strand swings from where it hangs.
+   */
+  #strands(style: HairStyle): THREE.Object3D[] {
     const hair = this.#materials.get('hair');
     const tie = this.#materials.get('shoes');
-    return [-1, 1].map((side) => {
-      const tail = new THREE.Group();
-      tail.position.set(side * style.at[0], style.at[1], style.at[2]);
-      add(tail, sphere(style.tie), tie, [0, 0, 0]);
-      let angle = style.out;
-      let x = 0;
-      let y = 0;
-      for (const [index, radius] of style.puffs.entries()) {
-        const step = index === 0 ? style.tie + radius * 0.6 : style.step;
-        x += Math.sin(angle) * step * side;
-        y -= Math.cos(angle) * step;
-        add(tail, sphere(radius), hair, [x, y, 0], [1, 1.1, 1]);
-        angle = Math.max(0, angle - style.curl);
+    return hairLayout(style).map((strand) => {
+      const group = new THREE.Group();
+      group.position.set(...strand.from);
+      // Leaning in toward her back: its bottom swings forward (+z), toward her.
+      group.rotation.x = -strand.lean;
+      for (const puff of strand.puffs) {
+        add(group, sphere(puff.r), puff.tie ? tie : hair, [puff.x, puff.y, puff.z], puff.scale, [
+          0,
+          0,
+          puff.tilt,
+        ]);
       }
-      return tail;
-    });
-  }
-
-  /** Long hair down her back: columns of puffs hanging from round the back of her head. */
-  #loose(style: Extract<HairStyle, { kind: 'loose' }>): THREE.Object3D[] {
-    const hair = this.#materials.get('hair');
-    return style.columns.map((angle) => {
-      const column = new THREE.Group();
-      column.position.set(Math.sin(angle) * style.ring, style.top, -Math.cos(angle) * style.ring);
-      for (const [index, radius] of style.puffs.entries()) {
-        add(column, sphere(radius), hair, [0, -index * style.step, 0], [1, 1.1, 0.8]);
-      }
-      return column;
+      return group;
     });
   }
 }
@@ -271,6 +273,13 @@ function add(
   return mesh;
 }
 
+/** How far forward the shirt's front is at this point on it (m): where a patch is sewn on. */
+function shirtFront(x: number, y: number): number {
+  // The capsule's round ends above and below its straight middle.
+  const dy = Math.max(0, Math.abs(y - shirt.y) - shirt.length / 2);
+  return shirt.depth * Math.sqrt(Math.max(0, shirt.radius ** 2 - x * x - dy * dy));
+}
+
 /**
  * One arc of the shirt's rainbow: half a ring, laid onto the front of the shirt so it hugs the
  * curve like a sewn-on patch instead of floating in front of it.
@@ -282,12 +291,60 @@ function rainbowArc(radius: number, thickness: number, centreY: number): THREE.B
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const y = position.getY(i) + centreY;
-    // The shirt's front surface here: the capsule's round ends above and below its straight middle.
-    const dy = Math.max(0, Math.abs(y - shirt.y) - shirt.length / 2);
-    const front = shirt.depth * Math.sqrt(Math.max(0, shirt.radius ** 2 - x * x - dy * dy));
     // Flattened, and raised just off the cloth so it never flickers into it.
-    position.setXYZ(i, x, y, front + 0.002 + (position.getZ(i) + tube) * 0.4);
+    position.setXYZ(i, x, y, shirtFront(x, y) + 0.002 + (position.getZ(i) + tube) * 0.4);
   }
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/**
+ * A flat mark (facing +z, centred on the origin) sewn onto the front of the shirt with its middle
+ * `centreY` up: cut into small triangles so it bends round the shirt's curve, each point laid just
+ * off the cloth (a big flat triangle would cut into the cloth in its middle).
+ */
+function sewnOn(flat: THREE.BufferGeometry, centreY: number): THREE.BufferGeometry {
+  const geometry = subdivided(flat.index ? flat.toNonIndexed() : flat, 3);
+  flat.dispose();
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i) + centreY;
+    position.setXYZ(i, x, y, shirtFront(x, y) + 0.003);
+  }
+  geometry.deleteAttribute('normal');
+  geometry.deleteAttribute('uv');
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/** A triangle soup with each triangle cut into four (by its edges' middles), `times` over. */
+function subdivided(geometry: THREE.BufferGeometry, times: number): THREE.BufferGeometry {
+  type Point = [number, number, number];
+  const source = geometry.getAttribute('position');
+  let triangles: [Point, Point, Point][] = [];
+  for (let i = 0; i + 2 < source.count; i += 3) {
+    const at = (j: number): Point => [source.getX(j), source.getY(j), source.getZ(j)];
+    triangles.push([at(i), at(i + 1), at(i + 2)]);
+  }
+  const mid = (p: Point, q: Point): Point => [
+    (p[0] + q[0]) / 2,
+    (p[1] + q[1]) / 2,
+    (p[2] + q[2]) / 2,
+  ];
+  for (let pass = 0; pass < times; pass++) {
+    triangles = triangles.flatMap(([a, b, c]) => {
+      const [ab, bc, ca] = [mid(a, b), mid(b, c), mid(c, a)];
+      return [
+        [a, ab, ca],
+        [ab, b, bc],
+        [ca, bc, c],
+        [ab, bc, ca],
+      ] satisfies [Point, Point, Point][];
+    });
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(triangles.flat(2), 3));
+  geometry.dispose();
+  return out;
 }
