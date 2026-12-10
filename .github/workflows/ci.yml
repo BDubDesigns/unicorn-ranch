@@ -41,9 +41,10 @@ jobs:
         uses: BDubDesigns/qc-kit/actions/find-timings@v0.1.0
 
   # The browser tests render 3D in software, so they're the slow part. Two machines since Dec 8
-  # (one took just over 5 minutes), three since later that day (each of two took about 4.5); add
-  # more (shard: [1, 2, 3, 4]) when a run nears 5 minutes again, and add each new e2e (N) job to
-  # main's required checks.
+  # (one took just over 5 minutes), three since later that day (each of two took about 4.5), six
+  # since Dec 10 (M3's lessons had each of the three at 8 to 10 minutes). Add more when a machine
+  # nears 5 minutes again (each machine warns when it passes them), and add each new e2e (N) job
+  # to main's required checks.
   e2e:
     needs: timings
     runs-on: ubuntu-latest
@@ -52,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -67,10 +68,18 @@ jobs:
       - uses: BDubDesigns/qc-kit/actions/download-timings@v0.1.0
         with:
           artifact: ${{ needs.timings.outputs.artifact }}
+      - run: echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
       - run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         env:
           PW_TIMINGS: e2e-timings/e2e-timings.json
           PW_TIMES_OUT: e2e-times/shard-${{ matrix.shard }}.json
+      # The rule above, said where it's seen: on the run's summary, every PR.
+      - if: ${{ !cancelled() }}
+        run: |
+          took=$(( $(date +%s) - E2E_START ))
+          if [ "$took" -gt 300 ]; then
+            echo "::warning::e2e (${{ matrix.shard }}) took $(( took / 60 )) min $(( took % 60 )) s of tests, over 5 min: time to add a machine (ci.yml)"
+          fi
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

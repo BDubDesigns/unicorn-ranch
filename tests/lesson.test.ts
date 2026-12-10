@@ -24,6 +24,7 @@ import {
   type LessonState,
   type SchoolState,
   type Sum,
+  quickLessons,
 } from '../src/core/lesson';
 import { Rng } from '../src/core/rng';
 import { fromSave, toSave } from '../src/core/save';
@@ -817,3 +818,19 @@ function lessonOf(s: GameState): LessonState {
   if (!s.lesson) throw new Error('No lesson');
   return s.lesson;
 }
+
+describe('?quick, the test hook for lessons', () => {
+  it('paces a lesson at timing.quickLessons of its length, all but the cheer, and nothing else', () => {
+    const quick = quickLessons(data);
+    const share = data.timing.quickLessons;
+    const { pace } = data.school;
+    expect(quick.school.pace.helloS).toBeCloseTo(pace.helloS * share);
+    expect(quick.school.pace.showS).toBeCloseTo(pace.showS * share);
+    expect(quick.school.pace.munch.chewS).toBeCloseTo(pace.munch.chewS * share);
+    expect(quick.school.pace.rightS).toBe(pace.rightS);
+    expect(quick.school.star).toBe(data.school.star);
+    expect(quick.home).toBe(data.home);
+    // The game's own data is untouched.
+    expect(data.school.pace.helloS).toBe(pace.helloS);
+  });
+});

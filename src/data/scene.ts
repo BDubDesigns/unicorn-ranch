@@ -263,4 +263,6 @@ export const scene = {
 
 export const timing = {
   maxStepS: 0.1,
+  // ?quick (tests only): lessons paced at a quarter of their length.
+  quickLessons: 0.25,
 } satisfies GameDataInput['timing'];

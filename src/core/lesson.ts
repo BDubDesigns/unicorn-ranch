@@ -821,3 +821,35 @@ export function another(
     slots: slotsFor(task),
   };
 }
+
+/**
+ * The game data with every lesson's pacing (`school.pace`) at `timing.quickLessons` of its length:
+ * the ?quick test hook, for tests that play lessons through for what happens rather than how it's
+ * timed. The cheer after a right answer (`rightS`) keeps its length: tests check its glow while it
+ * shows, and a quarter of it is short enough to slip between a slow machine's checks. Everything
+ * else, the star and the owl included, is as it is.
+ */
+export function quickLessons(data: GameData): GameData {
+  const share = data.timing.quickLessons;
+  const { pace } = data.school;
+  return {
+    ...data,
+    school: {
+      ...data.school,
+      pace: {
+        helloS: pace.helloS * share,
+        firstS: pace.firstS * share,
+        appleS: pace.appleS * share,
+        afterS: pace.afterS * share,
+        hungryS: pace.hungryS * share,
+        munch: {
+          reachS: pace.munch.reachS * share,
+          chewS: pace.munch.chewS * share,
+          gulpS: pace.munch.gulpS * share,
+        },
+        rightS: pace.rightS,
+        showS: pace.showS * share,
+      },
+    },
+  };
+}
