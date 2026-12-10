@@ -135,5 +135,5 @@ export function outfitPicks(
       },
     })),
   ];
-  return { key, picks };
+  return { mirror: 'home', key, picks };
 }

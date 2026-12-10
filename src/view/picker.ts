@@ -14,10 +14,12 @@ export interface Pick {
 }
 
 /**
- * What a mirror offers now: `key` says everything the buttons show (when it's the same as last
- * frame's, nothing's rebuilt), and `picks` builds them.
+ * What a mirror offers now: which mirror (each lays its buttons out its own way), `key` says
+ * everything the buttons show (when it's the same as last frame's, nothing's rebuilt), and `picks`
+ * builds them.
  */
 export interface Picks {
+  mirror: 'stable' | 'home';
   key: string;
   picks: () => Pick[];
 }
@@ -43,6 +45,7 @@ export class MirrorPicker {
     if (now === this.#shown) return;
     this.#shown = now;
     this.#root.hidden = offer === null;
+    if (offer) this.#root.dataset['mirror'] = offer.mirror;
     const shown: HTMLElement[] = [];
     let row: string | undefined;
     for (const pick of offer ? offer.picks() : []) {

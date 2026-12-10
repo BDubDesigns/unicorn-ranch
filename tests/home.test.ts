@@ -66,14 +66,14 @@ describe('her closet at the mirror', () => {
       ...data,
       wardrobe: {
         ...data.wardrobe,
-        hair: { ...data.wardrobe.hair, buns: pigtails },
-        shirts: { ...data.wardrobe.shirts, hearts: { colour: 'shirt', patch: 'rainbow' } },
+        hair: { ...data.wardrobe.hair, bob: pigtails },
+        shirts: { ...data.wardrobe.shirts, dots: { colour: 'shirt', patch: 'rainbow' } },
       },
     };
-    const closet = grantCloset(newGame(more).closet, ['buns', 'hearts'], more).closet;
+    const closet = grantCloset(newGame(more).closet, ['bob', 'dots'], more).closet;
     expect(offered(closet, more)).toEqual({
-      hair: [data.hero.hair, 'buns'],
-      shirts: [data.hero.shirt, 'hearts'],
+      hair: [data.hero.hair, 'bob'],
+      shirts: [data.hero.shirt, 'dots'],
     });
   });
 

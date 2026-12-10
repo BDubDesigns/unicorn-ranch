@@ -73,7 +73,7 @@ export function unicornPicks(
     }
     return list;
   };
-  return { key, picks };
+  return { mirror: 'stable', key, picks };
 }
 
 /** A horn in its look's colours: one colour, or stripes of the rainbow. */

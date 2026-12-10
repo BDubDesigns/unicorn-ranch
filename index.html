@@ -136,6 +136,21 @@
         width: 100%;
         height: 100%;
       }
+      /*
+       * Her mirror at home: a row for her hair styles and one for her shirts above it, across the
+       * whole width over the ✓, a little smaller so five fit in a row.
+       */
+      #mirror-tools[data-mirror='home'] {
+        right: max(calc(12 * var(--u)), env(safe-area-inset-right));
+        bottom: calc(max(calc(16 * var(--u)), env(safe-area-inset-bottom)) + calc(96 * var(--u)));
+        justify-content: center;
+        gap: calc(6 * var(--u));
+      }
+      #mirror-tools[data-mirror='home'] .wear {
+        width: calc(60 * var(--u));
+        height: calc(60 * var(--u));
+        padding: calc(4 * var(--u));
+      }
       /* The end of a row (her hair styles, then her shirts above them). */
       #mirror-tools .row-end {
         flex-basis: 100%;
