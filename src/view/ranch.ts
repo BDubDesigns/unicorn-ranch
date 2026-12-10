@@ -4,7 +4,7 @@ import { inFrame, sideOf } from '../core/care';
 import { screenShape, verticalFov } from '../core/fit';
 import type { Looks } from '../core/mixing';
 import { archPoint, inWedding } from '../core/wedding';
-import { isFoal } from '../core/barn';
+import { foalSize, sizeStep } from '../core/growing';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
 import { onPlot, onRoots, plotThirsty, seedPlots, treeStage, treeThirsty } from '../core/orchard';
@@ -47,7 +47,7 @@ import {
   twirlTurn,
 } from '../core/twirl';
 import { inTrough, intoTrough } from '../core/water';
-import { areaAt, spotPoint, type Point } from '../core/walk';
+import { areaAt, headingTo, spotPoint, type Point } from '../core/walk';
 import { railPoint, wildPose } from '../core/wild';
 import {
   spotNames,
@@ -315,6 +315,10 @@ export class RanchView {
   #levelWindow: HTMLElement | null = null;
   /** The naming card's window, where the unicorn she's naming is drawn. */
   #namingWindow: HTMLElement | null = null;
+  /** The "All grown up!" card's window (queue 26). */
+  #grownWindow: HTMLElement | null = null;
+  /** How big each unicorn's drawn, easing from one size to the next (see `#grow`). */
+  readonly #sizes = new Map<string, { from: number; to: number; s: number }>();
   /** Inside the stable: its room, and its mirror. */
   readonly #room: StableRoom;
   /** In her house: her room, and her mirror. */
@@ -2481,6 +2485,21 @@ export class RanchView {
         stage.trail.face(camera);
       });
     }
+    // A foal that's just grown up, whole, in the "All grown up!" card's window.
+    const grown = this.#figure(state.grownUp ?? undefined);
+    if (grown && this.#grownWindow && !levelUp) {
+      grown.stage.focus = this.#data.levels.card.focus.sparkles;
+      grown.stage.draw(
+        this.#renderer,
+        this.#scene,
+        this.#grownWindow.getBoundingClientRect(),
+        dtS,
+        (camera) => {
+          grown.sparkles.face(camera);
+          grown.trail.face(camera);
+        },
+      );
+    }
     // The unicorn she's naming, its head up close in the naming card's window.
     const naming = state.naming;
     const named = naming ? this.#figure(state.unicorns[naming.index]?.look) : undefined;
@@ -2713,12 +2732,18 @@ export class RanchView {
         figure.model.droop(false);
         continue;
       }
-      // A foal's the plush model shrunk (queue 24).
-      figure.model.root.scale.setScalar(isFoal(state, unicorn.look) ? this.#data.foals.small : 1);
+      // A foal's the plush model shrunk, a size for each step of growing up, popping up to the
+      // next (queue 26); and tapped, it hops, turned to her.
+      const foal = state.foals.find((f) => f.look === unicorn.look && !f.grown);
+      figure.model.root.scale.setScalar(this.#grow(unicorn.look, foal, dtS));
+      const hop = foal?.reactS == null ? null : foal.reactS / this.#data.foals.hop.seconds;
+      const lift = hop === null ? 0 : 4 * this.#data.foals.hop.height * hop * (1 - hop);
+      const heading = hop === null ? unicorn.heading : headingTo(unicorn.at, state.hero.at);
+      if (hop !== null) figure.model.lean(this.#hero.root.position.clone().setY(0.9));
       // At their wedding, from the nuzzle on, the couple lean in nose to nose.
       const at = this.#nuzzling(state, unicorn);
-      const moved = figure.body.place(at, unicorn.heading, dtS);
-      figure.model.move(dtS > 0 && at === unicorn.at ? moved / dtS : 0);
+      const moved = figure.body.place(at, heading, dtS, lift);
+      figure.model.move(dtS > 0 && at === unicorn.at && hop === null ? moved / dtS : 0);
       // At the trough with water, it drinks (its head down in it, lapping); at the manger with hay,
       // it eats (its muzzle in the hay, chewing). Thirsty or hungry otherwise, it droops (waiting
       // by an empty trough or manger too), except while she's caring for it.
@@ -2745,6 +2770,32 @@ export class RanchView {
     figure.model.move(dtS > 0 && pose.t === null ? moved / dtS : 0);
     figure.model.drink(null);
     figure.model.droop(false);
+  }
+
+  /**
+   * How big a unicorn's drawn: a grown one full size; a foal at its growing-up step's size, easing
+   * up to a new one over `growth.popS` with a little overshoot (a pop, not a creep).
+   */
+  #grow(look: string, foal: { ageS: number } | undefined, dtS: number): number {
+    const target = foal ? foalSize(foal, this.#data) : 1;
+    const shown = this.#sizes.get(look);
+    if (shown === undefined || shown.to === target) {
+      if (shown === undefined) this.#sizes.set(look, { from: target, to: target, s: Infinity });
+      const s = shown ? shown.s + dtS : Infinity;
+      const size = shown ? popTo(shown.from, target, s / this.#data.foals.growth.popS) : target;
+      if (shown) shown.s = s;
+      return size;
+    }
+    const was = popTo(shown.from, shown.to, shown.s / this.#data.foals.growth.popS);
+    this.#sizes.set(look, { from: was, to: target, s: 0 });
+    // Test hook: <body>'s data-foal-size is the step the last foal to grow is at.
+    if (foal) document.body.dataset['foalSize'] = String(sizeStep(foal, this.#data));
+    return was;
+  }
+
+  /** The grown-up card's window, to draw the foal that's just grown up in. */
+  showGrownCard(window: HTMLElement): void {
+    this.#grownWindow = window;
   }
 
   /**
@@ -3575,6 +3626,13 @@ function point3(v: THREE.Vector3): Point3 {
 function ceremony(state: GameState): boolean {
   const phase = state.wedding?.phase;
   return phase !== undefined && phase !== 'pick' && phase !== 'family';
+}
+
+/** Part way (`t`, 0 to 1 and on) from one size to another, overshooting a little and settling. */
+function popTo(from: number, to: number, t: number): number {
+  if (t >= 1) return to;
+  const eased = 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI) * 0.25;
+  return from + (to - from) * eased;
 }
 
 function tag(attribute: string, value: string | null): void {

@@ -41,15 +41,15 @@ export function stepGrowing(state: GameState, dt: number, data: GameData): GameS
   const rng = new Rng(state.rng);
   const { grownS } = data.foals.growth;
   const { min, max } = data.foals.switchS;
-  let grown: string | null = null;
+  const grew: { look: string | null } = { look: null };
   const foals = state.foals.map((foal): FoalState => {
     if (foal.grown) return foal;
     const reactS =
       foal.reactS === null || foal.reactS + dt >= data.foals.hop.seconds ? null : foal.reactS + dt;
     if (!state.unicorns.some((u) => u.look === foal.look)) return { ...foal, reactS };
     const ageS = foal.ageS + dt;
-    if (ageS >= grownS && grown === null && !state.wedding && state.grownUp === null) {
-      grown = foal.look;
+    if (ageS >= grownS && grew.look === null && !state.wedding && state.grownUp === null) {
+      grew.look = foal.look;
       return { ...foal, ageS: grownS, grown: true, reactS: null, way: [] };
     }
     // With both parents out (and staying out), it goes to the other now and then.
@@ -70,7 +70,7 @@ export function stepGrowing(state: GameState, dt: number, data: GameData): GameS
     };
   });
   let next: GameState = { ...state, foals, rng: rng.state };
-  if (grown !== null) next = growUp(next, grown, data);
+  if (grew.look !== null) next = growUp(next, grew.look, data);
   // One foal out at a time: an older one goes in to rest with the parent it's with.
   const out = foalsOut(next);
   if (out.length > 1 && !next.wedding) {

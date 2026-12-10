@@ -70,6 +70,7 @@ import {
   archPoint,
   brides,
   closeArch,
+  addFoal,
   looksOf,
   newFoal,
   openArch,
@@ -117,6 +118,8 @@ import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
 import { ArchCard } from './view/archCard';
+import { GrownCard } from './view/grownCard';
+import { closeGrownUp, quickGrowth } from './core/growing';
 import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
 import { outfitPicks } from './view/outfits';
@@ -131,7 +134,11 @@ import { brushIcon, Tray } from './view/tray';
 const params = new URLSearchParams(location.search);
 // Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons
 // and weddings faster.
-const loaded = params.has('quick') ? quickWedding(quickLessons(loadGameData())) : loadGameData();
+const paced = params.has('quick') ? quickWedding(quickLessons(loadGameData())) : loadGameData();
+// ?grow=40: foals grow up in that many seconds of play (to try growing up, and test it), the same
+// three steps.
+const growLink = Number(params.get('grow'));
+const loaded = growLink > 0 ? quickGrowth(paced, growLink) : paced;
 // ?guests=3: her two out (Midnight befriended) and three stand-in unicorns resting in the barn's
 // stalls, and ?arrive: one more arriving on the ranch now as a new friend (the "who goes to rest?" card follows, with two out), for the
 // barn's tests and screenshots, and to try it (queue 10: today she can only have two). Stand-ins
@@ -142,7 +149,10 @@ const arriving = params.has('arrive');
 // ?family: as ?guests=2, with the two resting stand-ins sisters (grown foals of her first and
 // Midnight, who are married), to try the wedding's "family can't marry" (queue 24).
 const kin = params.has('family');
-const sandbox = params.has('guests') || arriving || kin;
+// ?foal: her first and Midnight married, their foal following her first (queue 26), to try
+// growing up without a wedding first (add &grow=40 to see it grow).
+const withFoal = params.has('foal');
+const sandbox = params.has('guests') || arriving || kin || withFoal;
 const guestCount = Math.max(guests, kin ? 2 : 0);
 const data = sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded;
 const host = document.getElementById('app');
@@ -320,6 +330,13 @@ if (sandbox) {
       return looks ? [newFoal(look, looks, parents, data.foals.switchS.min, data, true)] : [];
     });
     state = { ...state, foals: sisters };
+  }
+  if (withFoal) {
+    const first = state.unicorns.find((u) => u.look === data.unicorn.start);
+    const at: [number, number] = first ? [first.at[0] - 0.8, first.at[1] + 0.4] : [0, 0];
+    const added = addFoal(state, data.unicorn.start, data.wild.look, at, 0, data);
+    if (added) state = added.state;
+    if (params.has('named')) state = nameAll(state, params.get('named') || null, data);
   }
   const next = coming[guestCount];
   if (arriving && next !== undefined) {
@@ -887,6 +904,35 @@ const archCard = new ArchCard(archRoot, data, {
     }
   },
 });
+/**
+ * Growing up (queue 26): the "All grown up!" card (Dad says it as it comes up; ✓ back to the
+ * ranch), and a foal's squeak when she taps it. Test hooks: <body>'s data-grown-up (the card's:
+ * see GrownCard), data-foal-hops how many times a foal's hopped for her.
+ */
+const grownRoot = document.getElementById('grown');
+if (!grownRoot) throw new Error('Missing #grown');
+const grownCard = new GrownCard(grownRoot, data, () => {
+  state = closeGrownUp(state);
+  save();
+});
+view.showGrownCard(grownCard.window);
+let foalHops = 0;
+let grownHeard = state;
+function showGrowing(): void {
+  grownCard.show(state);
+  if (state.grownUp !== null && grownHeard.grownUp === null) {
+    voice.say(data.foals.growth.line, state.elapsedS);
+  }
+  for (const foal of state.foals) {
+    const was = grownHeard.foals.find((f) => f.look === foal.look);
+    if (foal.reactS === 0 && was?.reactS !== 0) {
+      foalHops++;
+      voice.ring(data.foals.squeak);
+      document.body.dataset['foalHops'] = String(foalHops);
+    }
+  }
+  grownHeard = state;
+}
 let weddingHeard = state;
 function showWedding(): void {
   archCard.show(state);
@@ -1660,7 +1706,14 @@ if (params.has('test')) {
         parents: f.parents,
         follows: f.follows,
         grown: f.grown,
+        ageS: f.ageS,
       })),
+    // Where one of her unicorns is on the screen, by who it is (a foal's middle: it's small).
+    unicornAt: (look: string) => {
+      const unicorn = state.unicorns.find((u) => u.look === look);
+      const small = state.foals.some((f) => f.look === look && !f.grown);
+      return unicorn ? view.screenOf(unicorn.at, small ? 0.35 : 0.8) : null;
+    },
     garlandAt: () => view.garlandOnScreen(),
     coupleAt: () => view.coupleOnScreen(),
     // Where one of her unicorns is, by who it is (out on the ranch), or null.
@@ -1799,6 +1852,7 @@ function frame(now: number): void {
   askName();
   showRest();
   showWedding();
+  showGrowing();
   showPicker();
   showIntro();
   showHearts();
