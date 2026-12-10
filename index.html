@@ -291,7 +291,7 @@
         box-sizing: border-box;
         pointer-events: none;
       }
-      /* Its name (once she's named it) on a little plate over the frame's bottom, under its star. */
+      /* Its name (once she's named it) on a little plate over the frame's bottom, below its star. */
       #tabs .plate {
         position: absolute;
         left: 50%;
@@ -318,8 +318,8 @@
       #tabs .level {
         z-index: 1;
         position: absolute;
-        right: calc(var(--badge-px) * -0.18);
-        bottom: calc(var(--badge-px) * -0.14);
+        right: var(--badge-right);
+        bottom: var(--badge-bottom);
       }
       /* Its card: how it feels, under the tab. */
       #card {

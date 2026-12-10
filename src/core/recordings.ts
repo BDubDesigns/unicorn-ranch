@@ -201,7 +201,9 @@ export function recordingList(data: GameData, files: ReadonlySet<string>): strin
       if (onlyBlank(line)) continue;
       const file = lineFile(line, data);
       const likes = line.likes === undefined ? '' : ` (a unicorn whose favourite is ${line.likes})`;
-      const when = `${voice.moments[line.on]}${likes}`;
+      const about =
+        line.about === undefined ? '' : ` (${data.herd[line.about]?.name ?? line.about})`;
+      const when = `${voice.moments[line.on]}${likes}${about}`;
       out.push(
         `| \`${file}\` | ${voice.cast[who]} | ${wordsToRecord(line)} | ${when} | ${done(file)} |`,
       );

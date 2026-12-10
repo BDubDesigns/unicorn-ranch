@@ -122,7 +122,7 @@ describe('the brush', () => {
     const s = withUnicorn({});
     expect(holdBrush(s).held.kind).toBe('hand');
     expect(brushing().held.kind).toBe('brush');
-    const atFence = startBefriending(comeToFence(s, data));
+    const atFence = startBefriending(comeToFence(s, 'midnight', data));
     expect(atFence.befriending).toBe(true);
     expect(holdBrush(atFence).held.kind).toBe('hand');
     // Back on the ranch, it's put down.
@@ -268,7 +268,7 @@ describe('the save', () => {
   });
 
   it('starts a friend who joins a little tangled, as the data says', () => {
-    const joined = join(comeToFence(newGame(data), data), data);
+    const joined = join(comeToFence(newGame(data), 'midnight', data), data);
     expect(joined.unicorns[1]?.tangles).toBe(data.wild.start.tangles);
   });
 });

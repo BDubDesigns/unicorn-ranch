@@ -357,8 +357,8 @@ export class Unicorn {
    * then settles. Looks only: it stays where the rules stand it.
    */
   /**
-   * Politely declines a treat: a sniff at the apple, then its head turned away from her a moment
-   * (it's just had one; Midnight, offered the wrong apple, does the same). Looks only.
+   * Politely declines a treat: it shakes its head side to side, a couple of times (it's just had
+   * one; a wild one, offered the wrong apple, does the same). Looks only.
    */
   decline(): void {
     this.#declineS = 0;
@@ -588,17 +588,17 @@ export class Unicorn {
   }
 
   /**
-   * How far into declining a treat it is (0 to 1 each): the sniff (down and up again over
-   * `sniffS`), and its head turned away (in after the sniff, held, and back by the end).
+   * How far into declining a treat it is: `away`, how much it's busy shaking its head (0 to 1:
+   * swelling in quickly and easing out by the end), and `shake`, where its head is in the shake
+   * (-1 to 1, side to side, `shakes` times over, its size following `away`).
    */
-  #declining(): { sniff: number; away: number } {
+  #declining(): { shake: number; away: number } {
     const t = this.#declineS;
-    if (t === null) return { sniff: 0, away: 0 };
-    const { seconds, sniffS } = this.#decline;
-    const sniff = t < sniffS ? Math.sin((t / sniffS) * Math.PI) : 0;
-    const after = Math.max(0, (t - sniffS) / (seconds - sniffS));
-    const away = Math.sin(Math.min(1, after) * Math.PI);
-    return { sniff, away };
+    if (t === null) return { shake: 0, away: 0 };
+    const { seconds, shakes } = this.#decline;
+    const u = Math.min(1, t / seconds);
+    const away = Math.sqrt(Math.sin(u * Math.PI));
+    return { shake: Math.sin(u * shakes * 2 * Math.PI) * away, away };
   }
 
   /**
@@ -614,14 +614,14 @@ export class Unicorn {
     const walk = this.#stride * this.#stride * (3 - 2 * this.#stride);
     const { bobDeg, hz } = this.#drinkData;
     const lap = Math.sin(this.#lapS * Math.PI * 2 * hz) * bobDeg;
-    const { sniff, away } = this.#declining();
+    const { shake, away } = this.#declining();
     if (
       nuzzle === 0 &&
       toss === 0 &&
       droop === 0 &&
       drink === 0 &&
       walk === 0 &&
-      sniff === 0 &&
+      shake === 0 &&
       away === 0
     )
       return;
@@ -634,15 +634,14 @@ export class Unicorn {
     );
     const limit = THREE.MathUtils.degToRad(this.#nuzzle.turnDeg);
     const herWay = Math.atan2(Math.sin(toHer - heading), Math.cos(toHer - heading));
-    // Declining, it turns its head the other way from her (and while turned away it isn't also
-    // leaning to her, which all but cancelled the turn).
+    // Declining, it shakes its head side to side (and while it does it isn't also leaning to her,
+    // which would swing its head off to one side).
     const turn =
-      THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle * (1 - away) -
-      Math.sign(herWay || 1) * THREE.MathUtils.degToRad(this.#decline.turnDeg) * away +
+      THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle * (1 - away) +
+      THREE.MathUtils.degToRad(this.#decline.shakeDeg) * shake +
       this.#eatTurn * drink;
     const dip =
-      THREE.MathUtils.degToRad(this.#decline.sniffDeg) * sniff +
-      THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle +
+      THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle * (1 - away) +
       THREE.MathUtils.degToRad(this.#droopData.dipDeg) * droop -
       THREE.MathUtils.degToRad(this.#gait.liftDeg) * walk -
       THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss;

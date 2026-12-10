@@ -151,6 +151,28 @@ const views = {
       await settle(page);
     },
   },
+  // Cotton Candy (queue 27) at the fence, wanting a green apple.
+  'fence-cotton': {
+    at: '/?named&new&test&friends=midnight&basket=red:1,green:3',
+    go: async (page) => {
+      await call(page, 'callWild', 'cottonCandy');
+      await has(page, 'wild');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      await tapAt(page, 'wildOnScreen');
+      await has(page, 'befriending');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  // Cotton Candy one of hers, out on the ranch with her first (her flower mark on her flank).
+  'ranch-cotton': {
+    at: '/?named&new&test&friends=cottonCandy',
+    go: async (page) => {
+      await has(page, 'tabs', 2);
+      await settle(page);
+    },
+  },
   barn: {
     go: async (page) => {
       await call(page, 'atStable');
@@ -395,6 +417,20 @@ const views = {
   reveal: {
     go: async (page) => {
       await call(page, 'atTree');
+      await has(page, 'tree-ready');
+      await tapAt(page, 'appleAt', 0);
+      await has(page, 'basket', 1);
+      await button(page, 'Done').click({ force: true });
+      await call(page, 'goHome');
+      await has(page, 'intro-card');
+      await settle(page, 700);
+    },
+  },
+  // Cotton Candy's reveal: the first green apple picked (Midnight hers already).
+  'reveal-cotton': {
+    at: '/?named&new&test&friends=midnight&tree=green',
+    go: async (page) => {
+      await call(page, 'atPlot', 0);
       await has(page, 'tree-ready');
       await tapAt(page, 'appleAt', 0);
       await has(page, 'basket', 1);

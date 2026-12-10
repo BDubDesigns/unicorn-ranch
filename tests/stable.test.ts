@@ -105,9 +105,9 @@ describe('the stable', () => {
   });
 
   it('brings another of her unicorns to the mirror', () => {
-    const two = join(comeToFence(newGame(data), data), data);
+    const two = join(comeToFence(newGame(data), 'midnight', data), data);
     const s = insideStable(two);
-    expect(chooseAtMirror(s, 1).stable?.who).toBe(data.wild.look);
+    expect(chooseAtMirror(s, 1).stable?.who).toBe('midnight');
     // One she hasn't got, or the one already there: nothing changes.
     expect(chooseAtMirror(s, 5)).toBe(s);
     expect(chooseAtMirror(s, 0)).toBe(s);
@@ -153,12 +153,12 @@ describe('the stable', () => {
   });
 
   it('holds a wild unicorn’s arrival till she comes out', () => {
-    const due = { ...inStable(), wildDue: data.wild.look };
+    const due = { ...inStable(), wildDue: 'midnight' };
     expect(arrivesNow(due, data)).toBe(false);
     let out = stepOut(due);
     expect(arrivesNow(out, data)).toBe(false);
     for (let i = 0; i < 30 * 5 && out.stable; i++) out = step(out, frame, data);
     expect(out.stable).toBeNull();
-    expect(arrivesNow({ ...out, wildDue: data.wild.look }, data)).toBe(true);
+    expect(arrivesNow({ ...out, wildDue: 'midnight' }, data)).toBe(true);
   });
 });

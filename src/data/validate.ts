@@ -641,10 +641,6 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       `A harvest of ${String(data.orchard.harvest)} apples would fill its belly (hay fills it)`,
     );
   }
-  const { decline } = data.unicorn;
-  if (decline.sniffS >= decline.seconds) {
-    issue(['unicorn', 'decline', 'sniffS'], 'The sniff comes before it turns its head away');
-  }
   const { row } = data.scene.tray;
   if (row.least > row.chip) {
     issue(['scene', 'tray', 'row', 'least'], 'Its apples shrink to fit, never grow');
@@ -745,6 +741,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue([...at, 'words'], `Only a story sum’s line has a number in it, not one ${line.on}`);
     }
     if (line.likes !== undefined) known(data.apples, line.likes, [...at, 'likes'], 'apple');
+    if (line.about !== undefined) {
+      known(data.herd, line.about, [...at, 'about'], 'unicorn in the herd');
+    }
   }
   // Each thing a unicorn asks for has lines, said by a unicorn; every unicorn has one to ask for
   // its favourite apple.
@@ -882,25 +881,35 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue([...f, 'growth', 'line'], `Its line "${foals.growth.line}" isn't said on grownUp`);
   }
 
-  // The wild unicorn is in the herd, steps closer with each apple, and lands in the yard.
+  // Each wild unicorn is in the herd (once), with its name and its lines, brought by an apple
+  // there is; each apple brings it closer to the rail, and it lands in the yard.
   const { wild } = data;
   const { field } = ranch.spots;
-  known(data.herd, wild.look, ['wild', 'look'], 'unicorn in the herd');
-  // It comes with its own name (her introduction shows it); only hers are hers to name.
-  if (data.herd[wild.look] && data.herd[wild.look]?.name === undefined) {
-    issue(['herd', wild.look, 'name'], 'A wild unicorn comes with its name');
-  }
-  if (wild.fence.back.length !== wild.befriend) {
-    issue(['wild', 'fence', 'back'], `One place for each apple short of ${String(wild.befriend)}`);
-  }
-  for (const [index, back] of wild.fence.back.entries()) {
-    const before = wild.fence.back[index - 1];
-    if (before !== undefined && back >= before) {
-      issue(['wild', 'fence', 'back', index], 'Each apple brings it closer to the rail');
+  const lines = data.voice.lines;
+  for (const [index, arrival] of wild.arrivals.entries()) {
+    const at: Path = ['wild', 'arrivals', index];
+    const { look } = arrival;
+    known(data.herd, look, [...at, 'look'], 'unicorn in the herd');
+    known(data.apples, arrival.brings, [...at, 'brings'], 'apple');
+    if (wild.arrivals.findIndex((other) => other.look === look) !== index) {
+      issue([...at, 'look'], `${look} comes to the fence twice`);
     }
-    if (back > field.size[1])
-      issue(['wild', 'fence', 'back', index], 'Past the far side of the field');
+    const traits = data.herd[look];
+    if (!traits) continue;
+    // It comes with its own name (her introduction shows it); only hers are hers to name.
+    if (traits.name === undefined)
+      issue(['herd', look, 'name'], 'A wild unicorn comes with its name');
+    if (look === data.unicorn.start) issue([...at, 'look'], 'Her first is hers from the start');
+    // Dad says who's come, and that it's her friend now (each its own, by name).
+    for (const on of ['wildArrives', 'joins'] as const) {
+      const said = lines.some((line) => line.on === on && (line.about ?? look) === look);
+      if (!said) issue(['voice', 'lines'], `No ${on} line for ${look}`);
+    }
   }
+  const { back } = wild.fence;
+  if (back.near >= back.far) issue(['wild', 'fence', 'back'], 'Each apple brings it closer');
+  if (back.far > field.size[1])
+    issue(['wild', 'fence', 'back', 'far'], 'Past the field’s far side');
   const rail: [number, number] = [field.at[0] + wild.fence.along, field.at[1] - field.size[1] / 2];
   // At the fence where it's on the ranch (inside its edge), so Lara can reach it.
   const ranchArea = data.walk.areas.ranch;

@@ -41,7 +41,7 @@ import { loadGameData } from '../src/data';
 const data = withGuests(loadGameData(), 7);
 const frame = 1 / 30;
 const first = data.unicorn.start;
-const midnight = data.wild.look;
+const midnight = 'midnight';
 
 /** Steps the game on `seconds` of play (frame by frame). */
 function play(s: GameState, seconds: number): GameState {
@@ -52,7 +52,7 @@ function play(s: GameState, seconds: number): GameState {
 
 /** Her first and Midnight out (Midnight befriended), as after M2. */
 function twoOut(): GameState {
-  return join(comeToFence(newGame(data), data), data);
+  return join(comeToFence(newGame(data), 'midnight', data), data);
 }
 
 /** A stand-in joins her on the ranch, by the barn, as a new friend does. */
@@ -187,17 +187,21 @@ describe('who is out on the ranch', () => {
   });
 
   it('lets a wild one come while two are out, till the herd and the barn are full', () => {
-    expect(canCome(newGame(data), data)).toBe(true);
+    expect(canCome(newGame(data), 'midnight', data)).toBe(true);
     const two = {
       ...newGame(data),
       unicorns: [...twoOut().unicorns.filter((u) => u.look === first)],
     };
-    expect(canCome(arrives(two, 0), data)).toBe(true);
+    expect(canCome(arrives(two, 0), 'midnight', data)).toBe(true);
     const full = withResting(0, 1, 2, 3, 4, 5);
     expect(full.barn).toHaveLength(data.stable.stalls.most);
     expect(roomInHerd(full, data)).toBe(false);
     expect(
-      canCome({ ...full, unicorns: full.unicorns.filter((u) => u.look === first) }, data),
+      canCome(
+        { ...full, unicorns: full.unicorns.filter((u) => u.look === first) },
+        'midnight',
+        data,
+      ),
     ).toBe(true);
   });
 

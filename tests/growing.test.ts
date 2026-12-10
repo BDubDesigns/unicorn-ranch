@@ -13,7 +13,7 @@ const base = withGuests(loadGameData(), 4);
 const data = quickGrowth(base, 30);
 const frame = 1 / 30;
 const first = data.unicorn.start;
-const midnight = data.wild.look;
+const midnight = data.wild.arrivals[0]?.look ?? '';
 
 function play(s: GameState, seconds: number, d: GameData = data): GameState {
   let now = s;
@@ -23,7 +23,7 @@ function play(s: GameState, seconds: number, d: GameData = data): GameState {
 
 /** Her first and Midnight out, married, their foal following her first (as ?foal). */
 function withFoal(d: GameData = data): GameState {
-  const s = join(comeToFence(newGame(d), d), d);
+  const s = join(comeToFence(newGame(d), midnight, d), d);
   const at = s.unicorns[0]?.at ?? [0, 0];
   const added = addFoal(s, first, midnight, [at[0] - 0.8, at[1]], 0, d);
   if (!added) throw new Error('no foal');

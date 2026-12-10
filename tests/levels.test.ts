@@ -157,7 +157,7 @@ describe('going up a level', () => {
   });
 
   it('waits for a wild one’s introduction to finish', () => {
-    const s = { ...withGiven(rung(0)), intro: { look: data.wild.look, s: 0 } };
+    const s = { ...withGiven(rung(0)), intro: { look: 'midnight', s: 0 } };
     expect(stepLevels(s, 0.1, data).levelUp).toBeNull();
   });
 

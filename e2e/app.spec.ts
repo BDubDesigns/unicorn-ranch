@@ -3,7 +3,7 @@ import { checkHits, nextFrames, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
 import { scene } from '../src/data/scene';
 import { hay, walk } from '../src/data/walk';
-import { tagSeen, watchTag } from './seen';
+import { expectSeen, tagSeen, watchTag } from './seen';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -1047,6 +1047,7 @@ test('one treat at a time: a second apple straight after is politely declined, a
   page,
 }) => {
   const errors = watchErrors(page);
+  await watchTag(page, 'decline');
   await page.goto('/?named&test&basket=red:2');
   const body = page.locator('body');
   await goCare(page);
@@ -1055,11 +1056,11 @@ test('one treat at a time: a second apple straight after is politely declined, a
   await page.mouse.up();
   await expect(body).toHaveAttribute('data-hearts', '3');
   await expect(body).toHaveAttribute('data-basket', '1');
-  // The second: a sniff and a turn of its head (checked while it's happening), no hearts, and it
-  // stays in her hand, still in the basket.
+  // The second: a shake of its head (recorded as it goes: it's over in about a second), no hearts,
+  // and it stays in her hand, still in the basket.
   await carryToMouth(page, 'red');
   await page.mouse.up();
-  await expect(body).toHaveAttribute('data-decline', '');
+  await expectSeen(page, 'decline', '');
   await expect(body).toHaveAttribute('data-held', 'red');
   await expect(body).toHaveAttribute('data-basket', '1');
   await expect(body).toHaveAttribute('data-hearts', '3');
