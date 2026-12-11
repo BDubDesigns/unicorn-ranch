@@ -4,7 +4,8 @@ import { guestLook, guestUnicorn, withGuests } from '../src/core/guests';
 import { keepName, pickName } from '../src/core/naming';
 import { fromSave, toSave } from '../src/core/save';
 import { newGame, step, touchUnicorn, type GameState } from '../src/core/state';
-import { obstacles, onGround, pushOut, spotAt, standPoint } from '../src/core/walk';
+import { bodyOf, fits, inFrame } from '../src/core/care';
+import { obstacles, onGround, pushOut, spotAt, standPoint, type Point } from '../src/core/walk';
 import {
   archPoint,
   brides,
@@ -26,6 +27,15 @@ const data = withGuests(loadGameData(), 7);
 const frame = 1 / 30;
 const first = data.unicorn.start;
 const midnight = data.wild.arrivals[0]?.look ?? '';
+
+/** A point in a unicorn's frame (m: across it, its left +; along it, ahead +). */
+function local(pose: { at: Point; heading: number }, p: Point): [number, number] {
+  const dx = p[0] - pose.at[0];
+  const dz = p[1] - pose.at[1];
+  const c = Math.cos(pose.heading);
+  const s = Math.sin(pose.heading);
+  return [dx * c - dz * s, dx * s + dz * c];
+}
 
 /** Steps the game on `seconds` of play (frame by frame). */
 function play(s: GameState, seconds: number, d: GameData = data): GameState {
@@ -242,30 +252,81 @@ describe('a foal', () => {
     expect(touchUnicorn(s, index, data)).toBe(s);
   });
 
-  it('follows its parent home and is never left behind', () => {
-    let s = wed(twoOut(), first, midnight);
+  it('stays where it popped till the wedding’s over', () => {
+    let s = pickBride(pickBride(atArch(twoOut()), first, data), midnight, data);
+    s = playUntil(s, (x) => x.wedding?.phase === 'garland');
+    s = playUntil(placeGarland(s), (x) => x.wedding?.phase === 'reveal');
     const look = s.foals[0]?.look ?? '';
-    let most = 0;
-    for (let i = 0; i < 20 / frame; i++) {
-      s = step(s, frame, data);
-      const foal = s.unicorns.find((u) => u.look === look);
-      const parent = s.unicorns.find((u) => u.look === first);
-      if (foal && parent) most = Math.max(most, Math.hypot(...sub(foal.at, parent.at)));
-    }
-    expect(most).toBeLessThan(data.foals.follow.far + 0.5);
-    // Home on the ranch, by its parent.
-    const foal = s.unicorns.find((u) => u.look === look);
-    expect(foal && onGround(foal.at, data)).toBe(true);
+    const popped = s.unicorns.find((u) => u.look === look)?.at;
+    s = playUntil(s, (x) => x.wedding?.phase === 'naming');
+    expect(s.unicorns.find((u) => u.look === look)?.at).toEqual(popped);
   });
 
-  it('trots to catch up, along the way its parent went', () => {
+  it('walks home beside its parent, never in it or behind it, and is never left behind', () => {
+    let s = wed(twoOut(), first, midnight);
+    const look = s.foals[0]?.look ?? '';
+    const radius = data.foals.follow.footprint * data.foals.small;
+    const { side, ahead } = data.foals.follow;
+    let most = 0;
+    let behind = 0;
+    let longest = 0;
+    let inside = 0;
+    for (let i = 0; i < 40 / frame; i++) {
+      s = step(s, frame, data);
+      const foal = s.unicorns.find((u) => u.look === look);
+      const parent = s.unicorns.find((u) => u.look === s.foals[0]?.follows);
+      if (!foal || !parent) continue;
+      most = Math.max(most, Math.hypot(...sub(foal.at, parent.at)));
+      if (pushOut(bodyOf(parent, data), foal.at, radius)) inside += frame;
+      // Never following right behind it, its head at its rump (only passing round its back to its
+      // other side, where there's no room on this one).
+      const [x, z] = local(parent, foal.at);
+      behind = z < 0 && Math.abs(x) < data.foals.follow.tight ? behind + frame : 0;
+      longest = Math.max(longest, behind);
+    }
+    expect(most).toBeLessThan(side * 3);
+    expect(longest).toBeLessThan(1.5);
+    expect(inside).toBe(0);
+    // Home on the ranch, standing at its parent's shoulder, facing its way.
+    const foal = s.unicorns.find((u) => u.look === look);
+    const parent = s.unicorns.find((u) => u.look === s.foals[0]?.follows);
+    if (!foal || !parent) throw new Error('no foal or parent');
+    expect(onGround(foal.at, data)).toBe(true);
+    const [x, z] = local(parent, foal.at);
+    expect(Math.abs(x)).toBeGreaterThan(data.foals.follow.tight - data.walk.arrive);
+    expect(Math.abs(x)).toBeLessThan(side + data.walk.arrive);
+    expect(Math.abs(z - ahead)).toBeLessThan(data.walk.arrive);
+  });
+
+  it('keeps to the side away from her when she comes to its parent', () => {
+    const parent = guestUnicorn(0, [0, 3], 0, data);
+    // On its parent's left, and she comes up on that side: it goes round to the right.
+    let foal = guestUnicorn(1, inFrame(parent, data.foals.follow.side, 0.3), 0, data);
+    const her = inFrame(parent, 1.5, 0);
+    let way: Point[] = [];
+    for (let i = 0; i < 6 / frame; i++) {
+      const moved = followParent(foal, parent, way, frame, data, her);
+      foal = moved.foal;
+      way = moved.way;
+      expect(fits(foal.at, 0.25, data, [bodyOf(parent, data)])).toBe(true);
+    }
+    expect(local(parent, foal.at)[0]).toBeCloseTo(-data.foals.follow.side, 1);
+  });
+
+  it('trots to catch up, the way its parent went when it can’t go straight', () => {
     const parent = guestUnicorn(0, [0, 0], 0, data);
     const foal = guestUnicorn(1, [-3, 0], 0, data);
-    const { foal: moved, way } = followParent(foal, parent, [[-2, 1]], 0.1, data);
-    // Toward the first point of its parent's way, not straight at its parent.
-    expect(moved.at[1]).toBeGreaterThan(0);
+    const { foal: moved } = followParent(foal, parent, [], 0.1, data, [50, 50]);
     expect(moved.pace).toBe(data.foals.follow.catchUp);
-    expect(way.length).toBeGreaterThan(0);
+    // With the barn between it and its parent, along its parent's way round.
+    const barn = data.ranch.spots.stable;
+    const behindBarn = guestUnicorn(1, [barn.at[0], barn.at[1] - barn.size[2]], 0, data);
+    const out = guestUnicorn(0, [barn.at[0], barn.at[1] + barn.size[2]], 0, data);
+    const round: [number, number] = [barn.at[0] + barn.size[0], barn.at[1]];
+    const { foal: going } = followParent(behindBarn, out, [round], 0.1, data, [50, 50]);
+    const toward = sub(round, behindBarn.at);
+    const went = sub(going.at, behindBarn.at);
+    expect(toward[0] * went[0] + toward[1] * went[1]).toBeGreaterThan(0);
   });
 
   it('goes into the barn with its parent, or stays out with the other', () => {

@@ -1713,6 +1713,18 @@ if (params.has('test')) {
       })),
     garlandAt: () => view.garlandOnScreen(),
     coupleAt: () => view.coupleOnScreen(),
+    // How close the wedding's figures come as drawn (m), and a camera pinned in the arch's frame
+    // (a side view for frame sheets; null lets it go).
+    weddingGaps: () => view.weddingGaps(),
+    // Each foal and the parent it's with, as drawn (see the view's foalGaps); the ranch camera on
+    // one of her unicorns rather than her (null, her).
+    foalGaps: () => view.foalGaps(),
+    cameraOn: (look: string | null) => {
+      view.pinCameraOn(look);
+    },
+    archCamera: (eye: [number, number, number] | null, look?: [number, number, number]) => {
+      view.pinArchCamera(eye, look);
+    },
     // Where one of her unicorns is, by who it is (out on the ranch), or null.
     unicornNamed: (look: string) => state.unicorns.find((u) => u.look === look) ?? null,
     // Where the apple tree's canopy is on the screen (to shake it across).

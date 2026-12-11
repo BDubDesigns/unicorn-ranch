@@ -862,6 +862,18 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   ) {
     issue([...w, 'places'], 'The couple stand in front of the arch, and she in front of them');
   }
+  // Each beat brings them no further apart than they stood for the vows (they step in, then back),
+  // and the nuzzle's step in is over before the nuzzle is.
+  const { beats } = wedding;
+  if ([beats.garland, beats.nuzzle, beats.pop].some((d) => d > wedding.places.apart)) {
+    issue(
+      [...w, 'beats'],
+      'The couple step in from where they stood for the vows, never out past it',
+    );
+  }
+  if (beats.nuzzleAfterS + beats.stepS > wedding.nuzzleS || beats.stepS > wedding.heartsS) {
+    issue([...w, 'beats'], 'Each step is over before its part of the wedding is');
+  }
 
   // Each wild unicorn is in the herd (once), with its name and its lines, brought by an apple
   // there is; each apple brings it closer to the rail, and it lands in the yard.

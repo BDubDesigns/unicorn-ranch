@@ -4,7 +4,18 @@ import { newUnicorn } from './herd';
 import { mixFoal, type Looks } from './mixing';
 import { Rng } from './rng';
 import type { GameState, UnicornState } from './state';
-import { headingTo, spotPoint, tripVia, type Point } from './walk';
+import { bodyOf, clearWay, inFrame, sideOf } from './care';
+import {
+  headingTo,
+  obstacles,
+  onGround,
+  pushOut,
+  spotPoint,
+  tripVia,
+  walkStep,
+  type Obstacle,
+  type Point,
+} from './walk';
 
 /**
  * Weddings make foals (queue 24; Brandon, Dec 9: "any 2 adult unis can make a uni foal … she
@@ -327,10 +338,15 @@ export function weddingLine(before: GameState, after: GameState, data: GameData)
 }
 
 /**
- * A moment of a foal following the parent it's with: it goes the way its parent went (so never
- * through anything its parent walked round), `follow.gap` m behind, trotting faster when it's
- * more than `follow.far` behind (so it's never left behind), and stands facing its parent when
- * it's close enough. Returns the foal moved and the way still ahead of it.
+ * A moment of a foal following the parent it's with (Brandon, Dec 10: its head was "constantly
+ * stuck at crotch level", walking at its parent's heel). It walks at its parent's side, `follow.ahead`
+ * m forward of its middle (about level with its shoulder) and `follow.side` m out, never behind it,
+ * and stands there facing the way its parent faces (see `besideParent` for which side). It walks
+ * round its parent's body and everything else, never through them, a little faster than its parent
+ * the further off it is (up to `catchUp` times a walk), so it's never left behind. When the way
+ * straight to its spot isn't clear, it goes the way its parent went (kept as points `step` m apart)
+ * till it is, so it never cuts through anything its parent walked round. `size` is how big it's
+ * drawn now (a share of a grown one's). Returns the foal moved and the way still ahead of it.
  */
 export function followParent(
   foal: UnicornState,
@@ -338,41 +354,130 @@ export function followParent(
   wayIn: readonly Point[],
   dt: number,
   data: GameData,
+  her: Point,
+  size = data.foals.small,
 ): { foal: UnicornState; way: Point[] } {
-  const { gap, far, catchUp, step } = data.foals.follow;
+  const { side, catchUp, step, nose, behind } = data.foals.follow;
+  const radius = footprint(data, size);
+  const body = roomRound(parent, data);
+  const spot = besideParent(foal, parent, her, size, data);
+  const standing = { ...foal, goal: null, stuckS: 0, slide: 0, pace: 1 };
+  // Its parent's way, from where it last had a clear way to its spot.
   const way = [...wayIn];
   const last = way[way.length - 1] ?? foal.at;
   if (Math.hypot(parent.at[0] - last[0], parent.at[1] - last[1]) >= step) way.push(parent.at);
-  // How far behind it is, along the way to its parent.
-  let behind = 0;
-  let from = foal.at;
-  for (const p of [...way, parent.at]) {
-    behind += Math.hypot(p[0] - from[0], p[1] - from[1]);
-    from = p;
+  while (way.length > 0) {
+    const next = way[0] ?? foal.at;
+    if (Math.hypot(next[0] - foal.at[0], next[1] - foal.at[1]) > step) break;
+    way.shift();
   }
-  const standing = { ...foal, goal: null, stuckS: 0, slide: 0, pace: 1 };
-  if (behind <= gap) {
+  const straight = spot !== null && clearWay(foal.at, spot, radius, data, [body]);
+  if (straight && Math.hypot(spot[0] - foal.at[0], spot[1] - foal.at[1]) <= data.walk.arrive) {
+    return { foal: { ...standing, heading: parent.heading }, way: [parent.at] };
+  }
+  // Near its parent, round its body to its spot; with no spot, behind it, its nose never nearer its
+  // rump than `behind`. Further off, along its parent's way.
+  const back = data.care.body.half[1] - data.care.body.forward + behind + nose * size;
+  const near = Math.hypot(parent.at[0] - foal.at[0], parent.at[1] - foal.at[1]) <= back;
+  if (!straight && near && !spot) {
     return { foal: { ...standing, heading: headingTo(foal.at, parent.at) }, way };
   }
-  const speed = data.walk.unicorn.speed * (behind > far ? catchUp : Math.max(1, parent.pace));
-  let left = Math.min(speed * dt, behind - gap);
-  let at = foal.at;
-  let heading = foal.heading;
-  while (left > 0) {
-    const to = way[0] ?? parent.at;
-    const d = Math.hypot(to[0] - at[0], to[1] - at[1]);
-    if (d > 1e-9) heading = headingTo(at, to);
-    if (d > left) {
-      at = [at[0] + ((to[0] - at[0]) / d) * left, at[1] + ((to[1] - at[1]) / d) * left];
-      left = 0;
-    } else {
-      at = to;
-      left -= d;
-      if (way.length === 0) break;
-      way.shift();
-    }
-  }
-  return { foal: { ...standing, at, heading, pace: speed / data.walk.unicorn.speed }, way };
+  const to = straight ? spot : near ? roundTo(foal, parent, spot, radius, data) : (way[0] ?? spot);
+  if (!to) return { foal: standing, way };
+  const off = Math.hypot(to[0] - foal.at[0], to[1] - foal.at[1]);
+  const pace = Math.min(catchUp, Math.max(1, parent.pace) * (1 + off / side));
+  // (Its spot moves as its parent does: it picks its way round anything afresh each moment.)
+  const walked = walkStep(
+    { ...foal, slide: 0, goal: { at: to, spot: null, face: null, pet: null } },
+    data.walk.unicorn.speed * pace,
+    radius,
+    dt,
+    data,
+    [body],
+  );
+  return {
+    foal: { ...foal, ...walked, goal: null, pace },
+    way: straight || near ? [parent.at] : way,
+  };
+}
+
+/**
+ * Where a foal near its parent heads for its spot when it can't walk straight there: to its other
+ * side, round its parent's back (a corner behind it on its own side, then on the other), never
+ * under its head; otherwise straight on, round whatever's in the way.
+ */
+function roundTo(
+  foal: UnicornState,
+  parent: UnicornState,
+  spot: Point | null,
+  radius: number,
+  data: GameData,
+): Point | null {
+  if (!spot) return null;
+  const mine = sideOf(parent, foal.at);
+  const theirs = sideOf(parent, spot);
+  if (mine === theirs) return spot;
+  const body = roomRound(parent, data);
+  const clear = radius + data.walk.arrive;
+  const corner = (side: number): Point =>
+    inFrame(
+      parent,
+      side * (body.half[0] + clear),
+      -(body.half[1] - data.care.body.forward + clear),
+    );
+  const far = corner(theirs);
+  if (clearWay(foal.at, far, radius, data, [body])) return far;
+  const near = corner(mine);
+  return roomFor(near, radius, data, body) ? near : spot;
+}
+
+/**
+ * Whether a foal this wide has room here: clear of everything in the way and its parent's body,
+ * its middle on the ground (as a walk keeps it: right to the lane's edge).
+ */
+function roomFor(p: Point, radius: number, data: GameData, body: Obstacle): boolean {
+  return onGround(p, data) && [body, ...obstacles(data)].every((o) => !pushOut(o, p, radius));
+}
+
+/** A foal's footprint on the ground (m), at this size (a share of a grown one's). */
+function footprint(data: GameData, size: number): number {
+  return data.foals.follow.footprint * size;
+}
+
+/** A parent's body as its foal walks round it: `follow.room` clear of its sides and its ends. */
+function roomRound(parent: UnicornState, data: GameData): Obstacle {
+  const body = bodyOf(parent, data);
+  const [side, ends] = data.foals.follow.room;
+  return { ...body, half: [body.half[0] + side, body.half[1] + ends] };
+}
+
+/**
+ * Where a foal stands beside its parent (see `followParent`): at its shoulder (`follow.side` m out,
+ * at its small size, and as much further as it's grown wider), on the side it's on, or away from
+ * her when she's within `follow.herM` of its parent and it's standing; closer in (`follow.tight`) where there's no
+ * room (a lane); then the other side. Null if none fits.
+ */
+export function besideParent(
+  foal: UnicornState,
+  parent: UnicornState,
+  her: Point,
+  size: number,
+  data: GameData,
+): Point | null {
+  const { side, tight, ahead, herM, footprint: wide } = data.foals.follow;
+  const grown = wide * (size - data.foals.small);
+  const body = roomRound(parent, data);
+  const radius = footprint(data, size);
+  const at = (x: number): Point => inFrame(parent, x, ahead);
+  const away = (p: Point): number => Math.hypot(p[0] - her[0], p[1] - her[1]);
+  // (Only while its parent stands: walking, it keeps its side, rather than crossing behind it.)
+  const nearHer = !parent.goal && Math.hypot(parent.at[0] - her[0], parent.at[1] - her[1]) < herM;
+  const left = nearHer ? away(at(side)) >= away(at(-side)) : sideOf(parent, foal.at) === 1;
+  const way = left ? 1 : -1;
+  const spots = [way * side, way * tight, -way * side, -way * tight].map((x) =>
+    at(x + Math.sign(x) * grown),
+  );
+  return spots.find((p) => roomFor(p, radius, data, body)) ?? null;
 }
 
 /**
@@ -390,6 +495,11 @@ export function quickWedding(data: GameData): GameData {
       vowsS: w.vowsS * share,
       nuzzleS: w.nuzzleS * share,
       heartsS: w.heartsS * share,
+      beats: {
+        ...w.beats,
+        nuzzleAfterS: w.beats.nuzzleAfterS * share,
+        stepS: w.beats.stepS * share,
+      },
       card: { ...w.card, familyS: w.card.familyS * share },
     },
   };

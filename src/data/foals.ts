@@ -18,10 +18,29 @@ export const foals = {
     rerolls: 8,
   },
   // A foal (queue 24; 26 grows it): the plush model at `small` of a grown one's size. It has no
-  // needs and can't be cared for yet; it follows the parent it's with along the way that parent
-  // went (never through anything the parent walked round), `gap` m behind, trotting at `catchUp`
-  // times a unicorn's walk when it's more than `far` m behind along the way. The parent's way is
-  // kept as points `step` m apart. Guesses.
+  // needs and can't be cared for yet. It walks beside the parent it's with (Brandon, Dec 10: at its
+  // heel, its head was "constantly stuck at crotch level"): `side` m out from its parent's middle
+  // (at its small size; further as it grows wider) and `ahead` m forward, about level with its
+  // shoulder; `tight` m out where there's no room for that (along the lane); on the side away from
+  // her when she's within `herM` m of its parent. Its footprint is `footprint` m across at a grown
+  // one's size, and it walks round its parent `room` m clear of its body (its sides, and its ends:
+  // its tail and nose reach past the body she walks round). With no room beside it,
+  // it walks behind, its nose (`nose` m ahead of its middle, at a grown one's size) `behind` m
+  // back from its parent's rump. It walks faster than its parent the further off it is, up to
+  // `catchUp` times a unicorn's walk; when it can't walk straight to its spot, it goes the way its
+  // parent went (kept as points `step` m apart). Guesses, checked on the meshes with
+  // tools/shots/beats.mjs.
   small: 0.5,
-  follow: { gap: 0.8, far: 1.6, catchUp: 1.8, step: 0.15 },
+  follow: {
+    side: 1.05,
+    tight: 0.78,
+    ahead: 0.6,
+    herM: 3,
+    footprint: 0.4,
+    room: [0.3, 0.3],
+    nose: 1.3,
+    behind: 0.45,
+    catchUp: 1.8,
+    step: 0.15,
+  },
 } satisfies GameDataInput['foals'];

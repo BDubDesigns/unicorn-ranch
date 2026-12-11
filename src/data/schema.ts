@@ -175,7 +175,18 @@ export const mixingSchema = z.object({
 export const foalsSchema = z.object({
   mixing: mixingSchema,
   small: z.number().positive().max(1),
-  follow: z.object({ gap: positive, far: positive, catchUp: positive, step: positive }),
+  follow: z.object({
+    side: positive,
+    tight: positive,
+    ahead: z.number(),
+    herM: positive,
+    footprint: positive,
+    room: z.tuple([z.number().min(0), z.number().min(0)]),
+    nose: positive,
+    behind: z.number().min(0),
+    catchUp: positive,
+    step: positive,
+  }),
 });
 
 /** A burst of little things (petals, hearts, sparkles): how many, how big, how high and long, how far out, in what colour. */
@@ -228,10 +239,16 @@ export const weddingSchema = z.object({
     pace: positive,
     walkS: positive,
   }),
+  beats: z.object({
+    garland: positive,
+    nuzzle: positive,
+    pop: positive,
+    nuzzleAfterS: z.number().min(0),
+    stepS: positive,
+  }),
   vowsS: positive,
   nuzzleS: positive,
   heartsS: positive,
-  lean: z.number().min(0),
   garland: z.object({
     count: z.int().min(3),
     radius: positive,
@@ -249,7 +266,7 @@ export const weddingSchema = z.object({
   petals: burstSchema,
   hearts: burstSchema,
   pop: burstSchema,
-  camera: z.object({ eye: vec3, look: vec3 }),
+  camera: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
   reveal: z.object({ eye: vec3, look: vec3 }),
   line: z.string().min(1),
 });
