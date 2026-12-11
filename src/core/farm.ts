@@ -7,13 +7,13 @@ import {
   type CoverRules,
   type DigRules,
   type PlotPoint,
-} from './hole';
+} from '@qcfailed/kit/dig';
 
 /**
  * Planting a seed and growing it, forgiving all the way (Brandon, Dec 9: "nothing can go wrong: no
  * depth to hit, no overwatering, every step just finishes"). A plot goes bare → dug → sown →
  * planted → grown, one simple gesture per step: the shovel dragged down through the soil digs the
- * hole (see core/hole), a seed is dropped in, her hand pushes the dug dirt round the rim back in,
+ * hole (see kit/dig), a seed is dropped in, her hand pushes the dug dirt round the rim back in,
  * then it's watered. Planted and watered, it grows for `growS` of play through its looks (a
  * sprout, a sapling, a tree...) and is grown.
  *
@@ -25,9 +25,9 @@ import {
 
 /** A game's planting numbers. */
 export interface PlantingRules {
-  /** Digging the hole (see core/hole). */
+  /** Digging the hole (see kit/dig). */
   dig: DigRules;
-  /** Pushing the dug dirt back over the seed (see core/hole). */
+  /** Pushing the dug dirt back over the seed (see kit/dig). */
   cover: CoverRules;
   /** Seconds of play from watered to grown. */
   growS: number;
@@ -41,7 +41,7 @@ export interface PlantingRules {
 /**
  * A plot, step by step: bare; being dug (`dug` of the hole so far, 0 to 1); dug (a hole, waiting
  * for a seed, its dirt heaped round the rim); sown (`seed` in the hole, `heaps` of the dug dirt
- * still round the rim, as core/hole's); planted (covered, its soil `water` watered, from 0 to 1, and
+ * still round the rim, as kit/dig's); planted (covered, its soil `water` watered, from 0 to 1, and
  * grown `grownS` of play since it was watered all the way); grown.
  */
 export type Plot =
@@ -55,7 +55,7 @@ export type Plot =
 export const barePlot: Plot = { stage: 'bare' };
 
 /**
- * The shovel's blade moved from `from` to `to` (see core/hole's points): a bare plot starts its
+ * The shovel's blade moved from `from` to `to` (see kit/dig's points): a bare plot starts its
  * hole, and once it's dug all the way it's dug.
  */
 export function dig(plot: Plot, from: PlotPoint, to: PlotPoint, rules: PlantingRules): Plot {
@@ -92,7 +92,7 @@ export function sow(plot: Plot, seed: string, rules: PlantingRules): Plot {
 
 /**
  * Her hand moved from `from` to `to` over a sown plot: any of it inward pushes dirt back in (see
- * core/hole), and once enough's in it's planted.
+ * kit/dig), and once enough's in it's planted.
  */
 export function cover(plot: Plot, from: PlotPoint, to: PlotPoint, rules: PlantingRules): Plot {
   if (plot.stage !== 'sown') return plot;

@@ -115,7 +115,7 @@ import {
   wearAtHome,
 } from './core/home';
 import { loadGameData } from './data';
-import { BackGuard } from './view/backGuard';
+import { BackGuard } from '@qcfailed/kit/back-guard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';

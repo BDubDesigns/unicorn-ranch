@@ -47,7 +47,7 @@ import {
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { enterHome, stepHome, stopHome, type HomeState } from './home';
 import { barePlot, cover, dig, sow } from './farm';
-import type { PlotPoint } from './hole';
+import type { PlotPoint } from '@qcfailed/kit/dig';
 import {
   growPlot,
   growTree,
@@ -1340,7 +1340,7 @@ function diggable(state: GameState, plot: PlotState | undefined): boolean {
 
 /**
  * Her shovel's blade moved from `from` to `to` over the plot she's planting (m from its middle: x
- * across, z toward the path; see core/hole): dragged toward her, it digs. Dug all the way, she puts
+ * across, z toward the path; see kit/dig): dragged toward her, it digs. Dug all the way, she puts
  * the shovel down (the tray's basket opens with her seeds).
  */
 export function digPlot(

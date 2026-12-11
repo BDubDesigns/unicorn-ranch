@@ -7,7 +7,7 @@ import type { GameData } from '../data';
 import { Clods } from './clods';
 import { RimGlow } from './glow';
 import type { Materials } from './materials';
-import { SoilPatch, type HeapSpot } from './soil';
+import { SoilPatch, type HeapSpot } from '@qcfailed/kit/dig/soil';
 import { dropTexture } from './thought';
 
 /** A plot as the view shows it: what the rules say about it now. */
@@ -23,7 +23,7 @@ export interface PlotLook {
 const plain = (): void => undefined;
 
 /**
- * One of the orchard's seed plots as she plants it (see core/farm and core/hole), in its own frame
+ * One of the orchard's seed plots as she plants it (see core/farm and kit/dig), in its own frame
  * (x across, y up, z toward the path). Its soil is one bent grid over the bed (see SoilPatch,
  * ported from Empty Your Warchest): the hole she digs bent down into it, darker the deeper, the
  * dirt she digs out in heaps all round its rim, growing as she digs, clods flying off her blade onto
