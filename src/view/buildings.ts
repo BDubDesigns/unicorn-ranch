@@ -752,7 +752,7 @@ type Arch = Ranch['spots']['arch'];
  * front, its top `perch` m up: he marries them from up there, above their heads). Built facing
  * +z, set on its spot.
  */
-export function weddingArch(f: Arch, stump: number, perch: number): Parts {
+export function weddingArch(f: Arch, stump: number, perch: number, owl = true): Parts {
   const c = (part: string): string => f.colours[part] ?? 'trim';
   const [width, height] = f.size;
   const parts = new Parts();
@@ -801,7 +801,8 @@ export function weddingArch(f: Arch, stump: number, perch: number): Parts {
       -f.post * 0.3 * out,
     ]);
   }
-  // The owl's stump: a tall trunk, wider at its foot, a paler top.
+  // The owl's stump: a tall trunk, wider at its foot, a paler top (not in a family photo).
+  if (!owl) return parts.place(f.at, f.yaw);
   parts.add(new THREE.CylinderGeometry(0.2, 0.25, perch - 0.02, 12), c('stump'), [
     0,
     (perch - 0.02) / 2,

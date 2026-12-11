@@ -14,6 +14,8 @@ import type { GameState } from './state';
 export interface HomeState extends Passage {
   /** Whether she's up at the mirror (its buttons out), or looking round her room. */
   mirror: boolean;
+  /** The family photo on her wall she's opened big (its place in `photos`), or null. */
+  photo: number | null;
   // And going in (her door opening, then her step in), inside, or going out (her step out, the
   // door shutting): its `way`, and how long (s) since she began going that way (0 inside).
 }
@@ -34,12 +36,12 @@ export function offered(closet: Closet, data: GameData): { hair: string[]; shirt
 
 /** She's at her front door: it swings open and she goes in. */
 export function enterHome(state: GameState): GameState {
-  return { ...state, home: { mirror: false, way: 'in', s: 0 } };
+  return { ...state, home: { mirror: false, photo: null, way: 'in', s: 0 } };
 }
 
 /** Straight inside her room, the door already behind her (for tests, and a quick way in). */
 export function insideHome(state: GameState): GameState {
-  return { ...state, home: { mirror: false, way: 'inside', s: 0 } };
+  return { ...state, home: { mirror: false, photo: null, way: 'inside', s: 0 } };
 }
 
 /** Whether she's in her room now (not on her way in or out). */
@@ -50,7 +52,7 @@ export function isHome(state: GameState): boolean {
 /** A tap on her mirror (or on her, standing at it): she looks into it, its buttons out. */
 export function lookInMirror(state: GameState): GameState {
   const home = state.home;
-  return home && home.way === 'inside' && !home.mirror
+  return home && home.way === 'inside' && !home.mirror && home.photo === null
     ? { ...state, home: { ...home, mirror: true } }
     : state;
 }
@@ -71,12 +73,13 @@ export function wearAtHome(state: GameState, choice: OutfitChoice, data: GameDat
 }
 
 /**
- * The door button: from the mirror, back to looking round her room; from the room, out of her
- * house (she steps out, and the door shuts behind her).
+ * The door button: from a photo opened big or the mirror, back to looking round her room; from
+ * the room, out of her house (she steps out, and the door shuts behind her).
  */
 export function stepOutOfHome(state: GameState): GameState {
   const home = state.home;
   if (!home || home.way !== 'inside') return state;
+  if (home.photo !== null) return { ...state, home: { ...home, photo: null } };
   if (home.mirror) return { ...state, home: { ...home, mirror: false } };
   return { ...state, home: { ...home, way: 'out', s: 0 } };
 }

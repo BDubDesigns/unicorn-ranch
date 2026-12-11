@@ -94,7 +94,7 @@ describe('her closet at the mirror', () => {
 describe('her house', () => {
   it('goes in when she gets to her front door (a tap on her house)', () => {
     const s = walkIn('in');
-    expect(s.home).toEqual({ mirror: false, way: 'in', s: 0 });
+    expect(s.home).toEqual({ mirror: false, photo: null, way: 'in', s: 0 });
     expect(s.hero.goal).toBeNull();
     // Nothing to pulse: the door button isn't a ✓ for a job.
     expect(jobDone(s)).toBe(false);
@@ -111,7 +111,7 @@ describe('her house', () => {
       before = s;
     }
     expect(sounds).toEqual(['open']);
-    expect(s.home).toEqual({ mirror: false, way: 'inside', s: 0 });
+    expect(s.home).toEqual({ mirror: false, photo: null, way: 'inside', s: 0 });
     expect(doorOpenNow(s, 'house', data)).toBe(1);
     const into = Math.hypot(s.hero.at[0] - door[0], s.hero.at[1] - door[1]);
     expect(into).toBeCloseTo(data.home.door.stepM, 5);
@@ -119,9 +119,9 @@ describe('her house', () => {
 
   it('looks in the mirror with a tap, and the door button steps out one at a time', () => {
     const s = lookInMirror(atHome());
-    expect(s.home).toEqual({ mirror: true, way: 'inside', s: 0 });
+    expect(s.home).toEqual({ mirror: true, photo: null, way: 'inside', s: 0 });
     const room = stepOutOfHome(s);
-    expect(room.home).toEqual({ mirror: false, way: 'inside', s: 0 });
+    expect(room.home).toEqual({ mirror: false, photo: null, way: 'inside', s: 0 });
     let out = stepOutOfHome(room);
     expect(out.home).toMatchObject({ way: 'out' });
     // Taps on the mirror do nothing on her way out.

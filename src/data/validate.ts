@@ -904,6 +904,66 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (Math.max(ring, draped) / (garland.count * 2) > garland.flower * 2 * garland.small * 0.75) {
     issue([...w, 'garland', 'count'], 'Too few flowers to pack the garland with no gaps');
   }
+  // The family photo (Brandon, Dec 11): the snap's colour, the photo's own colours, poses each
+  // their own, and the name of each unicorn named in the herd said with a line of its own (else
+  // its name under its photo would be silent), every such line a name's.
+  colour(wedding.snap.flash, [...w, 'snap', 'flash']);
+  if (wedding.snap.flashS >= wedding.snap.showS) {
+    issue(
+      [...w, 'snap', 'flashS'],
+      'The flash is over while the photo shows, before it slides off',
+    );
+  }
+  const { photos } = data;
+  const ph = ['photos'];
+  for (const [part, field, value] of [
+    ['studio', 'sky', photos.studio.sky],
+    ['studio', 'grass', photos.studio.grass],
+    ['wall', 'frameColour', photos.wall.frameColour],
+    ['wall', 'mat', photos.wall.mat],
+    ['card', 'frame', photos.card.frame],
+    ['card', 'mat', photos.card.mat],
+    ['card', 'dim', photos.card.dim],
+    ['card', 'ink', photos.card.ink],
+  ] as const) {
+    colour(value, [...ph, part, field]);
+  }
+  const poseIds = photos.poses.map((p) => p.id);
+  if (new Set(poseIds).size !== poseIds.length) issue([...ph, 'poses'], 'Two poses with one id');
+  for (const [look, traits] of Object.entries(data.herd)) {
+    if (traits.name === undefined) continue;
+    const id = photos.names[look];
+    const line = id === undefined ? undefined : lineCalled(id);
+    if (!line) issue([...ph, 'names', look], `No line says ${traits.name}'s name`);
+    else if (line.on !== 'photoName') {
+      issue([...ph, 'names', look], `Its line "${line.id}" isn't said under a photo`);
+    }
+  }
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (line.on === 'photoName' && !Object.values(photos.names).includes(line.id)) {
+      issue(['voice', 'lines', index, 'id'], `No unicorn's name is said with "${line.id}"`);
+    }
+  }
+  // The photo opened big, in its frame, fits a phone on its side (its names beside it), and held
+  // upright with the names under it; and the snap's photo too.
+  const bigTall = photos.card.sidewaysPx / photos.picture.aspect + 2 * photos.card.framePx + 32;
+  const uprightTall =
+    photos.card.px / photos.picture.aspect + 2 * photos.card.framePx + photos.card.namePx * 3 + 32;
+  if (
+    uprightTall > data.scene.page.tallPx ||
+    photos.card.px + 2 * photos.card.framePx + 16 > data.scene.page.shortPx
+  ) {
+    issue([...ph, 'card', 'px'], 'The photo opened big is bigger than a phone held upright');
+  }
+  if (bigTall > data.scene.page.wide.shortPx) {
+    issue(
+      [...ph, 'card', 'sidewaysPx'],
+      `The photo opened big (${String(Math.round(bigTall))} px) is taller than a phone on its side`,
+    );
+  }
+  if (wedding.snap.sidewaysCardPx / photos.picture.aspect + 48 > data.scene.page.wide.shortPx) {
+    issue([...w, 'snap', 'sidewaysCardPx'], 'The snap’s photo is taller than a phone on its side');
+  }
   // A foal beside its parent: closer in only where there's no room further out.
   if (data.foals.follow.tight > data.foals.follow.side) {
     issue(['foals', 'follow', 'tight'], 'Closer in than `side`, where there’s no room for that');

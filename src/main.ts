@@ -120,6 +120,8 @@ import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
 import { ArchCard } from './view/archCard';
+import { PhotoCard, SnapCard } from './view/photoCard';
+import { closePhoto, openPhoto, takePhoto } from './core/photos';
 import { GrownCard } from './view/grownCard';
 import { closeGrownUp, quickGrowth } from './core/growing';
 import { NamingCard } from './view/namingCard';
@@ -154,8 +156,15 @@ const kin = params.has('family');
 // ?foal: her first and Midnight married, their foal following her first (queue 26), to try
 // growing up without a wedding first (add &grow=40 to see it grow).
 const withFoal = params.has('foal');
-const sandbox = params.has('guests') || arriving || kin || withFoal;
-const guestCount = Math.max(guests, kin ? 2 : 0);
+// ?photos (or ?photos=2): her first and Midnight married, their foal, and their family photo on her
+// room's wall; =2 adds a second family (two stand-ins married, their grown foal, all resting in the
+// barn) and its photo: to see the photo wall and the married ones in the arch's picker at once
+// (Brandon, Dec 11). With ?named, all named. Like the stand-ins, it never saves.
+const photoLink = params.has('photos')
+  ? Math.min(2, Math.max(1, Math.floor(Number(params.get('photos')) || 1)))
+  : 0;
+const sandbox = params.has('guests') || arriving || kin || withFoal || photoLink > 0;
+const guestCount = Math.max(guests, kin ? 2 : 0, photoLink === 2 ? 3 : 0);
 const data = sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded;
 // The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
 const firstWild = data.wild.arrivals[0]?.look ?? '';
@@ -357,7 +366,7 @@ if (sandbox) {
     });
     state = { ...state, foals: sisters };
   }
-  if (withFoal) {
+  if (withFoal || photoLink > 0) {
     const first = state.unicorns.find((u) => u.look === data.unicorn.start);
     // Standing at her first's shoulder, where it walks (not trotting over to it as the game starts).
     const spot = first ? besideParent(first, first, state.hero.at, data.foals.small, data) : null;
@@ -367,6 +376,18 @@ if (sandbox) {
     // Named (with ?named) the list's second name, not her first unicorn's.
     const second = data.naming.names[1]?.id ?? null;
     if (params.has('named')) state = nameAll(state, second, data);
+    // Their family photo, as the wedding would have taken it.
+    const foal = added?.look;
+    if (photoLink > 0 && foal) state = takePhoto(state, data.unicorn.start, firstWild, foal, data);
+  }
+  if (photoLink === 2) {
+    // Two of the stand-ins resting married, the third their grown foal (resting too), and its photo.
+    const [a, b, c] = coming.slice(0, 3).map(guestLook);
+    const looks = c === undefined ? undefined : data.herd[c];
+    if (a && b && c && looks) {
+      const grown = newFoal(c, looks, [a, b], data.foals.switchS.min, data, true);
+      state = takePhoto({ ...state, foals: [...state.foals, grown] }, a, b, c, data);
+    }
   }
   const next = coming[guestCount];
   if (arriving && next !== undefined) {
@@ -429,9 +450,11 @@ view.listen({
       if (tap.kind === 'unicorn') state = chooseAtMirror(state, tap.index);
       return;
     }
-    // In her room: a tap on her mirror, or on her standing at it, goes up to it.
+    // In her room: a tap on her mirror, or on her standing at it, goes up to it; a tap on a family
+    // photo on her wall opens it big.
     if (state.home) {
       if (tap.kind === 'mirror') state = lookInMirror(state);
+      if (tap.kind === 'photo') state = openPhoto(state, tap.index);
       return;
     }
     const before = state;
@@ -967,6 +990,55 @@ function showGrowing(): void {
   }
   grownHeard = state;
 }
+/**
+ * The family photos (Brandon, Dec 11): one opened big from her wall (the three names said one after
+ * another as it opens, `photos.card.nameGapS` apart; a tap on a name says it again; a tap anywhere
+ * else puts it back), and the snap at the end of a wedding (the camera's click as the flash goes,
+ * then the photo slides off toward her house).
+ */
+const photoRoot = document.getElementById('photo');
+const snapRoot = document.getElementById('snap');
+if (!photoRoot || !snapRoot) throw new Error('Missing #photo or #snap');
+const photoCard = new PhotoCard(photoRoot, data, {
+  say: (line: string) => {
+    photoNames = [];
+    voice.say(line, state.elapsedS);
+  },
+  close: () => {
+    state = closePhoto(state);
+  },
+});
+const snapCard = new SnapCard(snapRoot, data);
+view.showPhotoCards(photoCard.window, snapCard.window);
+/** The names still to say under the photo opened big, and how long (s) since the last ended. */
+let photoNames: string[] = [];
+let photoQuietS = 0;
+let photoHeard = state;
+function showPhotos(dtS: number): void {
+  photoCard.show(state);
+  const open = state.home?.photo ?? null;
+  if (open !== (photoHeard.home?.photo ?? null)) {
+    photoNames = open === null ? [] : photoCard.lines(state);
+    photoQuietS = data.photos.card.nameGapS;
+  }
+  // One name after the other, each once the last's been said (and a short gap).
+  photoQuietS = voice.speaking ? 0 : photoQuietS + dtS;
+  const next = photoNames[0];
+  if (next !== undefined && voice.on && photoQuietS >= data.photos.card.nameGapS) {
+    photoNames = photoNames.slice(1);
+    voice.say(next, state.elapsedS);
+    photoQuietS = 0;
+  }
+  // The snap: the camera's click as the photo's taken.
+  const w = state.wedding;
+  if (w?.phase === 'snap' && state.photos.length > photoHeard.photos.length) {
+    voice.ring(data.wedding.snap.click);
+  }
+  const { house } = data.ranch.spots;
+  snapCard.show(state, w?.phase === 'snap' ? view.screenOf(house.at, house.size[1] / 2) : null);
+  photoHeard = state;
+}
+
 let weddingHeard = state;
 function showWedding(): void {
   archCard.show(state);
@@ -1713,6 +1785,9 @@ if (params.has('test')) {
       };
       state = insideStable(state);
     },
+    // Her family photos (how many), and where one on her wall is on the screen (in her room).
+    photos: () => state.photos.length,
+    photoOnScreen: (index = 0) => view.photoOnScreen(index),
     // Straight into her house, at her front door (so a test of her mirror needn't walk there).
     atHome: () => {
       state = {
@@ -1936,6 +2011,7 @@ function frame(now: number): void {
   askName();
   showRest();
   showWedding();
+  showPhotos(dtS);
   showGrowing();
   showPicker();
   showIntro();

@@ -6,6 +6,7 @@ import { bookProblem } from './stickers';
 import { bareHand } from './treats';
 import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
+import { photoProblem } from './photos';
 import { onGround, spotAt, standPoint, type Point } from './walk';
 import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
 
@@ -14,9 +15,9 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 20: growing up (queue 26): each foal's age (19 is foals: their own looks, parents and the parent
-// each is with).
-const version = 20;
+// 21: family photos (Brandon, Dec 11), one per wedding (20 is growing up: each foal's age; 19 is
+// foals: their own looks, parents and the parent each is with).
+const version = 21;
 
 const point = z.tuple([z.number(), z.number()]);
 const treeSchema = z.object({
@@ -71,23 +72,35 @@ const unicornSchema = z.object({
 /** A colour: a palette name, or a foal's blended colour of its own (0xRRGGBB). */
 const colour = z.union([z.string(), z.int().min(0).max(0xffffff)]);
 /** One of her foals (see core/wedding.ts): its looks, its parents, the one it's with, grown. */
+const looksSchema = z.object({
+  coat: colour,
+  coatLight: colour,
+  muzzle: colour,
+  hooves: colour,
+  mane: z.array(z.string()).min(1),
+  horn: z.string(),
+  sparkle: z.string(),
+  mark: z.object({ shape: z.string(), colour: z.string() }),
+  favourite: z.string(),
+});
 const foalSchema = z.object({
   look: z.string(),
-  looks: z.object({
-    coat: colour,
-    coatLight: colour,
-    muzzle: colour,
-    hooves: colour,
-    mane: z.array(z.string()).min(1),
-    horn: z.string(),
-    sparkle: z.string(),
-    mark: z.object({ shape: z.string(), colour: z.string() }),
-    favourite: z.string(),
-  }),
+  looks: looksSchema,
   parents: z.tuple([z.string(), z.string()]),
   follows: z.string(),
   grown: z.boolean(),
   ageS: z.number().min(0),
+});
+/** One of the three in a family photo, as they were (see core/photos.ts). */
+const sitterSchema = z.object({
+  look: z.string(),
+  looks: looksSchema,
+  name: z.string().nullable(),
+});
+const photoSchema = z.object({
+  parents: z.tuple([sitterSchema, sitterSchema]),
+  foal: sitterSchema,
+  pose: z.string(),
 });
 const savedSchema = z.object({
   version: z.literal(version),
@@ -112,6 +125,9 @@ const savedSchema = z.object({
     // Her foals, each with its looks and parents: the married couples (Brandon, Dec 9: each
     // marries once, forever, and has one foal).
     foals: z.array(foalSchema),
+    // Her family photos, one per wedding (Brandon, Dec 11): frozen copies of how each new family
+    // looked, never the live unicorns.
+    photos: z.array(photoSchema),
     // A wild unicorn at the fence: who, and how far she's got befriending it (Brandon, Dec 8:
     // over several visits if need be).
     wild: z.object({ look: z.string(), fed: z.int().min(0), hearts: z.int().min(0) }).nullable(),
@@ -185,6 +201,7 @@ export function toSave(state: GameState): string {
         grown,
         ageS,
       })),
+      photos: state.photos,
       wildDue: state.wildDue,
       school: state.school,
       lastCared: state.lastCared,
@@ -253,6 +270,16 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   }
   const married = saved.foals.flatMap((f) => f.parents);
   if (new Set(married).size !== married.length) return { problem: 'one married twice' };
+  // Her family photos: no more than she's had weddings, each of what's in the data.
+  if (saved.photos.length > saved.foals.length) {
+    return {
+      problem: `${String(saved.photos.length)} photos from ${String(saved.foals.length)} weddings`,
+    };
+  }
+  for (const photo of saved.photos) {
+    const problem = photoProblem(photo, data);
+    if (problem) return { problem };
+  }
   // Who's out and who's resting (queue 10): at most `rest.out` grown out, or one more while the
   // card asks who goes in or one walks there, and foals; a stall each for the grown ones resting;
   // nobody twice.
@@ -387,6 +414,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       switchS: data.foals.switchS.min,
       reactS: null,
     })),
+    photos: saved.photos,
     wedding: null,
     grownUp: null,
     // It waits where its apples brought it; saved part way over the fence, it's landed.

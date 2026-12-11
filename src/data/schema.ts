@@ -235,6 +235,8 @@ export const weddingSchema = z.object({
     parent: name,
     sibling: name,
     few: name,
+    snap: name,
+    married: name,
   }),
   card: z.object({
     framePx: positive,
@@ -248,6 +250,9 @@ export const weddingSchema = z.object({
     dimShare: share,
     ink: paletteKey,
     familyS: positive,
+    marriedShare: share,
+    ringPx: positive,
+    marriedS: positive,
   }),
   places: z.object({
     couple: positive,
@@ -300,7 +305,77 @@ export const weddingSchema = z.object({
   pop: burstSchema,
   camera: z.object({ moveS: positive, wide: weddingShot, close: weddingShot, foal: weddingShot }),
   reveal: z.object({ eye: vec3, look: vec3 }),
+  snap: z.object({
+    apart: positive,
+    turn: z.number(),
+    lineUpS: positive,
+    flashS: positive,
+    flash: paletteKey,
+    showS: positive,
+    slideS: positive,
+    shrink: share,
+    cardPx: positive,
+    sidewaysCardPx: positive,
+    click: z.lazy(() => chimeSchema),
+    shot: weddingShot,
+  }),
   line: z.string().min(1),
+});
+
+/**
+ * The family photo (Brandon, Dec 11). See src/data/photos.ts: the `picture` each is drawn into;
+ * where it's taken (`studio`); how the family stands (`poses`, x, z and yaw for the first parent,
+ * the second, then the foal); the photo wall in her room (`wall`, in the room's frame); the big
+ * view a tap on one opens (`card`, in the page's px); and the name lines of unicorns named in the
+ * herd (`names`, by their names there).
+ */
+export const photosSchema = z.object({
+  picture: z.object({
+    px: z.int().min(64).max(1024),
+    aspect: positive,
+    samples: z.int().min(0).max(8),
+  }),
+  studio: z.object({
+    sky: paletteKey,
+    grass: paletteKey,
+    lawn: positive,
+    archBack: positive,
+    eye: vec3,
+    look: vec3,
+    fovDeg: positive,
+  }),
+  poses: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z]+$/),
+        places: z.tuple([vec3, vec3, vec3]),
+      }),
+    )
+    .min(1),
+  wall: z.object({
+    size: z.tuple([positive, positive]),
+    frame: positive,
+    depth: positive,
+    frameColour: paletteKey,
+    mat: paletteKey,
+    matWidth: z.number().min(0),
+    places: z.array(z.tuple([z.number(), positive])).min(1),
+    more: positive,
+    tapPx: positive,
+  }),
+  card: z.object({
+    px: positive,
+    sidewaysPx: positive,
+    framePx: positive,
+    frame: paletteKey,
+    mat: paletteKey,
+    namePx: positive,
+    dim: paletteKey,
+    dimShare: share,
+    ink: paletteKey,
+    nameGapS: z.number().min(0),
+  }),
+  names: z.record(z.string(), name),
 });
 
 /**
@@ -1640,6 +1715,8 @@ export type Speaker = (typeof speakers)[number];
  *   any line still speaking, never waiting their turn.
  * - restAsk: the "who goes to rest?" card has come up (`rest.ask`), said straight away too.
  * - grownUp: a foal's grown up, the "All grown up!" card coming up (`foals.growth.line`).
+ * - photoName: a family photo opened big says the names under it, one after another, or she taps
+ *   one: for a unicorn that came with its name (`photos.names`; the ones she named say `name`'s).
  * - weddingAsk / wedding: the wedding's picker has come up (Dad asks who's getting married) / the
  *   owl's lines through a wedding (`wedding.lines`), each said straight away as its part starts.
  * And the owl's lesson (`lessonTriggers`), in its script's order: lessonHello (she's sat down in
@@ -1690,6 +1767,7 @@ export const voiceTriggers = [
   'weddingAsk',
   'wedding',
   'grownUp',
+  'photoName',
   'thirsty',
   'hungry',
   'lonely',
@@ -3001,7 +3079,7 @@ export const homeSchema = z.object({
     shirt: dollShotSchema,
   }),
   camera: z.object({
-    inside: z.object({ eye: vec3, look: vec3 }),
+    inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
     mirror: z.object({ eye: vec3, look: vec3 }),
   }),
   door: doorSchema,
@@ -3016,6 +3094,8 @@ export const gameDataShape = z.object({
   /** How a foal looks, from its parents. */
   foals: foalsSchema,
   wedding: weddingSchema,
+  /** The family photos: drawn, hung on her wall, and opened big. */
+  photos: photosSchema,
   /** The marks a unicorn can have on its flank. */
   marks: z.array(z.string().min(1)).min(1),
   /** The apples the tree grows, each its own colour. */

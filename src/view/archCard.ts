@@ -1,6 +1,6 @@
 import { nameOf } from '../core/naming';
 import type { GameState } from '../core/state';
-import { brides } from '../core/wedding';
+import { archChoices, isMarried, partnerOf } from '../core/wedding';
 import type { GameData } from '../data';
 import { cssColour, frameImage } from './frameArt';
 
@@ -16,14 +16,17 @@ export interface ArchTaps {
 
 /**
  * The wedding arch's picker (queue 24; Brandon, Dec 9): over the game, dimmed, a little flowered
- * arch over big portraits of her grown, unmarried unicorns (framed as their tabs are; the view
- * draws each into its window, live, resting ones too), names small under them for the grown-ups,
- * and a ✗. She taps two: the first lifts, ringed in its colour (a tap on it again puts it back).
- * If the two are family, only they show, bouncing together inside a little drawn house while the
- * owl explains, and then the second pick clears. Sizes and colours from the data
- * (`wedding.card`), in the page's px. Test hooks: <body>'s data-wedding-card is the phase while
- * it's up (pick or family), each portrait button's data-bride is who it is and data-picked marks
- * the one picked.
+ * arch over big portraits of her grown unicorns (framed as their tabs are; the view draws each
+ * into its window, live, resting ones too), names small under them for the grown-ups, and a ✗.
+ * She taps two: the first lifts, ringed in its colour (a tap on it again puts it back). If the two
+ * are family, only they show, bouncing together inside a little drawn house while the owl
+ * explains, and then the second pick clears. Married ones stay in it (Brandon, Dec 11), greyed with
+ * a 💍: a tap on one shows just it and its partner, sliding in beside it with a heart between
+ * them, while the owl says they're married already; then the picker's as it was. Sizes and colours
+ * from the data (`wedding.card`), in the page's px. Test hooks: <body>'s data-wedding-card is the
+ * phase while it's up (pick or family) and data-wedding-married who's shown married; each
+ * portrait button's data-bride is who it is, data-picked marks the one picked and data-married
+ * the married ones.
  */
 export class ArchCard {
   readonly #root: HTMLElement;
@@ -60,6 +63,8 @@ export class ArchCard {
     set('--wed-ink', cssColour(data.palette, card.ink));
     set('--wed-picked', cssColour(data.palette, card.picked));
     set('--wed-family-s', `${String(card.familyS)}s`);
+    set('--wed-married-grey', String(1 - card.marriedShare));
+    set('--wed-ring-px', px(card.ringPx));
     dim.setAttribute(
       'fill',
       `color-mix(in srgb, ${cssColour(data.palette, card.dim)} ${String(card.dimShare * 100)}%, transparent)`,
@@ -86,20 +91,28 @@ export class ArchCard {
     const w = state.wedding;
     const up = w?.phase === 'pick' || w?.phase === 'family' ? w : null;
     const family = up?.phase === 'family';
-    // Family: only the two she picked, in their little house.
+    // A married one she tapped, and its partner beside it.
+    const tapped = up?.phase === 'pick' ? up.married?.look : undefined;
+    const partner = tapped === undefined ? null : partnerOf(state, tapped);
+    const married = tapped !== undefined && partner !== null;
+    // Family: only the two she picked, in their little house. Married: the one she tapped and its
+    // partner.
     const shown = family
       ? up.picked.flatMap((look) => everyoneNamed(state, look))
-      : up
-        ? brides(state)
-        : [];
+      : married
+        ? [tapped, partner].flatMap((look) => everyoneNamed(state, look))
+        : up
+          ? archChoices(state)
+          : [];
     const now = up
-      ? `${up.phase} ${up.picked.join(',')} ${shown.map((u) => u.look).join(' ')}`
+      ? `${up.phase} ${up.picked.join(',')} ${married ? 'married ' : ''}${shown.map((u) => u.look).join(' ')}`
       : '';
     if (now !== this.#shown) {
       const opening = this.#shown === '' && up !== null;
       this.#shown = now;
       this.#root.hidden = up === null;
       this.#root.classList.toggle('family', family);
+      this.#root.classList.toggle('married', married);
       this.#windows = [];
       this.#choices.replaceChildren(
         ...shown.map((unicorn) => {
@@ -109,14 +122,23 @@ export class ArchCard {
           const name = nameOf(unicorn, this.#data);
           button.setAttribute('aria-label', name || unicorn.look);
           button.dataset['bride'] = unicorn.look;
-          const picked = !family && up?.picked.includes(unicorn.look) === true;
+          const picked = !family && !married && up?.picked.includes(unicorn.look) === true;
           button.toggleAttribute('data-picked', picked);
           button.setAttribute('aria-pressed', String(picked));
+          const wed = isMarried(state, unicorn.look);
+          button.toggleAttribute('data-married', wed);
           const stage = document.createElement('span');
           stage.className = 'stage';
           const window = document.createElement('span');
           window.className = 'window';
           stage.append(window);
+          if (wed) {
+            const ring = document.createElement('span');
+            ring.className = 'ring';
+            ring.textContent = '💍';
+            ring.setAttribute('aria-hidden', 'true');
+            stage.append(ring);
+          }
           const label = document.createElement('span');
           label.className = 'label';
           label.textContent = name;
@@ -128,6 +150,14 @@ export class ArchCard {
           return button;
         }),
       );
+      if (married) {
+        // A heart between the two.
+        const heart = document.createElement('span');
+        heart.className = 'heart';
+        heart.textContent = '❤️';
+        heart.setAttribute('aria-hidden', 'true');
+        this.#choices.firstElementChild?.after(heart);
+      }
       if (family) {
         const house = document.createElement('span');
         house.className = 'house';
@@ -142,6 +172,8 @@ export class ArchCard {
       const tags = document.body.dataset;
       if (up) tags['weddingCard'] = up.phase;
       else delete tags['weddingCard'];
+      if (married) tags['weddingMarried'] = tapped;
+      else delete tags['weddingMarried'];
     }
     if (up) this.#holes();
   }

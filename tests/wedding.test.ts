@@ -81,13 +81,17 @@ function family(s: GameState, child: string, parents: [string, string], grown: b
   return { ...s, foals: [...s.foals, foal] };
 }
 
-/** A whole wedding of `a` and `b`, from the picker to the naming card's ✓ (naming the foal). */
+/**
+ * A whole wedding of `a` and `b`, from the picker to the naming card's ✓ (naming the foal) and the
+ * family photo, till they set off home.
+ */
 function wed(s: GameState, a: string, b: string): GameState {
   let now = pickBride(pickBride(atArch(s), a, data), b, data);
   now = playUntil(now, (x) => x.wedding?.phase === 'garland');
   now = placeGarland(now);
   now = playUntil(now, (x) => x.wedding?.phase === 'naming');
-  return step(keepName(pickName(now, 'clover', data)), frame, data);
+  now = step(keepName(pickName(now, 'clover', data)), frame, data);
+  return playUntil(now, (x) => x.wedding === null);
 }
 
 describe('who may marry', () => {
@@ -182,6 +186,12 @@ describe('a wedding', () => {
     expect(s.unicorns[s.naming?.index ?? -1]?.look).toBe(foal?.look);
     s = keepName(pickName(s, 'clover', data));
     s = step(s, frame, data);
+    // Then the family photo: the owl calls them together, they line up facing her, and the flash.
+    expect(s.wedding?.phase).toBe('snap');
+    expect(s.photos).toEqual([]);
+    s = playUntil(s, (x) => x.photos.length > 0);
+    expect(s.wedding?.phase).toBe('snap');
+    s = playUntil(s, (x) => x.wedding === null);
     expect(s.wedding).toBeNull();
     // And home they go, up the lane.
     expect(s.unicorns.find((u) => u.look === first)?.goal?.at).toEqual(data.walk.lane.points[0]);
@@ -226,11 +236,11 @@ describe('a wedding', () => {
     const before = withResting(2);
     const vows = (s: GameState): GameState => ({
       ...s,
-      wedding: { phase: 'vows', picked: [], kin: null, s: 0, foal: null },
+      wedding: { phase: 'vows', picked: [], kin: null, s: 0, foal: null, married: null },
     });
     const walking = {
       ...before,
-      wedding: { phase: 'walk' as const, picked: [], kin: null, s: 0, foal: null },
+      wedding: { phase: 'walk' as const, picked: [], kin: null, s: 0, foal: null, married: null },
     };
     const once = { ...data, wedding: { ...data.wedding, joke: 'first' as const } };
     const married = family(before, guestLook(1), [first, midnight], true);
