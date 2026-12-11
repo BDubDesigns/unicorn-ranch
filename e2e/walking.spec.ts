@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { aimFor, clearSpot, goToGround, type Point } from '../src/core/walk';
+import { loadGameData } from '../src/data';
 import { walk } from '../src/data/walk';
+
+const data = loadGameData();
 
 /**
  * Walking about: the camera leads her the way she's going, and unicorns that hold her up she
@@ -58,9 +62,11 @@ function walkS(...points: [number, number][]): number {
  * Sends her to (x, z) and waits till she's there: how long it took, in the game's seconds (looked
  * at every frame, so it's to the frame).
  */
-async function walkThere(page: Page, x: number, z: number): Promise<number> {
+async function walkThere(page: Page, x: number, z: number, at?: Point): Promise<number> {
   const from = await call(page, 'elapsed');
   await call(page, 'walkTo', x, z);
+  // (Where the tap sends her, if not the very spot: somewhere she fits.)
+  [x, z] = at ?? [x, z];
   const there = await page.waitForFunction(
     ([tx, tz, near]) => {
       const hooks = window as unknown as Pick<Hooks, 'heroAt' | 'elapsed'>;
@@ -167,4 +173,58 @@ test('unicorns standing in her way on the ranch, one right where she is going: s
   // again: she gets there all the same.
   const back = await walkThere(page, -2.4, 4.9);
   expect(back).toBeLessThan(walkS([4.3, 3.3], [-2.4, 4.9]) + walk.ghost.heldS + late);
+});
+
+/** How long the shortest way round the scenery takes her, from `from` to `to` (s). */
+function roundS(from: Point, to: Point): number {
+  let at = from;
+  let length = 0;
+  for (let i = 0; i < 50 && Math.hypot(to[0] - at[0], to[1] - at[1]) > 1e-9; i++) {
+    const next = aimFor(at, to, walk.hero.radius, data);
+    length += Math.hypot(next[0] - at[0], next[1] - at[1]);
+    at = next;
+  }
+  return length / walk.hero.speed;
+}
+
+/** Where a tap at `tap` sends her from `from` (a place she fits, nearest it). */
+function tapSends(from: Point, tap: Point): Point {
+  const goal = goToGround(tap, walk.hero.radius, data, from);
+  if (!goal) throw new Error(`a tap at ${tap.join(', ')} goes nowhere`);
+  return goal.at;
+}
+
+/** She's put at `from`, taps `tap`, and gets there by the shortest way round, give or take a second. */
+async function getsThere(page: Page, from: Point, tap: Point): Promise<void> {
+  await call(page, 'putHero', ...from);
+  const at = tapSends(from, tap);
+  const took = await walkThere(page, tap[0], tap[1], at);
+  expect(took, `${from.join(', ')} to ${tap.join(', ')}`).toBeLessThan(roundS(from, at) + 1);
+}
+
+// The school and the manger's hay pile stand closer than she's wide: sliding along one into the
+// other and back, she shook in the notch between them and never got out (Dec 11).
+test('the notch between the school and the hay pile: tapped into, she gets there, and out again', async ({
+  page,
+}) => {
+  await start(page);
+  // Her unicorn resting off to the side, out of these walks.
+  await call(page, 'standUnicorn', 0, -1.8, -3.6, 0);
+  const notch: Point = [3.6, -3.3];
+  await getsThere(page, [0, 0], notch);
+  await getsThere(page, tapSends([0, 0], notch), [-1.6, 0.8]);
+  await getsThere(page, [6.5, -4.5], notch);
+});
+
+// The big stone by the field fence (and its twin across the yard) stood close enough to the fence
+// to wedge her in the corner between them (Brandon, Dec 11: at about -7.2, 5.4).
+test('the stones by the field fence: she never wedges in the corner beside one', async ({
+  page,
+}) => {
+  await start(page);
+  await call(page, 'standUnicorn', 0, -1.8, -3.6, 0);
+  const corner = clearSpot([-7.88, 5.9], walk.hero.radius, data);
+  await getsThere(page, corner, [-3, 5.4]);
+  await getsThere(page, [-9.2, 5.82], [5.43, 3.03]);
+  await getsThere(page, clearSpot([7.87, 5.9], walk.hero.radius, data), [-1.8, 3.31]);
 });

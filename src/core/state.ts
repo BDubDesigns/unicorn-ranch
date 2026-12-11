@@ -1,7 +1,7 @@
 import type { GameData, SpotName } from '../data';
 import { nearHer, withHer } from './attention';
 import { isMessy, isSmooth, tangle } from './brush';
-import { bodyOf, comeOut, freeSpot, neckOf, type Pose } from './care';
+import { besideSpot, bodyOf, careReach, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import type { Naming } from './naming';
@@ -89,7 +89,6 @@ import {
   areaAt,
   goToGround,
   goToSpot,
-  goToWalker,
   headingTo,
   reaches,
   tripVia,
@@ -782,10 +781,8 @@ export function startCare(state: GameState, index: number, data: GameData): Game
   const unicorn = state.unicorns[index];
   if (!unicorn) return state;
   // Beside it: no farther than a care spot, give or take.
-  const { side, forward, near } = data.care.spots;
   const [x, z] = state.hero.at;
-  const reach = Math.hypot(side, forward) + near * 2;
-  if (Math.hypot(unicorn.at[0] - x, unicorn.at[1] - z) > reach) return state;
+  if (Math.hypot(unicorn.at[0] - x, unicorn.at[1] - z) > careReach(data)) return state;
   const hero = {
     ...state.hero,
     goal: null,
@@ -1472,14 +1469,14 @@ export function sendToGround(state: GameState, at: Point, data: GameData): GameS
 
 /**
  * Lara heads for a unicorn, to stand beside it facing it and care for it: the fallback when neither
- * of its sides is free and it can't step out (it's nearly never needed).
+ * of its shoulder spots will do and it can't step out (it's nearly never needed). She goes to its
+ * side nearer her, close enough to reach it (`besideSpot`), so arriving starts caring for it.
  */
 export function sendToUnicorn(state: GameState, index: number, data: GameData): GameState {
   const unicorn = state.unicorns[index];
   if (!unicorn) return state;
-  const gap = data.walk.unicorn.radius + data.walk.hero.radius + 0.2;
-  const goal = goToWalker(unicorn, state.hero.at, gap, index);
-  return { ...state, hero: { ...state.hero, goal, stuckS: 0, slide: 0 } };
+  const spot = besideSpot(unicorn, state.hero.at, data, othersThan(state, index, data));
+  return sendTo(state, index, spot, unicorn, data);
 }
 
 /**
