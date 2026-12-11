@@ -1787,7 +1787,7 @@ if (params.has('test')) {
     },
     // Her family photos (how many), and where one on her wall is on the screen (in her room).
     photos: () => state.photos.length,
-    photoOnScreen: (index: number) => view.photoOnScreen(index),
+    photoOnScreen: (index = 0) => view.photoOnScreen(index),
     // Straight into her house, at her front door (so a test of her mirror needn't walk there).
     atHome: () => {
       state = {

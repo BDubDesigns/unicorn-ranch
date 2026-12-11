@@ -19,6 +19,7 @@ import {
   partnerOf,
   pickBride,
   placeGarland,
+  quickWedding,
   weddingLine,
 } from '../src/core/wedding';
 import { comeToFence, join } from '../src/core/wild';
@@ -116,6 +117,14 @@ describe('the family photo', () => {
       'name-midnight',
       'name-clover',
     ]);
+  });
+
+  it('keeps its steps in order when a wedding is quick (?quick): the flash, then the photo shown', () => {
+    const { snap } = quickWedding(data).wedding;
+    expect(snap.flashS).toBeLessThan(snap.showS);
+    expect(snap.flashS / snap.showS).toBeCloseTo(
+      data.wedding.snap.flashS / data.wedding.snap.showS,
+    );
   });
 
   it('needs all three: no photo without the foal', () => {

@@ -283,6 +283,30 @@ const screens: Screen[] = [
     },
   },
   {
+    name: 'the wedding’s picker, a married one with its partner and a heart',
+    at: '/?named&new&test&photos=2',
+    least: 64,
+    go: async (page) => {
+      await call(page, 'atArch');
+      await expect(body(page)).toHaveAttribute('data-wedding-card', 'pick');
+      await page.locator('[data-bride="first"]').click();
+      await expect(body(page)).toHaveAttribute('data-wedding-married', 'first');
+      await expect(page.locator('#wedding [data-bride]')).toHaveCount(2);
+    },
+  },
+  {
+    name: 'a family photo opened big, its names beside it',
+    at: '/?named&new&test&photos=2',
+    least: 48,
+    go: async (page) => {
+      await call(page, 'atHome');
+      await expect(body(page)).toHaveAttribute('data-room', 'home');
+      await expect(body(page)).toHaveAttribute('data-photos-drawn', '2', { timeout: 20_000 });
+      await tapAt(page, 'photoOnScreen');
+      await expect(body(page)).toHaveAttribute('data-photo', '0');
+    },
+  },
+  {
     name: '"All grown up!", its name and ✓ beside the frame',
     at: '/?named&new&test&foal&grow=2',
     least: 96,

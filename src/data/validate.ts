@@ -901,6 +901,12 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // their own, and the name of each unicorn named in the herd said with a line of its own (else
   // its name under its photo would be silent), every such line a name's.
   colour(wedding.snap.flash, [...w, 'snap', 'flash']);
+  if (wedding.snap.flashS >= wedding.snap.showS) {
+    issue(
+      [...w, 'snap', 'flashS'],
+      'The flash is over while the photo shows, before it slides off',
+    );
+  }
   const { photos } = data;
   const ph = ['photos'];
   for (const [part, field, value] of [

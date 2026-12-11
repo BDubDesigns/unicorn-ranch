@@ -398,6 +398,58 @@ const views = {
       await settle(page, 1500);
     },
   },
+  // The family photo (Brandon, Dec 11): the married ones in the picker (one tapped, its partner
+  // beside it), the snap at a wedding's end, her photo wall, and a photo opened big.
+  'wedding-married': {
+    at: '/?named&test&photos=2',
+    go: async (page) => {
+      await call(page, 'atArch');
+      await has(page, 'wedding-card', 'pick');
+      await settle(page, 600);
+      await page.locator('[data-bride="first"]').click();
+      await has(page, 'wedding-married', 'first');
+      await settle(page, 700);
+    },
+  },
+  'wedding-snap': {
+    at: '/?named&test&guests=1&quick',
+    go: async (page) => {
+      await call(page, 'atArch');
+      await has(page, 'wedding-card', 'pick');
+      await page.locator('[data-bride="first"]').click();
+      await page.locator('[data-bride="midnight"]').click();
+      await has(page, 'wedding', 'garland');
+      await settle(page, 600);
+      await tapAt(page, 'garlandAt');
+      await has(page, 'wedding', 'naming');
+      await page.locator('#naming').getByRole('button', { name: 'Clover' }).click();
+      await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
+      await has(page, 'snapped');
+      await has(page, 'snap', 'show');
+      await settle(page, 150);
+    },
+  },
+  'photo-wall': {
+    at: '/?named&test&photos=2',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'room', 'home');
+      await has(page, 'photos-drawn', 2);
+      await settle(page, 1200);
+    },
+  },
+  'photo-big': {
+    at: '/?named&test&photos=2',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'room', 'home');
+      await has(page, 'photos-drawn', 2);
+      await settle(page, 600);
+      await tapAt(page, 'photoOnScreen', 0);
+      await has(page, 'photo', 0);
+      await settle(page, 800);
+    },
+  },
   // Growing up (queue 26): the "All grown up!" card.
   'grown-up': {
     at: '/?named&test&foal&grow=2',

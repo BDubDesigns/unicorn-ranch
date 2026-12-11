@@ -142,11 +142,13 @@ test('a wedding at the real pace, the garland placed with a tap; they never wed 
   await expectSeen(page, 'wedding', 'reveal');
   await page.locator('#naming').getByRole('button', { name: 'Daisy' }).click();
   await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
-  await expect(body).not.toHaveAttribute('data-wedding');
-  // At the arch again: only the one left unmarried.
+  // (Their family photo first, at its real pace.)
+  await expect(body).not.toHaveAttribute('data-wedding', { timeout: 20_000 });
+  // At the arch again: the couple shown married, and only the one left unmarried to pick.
   await call(page, 'atArch');
   await expect(body).toHaveAttribute('data-wedding-card', 'pick');
-  await expect(card.locator('[data-bride]')).toHaveCount(1);
+  await expect(card.locator('[data-bride]:not([data-married])')).toHaveCount(1);
+  await expect(card.locator('[data-bride][data-married]')).toHaveCount(2);
   await expect(card.locator('[data-bride="guest1"]')).toBeVisible();
   await card.getByRole('button', { name: 'Not now' }).click();
   await expect(body).not.toHaveAttribute('data-wedding');
@@ -166,8 +168,9 @@ test(
     await call(page, 'atArch');
     await expect(body).toHaveAttribute('data-wedding-card', 'pick');
     const card = page.locator('#wedding');
-    // Her first and Midnight are their parents, so married: only the sisters are offered.
-    await expect(card.locator('[data-bride]')).toHaveCount(2);
+    // Her first and Midnight are their parents, so married (shown greyed): only the sisters can marry.
+    await expect(card.locator('[data-bride]')).toHaveCount(4);
+    await expect(card.locator('[data-bride]:not([data-married])')).toHaveCount(2);
     await card.locator('[data-bride="guest1"]').click();
     await card.locator('[data-bride="guest2"]').click();
     await expectSeen(page, 'wedding-card', 'family');

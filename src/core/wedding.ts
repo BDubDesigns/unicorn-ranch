@@ -641,6 +641,7 @@ export function quickWedding(data: GameData): GameData {
       snap: {
         ...w.snap,
         lineUpS: w.snap.lineUpS * share,
+        flashS: w.snap.flashS * share,
         showS: w.snap.showS * share,
         slideS: w.snap.slideS * share,
       },
