@@ -35,6 +35,9 @@ export const foals = {
   growth: { grownS: 600, sizes: [0.5, 0.66, 0.82], popS: 0.6, line: 'grown-up' },
   switchS: { min: 30, max: 60 },
   hop: { seconds: 0.45, height: 0.22 },
+  // A tap within `tapPx` (the page's px) of a foal's middle on the screen is on it, before anything
+  // behind or beside it: it's small, often right at its parent's heel, and her finger is wide.
+  tapPx: 48,
   squeak: {
     wave: 'sine',
     notes: [1568, 2093],

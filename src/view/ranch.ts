@@ -1939,6 +1939,9 @@ export class RanchView {
     if (this.#inside) return this.#hitInside();
     if (this.#mode === 'wedding') return this.#hitWedding(clientX, clientY);
     if (this.#atHome) return this.#hitHome();
+    // A foal near her finger first (it's small, and often at its parent's heel).
+    const foal = this.#foalNear(clientX, clientY);
+    if (foal) return foal;
     // Her unicorns and the wild one at the fence, by their models.
     const who = new Map<THREE.Object3D, Tap>();
     const state = this.#state;
@@ -2015,6 +2018,29 @@ export class RanchView {
     const facing = this.#camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
     const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(facing, at);
     return this.#raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+  }
+
+  /**
+   * The foal nearest her finger on the screen, within `foals.tapPx` of its middle (a finger's
+   * reach round a small target), or null.
+   */
+  #foalNear(clientX: number, clientY: number): Tap | null {
+    const state = this.#state;
+    if (!state) return null;
+    const reach = this.#data.foals.tapPx * this.#unit;
+    let best: { index: number; d: number } | null = null;
+    for (const [index, unicorn] of state.unicorns.entries()) {
+      if (!state.foals.some((f) => f.look === unicorn.look && !f.grown)) continue;
+      const figure = this.#figure(unicorn.look);
+      if (!figure?.shown) continue;
+      const middle = figure.model.root.localToWorld(
+        new THREE.Vector3(0, this.#data.unicorn.height * 0.45, 0),
+      );
+      const [x, y] = this.#screenOfPoint(middle);
+      const d = Math.hypot(clientX - x, clientY - y);
+      if (d <= reach && (!best || d < best.d)) best = { index, d };
+    }
+    return best ? { kind: 'unicorn', index: best.index } : null;
   }
 
   /** Whether the camera's inside the stable now (the room, or at its mirror). */

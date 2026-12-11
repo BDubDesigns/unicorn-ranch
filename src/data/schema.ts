@@ -184,6 +184,7 @@ export const foalsSchema = z.object({
   }),
   switchS: z.object({ min: positive, max: positive }),
   hop: z.object({ seconds: positive, height: positive }),
+  tapPx: positive,
   squeak: z.lazy(() => chimeSchema),
 });
 
