@@ -179,3 +179,126 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+/**
+ * Freezes the page's clock about now. (A moment a little ahead of the page's time, tried again if
+ * a busy machine has already passed it.)
+ */
+async function pauseNow(page: Page): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + 200);
+      return;
+    } catch {
+      // Already past: again, from the page's time now.
+    }
+  }
+  throw new Error('Could not freeze the clock');
+}
+
+/**
+ * Moves the page's frozen clock on `ms`, a frame every 50 ms (each a jump, so the page draws a
+ * third as many frames as at 60 a second: software 3D on a busy machine keeps up).
+ */
+async function frames(page: Page, ms: number): Promise<void> {
+  for (let left = ms; left > 0; left -= 50) await page.clock.fastForward(Math.min(50, left));
+}
+
+/** Runs the page's frozen clock on to `s` s into the wedding's `phase`. */
+async function runTo(page: Page, phase: string, s: number): Promise<void> {
+  for (let i = 0; i < 3000; i++) {
+    const w = await call<{ phase: string; s: number } | null>(page, 'wedding');
+    if (w?.phase === phase && w.s >= s) return;
+    await frames(page, 50);
+  }
+  throw new Error(`The wedding never got to ${phase}`);
+}
+
+test('the couple stand apart, heads together for the garland, noses touching, and nothing passes through anything', async ({
+  page,
+}) => {
+  // (Brandon, Dec 10: their heads passed through each other and the owl was hidden between
+  // them.) How close the meshes come, as drawn, on a frozen clock: the same moments every run,
+  // however busy the machine.
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await page.clock.install();
+  await page.goto('/?named&test&guests=1&quick');
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await call(page, 'atArch');
+  await expect(page.locator('body')).toHaveAttribute('data-wedding-card', 'pick');
+  await page.locator('[data-bride="first"]').click();
+  await page.locator('[data-bride="midnight"]').click();
+  await expect(page.locator('body')).toHaveAttribute('data-wedding', 'walk');
+  await pauseNow(page);
+  type Gaps = Record<string, number>;
+  const gaps = async (): Promise<Gaps> => {
+    await frames(page, 50);
+    const g = await call<Gaps | null>(page, 'weddingGaps');
+    if (!g) throw new Error('No wedding drawn');
+    return g;
+  };
+  // (a) Apart, facing each other across the owl: their noses well clear, of him too.
+  await runTo(page, 'vows', 1);
+  const vows = await gaps();
+  expect(vows['noseGap']).toBeGreaterThan(0.5);
+  expect(vows['couple']).toBeGreaterThan(0.3);
+  expect(Math.min(vows['owlA'] ?? 0, vows['owlB'] ?? 0)).toBeGreaterThan(0.2);
+  // (b) Heads in side by side for the garland: close, not crossing.
+  await runTo(page, 'garland', 1);
+  const garland = await gaps();
+  expect(garland['couple']).toBeGreaterThan(0.05);
+  expect(garland['couple']).toBeLessThan(0.4);
+  expect(garland['noseGap']).toBeGreaterThan(0.05);
+  const at = await call<[number, number]>(page, 'garlandAt');
+  await page.mouse.click(at[0], at[1]);
+  // (c) Noses touching, nothing through anything.
+  await runTo(page, 'nuzzle', 0.8);
+  const nuzzle = await gaps();
+  expect(nuzzle['couple']).toBeLessThan(0.1);
+  expect(nuzzle['noseGap']).toBeGreaterThan(-0.01);
+  expect(Math.min(nuzzle['owlA'] ?? 0, nuzzle['owlB'] ?? 0)).toBeGreaterThan(0.1);
+  // Apart again for the pop, and their foal between them, clear of both.
+  await runTo(page, 'reveal', 0.3);
+  const foal = await gaps();
+  expect(foal['couple']).toBeGreaterThan(0.3);
+  expect(Math.min(foal['foalA'] ?? 0, foal['foalB'] ?? 0)).toBeGreaterThan(0.1);
+  expect(errors).toEqual([]);
+});
+
+test('home from the wedding, the foal walks beside its parent: never touching it, never at its heel', async ({
+  page,
+}) => {
+  // (Brandon, Dec 10: its head was "constantly stuck at crotch level".) The wedding as it plays,
+  // then the walk home on a frozen clock, how close their meshes come every 0.2 s.
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.clock.install();
+  await page.goto('/?named&test&guests=1&quick');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await call(page, 'atArch');
+  await expect(body).toHaveAttribute('data-wedding-card', 'pick');
+  await page.locator('[data-bride="first"]').click();
+  await page.locator('[data-bride="midnight"]').click();
+  await expect(body).toHaveAttribute('data-wedding', 'garland', { timeout: 40_000 });
+  const at = await call<[number, number]>(page, 'garlandAt');
+  await page.mouse.click(at[0], at[1]);
+  await expect(body).toHaveAttribute('data-wedding', 'naming', { timeout: 30_000 });
+  await page.locator('#naming').getByRole('button', { name: 'Daisy' }).click();
+  await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
+  await pauseNow(page);
+  let closest = Infinity;
+  let back = Infinity;
+  for (let t = 0; t < 8; t += 0.2) {
+    await frames(page, 200);
+    const [beside] = await call<{ parent: number; ahead: number }[]>(page, 'foalGaps');
+    if (!beside) continue;
+    closest = Math.min(closest, beside.parent);
+    back = Math.min(back, beside.ahead);
+  }
+  expect(closest).toBeGreaterThan(0.005);
+  expect(back).toBeGreaterThan(-0.3);
+  expect(errors).toEqual([]);
+});

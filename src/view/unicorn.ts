@@ -306,6 +306,11 @@ export class Unicorn {
     this.#leanAt.copy(to);
   }
 
+  /** Lets go of a lean now (its head eases back straight), rather than holding it a while. */
+  straighten(): void {
+    this.#leanHoldS = 0;
+  }
+
   /**
    * Drinks from water whose surface is this high (m, in the world): its head down till its muzzle's
    * in it (a procedural bend, not a clip, aimed at the water as it goes, so it reaches however full

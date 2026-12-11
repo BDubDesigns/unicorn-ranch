@@ -435,6 +435,10 @@ export class RanchView {
   #mode: CameraMode = 'follow';
   /** Where the camera is and what it looks at now, and where a swoop between views started. */
   readonly #eye = new THREE.Vector3();
+  #pinnedView: { eye: THREE.Vector3; look: THREE.Vector3 } | null = null;
+  #pinnedOn: string | null = null;
+  /** How far each of a couple has stepped in from where the rules stand it, at their wedding (m). */
+  readonly #stepIn = new Map<string, number>();
   readonly #look = new THREE.Vector3();
   readonly #fromEye = new THREE.Vector3();
   readonly #fromLook = new THREE.Vector3();
@@ -2767,10 +2771,10 @@ export class RanchView {
       const lift = hop === null ? 0 : 4 * this.#data.foals.hop.height * hop * (1 - hop);
       const heading = hop === null ? unicorn.heading : headingTo(unicorn.at, state.hero.at);
       if (hop !== null) figure.model.lean(this.#hero.root.position.clone().setY(0.9));
-      // At their wedding, from the nuzzle on, the couple lean in nose to nose.
-      const at = this.#nuzzling(state, unicorn);
+      // At their wedding, the couple step in for the garland and the nuzzle, and back out.
+      const at = this.#weddingStep(state, unicorn, figure, dtS);
       const moved = figure.body.place(at, heading, dtS, lift);
-      figure.model.move(dtS > 0 && at === unicorn.at && hop === null ? moved / dtS : 0);
+      figure.model.move(dtS > 0 && hop === null ? moved / dtS : 0);
       // At the trough with water, it drinks (its head down in it, lapping); at the manger with hay,
       // it eats (its muzzle in the hay, chewing). Thirsty or hungry otherwise, it droops (waiting
       // by an empty trough or manger too), except while she's caring for it.
@@ -2826,23 +2830,56 @@ export class RanchView {
   }
 
   /**
-   * Where one of a couple is drawn at their wedding: from the nuzzle on, leaning `wedding.lean` m
-   * toward the other (eased in), so their noses touch. Anyone else, where the rules say.
+   * Where one of a couple is drawn at their wedding, in its three beats (`wedding.beats`): where the
+   * rules stand it for the vows (well apart, facing the other across the owl); stepped in for the
+   * garland, its head turned to her, so their heads are side by side; stepped in again for the
+   * nuzzle, its head to the other's, noses touching; and back out for the pop. It steps at a
+   * walk's pace (`beats.stepS` a step), from wherever it's got to, so a quick tap on the garland
+   * never makes it jump; and once the wedding's over it steps back to where the rules have it.
+   * Anyone else, where the rules say.
    */
-  #nuzzling(state: GameState, unicorn: GameState['unicorns'][number]): Point {
+  #weddingStep(
+    state: GameState,
+    unicorn: GameState['unicorns'][number],
+    figure: Figure,
+    dtS: number,
+  ): Point {
     const w = state.wedding;
-    const phase = w?.phase;
-    if (!w || !inWedding(state, unicorn.look)) return unicorn.at;
-    if (phase === 'walk' || phase === 'vows' || phase === 'garland') return unicorn.at;
-    const other = state.unicorns.find((u) => u.look !== unicorn.look && w.picked.includes(u.look));
-    if (!other) return unicorn.at;
-    const t = phase === 'nuzzle' ? Math.min(1, w.s / 0.6) : 1;
-    const eased = t * t * (3 - 2 * t);
-    const dx = other.at[0] - unicorn.at[0];
-    const dz = other.at[1] - unicorn.at[1];
-    const apart = Math.hypot(dx, dz) || 1;
-    const lean = this.#data.wedding.lean * eased;
-    return [unicorn.at[0] + (dx / apart) * lean, unicorn.at[1] + (dz / apart) * lean];
+    const was = this.#stepIn.get(unicorn.look) ?? 0;
+    const other = w
+      ? state.unicorns.find((u) => u.look !== unicorn.look && w.picked.includes(u.look))
+      : undefined;
+    const marrying = w !== null && other !== undefined && inWedding(state, unicorn.look);
+    const { places, beats } = this.#data.wedding;
+    const garland =
+      marrying && (w.phase === 'garland' || (w.phase === 'nuzzle' && w.s < beats.nuzzleAfterS));
+    const apart = !marrying
+      ? places.apart
+      : garland
+        ? beats.garland
+        : w.phase === 'nuzzle'
+          ? beats.nuzzle
+          : w.phase === 'walk' || w.phase === 'vows'
+            ? places.apart
+            : beats.pop;
+    const want = (places.apart - apart) / 2;
+    // A step's worth of the furthest step in, a frame.
+    const most = (places.apart - Math.min(beats.garland, beats.nuzzle)) / 2 / beats.stepS;
+    const step = Math.min(Math.abs(want - was), most * dtS);
+    const now = was + Math.sign(want - was) * step;
+    if (now === 0) this.#stepIn.delete(unicorn.look);
+    else this.#stepIn.set(unicorn.look, now);
+    // For the garland, its head turned to her (front and middle); otherwise straight.
+    if (garland) {
+      const [x, z] = archPoint(0, places.hero[1] + places.couple, this.#data);
+      figure.model.lean(new THREE.Vector3(x, figure.model.root.position.y + 1.2, z));
+    } else if (marrying) figure.model.straighten();
+    if (now === 0) return unicorn.at;
+    // In along the way it faces (toward the other, at the wedding).
+    return [
+      unicorn.at[0] + Math.sin(unicorn.heading) * now,
+      unicorn.at[1] + Math.cos(unicorn.heading) * now,
+    ];
   }
 
   /**
@@ -3434,7 +3471,11 @@ export class RanchView {
       this.#homeRoom.point(...view.look, look);
     } else if (this.#mode === 'wedding') {
       // At the arch: from behind her, a little above, the couple and the owl in front of it.
-      const { eye: e, look: l } = this.#data.wedding.camera;
+      const [width, height] = this.#size;
+      const { camera: at } = this.#data.wedding;
+      const { eye: e, look: l } = screenShape(width, height, this.#data.scene.page).wide
+        ? at
+        : at.upright;
       this.#archView(e, l, null, eye, look);
     } else if (this.#mode === 'intro' && state.wedding?.foal) {
       // A foal's reveal: close in on it, between its parents at the arch.
@@ -3513,6 +3554,105 @@ export class RanchView {
     this.#useLens();
     this.#camera.position.copy(this.#eye);
     this.#camera.lookAt(this.#look);
+    // A test's own camera, pinned (frame sheets from the side, or the ranch camera on a unicorn):
+    // never set in play.
+    const on = this.#figure(this.#pinnedOn ?? undefined);
+    if (on) {
+      const at = on.model.root.position;
+      const { follow } = this.#data.camera;
+      this.#camera.position.set(at.x, follow.lookAt + follow.height, at.z + follow.back);
+      this.#camera.lookAt(at.x, follow.lookAt, at.z);
+    } else if (this.#pinnedView) {
+      this.#camera.position.copy(this.#pinnedView.eye);
+      this.#camera.lookAt(this.#pinnedView.look);
+    }
+  }
+
+  /**
+   * Test hook: the camera pinned in the arch's frame (m: x across it, y up, z out of its front), to
+   * see the wedding from a side for a frame sheet; null lets it go. Never used in play.
+   */
+  pinArchCamera(
+    eye: readonly [number, number, number] | null,
+    look: readonly [number, number, number] = [0, 0, 0],
+  ): void {
+    if (!eye) {
+      this.#pinnedView = null;
+      return;
+    }
+    const at = { eye: new THREE.Vector3(), look: new THREE.Vector3() };
+    this.#archView(eye, look, null, at.eye, at.look);
+    this.#pinnedView = at;
+  }
+
+  /** Test hook: the ranch camera on one of her unicorns (by who it is) rather than her; null, her. */
+  pinCameraOn(look: string | null): void {
+    this.#pinnedOn = look;
+  }
+
+  /**
+   * Test hook: each foal out with the parent it's with, as drawn now: how close their meshes come
+   * (m), and where the foal stands in its parent's frame (m: `side` out from its middle, `ahead`
+   * of it).
+   */
+  foalGaps(): { look: string; parent: number; side: number; ahead: number }[] {
+    const state = this.#state;
+    if (!state) return [];
+    return state.foals.flatMap((record) => {
+      const foal = this.#figure(record.look);
+      const parent = this.#figure(record.follows);
+      if (record.grown || !foal?.shown || !parent?.shown) return [];
+      const at = foal.model.root.position;
+      const from = parent.model.root.position;
+      const heading = parent.model.root.rotation.y;
+      const dx = at.x - from.x;
+      const dz = at.z - from.z;
+      return [
+        {
+          look: record.look,
+          parent: nearest(meshPoints(foal.model.root), meshPoints(parent.model.root)),
+          side: Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading)),
+          ahead: dx * Math.sin(heading) + dz * Math.cos(heading),
+        },
+      ];
+    });
+  }
+
+  /**
+   * Test hook: how close the wedding's figures come, as drawn now (m, between their meshes' nearest
+   * points): the couple, each of them and the owl, and each of them and their foal; and their
+   * noses, apart and across (how far each nose is short of the other's, along the line between
+   * them: below 0, their heads have passed through each other); how far apart they stand, and how
+   * far the first's nose reaches ahead of its middle. Null with no wedding.
+   */
+  weddingGaps(): Record<string, number> | null {
+    const w = this.#state?.wedding;
+    if (!w) return null;
+    const [a, b] = w.picked.map((look) => this.#figure(look));
+    if (!a?.shown || !b?.shown) return null;
+    const pa = meshPoints(a.model.root);
+    const pb = meshPoints(b.model.root);
+    // (His feathers are 50,000 points: one in each 5 mm is near enough.)
+    const owl = thin(meshPoints(this.#wedding.owl.root), 0.005);
+    const gaps: Record<string, number> = {
+      couple: nearest(pa, pb),
+      owlA: nearest(pa, owl),
+      owlB: nearest(pb, owl),
+    };
+    const na = a.model.nosePosition(new THREE.Vector3());
+    const nb = b.model.nosePosition(new THREE.Vector3());
+    gaps['noses'] = na.distanceTo(nb);
+    const along = b.model.root.position.clone().sub(a.model.root.position).setY(0).normalize();
+    gaps['noseGap'] = nb.clone().sub(na).dot(along);
+    gaps['apart'] = a.model.root.position.distanceTo(b.model.root.position);
+    gaps['reachA'] = na.clone().sub(a.model.root.position).setY(0).length();
+    const foal = this.#figure(w.foal ?? undefined);
+    if (foal?.shown) {
+      const pf = meshPoints(foal.model.root);
+      gaps['foalA'] = nearest(pa, pf);
+      gaps['foalB'] = nearest(pb, pf);
+    }
+    return gaps;
   }
 
   /**
@@ -3696,4 +3836,67 @@ function groundShape(
     shape.holes.push(gap);
   }
   return new THREE.ShapeGeometry(shape, 48);
+}
+
+/** Every vertex of every mesh shown under `root`, in the world, as drawn now (skinned, posed). */
+function meshPoints(root: THREE.Object3D): THREE.Vector3[] {
+  root.updateMatrixWorld(true);
+  const points: THREE.Vector3[] = [];
+  root.traverseVisible((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const mesh = object as THREE.Mesh;
+    const count = mesh.geometry.getAttribute('position').count;
+    for (let i = 0; i < count; i++) {
+      points.push(mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld));
+    }
+  });
+  return points;
+}
+
+/** One of the points in each `cell` m cube (the rest are within its width of it). */
+function thin(points: readonly THREE.Vector3[], cell: number): THREE.Vector3[] {
+  const seen = new Set<string>();
+  return points.filter((p) => {
+    const key = `${String(Math.round(p.x / cell))},${String(Math.round(p.y / cell))},${String(Math.round(p.z / cell))}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * How close two sets of points come (m): an upper bound from a sample of each, then, sweeping the
+ * second sorted across x, every pair that could still beat it (not every pair of thousands).
+ */
+function nearest(a: readonly THREE.Vector3[], b: readonly THREE.Vector3[]): number {
+  if (a.length === 0 || b.length === 0) return Infinity;
+  let best = Infinity;
+  const every = (n: number): number => Math.max(1, Math.floor(n / 64));
+  for (let i = 0; i < a.length; i += every(a.length)) {
+    for (let j = 0; j < b.length; j += every(b.length)) {
+      best = Math.min(best, (a[i] as THREE.Vector3).distanceToSquared(b[j] as THREE.Vector3));
+    }
+  }
+  const sorted = [...b].sort((p, q) => p.x - q.x);
+  for (const p of a) {
+    let reach = Math.sqrt(best);
+    // The first of the sorted within reach across x (a binary search), then on till past it.
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((sorted[mid] as THREE.Vector3).x < p.x - reach) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < sorted.length; i++) {
+      const q = sorted[i] as THREE.Vector3;
+      if (q.x > p.x + reach) break;
+      const d = p.distanceToSquared(q);
+      if (d < best) {
+        best = d;
+        reach = Math.sqrt(best);
+      }
+    }
+  }
+  return Math.sqrt(best);
 }

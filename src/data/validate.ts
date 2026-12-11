@@ -862,6 +862,22 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   ) {
     issue([...w, 'places'], 'The couple stand in front of the arch, and she in front of them');
   }
+  // Each beat brings them no further apart than they stood for the vows (they step in, then back),
+  // and the nuzzle's step in is over before the nuzzle is.
+  const { beats } = wedding;
+  if ([beats.garland, beats.nuzzle, beats.pop].some((d) => d > wedding.places.apart)) {
+    issue(
+      [...w, 'beats'],
+      'The couple step in from where they stood for the vows, never out past it',
+    );
+  }
+  if (beats.nuzzleAfterS + beats.stepS > wedding.nuzzleS || beats.stepS > wedding.heartsS) {
+    issue([...w, 'beats'], 'Each step is over before its part of the wedding is');
+  }
+  // A foal beside its parent: closer in only where there's no room further out.
+  if (data.foals.follow.tight > data.foals.follow.side) {
+    issue(['foals', 'follow', 'tight'], 'Closer in than `side`, where there’s no room for that');
+  }
 
   // Growing up: three sizes from the smallest, each bigger, a sensible switch, and Dad's line.
   const { foals } = data;

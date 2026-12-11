@@ -35,7 +35,7 @@ import {
   type Placed,
 } from './stickers';
 import { askWhoRests, isFoal, walkerDoorOpen, walkToBarn, type RestCard } from './barn';
-import { reactFoal, stepGrowing } from './growing';
+import { foalSize, reactFoal, stepGrowing } from './growing';
 import {
   followParent,
   inWedding,
@@ -422,13 +422,15 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
         : wander(unicorn, dt, rng, data, levels, hero.at, others),
     );
   }
-  // Each foal follows the parent it's with, the way that parent went.
+  // Each foal walks beside the parent it's with (at their wedding, it stays where it popped).
   let foals = state.foals;
   for (const [index, unicorn] of moved.entries()) {
     const record = foals.find((f) => f.look === unicorn.look && !f.grown);
     const parent = moved.find((u) => u.look === record?.follows);
-    if (!record || !parent) continue;
-    const followed = followParent(unicorn, parent, record.way, dt, data);
+    if (!record || !parent || inWedding(state, parent.look)) continue;
+    // (As big as it's grown: further out from its parent as it grows wider.)
+    const size = foalSize(record, data);
+    const followed = followParent(unicorn, parent, record.way, dt, data, hero.at, size);
     moved[index] = followed.foal;
     foals = foals.map((f) => (f === record ? { ...f, way: followed.way } : f));
   }
