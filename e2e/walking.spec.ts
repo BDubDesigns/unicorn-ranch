@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { walk } from '../src/data/walk';
 
 /**
  * Walking about: the camera leads her the way she's going, and unicorns that hold her up she
- * walks through (Brandon's playtest notes, Dec 11).
+ * walks through till she gets where she's going (Brandon's playtest notes, Dec 11). ?guests=1
+ * gives her two unicorns out. Walks are timed in the game's own seconds (`elapsed`), so a slow
+ * machine's frames don't count against her.
  */
 
 type Hooks = {
@@ -12,6 +15,8 @@ type Hooks = {
   heroAt: () => [number, number];
   heroOnScreen: () => [number, number] | null;
   unicornNamed: (look: string) => { at: [number, number] } | null;
+  allWantHer: () => void;
+  elapsed: () => number;
   unicornsOut: () => { look: string }[];
   lead: () => [number, number];
 };
@@ -31,9 +36,41 @@ async function call<K extends keyof Hooks>(
   ) as Promise<ReturnType<Hooks[K]>>;
 }
 
-async function start(page: Page): Promise<void> {
-  await page.goto('/?named&new&test');
+async function start(page: Page, link = '/?named&new&test'): Promise<void> {
+  await page.goto(link);
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+}
+
+/** How much longer than `heldS` her unicorns may cost her on a walk (s of play). */
+const late = 1.5;
+
+/** How long a walk through these points takes with nothing in the way (s). */
+function walkS(...points: [number, number][]): number {
+  let length = 0;
+  for (const [i, p] of points.entries()) {
+    const before = points[i - 1];
+    if (before) length += Math.hypot(p[0] - before[0], p[1] - before[1]);
+  }
+  return length / walk.hero.speed;
+}
+
+/**
+ * Sends her to (x, z) and waits till she's there: how long it took, in the game's seconds (looked
+ * at every frame, so it's to the frame).
+ */
+async function walkThere(page: Page, x: number, z: number): Promise<number> {
+  const from = await call(page, 'elapsed');
+  await call(page, 'walkTo', x, z);
+  const there = await page.waitForFunction(
+    ([tx, tz, near]) => {
+      const hooks = window as unknown as Pick<Hooks, 'heroAt' | 'elapsed'>;
+      const [hx, hz] = hooks.heroAt();
+      return Math.hypot(hx - tx, hz - tz) <= near ? hooks.elapsed() : false;
+    },
+    [x, z, walk.arrive * 2] as const,
+    { timeout: 40_000 },
+  );
+  return ((await there.jsonValue()) as number) - from;
 }
 
 test(
@@ -78,4 +115,56 @@ test('a unicorn across the lane: she walks through it, home from the orchard', a
   const unicorn = await call(page, 'unicornNamed', first.look);
   expect(unicorn?.at[0]).toBeCloseTo(12.6, 1);
   expect(unicorn?.at[1]).toBeCloseTo(1.3, 1);
+});
+
+test('her unicorns waiting where the lane comes home: she gets there through them in good time', async ({
+  page,
+}) => {
+  await start(page, '/?named&test&guests=1');
+  const out = await call(page, 'unicornsOut');
+  expect(out).toHaveLength(2);
+  // She's in the orchard; both want her, so they go and wait by the grove, where the lane brings
+  // her home (and come up it to meet her once she's on it): how it plays (Brandon, Dec 11: the
+  // first fix passed a test with one unicorn parked across the lane, and still left her stuck).
+  await call(page, 'putHero', 18.2, 0.4);
+  await call(page, 'allWantHer');
+  const home = walk.lane.points[0];
+  if (!home) throw new Error('no lane');
+  const [hx, hz] = home;
+  await expect
+    .poll(
+      async () => {
+        const at = await Promise.all(out.map(({ look }) => call(page, 'unicornNamed', look)));
+        return Math.max(...at.map((u) => Math.hypot((u?.at[0] ?? 99) - hx, (u?.at[1] ?? 99) - hz)));
+      },
+      { timeout: 30_000 },
+    )
+    .toBeLessThan(3);
+  const lane = [...walk.lane.points].reverse();
+  const took = await walkThere(page, hx, hz);
+  expect(took).toBeLessThan(walkS([18.2, 0.4], ...lane) + walk.ghost.heldS + late);
+});
+
+test('unicorns standing in her way on the ranch, one right where she is going: she gets there in good time', async ({
+  page,
+}) => {
+  await start(page, '/?named&test&guests=1');
+  const out = await call(page, 'unicornsOut');
+  expect(out).toHaveLength(2);
+  // One broadside square across her way over the yard, the other standing on the very spot.
+  await call(page, 'standUnicorn', 0, 0, 3.2, 0);
+  await call(page, 'standUnicorn', 1, 4.3, 3.3, Math.PI / 2);
+  await call(page, 'putHero', -5.4, 3.4);
+  const took = await walkThere(page, 4.3, 3.3);
+  expect(took).toBeLessThan(walkS([-5.4, 3.4], [4.3, 3.3]) + walk.ghost.heldS + late);
+  // They stood their ground: she went through them.
+  const [first, second] = await Promise.all(
+    out.map(({ look }) => call(page, 'unicornNamed', look)),
+  );
+  expect(first?.at[0]).toBeCloseTo(0, 1);
+  expect(second?.at[0]).toBeCloseTo(4.3, 1);
+  // Sent on, she walks out of the one she's standing in (not popped out of it), and they're solid
+  // again: she gets there all the same.
+  const back = await walkThere(page, -2.4, 4.9);
+  expect(back).toBeLessThan(walkS([4.3, 3.3], [-2.4, 4.9]) + walk.ghost.heldS + late);
 });

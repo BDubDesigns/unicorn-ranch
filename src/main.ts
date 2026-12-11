@@ -1866,6 +1866,12 @@ if (params.has('test')) {
         ),
       };
     },
+    // Every unicorn out wanting her as much as can be, and nothing else, and done resting: they
+    // set off to her at once (or, with her in the orchard, to wait for her by the grove).
+    allWantHer: () => {
+      const wanting = { loneliness: 1, thirst: 0, hunger: 0, restS: 0 };
+      state = { ...state, unicorns: state.unicorns.map((u) => ({ ...u, ...wanting })) };
+    },
     // Where to put a finger to hold an apple at the unicorn's mouth, in the care view.
     mouthAt: () => view.mouthFinger(),
     // Where to put a finger for her hand to be well inside the coat and the mane of the unicorn
