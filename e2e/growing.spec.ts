@@ -59,34 +59,54 @@ test('a tap on a foal: it hops and squeaks, and there’s no care view', async (
   const body = page.locator('body');
   await page.goto('/?named&test&foal');
   await expect(body).toHaveAttribute('data-view', 'ready');
-  // Where the foal is, once a tap there would be on it (the camera eases in after loading).
+  // The ranch camera on the foal (it stands on its parent's far side from her, which upright can
+  // be just off the screen). Once it's standing still, well inside the screen, and a tap where it
+  // is would be on it: aimed where it is right then, as a finger would.
+  await call(page, 'cameraOn', 'foal1');
+  const screen = page.viewportSize() ?? { width: 0, height: 0 };
   const foal = (await call<GameUnicorn[]>(page, 'unicornsOut')).findIndex(
     (u) => u.look === 'foal1',
   );
-  const aim: { at: [number, number] | null } = { at: null };
+  type Hit = { kind: string; index?: number } | null;
+  const now = (): Promise<{ at: [number, number] | null; hit: Hit; off: Hit[] }> =>
+    page.evaluate(() => {
+      const w = window as unknown as {
+        unicornAt: (look: string) => [number, number] | null;
+        tapAt: (x: number, y: number) => Hit;
+      };
+      const at = w.unicornAt('foal1');
+      if (!at) return { at, hit: null, off: [] };
+      // Her finger a little off its middle (toward its parent's side, say) is still on the foal:
+      // it's small, and a 5-year-old's aim is wide.
+      const off = [w.tapAt(at[0] + 30, at[1]), w.tapAt(at[0] - 30, at[1] - 15)];
+      return { at, hit: w.tapAt(at[0], at[1]), off };
+    });
+  let last: [number, number] | null = null;
   await expect
     .poll(async () => {
-      aim.at = await call<[number, number] | null>(page, 'unicornAt', 'foal1');
-      if (!aim.at) return null;
-      return call<{ kind: string; index?: number } | null>(page, 'tapAt', ...aim.at);
+      const seen = await now();
+      const inside =
+        seen.at !== null &&
+        seen.at[0] > 40 &&
+        seen.at[0] < screen.width - 40 &&
+        seen.at[1] > 40 &&
+        seen.at[1] < screen.height - 40;
+      const still =
+        inside &&
+        seen.at !== null &&
+        last !== null &&
+        Math.hypot(seen.at[0] - last[0], seen.at[1] - last[1]) < 2;
+      last = seen.at;
+      return still ? [seen.hit, ...seen.off] : null;
     })
-    .toEqual({ kind: 'unicorn', index: foal });
-  if (!aim.at) throw new Error('No foal on the screen');
-  // Her finger a little off its middle (toward its parent's side, say) is still on the foal: it's
-  // small, and a 5-year-old's aim is wide.
-  const offAim = await page.evaluate(() => {
-    const w = window as unknown as {
-      unicornAt: (look: string) => [number, number] | null;
-      tapAt: (x: number, y: number) => { kind: string; index?: number } | null;
-    };
-    const at = w.unicornAt('foal1');
-    return at ? [w.tapAt(at[0] + 30, at[1]), w.tapAt(at[0] - 30, at[1] - 15)] : null;
-  });
-  expect(offAim).toEqual([
-    { kind: 'unicorn', index: foal },
-    { kind: 'unicorn', index: foal },
-  ]);
-  await page.mouse.click(aim.at[0], aim.at[1]);
+    .toEqual([
+      { kind: 'unicorn', index: foal },
+      { kind: 'unicorn', index: foal },
+      { kind: 'unicorn', index: foal },
+    ]);
+  const { at } = await now();
+  if (!at) throw new Error('No foal on the screen');
+  await page.mouse.click(at[0], at[1]);
   await expect(body).toHaveAttribute('data-foal-hops', '1');
   await expect(body).toHaveAttribute('data-goal', 'unicorn');
   await page.waitForTimeout(800);

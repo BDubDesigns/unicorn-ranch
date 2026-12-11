@@ -72,6 +72,7 @@ import {
   brides,
   closeArch,
   addFoal,
+  besideParent,
   looksOf,
   newFoal,
   openArch,
@@ -358,8 +359,10 @@ if (sandbox) {
   }
   if (withFoal) {
     const first = state.unicorns.find((u) => u.look === data.unicorn.start);
-    const at: [number, number] = first ? [first.at[0] - 0.8, first.at[1] + 0.4] : [0, 0];
-    const added = addFoal(state, data.unicorn.start, firstWild, at, 0, data);
+    // Standing at her first's shoulder, where it walks (not trotting over to it as the game starts).
+    const spot = first ? besideParent(first, first, state.hero.at, data.foals.small, data) : null;
+    const at: [number, number] = spot ? [spot[0], spot[1]] : [0, 0];
+    const added = addFoal(state, data.unicorn.start, firstWild, at, first?.heading ?? 0, data);
     if (added) state = added.state;
     // Named (with ?named) the list's second name, not her first unicorn's.
     const second = data.naming.names[1]?.id ?? null;
