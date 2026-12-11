@@ -878,8 +878,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       'The couple step in from where they stood for the vows, never out past it',
     );
   }
-  if (beats.stepS > wedding.heartsS) {
-    issue([...w, 'beats'], 'Each step is over before its part of the wedding is');
+  if (Math.max(beats.stepS, beats.bornS) > data.wild.intro.seconds) {
+    issue(
+      [...w, 'beats'],
+      "They've stepped apart, and their foal's popped up, before its card goes",
+    );
   }
   if (nuzzle.afterS + nuzzle.rubs * nuzzle.rubS > wedding.nuzzleS) {
     issue([...w, 'nuzzle'], 'The rubbing is over before the nuzzle is');

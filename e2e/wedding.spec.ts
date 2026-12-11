@@ -279,13 +279,25 @@ test('the couple stand apart, come cheek to cheek for the garland and rub necks,
   expect(through).toBeGreaterThan(-0.05);
   expect(touching).toBeLessThan(0.03);
   expect(owl).toBeGreaterThan(0.2);
-  // Apart again for the pop, the camera back out a little, and their foal between them, clear of
-  // both.
-  await runTo(page, 'reveal', 0.3);
-  const foal = await gaps();
-  expect(foal['couple']).toBeGreaterThan(0.3);
-  expect(Math.min(foal['foalA'] ?? 0, foal['foalB'] ?? 0)).toBeGreaterThan(0.1);
+  // (d) The hearts: still cheek to cheek, the garland round them both (Brandon, Dec 10: it
+  // "snaps off and sticks to just one of them" as they stepped apart).
+  await runTo(page, 'hearts', 0.2);
+  const hearts = await gaps();
+  expect(hearts['cheeks']).toBeGreaterThan(-0.05);
+  expect(hearts['couple']).toBeLessThan(0.06);
+  expect((await call<{ garland: boolean }>(page, 'weddingShot')).garland).toBe(true);
+  // (e) The pop: the garland's gone from its first frame, the camera's back out a little, and
+  // their foal pops up between them, clear of both all the while they step apart from over it.
+  await runTo(page, 'reveal', 0);
+  expect((await call<{ garland: boolean }>(page, 'weddingShot')).garland).toBe(false);
   expect(await shot()).toBe('foal');
+  let foal = Infinity;
+  for (let i = 0; i < 40; i++) {
+    const g = await gaps();
+    foal = Math.min(foal, g['foalA'] ?? 0, g['foalB'] ?? 0);
+  }
+  expect(foal).toBeGreaterThan(0.1);
+  expect((await gaps())['couple']).toBeGreaterThan(0.3);
   expect(errors).toEqual([]);
 });
 

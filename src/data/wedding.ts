@@ -64,9 +64,11 @@ export const wedding = {
   // heads/necks together"). As the owl asks for the garland they each step in, to `cheek.apart`
   // apart, and `cheek.side` m to their own right, so their heads pass and their necks lie side by
   // side, each head leaning to the other's neck (touching, never through it); they stay so for
-  // the garland and the nuzzle; with the hearts they step back to `pop` apart, for their foal
-  // between them. A step takes `stepS`. Guesses, checked on the meshes with tools/shots/beats.mjs.
-  beats: { cheek: { apart: 2.1, side: 0.25 }, pop: 3.35, stepS: 1.1 },
+  // the garland, the nuzzle and the hearts; as their foal pops they step back to `pop` apart,
+  // either side of it (Brandon, Dec 10: the garland "can just disappear when the foal is born").
+  // A step takes `stepS`; the foal pops up from nothing in `bornS`, as they step apart from over
+  // it. Guesses, checked on the meshes with tools/shots/beats.mjs.
+  beats: { cheek: { apart: 2.1, side: 0.25 }, pop: 3.35, stepS: 1.1, bornS: 0.6 },
   // The nuzzle: from `afterS` into it (the owl's "You may now…"), they rub heads and necks, `rubs`
   // times, `rubS` each: each slides `slide` m along the other's neck and back, its head dipping
   // `dipDeg` and lifting as it goes (the two in turn), their eyes closed (as when she pets them).
@@ -88,8 +90,10 @@ export const wedding = {
   // (`target` m thick). A tap on it or on the couple, or a drag let go over them, drapes it over
   // both necks, gliding `placeS`: it lies from behind one's neck to behind the other's (`over` m
   // past each neck's middle, `lift` m above it: on top of its mane), `wide` m to each side, and
-  // hangs `sag` m lower along its sides. It goes round both while their necks are within `both` m;
-  // as they step apart for their foal, it slips onto the first's neck alone.
+  // hangs `sag` m lower along its sides. It stays round both through the nuzzle and the hearts, and
+  // is gone as their foal pops, before they step apart (Brandon, Dec 10: "It looks a little weird
+  // at the end when they seperate and the wreath snaps off and sticks to just one of them"). It's
+  // packed for necks up to `both` m apart (they're about 0.8 m apart cheek to cheek).
   garland: {
     count: 34,
     flower: 0.075,
