@@ -124,6 +124,10 @@ export class WeddingView {
   get garlandReach(): number {
     return this.#reach;
   }
+  /** Whether the garland's drawn (from the owl asking for it till their foal pops). */
+  get garlandShown(): boolean {
+    return this.#garland.visible;
+  }
   /** Her finger has the garland, here (in the world), or has let it go (null). */
   hold(at: THREE.Vector3 | null): void {
     this.#held = at?.clone() ?? null;
@@ -201,15 +205,23 @@ export class WeddingView {
    * The garland: waiting in front of them (a ring, facing her, pulsing in its green glow, the same
    * green round both their necks where it goes), or in her finger, or gliding over both their
    * necks and staying there, draped: lying from behind one's neck to behind the other's, on top of
-   * their manes, hanging lower along its sides. It follows their necks as they nuzzle.
+   * their manes, hanging lower along its sides. It follows their necks as they nuzzle, and through
+   * the hearts; it's gone as their foal pops.
    */
   #showGarland(phase: Wedding['phase'], couple: readonly Partner[], dtS: number): void {
     const { garland } = this.#data.wedding;
     const waiting = phase === 'garland';
     // Not till the owl asks for it; and over their necks only once she's placed it.
     const before = phase === 'walk' || phase === 'vows';
-    this.#garland.visible = !before;
-    if (before) return;
+    // And gone as their foal pops: under the sparkles, the view going in to the foal's card (never
+    // stretched between them as they step apart, nor slipping onto one of them).
+    const after = phase === 'reveal' || phase === 'naming';
+    this.#garland.visible = !before && !after;
+    if (before || after) {
+      this.#glow.mesh.visible = false;
+      this.#target.mesh.visible = false;
+      return;
+    }
     if (!waiting) this.#placed = Math.min(1, this.#placed + dtS / garland.placeS);
     const t = this.#placed * this.#placed * (3 - 2 * this.#placed);
     const pulse = waiting
@@ -230,11 +242,8 @@ export class WeddingView {
     const draped = a !== undefined && b !== undefined;
     const middle = wait.clone();
     if (draped) {
-      // Round both while they're close; as they step apart it slips onto the first's neck alone
-      // (a lei's only so long).
       const along = b.neck.clone().sub(a.neck).setY(0);
-      const slip = THREE.MathUtils.smoothstep(along.length(), garland.both, garland.both * 1.4);
-      const far = b.neck.clone().lerp(a.neck, slip);
+      const far = b.neck;
       const long = far.distanceTo(a.neck) / 2 + garland.over;
       along.normalize();
       const side = new THREE.Vector3(-along.z, 0, along.x);

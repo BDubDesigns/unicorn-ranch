@@ -252,6 +252,7 @@ export const weddingSchema = z.object({
     cheek: z.object({ apart: positive, side: z.number() }),
     pop: positive,
     stepS: positive,
+    bornS: positive,
   }),
   nuzzle: z.object({
     afterS: z.number().min(0),

@@ -2752,6 +2752,13 @@ export class RanchView {
       figure.model.drink(
         drinking ? this.#trough.surface(state.trough) : eating ? this.#hay.top(state.manger) : null,
       );
+      // Born at a wedding, a foal pops up from nothing (`beats.bornS`), as its parents step apart
+      // from over it.
+      const w = state.wedding;
+      if (w?.phase === 'reveal' && w.foal === unicorn.look) {
+        const born = Math.min(1, w.s / this.#data.wedding.beats.bornS);
+        figure.model.root.scale.multiplyScalar(Math.max(0.001, born * born * (3 - 2 * born)));
+      }
       const needy =
         isThirsty(unicorn, this.#data) ||
         isHungry(unicorn, this.#data) ||
@@ -2777,8 +2784,8 @@ export class RanchView {
    * rules stand it for the vows (well apart, facing the other); stepped in and to its own right
    * for the garland and the nuzzle, so their heads pass and their necks lie side by side, its head
    * leaning to the other's neck, cheek to cheek; rubbing along the other's neck for the nuzzle
-   * (`wedding.nuzzle`: sliding in and back, its head dipping and lifting, its eyes closed); and
-   * back out for the pop. It steps at a walk's pace (`beats.stepS` a step), from wherever it's got
+   * (`wedding.nuzzle`: sliding in and back, its head dipping and lifting, its eyes closed); still
+   * so through the hearts; and back out as their foal pops between them. It steps at a walk's pace (`beats.stepS` a step), from wherever it's got
    * to, so a quick tap on the garland never makes it jump; and once the wedding's over it steps
    * back to where the rules have it. Anyone else, where the rules say.
    */
@@ -2795,7 +2802,10 @@ export class RanchView {
       : undefined;
     const marrying = w !== null && other !== undefined && inWedding(state, unicorn.look);
     const { places, beats, nuzzle } = this.#data.wedding;
-    const cheek = marrying && (w.phase === 'garland' || w.phase === 'nuzzle');
+    // (Still cheek to cheek, the garland round them both, as the hearts swirl: they step apart
+    // as their foal pops, the garland gone; Brandon, Dec 10.)
+    const cheek =
+      marrying && (w.phase === 'garland' || w.phase === 'nuzzle' || w.phase === 'hearts');
     const apart =
       !marrying || w.phase === 'walk' || w.phase === 'vows'
         ? places.apart
@@ -3691,9 +3701,9 @@ export class RanchView {
     look.set(lx + ox, l[1], lz + oz);
   }
 
-  /** Test hook: the wedding camera's shot, and whether it's got there. */
-  weddingShot(): { shot: string; there: boolean } {
-    return { shot: this.#shot, there: this.#shotT >= 1 };
+  /** Test hook: the wedding camera's shot, whether it's got there, and whether the garland's drawn. */
+  weddingShot(): { shot: string; there: boolean; garland: boolean } {
+    return { shot: this.#shot, there: this.#shotT >= 1, garland: this.#wedding.garlandShown };
   }
 
   /** Where the garland is on the screen (its middle, CSS px), for tests. */

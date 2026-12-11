@@ -499,7 +499,7 @@ export function quickWedding(data: GameData): GameData {
       vowsS: w.vowsS * share,
       nuzzleS: w.nuzzleS * share,
       heartsS: w.heartsS * share,
-      beats: { ...w.beats, stepS: w.beats.stepS * share },
+      beats: { ...w.beats, stepS: w.beats.stepS * share, bornS: w.beats.bornS * share },
       nuzzle: { ...w.nuzzle, afterS: w.nuzzle.afterS * share, rubS: w.nuzzle.rubS * share },
       camera: { ...w.camera, moveS: w.camera.moveS * share },
       card: { ...w.card, familyS: w.card.familyS * share },
