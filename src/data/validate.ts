@@ -597,7 +597,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   // Looking for a place she fits round a tap, the first ring must be within the farthest.
   if (data.walk.route.step > data.walk.route.within) {
-    issue(['walk', 'route', 'step'], 'Rings farther apart than the farthest one: none is looked at');
+    issue(
+      ['walk', 'route', 'step'],
+      'Rings farther apart than the farthest one: none is looked at',
+    );
   }
   // Checking she can get to a unicorn's side walks her there a frame at a time: no longer a step
   // than the game ever takes, for longer than one step.
