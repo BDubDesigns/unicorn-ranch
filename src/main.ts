@@ -1716,6 +1716,7 @@ if (params.has('test')) {
     // How close the wedding's figures come as drawn (m), and a camera pinned in the arch's frame
     // (a side view for frame sheets; null lets it go).
     weddingGaps: () => view.weddingGaps(),
+    weddingShot: () => view.weddingShot(),
     // Each foal and the parent it's with, as drawn (see the view's foalGaps); the ranch camera on
     // one of her unicorns rather than her (null, her).
     foalGaps: () => view.foalGaps(),

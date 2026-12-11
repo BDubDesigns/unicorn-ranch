@@ -748,10 +748,11 @@ type Arch = Ranch['spots']['arch'];
 
 /**
  * The wedding arch (queue 24): two white posts and a round top, twined with flowers in turns
- * through its colours and a few leaves, and the owl's little stump `stump` m in front of it (where
- * he hops up to marry them). Built facing +z, set on its spot.
+ * through its colours and a few leaves, and the owl's tall stump under it (`stump` m out of its
+ * front, its top `perch` m up: he marries them from up there, above their heads). Built facing
+ * +z, set on its spot.
  */
-export function weddingArch(f: Arch, stump: number): Parts {
+export function weddingArch(f: Arch, stump: number, perch: number): Parts {
   const c = (part: string): string => f.colours[part] ?? 'trim';
   const [width, height] = f.size;
   const parts = new Parts();
@@ -800,8 +801,17 @@ export function weddingArch(f: Arch, stump: number): Parts {
       -f.post * 0.3 * out,
     ]);
   }
-  // The owl's stump, in front.
-  parts.add(new THREE.CylinderGeometry(0.2, 0.24, 0.28, 12), c('stump'), [0, 0.14, stump]);
-  parts.add(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 12), c('stumpTop'), [0, 0.285, stump]);
+  // The owl's stump: a tall trunk, wider at its foot, a paler top.
+  parts.add(new THREE.CylinderGeometry(0.2, 0.25, perch - 0.02, 12), c('stump'), [
+    0,
+    (perch - 0.02) / 2,
+    stump,
+  ]);
+  parts.add(new THREE.CylinderGeometry(0.27, 0.33, 0.16, 12), c('stump'), [0, 0.08, stump]);
+  parts.add(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 12), c('stumpTop'), [
+    0,
+    perch - 0.01,
+    stump,
+  ]);
   return parts.place(f.at, f.yaw);
 }

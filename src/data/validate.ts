@@ -862,17 +862,37 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   ) {
     issue([...w, 'places'], 'The couple stand in front of the arch, and she in front of them');
   }
+  // The owl officiates from behind the couple, and fits under the arch's top on his stump.
+  if (wedding.places.stump >= wedding.places.couple) {
+    issue([...w, 'places', 'stump'], 'The owl’s stump is behind the couple');
+  }
+  if (wedding.places.perch >= arch.size[1] - data.school.owl.radius * 2) {
+    issue([...w, 'places', 'perch'], 'The owl on his stump fits under the arch’s top');
+  }
   // Each beat brings them no further apart than they stood for the vows (they step in, then back),
-  // and the nuzzle's step in is over before the nuzzle is.
-  const { beats } = wedding;
-  if ([beats.garland, beats.nuzzle, beats.pop].some((d) => d > wedding.places.apart)) {
+  // and each step, and the rubbing, is over before its part of the wedding is.
+  const { beats, nuzzle } = wedding;
+  if ([beats.cheek.apart, beats.pop].some((d) => d > wedding.places.apart)) {
     issue(
       [...w, 'beats'],
       'The couple step in from where they stood for the vows, never out past it',
     );
   }
-  if (beats.nuzzleAfterS + beats.stepS > wedding.nuzzleS || beats.stepS > wedding.heartsS) {
+  if (beats.stepS > wedding.heartsS) {
     issue([...w, 'beats'], 'Each step is over before its part of the wedding is');
+  }
+  if (nuzzle.afterS + nuzzle.rubs * nuzzle.rubS > wedding.nuzzleS) {
+    issue([...w, 'nuzzle'], 'The rubbing is over before the nuzzle is');
+  }
+  // The garland's flowers are packed: nearer each other along it than they're wide, both waiting
+  // as a ring and draped over the couple's necks (at its longest: an oval round both, their necks
+  // `both` apart).
+  const { garland } = wedding;
+  const ring = 2 * Math.PI * garland.radius;
+  const long = garland.both / 2 + garland.over;
+  const draped = 2 * Math.PI * Math.sqrt((long * long + garland.wide * garland.wide) / 2);
+  if (Math.max(ring, draped) / (garland.count * 2) > garland.flower * 2 * garland.small * 0.75) {
+    issue([...w, 'garland', 'count'], 'Too few flowers to pack the garland with no gaps');
   }
   // A foal beside its parent: closer in only where there's no room further out.
   if (data.foals.follow.tight > data.foals.follow.side) {

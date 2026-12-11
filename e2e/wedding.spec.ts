@@ -210,12 +210,15 @@ async function runTo(page: Page, phase: string, s: number): Promise<void> {
   throw new Error(`The wedding never got to ${phase}`);
 }
 
-test('the couple stand apart, heads together for the garland, noses touching, and nothing passes through anything', async ({
+test('the couple stand apart, come cheek to cheek for the garland and rub necks, and nothing passes through anything', async ({
   page,
 }) => {
   // (Brandon, Dec 10: their heads passed through each other and the owl was hidden between
-  // them.) How close the meshes come, as drawn, on a frozen clock: the same moments every run,
-  // however busy the machine.
+  // them; then "they should move their heads next to each other, cheek to cheek … and they just
+  // actually nuzzle by rubbing their heads/necks together".) How close the meshes come, as drawn,
+  // on a frozen clock: the same moments every run, however busy the machine. Cheek to cheek they
+  // touch (`cheeks` about 0) and never overlap (well below 0); the camera's close from the owl's
+  // opening to the nuzzle's end.
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await page.clock.install();
@@ -234,31 +237,50 @@ test('the couple stand apart, heads together for the garland, noses touching, an
     if (!g) throw new Error('No wedding drawn');
     return g;
   };
-  // (a) Apart, facing each other across the owl: their noses well clear, of him too.
+  const shot = async (): Promise<string> =>
+    (await call<{ shot: string; there: boolean }>(page, 'weddingShot')).shot;
+  expect(await shot()).toBe('wide');
+  // (a) Apart, facing each other, the owl behind them on his stump: their noses well clear.
   await runTo(page, 'vows', 1);
   const vows = await gaps();
   expect(vows['noseGap']).toBeGreaterThan(0.5);
   expect(vows['couple']).toBeGreaterThan(0.3);
   expect(Math.min(vows['owlA'] ?? 0, vows['owlB'] ?? 0)).toBeGreaterThan(0.2);
-  // (b) Heads in side by side for the garland: close, not crossing.
-  await runTo(page, 'garland', 1);
+  expect(await shot()).toBe('close');
+  // (b) Cheek to cheek for the garland: their heads past each other, side by side, touching.
+  await runTo(page, 'garland', 1.2);
   const garland = await gaps();
-  expect(garland['couple']).toBeGreaterThan(0.05);
-  expect(garland['couple']).toBeLessThan(0.4);
-  expect(garland['noseGap']).toBeGreaterThan(0.05);
+  expect(garland['noseGap']).toBeLessThan(-0.2);
+  expect(garland['couple']).toBeLessThan(0.06);
+  expect(garland['cheeks']).toBeGreaterThan(-0.04);
+  expect(garland['cheeks']).toBeLessThan(0.06);
+  expect(await shot()).toBe('close');
   const at = await call<[number, number]>(page, 'garlandAt');
   await page.mouse.click(at[0], at[1]);
-  // (c) Noses touching, nothing through anything.
-  await runTo(page, 'nuzzle', 0.8);
-  const nuzzle = await gaps();
-  expect(nuzzle['couple']).toBeLessThan(0.1);
-  expect(nuzzle['noseGap']).toBeGreaterThan(-0.01);
-  expect(Math.min(nuzzle['owlA'] ?? 0, nuzzle['owlB'] ?? 0)).toBeGreaterThan(0.1);
-  // Apart again for the pop, and their foal between them, clear of both.
+  // (c) The nuzzle: rubbing necks all the way through it, never one through the other, nor near
+  // the owl.
+  let through = Infinity;
+  let touching = Infinity;
+  let owl = Infinity;
+  for (let i = 0; i < 200; i++) {
+    const w = await call<{ phase: string } | null>(page, 'wedding');
+    if (w?.phase !== 'garland' && w?.phase !== 'nuzzle') break;
+    const g = await gaps();
+    if ((await call<{ phase: string } | null>(page, 'wedding'))?.phase !== 'nuzzle') continue;
+    through = Math.min(through, g['cheeks'] ?? 0);
+    touching = Math.min(touching, g['couple'] ?? 0);
+    owl = Math.min(owl, g['owlA'] ?? 0, g['owlB'] ?? 0);
+  }
+  expect(through).toBeGreaterThan(-0.05);
+  expect(touching).toBeLessThan(0.03);
+  expect(owl).toBeGreaterThan(0.2);
+  // Apart again for the pop, the camera back out a little, and their foal between them, clear of
+  // both.
   await runTo(page, 'reveal', 0.3);
   const foal = await gaps();
   expect(foal['couple']).toBeGreaterThan(0.3);
   expect(Math.min(foal['foalA'] ?? 0, foal['foalB'] ?? 0)).toBeGreaterThan(0.1);
+  expect(await shot()).toBe('foal');
   expect(errors).toEqual([]);
 });
 
