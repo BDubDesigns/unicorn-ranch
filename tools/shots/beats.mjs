@@ -31,17 +31,20 @@ const sizes = arg('sizes', '360x640,640x360')
 const cameras = {
   play: null,
   side: { eye: [0.9, 1.3, 4.6], look: [0, 1.0, 0.9] },
-  top: { eye: [0, 7.5, 1.0], look: [0, 0, 0.95] },
+  top: { eye: [0, 5.5, 1.0], look: [0, 0, 0.95] },
+  near: { eye: [0.3, 2.1, 3.3], look: [0, 1.45, 0.95] },
 };
 
 // Each beat: the phase it's in, and how far into it (s).
 const beats = [
-  { name: 'a-vows', phase: 'vows', s: 3.0 },
-  { name: 'b-heads-in', phase: 'garland', s: 1.6 },
-  { name: 'b-garland-on', phase: 'nuzzle', s: 0.75, tap: true },
-  { name: 'c-nuzzle', phase: 'nuzzle', s: 3.2 },
-  { name: 'd-apart', phase: 'hearts', s: 2.3 },
-  { name: 'e-foal', phase: 'reveal', s: 0.6 },
+  { name: 'a-arrive', phase: 'walk', s: 2.6 },
+  { name: 'b-vows', phase: 'vows', s: 4.0 },
+  { name: 'c-cheeks', phase: 'garland', s: 2.4 },
+  { name: 'd-garland-on', phase: 'nuzzle', s: 1.0, tap: true },
+  { name: 'e-rub-in', phase: 'nuzzle', s: 1.3 + 0.375 },
+  { name: 'f-rub-back', phase: 'nuzzle', s: 1.3 + 1.125 },
+  { name: 'g-hearts', phase: 'hearts', s: 2.3 },
+  { name: 'h-foal', phase: 'reveal', s: 0.6 },
 ];
 
 const call = (page, name, ...rest) => page.evaluate(([n, a]) => window[n]?.(...a), [name, rest]);
@@ -149,7 +152,7 @@ for (const [width, height] of sizes) {
     await context.close();
 
     // The sheet: every beat from this camera at this size, labelled with its gaps.
-    const shown = width > height ? 420 : 240;
+    const shown = width > height ? 420 : 236;
     const cells = beats
       .map(({ name }) => {
         const g = shot[name] ?? {};
@@ -162,12 +165,12 @@ for (const [width, height] of sizes) {
       .join('');
     const sheet = `<!doctype html><body style="margin:8px;font:600 14px system-ui;background:#fff">
       <h3 style="margin:4px">${size}, ${camera} camera (m between meshes)</h3>
-      <div style="display:grid;grid-template-columns:repeat(${width > height ? 3 : 6},${String(shown)}px);gap:8px">${cells}</div>
+      <div style="display:grid;grid-template-columns:repeat(${width > height ? 4 : 8},${String(shown)}px);gap:8px">${cells}</div>
       <style>figure{margin:0}figcaption{padding:2px 4px;min-height:52px}small{font-weight:400}img{display:block}</style></body>`;
     const file = path.join(out, `${key}.html`);
     await writeFile(file, sheet);
     const sheetContext = await browser.newContext({
-      viewport: { width: (width > height ? 3 : 6) * (shown + 8) + 16, height: 400 },
+      viewport: { width: (width > height ? 4 : 8) * (shown + 8) + 16, height: 400 },
     });
     const sheetPage = await sheetContext.newPage();
     await sheetPage.goto(`file://${path.resolve(file)}`);

@@ -42,56 +42,103 @@ export const wedding = {
     familyS: 4.5,
   },
   // Where they stand, in the arch's frame (m: x across it, z out of its front toward where she
-  // stands): the couple `apart` apart at `couple` (between their middles), facing each other
-  // across the owl's stump at `stump`, their noses well clear of each other and of him; her at
-  // `hero` (x, z: a little to the side, so she doesn't hide the owl). They come down the lane and
-  // walk in to their places (a unicorn's walk, at `pace` times it), and give up at `walkS` (it
-  // carries on where they got to).
-  places: { couple: 0.95, apart: 3.35, stump: 0.3, hero: [-1.1, 1.8], pace: 1.6, walkS: 9 },
-  // The three beats (Brandon, Dec 10: "They should stand apart looking at each other then move
-  // their heads next to each other for the wreath and then nuzzle each other"). As the owl asks
-  // for the garland they each step in, to `garland` apart, and turn their heads to her, so their
-  // heads are side by side; once it's on (`nuzzleAfterS` into the nuzzle, as it lands) they step
-  // in to `nuzzle` apart, heads to each other, noses touching; with the hearts they step back to
-  // `pop` apart, for their foal between them. Each step takes `stepS`. A unicorn's nose is 1.29 m
-  // ahead of its middle, so `nuzzle` is about twice that. Guesses, checked on the meshes with
-  // tools/shots/beats.mjs.
-  beats: { garland: 2.75, nuzzle: 2.65, pop: 3.35, nuzzleAfterS: 0.7, stepS: 0.8 },
-  // How long each part plays (s): the owl's opening, the nuzzle (petals, his line, noses touch),
+  // stands): the couple `apart` apart at `couple` (between their middles), facing each other, their
+  // noses well clear of each other; her at `hero` (x, z: at the left, in front of them). The owl
+  // officiates from behind them, under the arch: on a tall stump at `stump`, its top `perch` m up,
+  // so he shows above and between them even once their heads are together (on a low stump between
+  // them, their heads met in front of him and hid him: Brandon's "Its up to you", Dec 10). They
+  // come down the lane and walk in to their places (a unicorn's walk, at `pace` times it), and
+  // give up at `walkS` (it carries on where they got to).
+  places: {
+    couple: 0.95,
+    apart: 3.35,
+    stump: -0.15,
+    perch: 1.32,
+    hero: [-1.1, 1.8],
+    pace: 1.6,
+    walkS: 9,
+  },
+  // The beats (Brandon, Dec 10: "when it's time for the wreath, they should move their heads next
+  // to each other, cheek to cheek, they both step closer to each other and put their necks side by
+  // side and the wreath goes around them. And then … they just actually nuzzle by rubbing their
+  // heads/necks together"). As the owl asks for the garland they each step in, to `cheek.apart`
+  // apart, and `cheek.side` m to their own right, so their heads pass and their necks lie side by
+  // side, each head leaning to the other's neck (touching, never through it); they stay so for
+  // the garland and the nuzzle; with the hearts they step back to `pop` apart, for their foal
+  // between them. A step takes `stepS`. Guesses, checked on the meshes with tools/shots/beats.mjs.
+  beats: { cheek: { apart: 2.1, side: 0.25 }, pop: 3.35, stepS: 1.1 },
+  // The nuzzle: from `afterS` into it (the owl's "You may now…"), they rub heads and necks, `rubs`
+  // times, `rubS` each: each slides `slide` m along the other's neck and back, its head dipping
+  // `dipDeg` and lifting as it goes (the two in turn), their eyes closed (as when she pets them).
+  // Cheek to cheek, each head turns in toward the other: to a point on the line the other stands
+  // on, `lean` m ahead of its own middle (nearer: turned in more).
+  nuzzle: { afterS: 1.3, rubs: 3, rubS: 1.5, slide: 0.05, dipDeg: 8, lean: 1.6 },
+  // How long each part plays (s): the owl's opening, the nuzzle (petals, his line, the rubbing),
   // the hearts swirling before the pop.
   vowsS: 5.5,
-  nuzzleS: 3.6,
+  nuzzleS: 6.2,
   heartsS: 2.4,
-  // The garland: a ring of flowers `count` round, of `radius` m (stretched `stretch` times long to
-  // go round both necks), in turns through `colours`; it waits floating `wait` (x, y, z in the
-  // arch's frame), pulsing `pulse` bigger every `pulseS`, with the green glow of her cues. A tap
-  // on it, or a drag let go over the couple, drapes it over both their necks, gliding `placeS`.
+  // The garland, like a real lei: packed with flowers all the way round, no bare gaps (Brandon,
+  // Dec 10: "the wreath shouldn't have such a huge gap between the flowers, it reads so oddly").
+  // `count` big blooms of `flower` m and as many small ones (`small` of that) between them, each
+  // a little off the garland's line (`thick` m, winding round it), a leaf (`leaf` m) by every
+  // other, in turns through `colours`; drawn as a few instanced meshes. It waits as a ring of
+  // `radius` m, floating at `wait` (x, y, z in the arch's frame), pulsing `pulse` bigger every
+  // `pulseS`; where it goes, round both their necks, shows as the see-through green of her cues
+  // (`target` m thick). A tap on it or on the couple, or a drag let go over them, drapes it over
+  // both necks, gliding `placeS`: it lies from behind one's neck to behind the other's (`over` m
+  // past each neck's middle, `lift` m above it: on top of its mane), `wide` m to each side, and
+  // hangs `sag` m lower along its sides. It goes round both while their necks are within `both` m;
+  // as they step apart for their foal, it slips onto the first's neck alone.
   garland: {
-    count: 18,
-    radius: 0.32,
+    count: 34,
     flower: 0.075,
-    leaf: 0.05,
-    stretch: 2.3,
+    small: 0.7,
+    thick: 0.03,
+    leaf: 0.045,
+    radius: 0.42,
     colours: ['stickerPink', 'cloud', 'rainbowYellow', 'stickerLilac'],
     leafColour: 'leaf',
-    wait: [0.3, 0.85, 2.5],
-    pulse: 0.12,
+    wait: [0.1, 0.72, 1.9],
+    pulse: 0.1,
     pulseS: 1.2,
     placeS: 0.7,
-    neck: 1.02,
+    target: 0.07,
+    over: 0.2,
+    lift: 0.2,
+    wide: 0.36,
+    sag: 0.3,
+    both: 1.3,
   },
   // Petals burst over the couple as the garland lands; hearts swirl between them before the pop;
   // the pop is a burst of sparkles.
   petals: { count: 22, size: 0.07, rise: 1.6, seconds: 2.2, spread: 1.1, colour: 'stickerPink' },
   hearts: { count: 10, size: 0.16, rise: 1.1, seconds: 1.4, spread: 0.35, colour: 'heart' },
   pop: { count: 18, size: 0.12, rise: 1.2, seconds: 1.0, spread: 0.6, colour: 'sparkle' },
-  // The camera through it: in the arch's frame, from a little above where she stands, looking at
-  // the couple and the owl (a phone upright shows less across: further back the same way, so the
-  // couple fit, nose to tail); for the reveal card, close in on the foal.
+  // The camera through it, in the arch's frame (each shot's `eye` and `look`; a phone upright shows
+  // less across, so each has its own `upright` numbers). `wide` as they arrive: the whole scene,
+  // the couple nose to tail. `close` from the owl's "Dearly B-students…" through the garland and
+  // the nuzzle (Brandon, Dec 10: "way too zoomed out … it should zoom in and show Lara on the left
+  // still but show the unicorns more zoomed in on them"): the couple's heads and necks and the owl
+  // above them, her at the left edge. `foal` from the hearts on: eased back out a little, for the
+  // pop between them. It moves from one to the next in `moveS`, easing in and out.
   camera: {
-    eye: [0, 3.2, 6.4],
-    look: [0, 0.6, 0.9],
-    upright: { eye: [0, 4.8, 9.9], look: [0, 0.7, 0.9] },
+    moveS: 2.2,
+    wide: {
+      eye: [0, 3.2, 6.4],
+      look: [0, 0.6, 0.9],
+      upright: { eye: [0, 4.8, 9.9], look: [0, 0.7, 0.9] },
+    },
+    close: {
+      eye: [0.35, 2.3, 4.7],
+      look: [0.35, 1.2, 0.8],
+      upright: { eye: [-0.3, 2.5, 4.9], look: [-0.25, 1.25, 0.8] },
+    },
+    foal: {
+      eye: [0, 2.8, 5.6],
+      look: [0, 0.8, 0.9],
+      upright: { eye: [0, 3.5, 7.4], look: [0, 0.85, 0.9] },
+    },
   },
   reveal: { eye: [0.4, 0.95, 2.0], look: [0, 0.45, 0] },
   // The reveal card's line for a foal (Unicorns & Foals: "A new friend appeared!").

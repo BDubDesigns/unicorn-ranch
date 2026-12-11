@@ -209,12 +209,20 @@ const burstSchema = z.object({
   colour: paletteKey,
 });
 
+/** One of the wedding camera's shots: where it is and looks, sideways, and on a phone upright. */
+const weddingShot = z.object({
+  eye: vec3,
+  look: vec3,
+  upright: z.object({ eye: vec3, look: vec3 }),
+});
+
 /**
  * The wedding (queue 24; Brandon, Dec 9). See src/data/wedding.ts: the owl's opening `joke` at
  * `every` wedding or her `first` only; the `lines` said (ids in the voice's lines); the picker
- * `card`; where everyone stands (`places`, in the arch's frame); how long each part plays; the
- * garland, petals, hearts and pop; the camera through it and for the foal's reveal (`eye` and
- * `look` in the arch's frame); and the reveal card's `line` for a foal.
+ * `card`; where everyone stands (`places`, in the arch's frame) and steps to (`beats`); the
+ * `nuzzle`'s rubbing; how long each part plays; the garland, petals, hearts and pop; the camera's
+ * shots through it and for the foal's reveal (`eye` and `look` in the arch's frame); and the
+ * reveal card's `line` for a foal.
  */
 export const weddingSchema = z.object({
   joke: z.enum(['every', 'first']),
@@ -245,38 +253,51 @@ export const weddingSchema = z.object({
     couple: positive,
     apart: positive,
     stump: z.number(),
+    perch: positive,
     hero: z.tuple([z.number(), z.number()]),
     pace: positive,
     walkS: positive,
   }),
   beats: z.object({
-    garland: positive,
-    nuzzle: positive,
+    cheek: z.object({ apart: positive, side: z.number() }),
     pop: positive,
-    nuzzleAfterS: z.number().min(0),
     stepS: positive,
+  }),
+  nuzzle: z.object({
+    afterS: z.number().min(0),
+    rubs: positive,
+    rubS: positive,
+    slide: z.number().min(0),
+    dipDeg: z.number().min(0),
+    lean: z.number(),
   }),
   vowsS: positive,
   nuzzleS: positive,
   heartsS: positive,
   garland: z.object({
     count: z.int().min(3),
-    radius: positive,
     flower: positive,
+    small: share,
+    thick: z.number().min(0),
     leaf: positive,
-    stretch: positive,
+    radius: positive,
     colours: z.array(paletteKey).min(1),
     leafColour: paletteKey,
     wait: vec3,
     pulse: z.number().min(0),
     pulseS: positive,
     placeS: positive,
-    neck: positive,
+    target: positive,
+    over: z.number().min(0),
+    lift: z.number(),
+    wide: positive,
+    sag: z.number().min(0),
+    both: positive,
   }),
   petals: burstSchema,
   hearts: burstSchema,
   pop: burstSchema,
-  camera: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
+  camera: z.object({ moveS: positive, wide: weddingShot, close: weddingShot, foal: weddingShot }),
   reveal: z.object({ eye: vec3, look: vec3 }),
   line: z.string().min(1),
 });

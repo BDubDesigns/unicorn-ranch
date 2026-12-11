@@ -22,9 +22,10 @@ import {
  * chooses by marrying them"). Any two of her grown unicorns can marry (no level gate); each marries
  * once, forever; a couple has one foal; family (a parent and its foal, brothers and sisters) can't,
  * and the game shows why. She taps the arch in the orchard and picks two from big portraits; they
- * come down the lane and face each other at the arch; John Owliver, on his stump, begins (with his
- * joke: `wedding.joke`); she places a garland over both their necks; petals, "You may now…
- * nuzzle!", noses touch; hearts swirl, a pop, and their foal stands between them, mixed from them
+ * come down the lane and face each other at the arch; John Owliver, on his stump under it, begins
+ * (with his joke: `wedding.joke`); they come cheek to cheek, and she places a garland over both
+ * their necks; petals, "You may now… nuzzle!", and they rub necks; hearts swirl, a pop, and their
+ * foal stands between them, mixed from them
  * (`mixFoal`). Then the reveal card and the naming card, and the three of them go home up the lane.
  *
  * Married couples are kept as each foal's parents: one foal per couple, and it comes at the
@@ -530,7 +531,8 @@ export function besideParent(
 
 /**
  * The game's data with a wedding paced at `timing.quickLessons` of its length (the owl's opening,
- * the nuzzle, the hearts, and the owl's word about family), for tests that play one through for
+ * the nuzzle and its rubbing, the hearts, each step and move of the camera, and the owl's word
+ * about family), for tests that play one through for
  * what happens, not its timing (`?quick`, as lessons').
  */
 export function quickWedding(data: GameData): GameData {
@@ -543,11 +545,9 @@ export function quickWedding(data: GameData): GameData {
       vowsS: w.vowsS * share,
       nuzzleS: w.nuzzleS * share,
       heartsS: w.heartsS * share,
-      beats: {
-        ...w.beats,
-        nuzzleAfterS: w.beats.nuzzleAfterS * share,
-        stepS: w.beats.stepS * share,
-      },
+      beats: { ...w.beats, stepS: w.beats.stepS * share },
+      nuzzle: { ...w.nuzzle, afterS: w.nuzzle.afterS * share, rubS: w.nuzzle.rubS * share },
+      camera: { ...w.camera, moveS: w.camera.moveS * share },
       card: { ...w.card, familyS: w.card.familyS * share },
     },
   };
