@@ -384,12 +384,13 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   const { walk } = data;
   const rng = new Rng(state.rng);
   const going = state.hero.goal;
-  // She walks round the unicorns, never through them (but foals: they're small, and step aside).
+  // She walks round the unicorns (but foals: they're small, and step aside), unless they hold her
+  // up: then she walks through them (`walk.ghost`).
   const grown = (u: UnicornState): boolean => !isFoal(state, u.look);
   const bodies = state.unicorns.filter(grown).map((unicorn) => bodyOf(unicorn, data));
   const hero = {
     ...state.hero,
-    ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data, bodies),
+    ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data, bodies, walk.ghost),
   };
   // A unicorn she's with, or coming to, stays put (or finishes stepping out to meet her, round the
   // others). What it needs is there to be had while the trough has water or the manger hay; she's

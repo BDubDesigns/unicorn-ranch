@@ -33,6 +33,20 @@ export interface Walker {
    * Kept until they're past it, so they don't turn back where the goal is dead ahead.
    */
   slide: number;
+  /**
+   * How long (s, in all) `others` have held them up; past the `ghost` tuning's `heldS`, they walk
+   * through them (`ghost`) till they're clear of every one. Only a walker given that tuning
+   * (Lara) keeps these.
+   */
+  heldS?: number;
+  ghost?: boolean;
+}
+
+/** When a walker held up by `others` walks through them instead (see `walk.ghost` in the data). */
+export interface Ghosting {
+  heldS: number;
+  headway: number;
+  touch: number;
 }
 
 /**
@@ -453,6 +467,9 @@ function settle(p: Point, radius: number, data: GameData, others: readonly Obsta
   return at;
 }
 
+/** A walker's fresh start, going nowhere: no headway lost, nothing to slide round or walk through. */
+const still = { stuckS: 0, slide: 0, heldS: 0, ghost: false } as const;
+
 /** The yaw that faces from one point toward another. */
 export function headingTo(from: Point, to: Point): number {
   return Math.atan2(to[0] - from[0], to[1] - from[1]);
@@ -463,7 +480,9 @@ export function headingTo(from: Point, to: Point): number {
  * first, in turn), and where something's in the way, sliding along its side (toward the goal)
  * until the way is clear. On arrival they face what the goal says and the goal clears; if they
  * make no headway for a while, they give up. `others` are in the way too (unicorns' bodies, for
- * Lara).
+ * Lara). Given `ghost`, a walker the `others` hold up for long enough walks through them instead,
+ * till clear of every one; held up, they face where they're going (not each way they're pushed,
+ * which turned her head back and forth fast).
  */
 export function walkStep(
   w: Walker,
@@ -472,6 +491,7 @@ export function walkStep(
   dtS: number,
   data: GameData,
   others: readonly Obstacle[] = [],
+  ghost: Ghosting | null = null,
 ): Walker {
   let goal = w.goal;
   if (!goal) return w;
@@ -487,15 +507,18 @@ export function walkStep(
   const passing = (goal.via?.length ?? 0) > 0;
   if (!passing && distance <= data.walk.arrive) {
     const heading = goal.face ? headingTo(w.at, goal.face) : w.heading;
-    return { ...w, heading, goal: null, stuckS: 0, slide: 0 };
+    return { ...w, heading, goal: null, ...still };
   }
+  // Walking through the others: only what else is in the way stops them.
+  const through = ghost !== null && w.ghost === true;
+  const solid = through ? [] : others;
   const stride = Math.min(speed * dtS, distance);
   const dir: Point = [dx / distance, dz / distance];
   let move: Point = dir;
   let slide = 0;
   const ahead: Point = [w.at[0] + dir[0] * stride, w.at[1] + dir[1] * stride];
   let blocked: { o: Obstacle; out: Point } | null = null;
-  for (const o of [...others, ...obstacles(data)]) {
+  for (const o of [...solid, ...obstacles(data)]) {
     if (pushOut(o, ahead, radius)) {
       // Along the side they're against (where they are, not where the step would take them: by a
       // corner that's the next side round, and sliding along it they'd be pushed straight back).
@@ -511,13 +534,26 @@ export function walkStep(
     slide = w.slide !== 0 ? w.slide : shorterWay(blocked.o, w.at, along, target, radius);
     move = [along[0] * slide, along[1] * slide];
   }
-  const at = settle([w.at[0] + move[0] * stride, w.at[1] + move[1] * stride], radius, data, others);
+  const at = settle([w.at[0] + move[0] * stride, w.at[1] + move[1] * stride], radius, data, solid);
   const left = Math.hypot(target[0] - at[0], target[1] - at[1]);
   const stuck = left > distance - stride * 0.25 ? w.stuckS + dtS : 0;
-  if (stuck > stuckS) return { ...w, at, goal: null, stuckS: 0, slide: 0 };
+  if (stuck > stuckS) return { ...w, at, goal: null, ...still };
   const moved = Math.hypot(at[0] - w.at[0], at[1] - w.at[1]);
-  const heading = moved > 1e-6 ? headingTo(w.at, at) : w.heading;
-  return { at, heading, goal, stuckS: stuck, slide };
+  let heading = moved > 1e-6 ? headingTo(w.at, at) : w.heading;
+  if (!ghost) return { at, heading, goal, stuckS: stuck, slide };
+  if (through) {
+    // Through them till she's clear of every one, where she is and a step on.
+    const on: Point = [at[0] + dir[0] * stride, at[1] + dir[1] * stride];
+    const inside = others.some((o) => pushOut(o, at, radius) ?? pushOut(o, on, radius));
+    return { at, heading, goal, stuckS: stuck, slide, heldS: 0, ghost: inside };
+  }
+  // Held up: one of them against her, and little headway.
+  const against = others.some((o) => pushOut(o, at, radius + ghost.touch));
+  const held = against && distance - left < stride * ghost.headway;
+  const heldS = held ? (w.heldS ?? 0) + dtS : Math.max(0, (w.heldS ?? 0) - dtS);
+  if (heldS > 0 && distance > 1e-6) heading = headingTo(at, target);
+  if (heldS > ghost.heldS) return { at, heading, goal, stuckS: 0, slide: 0, heldS: 0, ghost: true };
+  return { at, heading, goal, stuckS: stuck, slide, heldS, ghost: false };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fits } from '../src/core/care';
+import { bodyOf, fits } from '../src/core/care';
 import {
   newGame,
   sendToGround,
@@ -8,7 +8,16 @@ import {
   step,
   type GameState,
 } from '../src/core/state';
-import { goToGround, headingTo, spotAt, standPoint } from '../src/core/walk';
+import {
+  goToGround,
+  headingTo,
+  spotAt,
+  standPoint,
+  walkStep,
+  type Obstacle,
+  type Point,
+  type Walker,
+} from '../src/core/walk';
 import { loadGameData, spotNames } from '../src/data';
 
 const data = loadGameData();
@@ -110,6 +119,95 @@ describe('the unicorn wandering', () => {
       s = step(s, frame, data);
       const unicorn = s.unicorns[0];
       if (unicorn) expect(spotAt(unicorn.at, data)).toBeNull();
+    }
+  });
+});
+
+describe('walking through unicorns that hold her up', () => {
+  const { hero, ghost } = data.walk;
+  /** A unicorn standing at (x, z) facing `heading`, as something in her way. */
+  const unicornAt = (x: number, z: number, heading: number): Obstacle =>
+    bodyOf({ at: [x, z], heading }, data);
+  /** Walks her toward a goal round (or through) these bodies, a frame at a time. */
+  function trip(from: Point, to: Point, bodies: Obstacle[], seconds: number) {
+    const goal = goToGround(to, hero.radius, data, from);
+    let w: Walker = { at: from, heading: 0, goal, stuckS: 0, slide: 0 };
+    const headings: number[] = [];
+    let ghosted = false;
+    for (let t = 0; t < seconds && w.goal; t += frame) {
+      w = walkStep(w, hero.speed, hero.radius, frame, data, bodies, ghost);
+      headings.push(w.heading);
+      ghosted ||= w.ghost === true;
+    }
+    return { w, headings, ghosted };
+  }
+  /**
+   * How many times her head shakes: her facing swings more than a right angle in a frame, and swings
+   * again within half a second (one turn round is just a turn).
+   */
+  const shakes = (headings: number[]): number => {
+    const swings = headings.flatMap((h, i) => {
+      const before = headings[i - 1] ?? h;
+      const turn = Math.abs(Math.atan2(Math.sin(h - before), Math.cos(h - before)));
+      return turn > Math.PI / 2 ? [i * frame] : [];
+    });
+    return swings.filter((t, i) => i > 0 && t - (swings[i - 1] ?? -Infinity) < 0.5).length;
+  };
+
+  it('two unicorns across the lane: she gets through, home, without her head shaking', () => {
+    // Side by side across the lane, walking home ahead of her (Brandon, Dec 11).
+    const bodies = [unicornAt(12.6, 1.1, -Math.PI / 2), unicornAt(12.6, 1.9, -Math.PI / 2)];
+    const { w, headings, ghosted } = trip([18, 0], [2, 2], bodies, 15);
+    expect(ghosted).toBe(true);
+    expect(w.goal).toBeNull();
+    expect(near(w.at, [2, 2])).toBe(true);
+    expect(shakes(headings)).toBe(0);
+  });
+
+  it('without ghosting she never got past them (the bug)', () => {
+    const bodies = [unicornAt(12.6, 1.1, -Math.PI / 2), unicornAt(12.6, 1.9, -Math.PI / 2)];
+    let w: Walker = {
+      at: [18, 0],
+      heading: 0,
+      goal: goToGround([2, 2], hero.radius, data, [18, 0]),
+      stuckS: 0,
+      slide: 0,
+    };
+    const headings: number[] = [];
+    for (let t = 0; t < 15 && w.goal; t += frame) {
+      w = walkStep(w, hero.speed, hero.radius, frame, data, bodies);
+      headings.push(w.heading);
+    }
+    expect(w.at[0]).toBeGreaterThan(11);
+    expect(shakes(headings)).toBeGreaterThan(5);
+  });
+
+  it('one simply in the way out in the open: she still walks round it', () => {
+    const { w, ghosted } = trip([-4, 3], [4, 3], [unicornAt(0, 3, 0)], 10);
+    expect(ghosted).toBe(false);
+    expect(near(w.at, [4, 3])).toBe(true);
+  });
+
+  it('is clear of them again once through: the next one she meets, she goes round', () => {
+    const bodies = [unicornAt(12.6, 1.1, -Math.PI / 2), unicornAt(12.6, 1.9, -Math.PI / 2)];
+    const { w } = trip([18, 0], [2, 2], bodies, 15);
+    expect(w.ghost).toBe(false);
+    expect(w.heldS).toBe(0);
+  });
+
+  it('never walks through anything else: a building stays solid', () => {
+    // Straight at the stable from in front of it, its middle behind: she gives up, still outside.
+    const stable = data.ranch.spots.stable;
+    const front = standPoint('stable', data);
+    const behind: Point = [
+      stable.at[0] - (front[0] - stable.at[0]),
+      stable.at[1] - (front[1] - stable.at[1]),
+    ];
+    const goal = { at: behind, spot: null, face: null, pet: null };
+    let w: Walker = { at: front, heading: 0, goal, stuckS: 0, slide: 0 };
+    for (let t = 0; t < 10 && w.goal; t += frame) {
+      w = walkStep(w, hero.speed, hero.radius, frame, data, [], ghost);
+      expect(spotAt(w.at, data)).not.toBe('stable');
     }
   });
 });

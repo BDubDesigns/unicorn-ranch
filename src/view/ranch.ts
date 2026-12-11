@@ -48,6 +48,7 @@ import {
 } from '../core/twirl';
 import { inTrough, intoTrough } from '../core/water';
 import { areaAt, headingTo, spotPoint, type Point } from '../core/walk';
+import { leadStep, noLead, type Lead } from '../core/lead';
 import { railPoint, wildPose } from '../core/wild';
 import {
   spotNames,
@@ -458,6 +459,14 @@ export class RanchView {
   /** How far through a swoop between views (s); past `camera.swoopS` it's done. */
   #swoopS = Infinity;
   #placed = false;
+  /** How far ahead of her the follow camera looks (core/lead.ts), and where she was last frame. */
+  #lead: Lead = noLead;
+  #leadFrom: Point | null = null;
+
+  /** How far ahead of her the follow camera's looking now (x, z m), for tests. */
+  get lead(): Point {
+    return this.#lead.at;
+  }
   /** The screen's size (CSS px), and the camera's lens on it: eased with the swoop, as its place. */
   #size: [number, number] = [1, 1];
   readonly #lens: Lens = { fov: 50, right: 0, up: 0 };
@@ -3460,6 +3469,22 @@ export class RanchView {
   }
 
   /**
+   * Moves the follow camera's lead on a frame (see core/lead.ts): farther ahead laid out sideways,
+   * where the screen's wider. A jump (into or out of a room, a test's move) isn't walking.
+   */
+  #stepLead(at: Point, dtS: number): void {
+    const from = this.#leadFrom ?? at;
+    this.#leadFrom = at;
+    const { camera, scene, walk } = this.#data;
+    const [width, height] = this.#size;
+    const m = screenShape(width, height, scene.page).wide ? camera.lead.sidewaysM : camera.lead.m;
+    const moved: Point = [at[0] - from[0], at[1] - from[1]];
+    const jumped = Math.hypot(moved[0], moved[1]) > walk.hero.speed * dtS * 2 + 0.01;
+    const step: Point = jumped ? [0, 0] : moved;
+    this.#lead = leadStep(this.#lead, step, walk.hero.speed, dtS, m, camera.lead);
+  }
+
+  /**
    * Points the camera: up close it eases after Lara from a fixed angle (so the ranch never spins
    * round); as a map it shows the whole ranch. Between the two it swoops, easing in and out.
    */
@@ -3467,6 +3492,8 @@ export class RanchView {
     const { camera } = this.#data;
     const eye = new THREE.Vector3();
     const look = new THREE.Vector3();
+    // Every frame, whatever the view, so back to following her it leads the way she's going.
+    this.#stepLead(state.hero.at, dtS);
     const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
     const tapAt = this.#hoseTap;
     if (this.#mode === 'school') {
@@ -3564,7 +3591,9 @@ export class RanchView {
       look.set(lx, l[1], lz);
       this.#closeEye.copy(eye);
     } else {
-      const [x, z] = state.hero.at;
+      // Following her, a little ahead the way she's walking.
+      const x = state.hero.at[0] + this.#lead.at[0];
+      const z = state.hero.at[1] + this.#lead.at[1];
       look.set(x, camera.follow.lookAt, z);
       eye.set(x, camera.follow.lookAt + camera.follow.height, z + camera.follow.back);
     }

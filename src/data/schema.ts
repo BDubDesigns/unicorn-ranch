@@ -1337,6 +1337,14 @@ export const walkSchema = z.object({
   unicorn: walkerSchema.extend({ rest: z.tuple([z.number().min(0), z.number().min(0)]) }),
   arrive: positive,
   standGap: positive,
+  /**
+   * Held up by her unicorns (one within `touch` m of her, and she's making less than `headway` of
+   * her pace toward where she's going) for `heldS` in all, she walks through them till she's clear
+   * of every one (Brandon, Dec 11: following them home down the lane she got stuck, her head
+   * shaking). Only unicorns: everything else stays solid. Held up, she faces where she's going,
+   * not each way she's pushed.
+   */
+  ghost: z.object({ heldS: positive, headway: share, touch: positive }),
   areas: z.object({ ranch: areaSchema, orchard: areaSchema }),
   /**
    * The lane from the ranch to the orchard: a path through these `points`, from the ranch's side of
@@ -2257,6 +2265,22 @@ export const cameraSchema = z.object({
     }),
   ),
   follow: z.object({ height: positive, back: positive, lookAt: z.number().min(0), ease: share }),
+  /**
+   * Following her, the camera leads: it looks `m` m ahead of her the way she's walking (`sidewaysM`
+   * laid out sideways, where the screen's wider; `depth` of that toward or away from the camera),
+   * so she sits behind the middle with open ground ahead to tap (Brandon, Dec 11). Its aim eases
+   * there, in and out, over about `easeS`, never faster than `catchUp` times her pace (a turn round
+   * swings smoothly back through her, never whips across); stopped for `holdS`, it eases back onto her over about `settleS`. See core/lead.ts.
+   */
+  lead: z.object({
+    m: z.number().min(0),
+    sidewaysM: z.number().min(0),
+    depth: share,
+    easeS: positive,
+    catchUp: positive,
+    holdS: z.number().min(0),
+    settleS: positive,
+  }),
   swoopS: positive,
   /** The map: the whole of the area she's in, from `eye` looking at `look` (in the world, m). */
   map: z.object({

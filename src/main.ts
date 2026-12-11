@@ -1825,6 +1825,21 @@ if (params.has('test')) {
     walkTo: (x: number, z: number) => {
       state = sendToGround(state, [x, z], data);
     },
+    // Lara set down standing at (x, z) on the ground, and one of her unicorns standing at (x, z)
+    // facing `heading`, wanting nothing and resting a long while: in her way, for a test.
+    putHero: (x: number, z: number) => {
+      state = { ...leave(state, data), hero: { ...state.hero, at: [x, z], goal: null } };
+    },
+    standUnicorn: (index: number, x: number, z: number, heading: number) => {
+      const stand = { at: [x, z] as const, heading, goal: null, restS: 600 };
+      const content = { thirst: 0, hunger: 0, loneliness: 0 };
+      state = {
+        ...state,
+        unicorns: state.unicorns.map((u, i) => (i === index ? { ...u, ...stand, ...content } : u)),
+      };
+    },
+    // Where the follow camera looks, ahead of her (x, z m): see core/lead.ts.
+    lead: () => view.lead,
     // The apple tree as the test needs it: its roots watered this much, these apples on it, and
     // grown this long (s) since watered.
     setTree: (water: number, apples: number, grownS = 0) => {
