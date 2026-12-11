@@ -339,14 +339,15 @@ export function weddingLine(before: GameState, after: GameState, data: GameData)
 
 /**
  * A moment of a foal following the parent it's with (Brandon, Dec 10: its head was "constantly
- * stuck at crotch level", walking at its parent's heel). It walks at its parent's side, `follow.ahead`
- * m forward of its middle (about level with its shoulder) and `follow.side` m out, never behind it,
- * and stands there facing the way its parent faces (see `besideParent` for which side). It walks
- * round its parent's body and everything else, never through them, a little faster than its parent
- * the further off it is (up to `catchUp` times a walk), so it's never left behind. When the way
- * straight to its spot isn't clear, it goes the way its parent went (kept as points `step` m apart)
- * till it is, so it never cuts through anything its parent walked round. `size` is how big it's
- * drawn now (a share of a grown one's). Returns the foal moved and the way still ahead of it.
+ * stuck at crotch level", walking at its parent's heel). It walks at its parent's side, at its
+ * shoulder (see `besideParent`), and stands there facing the way its parent faces; to change sides
+ * it goes round its parent's back. Only with no room beside it at all does it walk behind, its
+ * nose `follow.behind` m clear of its parent's rump. It walks round its parent's body (`follow.room`
+ * clear) and everything else, never through them, a little faster than its parent the further off
+ * it is (up to `catchUp` times a walk), so it's never left behind. Further off than that, with no
+ * clear way straight to its spot, it goes the way its parent went (kept as points `step` m apart),
+ * so it never cuts through anything its parent walked round. `size` is how big it's drawn now (a
+ * share of a grown one's). Returns the foal moved and the way still ahead of it.
  */
 export function followParent(
   foal: UnicornState,
@@ -452,10 +453,11 @@ function roomRound(parent: UnicornState, data: GameData): Obstacle {
 }
 
 /**
- * Where a foal stands beside its parent (see `followParent`): at its shoulder (`follow.side` m out,
- * at its small size, and as much further as it's grown wider), on the side it's on, or away from
- * her when she's within `follow.herM` of its parent and it's standing; closer in (`follow.tight`) where there's no
- * room (a lane); then the other side. Null if none fits.
+ * Where a foal stands beside its parent (see `followParent`): `follow.ahead` m forward of its
+ * middle, about level with its shoulder, and `follow.side` m out (at its small size, and as much
+ * further as it's grown wider); on the side it's on, or away from her while its parent stands
+ * within `follow.herM` of her; closer in (`follow.tight`) where there's no room (the lane); then
+ * the other side. Null if none fits.
  */
 export function besideParent(
   foal: UnicornState,

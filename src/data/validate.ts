@@ -874,6 +874,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (beats.nuzzleAfterS + beats.stepS > wedding.nuzzleS || beats.stepS > wedding.heartsS) {
     issue([...w, 'beats'], 'Each step is over before its part of the wedding is');
   }
+  // A foal beside its parent: closer in only where there's no room further out.
+  if (data.foals.follow.tight > data.foals.follow.side) {
+    issue(['foals', 'follow', 'tight'], 'Closer in than `side`, where there’s no room for that');
+  }
 
   // Each wild unicorn is in the herd (once), with its name and its lines, brought by an apple
   // there is; each apple brings it closer to the rail, and it lands in the yard.
