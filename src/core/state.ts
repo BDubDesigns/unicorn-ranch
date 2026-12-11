@@ -384,12 +384,13 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   const { walk } = data;
   const rng = new Rng(state.rng);
   const going = state.hero.goal;
-  // She walks round the unicorns, never through them (but foals: they're small, and step aside).
+  // She walks round the unicorns (but foals: they're small, and step aside), unless they hold her
+  // up: then she walks through them till she gets where she's going (`walk.ghost`).
   const grown = (u: UnicornState): boolean => !isFoal(state, u.look);
   const bodies = state.unicorns.filter(grown).map((unicorn) => bodyOf(unicorn, data));
   const hero = {
     ...state.hero,
-    ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data, bodies),
+    ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data, bodies, walk.ghost),
   };
   // A unicorn she's with, or coming to, stays put (or finishes stepping out to meet her, round the
   // others). What it needs is there to be had while the trough has water or the manger hay; she's
@@ -950,7 +951,8 @@ function sendTo(
 
 /**
  * Whether she can get to `spot` beside a unicorn standing as `pose`, walking as she'd walk there
- * (round every unicorn's body: the other unicorns where they are, this one as `pose`). A spot can
+ * (round every unicorn's body: the other unicorns where they are, this one as `pose`; out of one
+ * she's standing in, having walked through it, but through none). A spot can
  * fit her and still be out of reach: the gap between two unicorns drinking side by side behind the
  * trough, with the trough in front of it and a unicorn either side.
  */
@@ -964,7 +966,8 @@ function canGetTo(
   const { speed, radius } = data.walk.hero;
   const hero = { ...state.hero, goal: careGoal(state.hero.at, index, spot, pose, data) };
   const bodies = [...othersThan(state, index, data), bodyOf(pose, data)];
-  return reaches({ ...hero, stuckS: 0, slide: 0 }, speed, radius, data, bodies, data.care.reach);
+  const fresh = { ...hero, stuckS: 0, slide: 0, held: null };
+  return reaches(fresh, speed, radius, data, bodies, data.care.reach, data.walk.ghost);
 }
 
 /**

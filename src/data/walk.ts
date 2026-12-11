@@ -8,6 +8,12 @@ export const walk = {
   unicorn: { speed: 0.9, radius: 0.6, rest: [3, 8] },
   arrive: 0.12,
   standGap: 0.9,
+  // Held up by her unicorns for 0.6 s, she walks through them till she gets where she's going (a
+  // guess: long enough that she still walks round one she meets near its end or at an angle, about
+  // 0.4 s; one she meets broadside in its middle, 0.7 s to go round, she walks through). Fresh
+  // ground at under half her pace counts as held up; a unicorn within 15 cm is by her; one she's
+  // 6 cm inside she walks out of.
+  ghost: { heldS: 0.6, headway: 0.5, touch: 0.15, deep: 0.06 },
   areas: {
     ranch: { at: [0, 0], radius: 11.5 },
     // Off the ranch's right edge, past the grove: just big enough for its three plots, the tap and
@@ -41,6 +47,9 @@ export const walk = {
 
 export const camera = {
   follow: { height: 4.6, back: 5.4, lookAt: 0.7, ease: 0.95 },
+  // Guesses from screenshots, for Brandon's feel test: walking, she sits about a fifth of the
+  // screen's width behind its middle, upright and sideways.
+  lead: { m: 1.6, sidewaysM: 2.6, depth: 0.6, easeS: 0.6, catchUp: 1, holdS: 0.5, settleS: 1.1 },
   swoopS: 0.9,
   // Sideways, where the shared fit doesn't suit a view (guesses, from screenshots): the tree whole,
   // to its top apples; a unicorn up close, one at the stable's mirror and the barn's stall row

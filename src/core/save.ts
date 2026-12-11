@@ -166,7 +166,7 @@ export function toSave(state: GameState): string {
       plots: state.plots,
       seeds: state.seeds,
       basket: state.basket,
-      hero: { ...state.hero, ...still },
+      hero: { ...state.hero, ...still, held: undefined },
       frame: state.frame,
       // (Left undefined, what she's brushed toward its next heart isn't written.)
       unicorns: state.unicorns.map(kept),
