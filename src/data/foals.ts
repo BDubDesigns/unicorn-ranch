@@ -50,10 +50,12 @@ export const foals = {
   // at a new unicorn's. With both parents out it trots over to the other every `switchS` (between
   // the two, at random; Brandon, Dec 10: "maybe every 30 seconds or minute"). A tap on it: it hops
   // `hop.height` m over `hop.seconds`, turns to her and squeaks (`squeak`, a placeholder till a
-  // recording). All guesses.
+  // recording). All guesses. (The hop was 0.22 m over 0.45 s; Brandon, Dec 10: "it's a tiny jump
+  // let's double its height". Twice as high in the same time would be twice as fast, so it takes
+  // as long as a real hop that high: the same fall as before.)
   growth: { grownS: 600, sizes: [0.5, 0.66, 0.82], popS: 0.6, line: 'grown-up' },
   switchS: { min: 30, max: 60 },
-  hop: { seconds: 0.45, height: 0.22 },
+  hop: { seconds: 0.6, height: 0.44 },
   // A tap within `tapPx` (the page's px) of a foal's middle on the screen is on it, before anything
   // behind or beside it: it's small, often right beside its parent, and her finger is wide.
   tapPx: 48,
