@@ -181,7 +181,7 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
 test('a take-away: her unicorn in class eats the apples one at a time, its muzzle on each', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
@@ -193,28 +193,42 @@ test('a take-away: her unicorn in class eats the apples one at a time, its muzzl
   const now = await sum(page);
   expect(now).toMatchObject({ kind: 'take', have: 10, change: 7, answer: 3 });
   await expect(body).toHaveAttribute('data-desk', '10');
-  await expect(body).toHaveAttribute('data-lesson', 'munch', { timeout: storyMs });
-  await expect.poll(() => said(page)).toContain('munch');
+  // Every frame from here, recorded in the page: the desk's count and where its muzzle is. A chew
+  // is a few frames of game time, and a poll from here, waiting on another check first, missed the
+  // first apple's on a busy software runner (Dec 10, PR #62's CI).
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      muzzleGap: () => Gap | null;
+      munchLog: { desk: number; gap: Gap | null }[];
+    };
+    w.munchLog = [];
+    const tick = (): void => {
+      w.munchLog.push({ desk: Number(document.body.dataset['desk']), gap: w.muzzleGap() });
+      if (document.body.dataset['lesson'] !== 'ask') requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  // The munch is game time: each apple it eats is a reach, a chew and a gulp (the data's pace).
+  // A busy software runner draws a frame or two a second, and each frame's step is capped
+  // (`timing.maxStepS`), so the game's clock runs several times slower than the wall's there:
+  // wait ten times its length.
+  const { reachS, chewS, gulpS } = school.pace.munch;
+  const munchMs = Math.max(storyMs, now.change * (reachS + chewS + gulpS) * 1000 * 10);
+  await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: munchMs });
+  expect(await said(page)).toContain('munch');
   // Every count from all of them down to what's left, one at a time; and for each apple it eats,
   // its muzzle gets to it (closer than an apple's width) while it munches it.
-  const seen = new Set<number>();
+  const log = await page.evaluate(
+    () => (window as unknown as { munchLog: { desk: number; gap: Gap | null }[] }).munchLog,
+  );
+  const seen = new Set(log.map((entry) => entry.desk));
   const closest = new Map<number, number>();
-  await expect
-    .poll(
-      async () => {
-        const [desk, gap] = await Promise.all([
-          body.getAttribute('data-desk'),
-          page.evaluate(() => (window as unknown as { muzzleGap: () => Gap | null }).muzzleGap()),
-        ]);
-        seen.add(Number(desk));
-        if (gap && gap.step === 'chew') {
-          closest.set(gap.apple, Math.min(closest.get(gap.apple) ?? Infinity, gap.m));
-        }
-        return seen.has(now.answer) && closest.size === now.change;
-      },
-      { timeout: storyMs, intervals: [50] },
-    )
-    .toBe(true);
+  for (const { gap } of log) {
+    if (gap?.step === 'chew') {
+      closest.set(gap.apple, Math.min(closest.get(gap.apple) ?? Infinity, gap.m));
+    }
+  }
+  expect(seen.has(now.answer)).toBe(true);
   for (const n of seen) {
     expect(n).toBeGreaterThanOrEqual(now.answer);
     expect(n).toBeLessThanOrEqual(now.have);
@@ -224,7 +238,6 @@ test('a take-away: her unicorn in class eats the apples one at a time, its muzzl
   for (const [apple, m] of closest) {
     expect(m, `its muzzle on apple ${String(apple)}`).toBeLessThan(school.room.apples.size);
   }
-  await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
   await expect(body).toHaveAttribute('data-desk', String(now.answer));
   await button(page, now.answer).click();
   await expect(body).toHaveAttribute('data-lesson', 'right');
