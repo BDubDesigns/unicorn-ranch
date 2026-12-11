@@ -27,6 +27,49 @@ export function petSpots(pose: Pose, data: GameData): [Point, Point] {
   return [inFrame(pose, side, forward), inFrame(pose, -side, forward)];
 }
 
+/**
+ * How far from a unicorn's middle she can stand and still care for it (m): as far as a shoulder
+ * spot, and `near` of a spot either way (hers and its). `startCare` and the fallback that walks
+ * her up to one (`besideSpot`) both go by this, so she's never sent somewhere she can't reach it
+ * from (Dec 11: the fallback stopped her up to 1.22 m off, past a 1.06 m reach).
+ */
+export function careReach(data: GameData): number {
+  const { side, forward, near } = data.care.spots;
+  return Math.hypot(side, forward) + near * 2;
+}
+
+/**
+ * Where she stands to care for a unicorn when neither shoulder spot will do (the fallback): level
+ * with its side, `spots.side` out as a shoulder spot is (clear of its body), as far along it toward
+ * her as still reaches it once she's within `walk.arrive` of the spot. Of its two sides, the nearer
+ * that she fits at clear of the `others` too, else of everything else; else the nearer.
+ */
+export function besideSpot(
+  pose: Pose,
+  from: Point,
+  data: GameData,
+  others: readonly Obstacle[] = [],
+): Point {
+  const { side } = data.care.spots;
+  const radius = data.walk.hero.radius;
+  const c = Math.cos(pose.heading);
+  const s = Math.sin(pose.heading);
+  const dx = from[0] - pose.at[0];
+  const dz = from[1] - pose.at[1];
+  const x = dx * c - dz * s;
+  const z = dx * s + dz * c;
+  const along = Math.sqrt(Math.max(0, (careReach(data) - data.walk.arrive) ** 2 - side ** 2));
+  const at = Math.max(-along, Math.min(along, z));
+  const mine = x >= 0 ? 1 : -1;
+  const spots = [inFrame(pose, mine * side, at), inFrame(pose, -mine * side, at)];
+  return (
+    spots.find((p) => fits(p, radius, data, others)) ??
+    spots.find((p) => fits(p, radius, data)) ??
+    spots[0] ??
+    from
+  );
+}
+
 /** The point on a unicorn's neck she faces while caring for it. */
 export function neckOf(pose: Pose, data: GameData): Point {
   return inFrame(pose, 0, data.care.spots.neck);

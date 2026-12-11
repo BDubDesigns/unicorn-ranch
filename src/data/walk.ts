@@ -14,6 +14,10 @@ export const walk = {
   // ground at under half her pace counts as held up; a unicorn within 15 cm is by her; one she's
   // 6 cm inside she walks out of.
   ghost: { heldS: 0.6, headway: 0.5, touch: 0.15, deep: 0.06 },
+  // Round things, she keeps 5 cm wider of their corners than she must (so the way never grazes
+  // one); a tap where she can't fit (in the notch between two things closer than she's wide) sends
+  // her to the nearest place she does, looked for 5 cm at a time, up to 2 m off.
+  route: { margin: 0.05, step: 0.05, within: 2 },
   areas: {
     ranch: { at: [0, 0], radius: 11.5 },
     // Off the ranch's right edge, past the grove: just big enough for its three plots, the tap and
