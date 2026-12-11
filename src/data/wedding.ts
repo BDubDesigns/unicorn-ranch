@@ -56,7 +56,7 @@ export const wedding = {
   // `pop` apart, for their foal between them. Each step takes `stepS`. A unicorn's nose is 1.29 m
   // ahead of its middle, so `nuzzle` is about twice that. Guesses, checked on the meshes with
   // tools/shots/beats.mjs.
-  beats: { garland: 2.75, nuzzle: 2.62, pop: 3.35, nuzzleAfterS: 0.7, stepS: 0.8 },
+  beats: { garland: 2.75, nuzzle: 2.65, pop: 3.35, nuzzleAfterS: 0.7, stepS: 0.8 },
   // How long each part plays (s): the owl's opening, the nuzzle (petals, his line, noses touch),
   // the hearts swirling before the pop.
   vowsS: 5.5,

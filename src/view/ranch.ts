@@ -3553,7 +3553,8 @@ export class RanchView {
     if (!a?.shown || !b?.shown) return null;
     const pa = meshPoints(a.model.root);
     const pb = meshPoints(b.model.root);
-    const owl = meshPoints(this.#wedding.owl.root);
+    // (His feathers are 50,000 points: one in each 5 mm is near enough.)
+    const owl = thin(meshPoints(this.#wedding.owl.root), 0.005);
     const gaps: Record<string, number> = {
       couple: nearest(pa, pb),
       owlA: nearest(pa, owl),
@@ -3766,9 +3767,50 @@ function meshPoints(root: THREE.Object3D): THREE.Vector3[] {
   return points;
 }
 
-/** How close two sets of points come (m). */
+/** One of the points in each `cell` m cube (the rest are within its width of it). */
+function thin(points: readonly THREE.Vector3[], cell: number): THREE.Vector3[] {
+  const seen = new Set<string>();
+  return points.filter((p) => {
+    const key = `${String(Math.round(p.x / cell))},${String(Math.round(p.y / cell))},${String(Math.round(p.z / cell))}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * How close two sets of points come (m): an upper bound from a sample of each, then, sweeping the
+ * second sorted across x, every pair that could still beat it (not every pair of thousands).
+ */
 function nearest(a: readonly THREE.Vector3[], b: readonly THREE.Vector3[]): number {
+  if (a.length === 0 || b.length === 0) return Infinity;
   let best = Infinity;
-  for (const p of a) for (const q of b) best = Math.min(best, p.distanceToSquared(q));
+  const every = (n: number): number => Math.max(1, Math.floor(n / 64));
+  for (let i = 0; i < a.length; i += every(a.length)) {
+    for (let j = 0; j < b.length; j += every(b.length)) {
+      best = Math.min(best, (a[i] as THREE.Vector3).distanceToSquared(b[j] as THREE.Vector3));
+    }
+  }
+  const sorted = [...b].sort((p, q) => p.x - q.x);
+  for (const p of a) {
+    let reach = Math.sqrt(best);
+    // The first of the sorted within reach across x (a binary search), then on till past it.
+    let lo = 0;
+    let hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((sorted[mid] as THREE.Vector3).x < p.x - reach) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < sorted.length; i++) {
+      const q = sorted[i] as THREE.Vector3;
+      if (q.x > p.x + reach) break;
+      const d = p.distanceToSquared(q);
+      if (d < best) {
+        best = d;
+        reach = Math.sqrt(best);
+      }
+    }
+  }
   return Math.sqrt(best);
 }

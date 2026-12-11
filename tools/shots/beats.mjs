@@ -89,7 +89,15 @@ for (const [width, height] of sizes) {
     await page.locator('[data-bride="midnight"]').click();
     await page.waitForSelector('body[data-wedding="walk"]', { state: 'attached' });
     // From here the clock only moves when it's told to.
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
+    for (let i = 0; ; i++) {
+      // (A moment a little ahead of the page's time, again if a busy machine's already past it.)
+      const now = await page.evaluate(() => Date.now());
+      const paused = await page.clock.pauseAt(now + 200).then(
+        () => true,
+        () => i > 20,
+      );
+      if (paused) break;
+    }
     if (pin) await call(page, 'archCamera', pin.eye, pin.look);
     const shot = {};
     for (const beat of beats) {
