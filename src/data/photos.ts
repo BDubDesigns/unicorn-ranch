@@ -22,8 +22,8 @@ export const photos = {
     grass: 'ground',
     lawn: 9,
     archBack: 0.9,
-    eye: [0, 1.25, 5.2],
-    look: [0, 0.78, 0],
+    eye: [0, 1.15, 5.5],
+    look: [0, 0.7, 0],
     fovDeg: 30,
   },
   // How the family stands for it (one picked at random each wedding, from the seeded randomness):
@@ -43,28 +43,36 @@ export const photos = {
       // Facing each other across their foal, its face to the camera: a heart's shape.
       id: 'heart',
       places: [
-        [-1.05, -0.05, 1.25],
-        [1.05, -0.05, -1.25],
+        [-0.95, -0.05, 1.25],
+        [0.95, -0.05, -1.25],
         [0, 0.45, 0],
       ],
     },
   ],
   // The photo wall (Brandon, Dec 11): her room's bare right-hand wall, in front of the mirror, one
   // frame per wedding, in the room's frame (m: x to the right as the camera looks in, z toward the
-  // camera). Each frame's picture is `size` (w, h) m, in a `frame` m border of `frameColour`
-  // standing `depth` out from the wall, its middle `y` up and at each of `at` (z) in turn along
-  // the wall; a few weddings at most (each unicorn marries once), and any past the last place
-  // hang in a second row `rowY` m lower, at the same places.
+  // camera). Each frame's picture is `size` (w, h) m, on a white `mat` `matWidth` m wide, in a
+  // `frame` m border of `frameColour` standing `depth` out from the wall. They hang at `places`
+  // (z, and y up to the middle) in turn: a column beside the mirror first (the part of the wall a
+  // phone held upright shows), then on along the wall; past the last, on again by `more` m. A tap
+  // within `tapPx` (the page's px) of one's middle on the screen is on it (they're small up there).
   wall: {
-    size: [0.42, 0.34],
+    size: [0.48, 0.38],
     frame: 0.045,
     depth: 0.03,
     frameColour: 'horn',
     mat: 'trim',
-    matWidth: 0.02,
-    y: 1.62,
-    rowY: 0.5,
-    at: [-0.55, 0.0, 0.55],
+    matWidth: 0.025,
+    places: [
+      [-0.62, 1.72],
+      [-0.62, 1.16],
+      [-0.02, 1.72],
+      [-0.02, 1.16],
+      [0.58, 1.72],
+      [0.58, 1.16],
+    ],
+    more: 1.8,
+    tapPx: 36,
   },
   // A tap on a photo on the wall opens it big (Brandon, Dec 11): over the room, dimmed, the photo
   // `px` wide (upright; `sidewaysPx` on a phone on its side) in its frame (`framePx` of the frame's

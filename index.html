@@ -762,6 +762,128 @@
         background: #7fd48a;
       }
       /*
+       * A family photo opened big (src/view/photoCard.ts; sizes and colours from the data,
+       * src/data/photos.ts): her room dimmed round it, the photo in a gold frame with a white mat
+       * (the picture's drawn into the window by the game), the three names under it (beside it on
+       * a phone on its side), each a button that says it.
+       */
+      #photo {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(14 * var(--u));
+        font-family: system-ui, sans-serif;
+      }
+      #photo[hidden] {
+        display: none;
+      }
+      body[data-photo] #map,
+      body[data-photo] #done,
+      body[data-photo] #hearts,
+      body[data-photo] #tabs {
+        visibility: hidden;
+      }
+      #photo .dim {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      #photo.play .frame,
+      #photo.play .names {
+        animation: level-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #photo .frame {
+        display: block;
+        padding: calc(var(--photo-frame-px) * 0.5);
+        border: calc(var(--photo-frame-px) * 0.6) solid var(--photo-frame);
+        border-radius: calc(6 * var(--u));
+        background: transparent;
+        box-shadow:
+          inset 0 0 0 calc(var(--photo-frame-px) * 0.5) var(--photo-mat),
+          0 calc(6 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 35%);
+      }
+      #photo .window {
+        display: block;
+        width: var(--photo-px);
+        height: calc(var(--photo-px) / var(--photo-aspect));
+      }
+      #photo .names {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: calc(8 * var(--u));
+        max-width: calc(var(--photo-px) + 40 * var(--u));
+      }
+      #photo .name {
+        min-height: calc(var(--photo-name-px) * 2.2);
+        padding: 0 calc(12 * var(--u));
+        border: calc(3 * var(--u)) solid #fff;
+        border-radius: calc(var(--photo-name-px) * 1.1);
+        background: color-mix(in srgb, var(--photo-ink) 55%, transparent);
+        color: #fff;
+        font-size: var(--photo-name-px);
+        font-weight: 900;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #photo .name:active {
+        transform: scale(0.94);
+      }
+      /*
+       * The family photo being taken (src/view/photoCard.ts, src/data/wedding.ts `snap`): a white
+       * flash over the screen, then the photo in a white print's border, which slides off toward
+       * her house. Never in the way of a tap.
+       */
+      #snap {
+        position: fixed;
+        inset: 0;
+        z-index: 22;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+      }
+      #snap[hidden] {
+        display: none;
+      }
+      body[data-snap] #map,
+      body[data-snap] #hearts,
+      body[data-wedding='snap'] #tabs {
+        visibility: hidden;
+      }
+      #snap .flash {
+        position: fixed;
+        inset: 0;
+      }
+      #snap .print {
+        display: block;
+        /* A print's white border (the middle's left clear: the picture's drawn under it). */
+        border: calc(9 * var(--u)) solid #fff;
+        border-bottom-width: calc(30 * var(--u));
+        border-radius: calc(4 * var(--u));
+        box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 35%);
+        rotate: -3deg;
+      }
+      #snap .print.play {
+        animation: snap-in 0.45s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      @keyframes snap-in {
+        from {
+          transform: scale(0.4);
+        }
+      }
+      #snap .window {
+        display: block;
+        width: var(--snap-px);
+        height: calc(var(--snap-px) / var(--snap-aspect));
+      }
+      /*
        * "All grown up!" (src/view/grownCard.ts): the grown foal in the level-up card's frame, the
        * words over it in the reveal card's lettering, its name and a big ✓ under it.
        */
@@ -1229,6 +1351,51 @@
       }
       #wedding.family .choice:last-of-type {
         --toward: -1;
+      }
+      /*
+       * Married ones (Brandon, Dec 11): greyed (through the portrait's window) with a 💍 on the
+       * frame. One tapped: just it and its partner, side by side with a heart between them, the
+       * partner sliding in beside it.
+       */
+      #wedding .choice[data-married] .window {
+        backdrop-filter: grayscale(var(--wed-married-grey));
+        background: rgb(255 255 255 / 10%);
+      }
+      #wedding .choice[data-married] .label {
+        opacity: 0.75;
+      }
+      #wedding .ring {
+        position: absolute;
+        right: calc(var(--wed-ring-px) * -0.1);
+        top: calc(var(--wed-ring-px) * -0.1);
+        z-index: 2;
+        font-size: var(--wed-ring-px);
+        line-height: 1;
+        filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 30%));
+        pointer-events: none;
+      }
+      #wedding.married .choices {
+        grid-template-columns: repeat(3, auto);
+        align-items: center;
+      }
+      #wedding.married .close {
+        visibility: hidden;
+      }
+      #wedding .heart {
+        font-size: calc(var(--wed-frame-px) * 0.42);
+        line-height: 1;
+        animation:
+          level-pop 0.35s 0.25s cubic-bezier(0.3, 1.6, 0.6, 1) both,
+          zzz 1.6s 0.6s ease-in-out infinite;
+      }
+      #wedding.married .choice:last-of-type {
+        animation: slide-beside 0.45s cubic-bezier(0.2, 1.2, 0.5, 1) both;
+      }
+      @keyframes slide-beside {
+        from {
+          translate: calc(var(--wed-frame-px) * 1.4) 0;
+          opacity: 0;
+        }
       }
       @keyframes bounce-together {
         50% {
@@ -2357,8 +2524,28 @@
       :root[data-wide] #wedding.family .choices {
         grid-template-columns: repeat(2, auto);
       }
+      :root[data-wide] #wedding.married .choices {
+        grid-template-columns: repeat(3, auto);
+      }
       :root[data-wide] #wedding .close {
         grid-area: close;
+      }
+      /* A photo opened big: its names in a column beside it. */
+      :root[data-wide] #photo:not([hidden]) {
+        flex-direction: row;
+        gap: calc(20 * var(--u));
+      }
+      :root[data-wide] #photo .window {
+        width: var(--photo-wide-px);
+        height: calc(var(--photo-wide-px) / var(--photo-aspect));
+      }
+      :root[data-wide] #photo .names {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      :root[data-wide] #snap .window {
+        width: var(--snap-wide-px);
+        height: calc(var(--snap-wide-px) / var(--snap-aspect));
       }
       /* All grown up: the words over the frame, its name and ✓ beside it. */
       :root[data-wide] #grown:not([hidden]) {
@@ -2689,6 +2876,15 @@
       <div class="arch"></div>
       <div class="choices"></div>
       <button class="close" type="button" aria-label="Not now">✗</button>
+    </div>
+    <div id="photo" role="dialog" aria-label="Family photo" hidden>
+      <svg class="dim"><path fill-rule="evenodd" /></svg>
+      <div class="frame"><span class="window"></span></div>
+      <div class="names"></div>
+    </div>
+    <div id="snap" aria-hidden="true" hidden>
+      <div class="flash"></div>
+      <div class="print"><span class="window"></span></div>
     </div>
     <div id="grown" role="dialog" aria-label="All grown up!" hidden>
       <div class="words">All grown up!</div>

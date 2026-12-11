@@ -90,9 +90,12 @@ import { Materials } from './materials';
 import { Parts } from './parts';
 import { cardLayer, IntroCard } from './introCard';
 import { WeddingView, type Partner } from './wedding';
+import { PhotoStudio, PictureDrawer } from './photo';
+import { PhotoWall } from './photoWall';
+import type { FamilyPhoto } from '../core/photos';
 
-/** One of the wedding camera's shots (`wedding.camera`). */
-type WeddingShot = 'wide' | 'close' | 'foal';
+/** One of the wedding camera's shots (`wedding.camera`, and `wedding.snap.shot` for the photo). */
+type WeddingShot = 'wide' | 'close' | 'foal' | 'snap';
 import { Pops } from './pops';
 import { acrossScreen } from './fit';
 import { TreatView } from './treat';
@@ -126,6 +129,7 @@ export type Tap =
   | { kind: 'mirror' }
   | { kind: 'stall'; look: string }
   | { kind: 'garland' }
+  | { kind: 'photo'; index: number }
   | { kind: 'ground'; at: Point };
 
 /**
@@ -321,6 +325,15 @@ export class RanchView {
   #namingWindow: HTMLElement | null = null;
   /** The "All grown up!" card's window (queue 26). */
   #grownWindow: HTMLElement | null = null;
+  /** The family photos: drawn once each (the studio), hung in her room, opened big, snapped. */
+  readonly #studio: PhotoStudio;
+  readonly #photoWall: PhotoWall;
+  readonly #pictures = new PictureDrawer();
+  /** The windows a photo shows in over the game: opened big, and the snap's (or none). */
+  #photoWindow: HTMLElement | null = null;
+  #snapWindow: HTMLElement | null = null;
+  /** The snap's picture (the photo just taken at a wedding), drawn once; and which photo it is. */
+  #snapped: { photo: FamilyPhoto; target: THREE.WebGLRenderTarget | null } | null = null;
   /** How big each unicorn's drawn, easing from one size to the next (see `#grow`). */
   readonly #sizes = new Map<string, { from: number; to: number; s: number }>();
   /** Inside the stable: its room, and its mirror. */
@@ -615,6 +628,8 @@ export class RanchView {
     this.#homeRoom = new HomeRoom(data.home, materials);
     this.#scene.add(this.#homeRoom.group);
     this.#homeRoom.group.visible = false;
+    this.#studio = new PhotoStudio(data, materials);
+    this.#photoWall = new PhotoWall(data, materials, this.#studio, this.#homeRoom.group);
     this.outfits = new OutfitPictures(data, materials, renderer);
 
     this.resize();
@@ -1962,7 +1977,7 @@ export class RanchView {
     this.#raycaster.setFromCamera(ndc, this.#camera);
     if (this.#inside) return this.#hitInside();
     if (this.#mode === 'wedding') return this.#hitWedding(clientX, clientY);
-    if (this.#atHome) return this.#hitHome();
+    if (this.#atHome) return this.#hitHome(clientX, clientY);
     // A foal near her finger first (it's small, and often at its parent's heel).
     const foal = this.#foalNear(clientX, clientY);
     if (foal) return foal;
@@ -2117,8 +2132,17 @@ export class RanchView {
     return this.#mode === 'home' || this.#mode === 'homeMirror';
   }
 
-  /** In her room: her mirror's glass, or her (standing at it): either takes her up to it. */
-  #hitHome(): Tap | null {
+  /**
+   * In her room: a photo on her wall (opens it big); her mirror's glass, or her (standing at it):
+   * either takes her up to it.
+   */
+  #hitHome(clientX: number, clientY: number): Tap | null {
+    const photo = this.#raycaster.intersectObjects(this.#photoWall.targets, false)[0];
+    const index = photo?.object.userData['photo'] as number | undefined;
+    if (index !== undefined) return { kind: 'photo', index };
+    // (Or near enough one: they're small on the wall, and her finger's wide.)
+    const near = this.#photoNear(clientX, clientY);
+    if (near !== null) return { kind: 'photo', index: near };
     const hits = this.#raycaster.intersectObjects([this.#homeRoom.glass, this.#hero.root], true);
     return hits.length > 0 ? { kind: 'mirror' } : null;
   }
@@ -2296,6 +2320,8 @@ export class RanchView {
     this.#timeS += dtS;
     this.#hero.walk(this.#placeHero(state, dtS), dtS);
     this.#placeUnicorns(state, dtS);
+    this.#photoWall.show(this.#renderer, state.photos, this.#atHome);
+    this.#snap(state);
     this.#levels(state, dtS);
     const foal = this.#figure(state.wedding?.foal ?? undefined);
     this.#wedding.owl.speaking = this.owlSpeaking;
@@ -2504,7 +2530,13 @@ export class RanchView {
     // Each of her unicorns' portraits, in its tab's window (not over an introduction's card, or the
     // "who goes to rest?" card: the tabs step aside for them).
     const picking = state.wedding?.phase === 'pick' || state.wedding?.phase === 'family';
-    const covered = state.intro || state.resting || picking || state.grownUp !== null;
+    const covered =
+      state.intro ||
+      state.resting ||
+      picking ||
+      state.grownUp !== null ||
+      state.wedding?.phase === 'snap' ||
+      (state.home?.photo ?? null) !== null;
     const tabs = covered ? [] : state.unicorns.entries();
     for (const [index, unicorn] of tabs) {
       const window = this.#portraitWindows[index];
@@ -2544,6 +2576,16 @@ export class RanchView {
         stage.rainbow.face(camera);
         stage.trail.face(camera);
       });
+    }
+    // A family photo opened big, and the one just snapped at a wedding, each in its window.
+    const open = state.home?.photo ?? null;
+    const big = open === null ? null : this.#photoWall.picture(open);
+    if (big && this.#photoWindow) {
+      this.#pictures.draw(this.#renderer, big, this.#photoWindow.getBoundingClientRect());
+    }
+    const snapped = this.#snapped?.target?.texture;
+    if (snapped && this.#snapWindow && state.wedding?.phase === 'snap') {
+      this.#pictures.draw(this.#renderer, snapped, this.#snapWindow.getBoundingClientRect());
     }
     // A foal that's just grown up, whole, in the "All grown up!" card's window.
     const grown = this.#figure(state.grownUp ?? undefined);
@@ -2866,6 +2908,68 @@ export class RanchView {
     this.#grownWindow = window;
   }
 
+  /** The window a family photo opened big shows in, and the snap's at a wedding. */
+  showPhotoCards(photo: HTMLElement, snap: HTMLElement): void {
+    this.#photoWindow = photo;
+    this.#snapWindow = snap;
+  }
+
+  /**
+   * At a wedding's family photo: once it's taken (the flash), it's drawn once from its saved copy,
+   * for the snap's card; thrown away when the wedding's over. Test hook: <body>'s data-snapped is
+   * set once it's drawn.
+   */
+  #snap(state: GameState): void {
+    const photo = state.wedding?.phase === 'snap' ? state.photos[state.photos.length - 1] : null;
+    const taken = photo && state.wedding && state.wedding.s >= this.#data.wedding.snap.lineUpS;
+    if (taken && this.#snapped?.photo !== photo) {
+      this.#snapped?.target?.dispose();
+      const snapped: { photo: FamilyPhoto; target: THREE.WebGLRenderTarget | null } = {
+        photo,
+        target: null,
+      };
+      this.#snapped = snapped;
+      void this.#studio.draw(this.#renderer, photo).then((target) => {
+        if (this.#snapped !== snapped) {
+          target.dispose();
+          return;
+        }
+        snapped.target = target;
+        document.body.dataset['snapped'] = '';
+      });
+    } else if (!state.wedding && this.#snapped) {
+      this.#snapped.target?.dispose();
+      this.#snapped = null;
+      delete document.body.dataset['snapped'];
+    }
+  }
+
+  /** The photo on her wall within `photos.wall.tapPx` of a tap there (the nearest), or null. */
+  #photoNear(clientX: number, clientY: number): number | null {
+    const reach = this.#data.photos.wall.tapPx * this.#unit;
+    let best: number | null = null;
+    let nearest = reach;
+    for (let index = 0; index < (this.#state?.photos.length ?? 0); index++) {
+      const at = this.photoOnScreen(index);
+      if (!at) continue;
+      const d = Math.hypot(at[0] - clientX, at[1] - clientY);
+      if (d <= nearest) {
+        nearest = d;
+        best = index;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Where a photo on her wall is on the screen (its middle), while she's in her room, for tests.
+   */
+  photoOnScreen(index: number): [number, number] | null {
+    if (!this.#atHome) return null;
+    const at = this.#photoWall.frameAt(index, new THREE.Vector3());
+    return at ? this.#screenOfPoint(at) : null;
+  }
+
   /**
    * Where one of a couple is drawn at their wedding, in its beats (`wedding.beats`): where the
    * rules stand it for the vows (well apart, facing the other); stepped in and to its own right
@@ -2888,9 +2992,10 @@ export class RanchView {
       ? state.unicorns.find((u) => u.look !== unicorn.look && w.picked.includes(u.look))
       : undefined;
     const marrying = w !== null && other !== undefined && inWedding(state, unicorn.look);
-    const { places, beats, nuzzle } = this.#data.wedding;
+    const { places, beats, nuzzle, snap } = this.#data.wedding;
     // (Still cheek to cheek, the garland round them both, as the hearts swirl: they step apart
-    // as their foal pops, the garland gone; Brandon, Dec 10.)
+    // as their foal pops, the garland gone; Brandon, Dec 10. For the family photo they step in
+    // closer to their foal, turned out to her.)
     const cheek =
       marrying && (w.phase === 'garland' || w.phase === 'nuzzle' || w.phase === 'hearts');
     const apart =
@@ -2898,7 +3003,9 @@ export class RanchView {
         ? places.apart
         : cheek
           ? beats.cheek.apart
-          : beats.pop;
+          : w.phase === 'snap'
+            ? snap.apart
+            : beats.pop;
     const inWant = (places.apart - apart) / 2;
     const sideWant = cheek ? beats.cheek.side : 0;
     // A step's worth of the furthest step in (and to the side), a frame.
@@ -2910,7 +3017,12 @@ export class RanchView {
     else this.#stepIn.set(unicorn.look, [stepIn, stepSide]);
     // Cheek to cheek, its head leans in toward the other (to where the other's shoulders stand,
     // its neck held steady: a sway would put one's head through the other's); otherwise straight.
-    const [sin, cos] = [Math.sin(unicorn.heading), Math.cos(unicorn.heading)];
+    // (In and to its right are toward the other, where the rules stand it: the way it faces, but
+    // for the photo, turned out to her.)
+    const toward = other
+      ? Math.atan2(other.at[0] - unicorn.at[0], other.at[1] - unicorn.at[1])
+      : unicorn.heading;
+    const [sin, cos] = [Math.sin(toward), Math.cos(toward)];
     if (cheek) {
       const ahead = inWant + nuzzle.lean;
       const across = -beats.cheek.side;
@@ -3555,7 +3667,9 @@ export class RanchView {
     } else if (this.#atHome) {
       // In her room: the whole room, or over her shoulder into her mirror.
       const { inside, mirror } = this.#data.home.camera;
-      const view = this.#mode === 'homeMirror' ? mirror : inside;
+      const [width, height] = this.#size;
+      const upright = !screenShape(width, height, this.#data.scene.page).wide;
+      const view = this.#mode === 'homeMirror' ? mirror : upright ? inside.upright : inside;
       this.#homeRoom.point(...view.eye, eye);
       this.#homeRoom.point(...view.look, look);
     } else if (this.#mode === 'wedding') {
@@ -3668,14 +3782,17 @@ export class RanchView {
         ? 'close'
         : phase === 'walk' || phase === undefined
           ? 'wide'
-          : 'foal';
+          : phase === 'snap'
+            ? 'snap'
+            : 'foal';
+    const shots = { ...camera, snap: this.#data.wedding.snap.shot };
     const [width, height] = this.#size;
     const wide = screenShape(width, height, this.#data.scene.page).wide;
-    const to = wide ? camera[shot] : camera[shot].upright;
+    const to = wide ? shots[shot] : shots[shot].upright;
     this.#archView(to.eye, to.look, null, eye, look);
     if (shot !== this.#shot) {
       // From where it's got to (a shot it never finished moving to, too).
-      const from = wide ? camera[this.#shot] : camera[this.#shot].upright;
+      const from = wide ? shots[this.#shot] : shots[this.#shot].upright;
       const t = this.#shotT;
       const [wasEye, wasLook] = [new THREE.Vector3(), new THREE.Vector3()];
       this.#archView(from.eye, from.look, null, wasEye, wasLook);

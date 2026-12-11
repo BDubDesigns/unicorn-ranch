@@ -359,9 +359,9 @@ export const photosSchema = z.object({
     frameColour: paletteKey,
     mat: paletteKey,
     matWidth: z.number().min(0),
-    y: positive,
-    rowY: positive,
-    at: z.array(z.number()).min(1),
+    places: z.array(z.tuple([z.number(), positive])).min(1),
+    more: positive,
+    tapPx: positive,
   }),
   card: z.object({
     px: positive,
@@ -3071,7 +3071,7 @@ export const homeSchema = z.object({
     shirt: dollShotSchema,
   }),
   camera: z.object({
-    inside: z.object({ eye: vec3, look: vec3 }),
+    inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
     mirror: z.object({ eye: vec3, look: vec3 }),
   }),
   door: doorSchema,

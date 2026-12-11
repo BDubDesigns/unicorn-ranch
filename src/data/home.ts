@@ -154,7 +154,11 @@ export const home = {
   camera: {
     // The whole room from inside its front: the wardrobe and bed left, the mirror right with her
     // at it (her face in the glass), the window between.
-    inside: { eye: [0.1, 1.45, 3.9], look: [0.15, 0.7, -0.9] },
+    inside: {
+      eye: [0.1, 1.45, 3.9],
+      look: [0.15, 0.7, -0.9],
+      upright: { eye: [-0.15, 1.5, 3.95], look: [0.55, 0.78, -0.9] },
+    },
     // At the mirror: over her head, looking down into the glass, her reflection in it, clear of
     // the buttons along the bottom.
     mirror: { eye: [-0.1, 1.95, 0.75], look: [1.42, 0.62, -1.15] },

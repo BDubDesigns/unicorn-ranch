@@ -931,13 +931,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue(['voice', 'lines', index, 'id'], `No unicorn's name is said with "${line.id}"`);
     }
   }
-  // The photo opened big, its frame and the names under it, fits a phone on its side; and the
-  // snap's photo too.
-  const bigTall =
-    photos.card.sidewaysPx / photos.picture.aspect +
-    2 * photos.card.framePx +
-    photos.card.namePx * 2.4 +
-    32;
+  // The photo opened big, in its frame, fits a phone on its side (its names beside it), and held
+  // upright with the names under it; and the snap's photo too.
+  const bigTall = photos.card.sidewaysPx / photos.picture.aspect + 2 * photos.card.framePx + 32;
+  const uprightTall =
+    photos.card.px / photos.picture.aspect + 2 * photos.card.framePx + photos.card.namePx * 3 + 32;
+  if (
+    uprightTall > data.scene.page.tallPx ||
+    photos.card.px + 2 * photos.card.framePx + 16 > data.scene.page.shortPx
+  ) {
+    issue([...ph, 'card', 'px'], 'The photo opened big is bigger than a phone held upright');
+  }
   if (bigTall > data.scene.page.wide.shortPx) {
     issue(
       [...ph, 'card', 'sidewaysPx'],

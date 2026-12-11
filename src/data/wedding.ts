@@ -163,7 +163,7 @@ export const wedding = {
   // `flash`); the photo shows on the screen (`cardPx` wide upright, `sidewaysCardPx` on a phone on
   // its side) for `showS`, then slides off toward her house in `slideS`, shrinking to `shrink` of
   // its size, so she sees where it went (it hangs on her room's wall: photos.ts). Then they go home.
-  // The camera's `shot` is straight on, all three in it.
+  // The camera's `shot` is from over her shoulder (she's the one taking it), all three in it.
   snap: {
     apart: 2.5,
     turn: 0.55,
@@ -185,9 +185,9 @@ export const wedding = {
       volume: 0.24,
     },
     shot: {
-      eye: [0, 1.9, 6.2],
-      look: [0, 0.85, 0.9],
-      upright: { eye: [0, 2.4, 8.6], look: [0, 0.9, 0.9] },
+      eye: [0.6, 2.7, 6.2],
+      look: [0.1, 0.75, 0.7],
+      upright: { eye: [0.45, 3.3, 7.6], look: [0.05, 0.7, 0.6] },
     },
   },
   // The reveal card's line for a foal (Unicorns & Foals: "A new friend appeared!").
