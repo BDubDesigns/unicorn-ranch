@@ -69,8 +69,10 @@ test('a thirsty unicorn far off the screen is quiet, and asks for water by her n
   await setNeeds(page, { thirst: 1 });
   await nextFrames(page, 30);
   expect((await said(page)).filter((line) => line.on === 'thirsty')).toEqual([]);
-  // Home on the ranch, by it: it asks, in its own voice, her name from the data.
-  await call(page, 'goHome');
+  // Home on the ranch, by it: it asks, in its own voice, her name from the data. (Beside it: home
+  // at her usual spot, it may have wandered past earshot and off the screen, and resting there a
+  // few seconds before it heads for the trough, it rightly says nothing.)
+  await call(page, 'besideUnicorn');
   await expect(body).toHaveAttribute('data-said', 'thirsty');
   const [line] = (await said(page)).filter((l) => l.on === 'thirsty');
   expect(line).toMatchObject({ id: 'thirsty', by: 'first', words: `${hero.name}, I’m thirsty!` });

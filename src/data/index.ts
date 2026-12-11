@@ -17,6 +17,7 @@ import { stickers } from './stickers';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { voice } from './voice';
+import { wedding } from './wedding';
 import { parseGameData } from './validate';
 import { attention, brush, camera, care, hay, orchard, save, treats, walk, water } from './walk';
 import { wardrobe } from './wardrobe';
@@ -31,6 +32,7 @@ export const rawGameData: GameDataInput = {
   wardrobe,
   herd,
   foals,
+  wedding,
   marks,
   apples,
   frames,

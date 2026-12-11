@@ -7,6 +7,7 @@ import {
   type VoiceLine,
   type VoiceTrigger,
 } from '../data';
+import { isFoal } from './barn';
 import { thoughts, wildThoughts, type Thought } from './mood';
 import { crossing, isFull, jobDone, type GameState, type UnicornState } from './state';
 import { offering } from './levels';
@@ -131,7 +132,10 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   if (friend !== undefined && !after.wild && after.unicorns.some((u) => u.look === friend)) {
     add('joins', friend);
   }
-  if (after.intro && !before.intro) add('wildArrives', after.intro.look);
+  // (A foal's reveal card has its own line on the card, and the owl's just spoken.)
+  if (after.intro && !before.intro && !isFoal(after, after.intro.look)) {
+    add('wildArrives', after.intro.look);
+  }
   const up = after.levelUp;
   const was = before.levelUp;
   const upLook = up ? after.unicorns[up.index]?.look : undefined;
@@ -173,7 +177,7 @@ function inEarshot(
  * need starts and again every `asking.againS` while it lasts, never sooner. Nothing from one that
  * asked for anything in the last `asking.quietS`, nor from one she wouldn't hear (far from her and
  * off the screen: `seen` names those on it), nor while a wild one's being introduced, she's
- * naming one (the card's up) or she's in class.
+ * naming one (the card's up), she's in class, or at a wedding.
  */
 export function asks(
   state: GameState,
@@ -182,7 +186,7 @@ export function asks(
   seen: ReadonlySet<string>,
   data: GameData,
 ): Moment[] {
-  if (state.intro || state.naming || state.lesson) return [];
+  if (state.intro || state.naming || state.lesson || state.wedding) return [];
   const { againS, quietS } = data.voice.asking;
   const who = state.unicorns.map((unicorn, index) => ({
     look: unicorn.look,

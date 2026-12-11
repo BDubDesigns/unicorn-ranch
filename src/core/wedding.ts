@@ -1,0 +1,508 @@
+import type { GameData } from '../data';
+import { everyone, isFoal } from './barn';
+import { newUnicorn } from './herd';
+import { mixFoal, type Looks } from './mixing';
+import { Rng } from './rng';
+import type { GameState, UnicornState } from './state';
+import { bodyOf, clearWay, inFrame, sideOf } from './care';
+import {
+  headingTo,
+  obstacles,
+  onGround,
+  pushOut,
+  spotPoint,
+  tripVia,
+  walkStep,
+  type Obstacle,
+  type Point,
+} from './walk';
+
+/**
+ * Weddings make foals (queue 24; Brandon, Dec 9: "any 2 adult unis can make a uni foal … she
+ * chooses by marrying them"). Any two of her grown unicorns can marry (no level gate); each marries
+ * once, forever; a couple has one foal; family (a parent and its foal, brothers and sisters) can't,
+ * and the game shows why. She taps the arch in the orchard and picks two from big portraits; they
+ * come down the lane and face each other at the arch; John Owliver, on his stump under it, begins
+ * (with his joke: `wedding.joke`); they come cheek to cheek, and she places a garland over both
+ * their necks; petals, "You may now… nuzzle!", and they rub necks; hearts swirl, a pop, and their
+ * foal stands between them, mixed from them
+ * (`mixFoal`). Then the reveal card and the naming card, and the three of them go home up the lane.
+ *
+ * Married couples are kept as each foal's parents: one foal per couple, and it comes at the
+ * wedding, so a unicorn is married exactly when it's some foal's parent.
+ */
+
+/** One of her foals: who it is, its own looks, its parents, the one it's with, whether it's grown. */
+export interface FoalState {
+  /** Its name among her unicorns (it isn't in the herd: its looks are its own). */
+  look: string;
+  looks: Looks;
+  /** Its parents (names among her unicorns): the couple whose wedding brought it. */
+  parents: [string, string];
+  /** The parent it's with, following at its heel (and going into the barn with, to rest). */
+  follows: string;
+  /** Grown up (queue 26): a unicorn like any other, no longer following. */
+  grown: boolean;
+  /** The way its parent's gone since it last caught up, to follow (points, oldest first). Never saved. */
+  way: Point[];
+}
+
+/** Why two can't marry: one is the other's parent, or they're brothers or sisters. */
+export type Kin = 'parent' | 'sibling';
+
+/** Where the wedding's got to (see `stepWedding`). */
+export type WeddingPhase =
+  'pick' | 'family' | 'walk' | 'vows' | 'garland' | 'nuzzle' | 'hearts' | 'reveal' | 'naming';
+
+/** A wedding, from the arch's picker to the naming card. Never saved. */
+export interface Wedding {
+  phase: WeddingPhase;
+  /**
+   * Picking, the one she's picked (or none); family, the two she picked; from then on, the couple.
+   */
+  picked: string[];
+  /** Why the two she picked can't marry, while the owl explains. */
+  kin: Kin | null;
+  /** How long (s) it's been in this phase. */
+  s: number;
+  /** Their foal, once it's come. */
+  foal: string | null;
+}
+
+/** A unicorn's looks: its own, if it's a foal of hers, or its traits in the herd. */
+export function looksOf(state: GameState, look: string, data: GameData): Looks | undefined {
+  return state.foals.find((f) => f.look === look)?.looks ?? data.herd[look];
+}
+
+/** A foal's record, by who it is. */
+export function foalNamed(state: GameState, look: string): FoalState | undefined {
+  return state.foals.find((f) => f.look === look);
+}
+
+/** Whether a unicorn's married: it's some foal's parent. */
+export function isMarried(state: GameState, look: string): boolean {
+  return state.foals.some((f) => f.parents.includes(look));
+}
+
+/** A unicorn's parents, or null for one that came to her another way. */
+export function parentsOf(state: GameState, look: string): [string, string] | null {
+  return foalNamed(state, look)?.parents ?? null;
+}
+
+/** Why two can't marry: one's the other's parent, or they share a parent; null if they can. */
+export function kinOf(state: GameState, a: string, b: string): Kin | null {
+  const ofA = parentsOf(state, a);
+  const ofB = parentsOf(state, b);
+  if (ofA?.includes(b) || ofB?.includes(a)) return 'parent';
+  if (ofA && ofB && ofA.some((p) => ofB.includes(p))) return 'sibling';
+  return null;
+}
+
+/**
+ * Who the arch's picker offers: every one of her grown unicorns (out or resting) that isn't
+ * married, nor on its way into the barn, in the order she has them.
+ */
+export function brides(state: GameState): UnicornState[] {
+  return everyone(state).filter(
+    (u) => !isFoal(state, u.look) && !isMarried(state, u.look) && u.look !== state.toBarn,
+  );
+}
+
+/** At the arch: the picker comes up. */
+export function openArch(state: GameState): GameState {
+  if (state.wedding) return state;
+  return { ...state, wedding: { phase: 'pick', picked: [], kin: null, s: 0, foal: null } };
+}
+
+/** The picker's ✗: not now (only while picking). */
+export function closeArch(state: GameState): GameState {
+  return state.wedding?.phase === 'pick' ? { ...state, wedding: null } : state;
+}
+
+/**
+ * She taps a portrait on the picker. The first is picked (a tap on it again unpicks it); the
+ * second, if they're family, has the owl explain (`family`), and then clears; otherwise they marry.
+ */
+export function pickBride(state: GameState, look: string, data: GameData): GameState {
+  const wedding = state.wedding;
+  if (wedding?.phase !== 'pick' || !brides(state).some((u) => u.look === look)) return state;
+  const [first] = wedding.picked;
+  if (first === look) return { ...state, wedding: { ...wedding, picked: [] } };
+  if (first === undefined) return { ...state, wedding: { ...wedding, picked: [look] } };
+  const kin = kinOf(state, first, look);
+  if (kin) {
+    return { ...state, wedding: { ...wedding, phase: 'family', picked: [first, look], kin, s: 0 } };
+  }
+  return marry(state, first, look, data);
+}
+
+/** A point in the arch's frame (m: x across it, z out of its front), in the world. */
+export function archPoint(x: number, z: number, data: GameData): Point {
+  return spotPoint(data.ranch.spots.arch, x, z);
+}
+
+/** Where each of a couple stands at the arch (the first on its left as she faces it), facing the other. */
+export function couplePlaces(data: GameData): [Point, Point] {
+  const { couple, apart } = data.wedding.places;
+  return [archPoint(apart / 2, couple, data), archPoint(-apart / 2, couple, data)];
+}
+
+/** A step in front of a place at the arch (a unicorn's length out), to come in to it from. */
+function inFront(place: Point, data: GameData): Point {
+  const { arch } = data.ranch.spots;
+  const out = data.walk.unicorn.radius;
+  return [place[0] + Math.sin(arch.yaw) * out, place[1] + Math.cos(arch.yaw) * out];
+}
+
+/** A point `back` m from the lane's orchard end, back along it toward the ranch. */
+function laneBack(back: number, data: GameData): Point {
+  const { points } = data.walk.lane;
+  const end = points[points.length - 1] ?? [0, 0];
+  const before = points[points.length - 2] ?? end;
+  const length = Math.hypot(before[0] - end[0], before[1] - end[1]) || 1;
+  const t = Math.min(1, back / length);
+  return [end[0] + (before[0] - end[0]) * t, end[1] + (before[1] - end[1]) * t];
+}
+
+/**
+ * They'll marry: each comes out of the barn if it's resting there, and they come down the lane
+ * (one a little behind the other) to their places at the arch.
+ */
+function marry(state: GameState, a: string, b: string, data: GameData): GameState {
+  const places = couplePlaces(data);
+  const { pace } = data.wedding.places;
+  const unicorns = [...state.unicorns];
+  for (const [i, look] of [a, b].entries()) {
+    const resting = state.barn.find((u) => u.look === look);
+    const was = resting ?? unicorns.find((u) => u.look === look);
+    const place = places[i];
+    if (!was || !place) return state;
+    const at = laneBack(i * data.walk.unicorn.radius * 3, data);
+    const other = places[1 - i] ?? place;
+    const walking: UnicornState = {
+      ...was,
+      at,
+      heading: headingTo(at, place),
+      // In from the front of the arch, never round behind it.
+      goal: { at: place, spot: null, face: other, pet: null, via: [inFront(place, data)] },
+      stuckS: 0,
+      slide: 0,
+      pace,
+      restS: 0,
+      drinking: false,
+      eating: false,
+    };
+    const index = unicorns.findIndex((u) => u.look === look);
+    if (index >= 0) unicorns[index] = walking;
+    else unicorns.push(walking);
+  }
+  return {
+    ...state,
+    unicorns,
+    barn: state.barn.filter((u) => u.look !== a && u.look !== b),
+    wedding: { phase: 'walk', picked: [a, b], kin: null, s: 0, foal: null },
+  };
+}
+
+/** Whether a unicorn is one of the couple at a wedding (from when they set off for the arch). */
+export function inWedding(state: GameState, look: string): boolean {
+  const w = state.wedding;
+  return w !== null && w.phase !== 'pick' && w.phase !== 'family' && w.picked.includes(look);
+}
+
+/** The garland, over both their necks: her "you're married" moment. */
+export function placeGarland(state: GameState): GameState {
+  const w = state.wedding;
+  if (w?.phase !== 'garland') return state;
+  return { ...state, wedding: { ...w, phase: 'nuzzle', s: 0 } };
+}
+
+/**
+ * A moment of the wedding: the owl's explanation ends and the second pick clears; they walk to
+ * the arch; the owl's opening; (the garland waits for her); the nuzzle; the hearts, then the pop
+ * and their foal; the reveal card; the naming card; and they go home.
+ */
+export function stepWedding(state: GameState, dt: number, data: GameData): GameState {
+  const w = state.wedding;
+  if (!w) return state;
+  const s = w.s + dt;
+  const next = (phase: WeddingPhase): GameState => ({ ...state, wedding: { ...w, phase, s: 0 } });
+  const { places, vowsS, nuzzleS, heartsS, card } = data.wedding;
+  switch (w.phase) {
+    case 'pick':
+    case 'garland':
+      return { ...state, wedding: { ...w, s } };
+    case 'family':
+      if (s < card.familyS) return { ...state, wedding: { ...w, s } };
+      return {
+        ...state,
+        wedding: { ...w, phase: 'pick', picked: w.picked.slice(0, 1), kin: null, s: 0 },
+      };
+    case 'walk': {
+      const walking = state.unicorns.some((u) => w.picked.includes(u.look) && u.goal);
+      if (walking && s < places.walkS) return { ...state, wedding: { ...w, s } };
+      // There (or they've stopped where they got to): they face each other.
+      const [a, b] = couplePlaces(data);
+      const unicorns = state.unicorns.map((u) => {
+        const i = w.picked.indexOf(u.look);
+        if (i < 0) return u;
+        const other = i === 0 ? b : a;
+        return { ...u, goal: null, pace: 1, heading: headingTo(u.at, other) };
+      });
+      return { ...next('vows'), unicorns };
+    }
+    case 'vows':
+      return s < vowsS ? { ...state, wedding: { ...w, s } } : next('garland');
+    case 'nuzzle':
+      return s < nuzzleS ? { ...state, wedding: { ...w, s } } : next('hearts');
+    case 'hearts':
+      return s < heartsS ? { ...state, wedding: { ...w, s } } : born(state, w, data);
+    case 'reveal': {
+      if (state.intro) return { ...state, wedding: { ...w, s } };
+      const index = state.unicorns.findIndex((u) => u.look === w.foal);
+      const named = index < 0 || state.unicorns[index]?.name !== null;
+      if (named) return goHome(state, data);
+      return { ...next('naming'), naming: { index, picked: null } };
+    }
+    case 'naming':
+      return state.naming ? { ...state, wedding: { ...w, s } } : goHome(state, data);
+  }
+}
+
+/** The pop: their foal stands between them, mixed from them, and the reveal card comes up. */
+function born(state: GameState, w: Wedding, data: GameData): GameState {
+  const [a, b] = w.picked;
+  const x = a === undefined ? undefined : looksOf(state, a, data);
+  const y = b === undefined ? undefined : looksOf(state, b, data);
+  const pa = state.unicorns.find((u) => u.look === a);
+  const pb = state.unicorns.find((u) => u.look === b);
+  if (a === undefined || b === undefined || !x || !y || !pa || !pb)
+    return { ...state, wedding: null };
+  const rng = new Rng(state.rng);
+  const looks = mixFoal(x, y, rng, data);
+  let n = state.foals.length + 1;
+  while (everyone(state).some((u) => u.look === `foal${String(n)}`)) n++;
+  const look = `foal${String(n)}`;
+  const at: Point = [(pa.at[0] + pb.at[0]) / 2, (pa.at[1] + pb.at[1]) / 2];
+  const toHer = headingTo(at, archPoint(...data.wedding.places.hero, data));
+  const still = { thirst: 0, hunger: 0, loneliness: 0, tangles: 0 };
+  const foal: UnicornState = { ...newUnicorn(look, at, toHer, still, data), horn: looks.horn };
+  const record: FoalState = { look, looks, parents: [a, b], follows: a, grown: false, way: [] };
+  return {
+    ...state,
+    rng: rng.state,
+    unicorns: [...state.unicorns, foal],
+    foals: [...state.foals, record],
+    intro: { look, s: 0 },
+    wedding: { ...w, phase: 'reveal', s: 0, foal: look },
+  };
+}
+
+/** The wedding's over: the couple go home up the lane to the ranch, their foal following. */
+function goHome(state: GameState, data: GameData): GameState {
+  const w = state.wedding;
+  const home = data.walk.lane.points[0] ?? data.walk.areas.ranch.at;
+  const unicorns = state.unicorns.map((u) => {
+    if (!w?.picked.includes(u.look)) return u;
+    const via = tripVia(u.at, home, data);
+    return { ...u, goal: { at: home, spot: null, face: null, pet: null, via }, restS: 0, pace: 1 };
+  });
+  return { ...state, unicorns, wedding: null };
+}
+
+/**
+ * The line said as the wedding gets to each part (an id in the voice's lines), or null: Dad asks
+ * who's getting married as the picker comes up (the owl says it needs two, with fewer to pick
+ * from); the owl explains about family; his opening (the joke at every wedding, or only her first:
+ * `wedding.joke`); asking for the garland; "You may now… nuzzle!".
+ */
+export function weddingLine(before: GameState, after: GameState, data: GameData): string | null {
+  const w = after.wedding;
+  const was = before.wedding;
+  if (!w || was?.phase === w.phase) return null;
+  const { lines, joke } = data.wedding;
+  switch (w.phase) {
+    case 'pick':
+      return was ? null : brides(after).length < 2 ? lines.few : lines.ask;
+    case 'family':
+      return w.kin === 'parent' ? lines.parent : lines.sibling;
+    case 'vows':
+      // Each wedding brings a foal, so before this one's, how many foals is how many weddings.
+      return joke === 'every' || after.foals.length === 0 ? lines.joke : lines.plain;
+    case 'garland':
+      return lines.garland;
+    case 'nuzzle':
+      return lines.nuzzle;
+    default:
+      return null;
+  }
+}
+
+/**
+ * A moment of a foal following the parent it's with (Brandon, Dec 10: its head was "constantly
+ * stuck at crotch level", walking at its parent's heel). It walks at its parent's side, at its
+ * shoulder (see `besideParent`), and stands there facing the way its parent faces; to change sides
+ * it goes round its parent's back. Only with no room beside it at all does it walk behind, its
+ * nose `follow.behind` m clear of its parent's rump. It walks round its parent's body (`follow.room`
+ * clear) and everything else, never through them, a little faster than its parent the further off
+ * it is (up to `catchUp` times a walk), so it's never left behind. Further off than that, with no
+ * clear way straight to its spot, it goes the way its parent went (kept as points `step` m apart),
+ * so it never cuts through anything its parent walked round. `size` is how big it's drawn now (a
+ * share of a grown one's). Returns the foal moved and the way still ahead of it.
+ */
+export function followParent(
+  foal: UnicornState,
+  parent: UnicornState,
+  wayIn: readonly Point[],
+  dt: number,
+  data: GameData,
+  her: Point,
+  size = data.foals.small,
+): { foal: UnicornState; way: Point[] } {
+  const { side, catchUp, step, nose, behind } = data.foals.follow;
+  const radius = footprint(data, size);
+  const body = roomRound(parent, data);
+  const spot = besideParent(foal, parent, her, size, data);
+  const standing = { ...foal, goal: null, stuckS: 0, slide: 0, pace: 1 };
+  // Its parent's way, from where it last had a clear way to its spot.
+  const way = [...wayIn];
+  const last = way[way.length - 1] ?? foal.at;
+  if (Math.hypot(parent.at[0] - last[0], parent.at[1] - last[1]) >= step) way.push(parent.at);
+  while (way.length > 0) {
+    const next = way[0] ?? foal.at;
+    if (Math.hypot(next[0] - foal.at[0], next[1] - foal.at[1]) > step) break;
+    way.shift();
+  }
+  const straight = spot !== null && clearWay(foal.at, spot, radius, data, [body]);
+  if (straight && Math.hypot(spot[0] - foal.at[0], spot[1] - foal.at[1]) <= data.walk.arrive) {
+    return { foal: { ...standing, heading: parent.heading }, way: [parent.at] };
+  }
+  // Near its parent, round its body to its spot; with no spot, behind it, its nose never nearer its
+  // rump than `behind`. Further off, along its parent's way.
+  const back = data.care.body.half[1] - data.care.body.forward + behind + nose * size;
+  const near = Math.hypot(parent.at[0] - foal.at[0], parent.at[1] - foal.at[1]) <= back;
+  if (!straight && near && !spot) {
+    return { foal: { ...standing, heading: headingTo(foal.at, parent.at) }, way };
+  }
+  const to = straight ? spot : near ? roundTo(foal, parent, spot, radius, data) : (way[0] ?? spot);
+  if (!to) return { foal: standing, way };
+  const off = Math.hypot(to[0] - foal.at[0], to[1] - foal.at[1]);
+  const pace = Math.min(catchUp, Math.max(1, parent.pace) * (1 + off / side));
+  // (Its spot moves as its parent does: it picks its way round anything afresh each moment.)
+  const walked = walkStep(
+    { ...foal, slide: 0, goal: { at: to, spot: null, face: null, pet: null } },
+    data.walk.unicorn.speed * pace,
+    radius,
+    dt,
+    data,
+    [body],
+  );
+  return {
+    foal: { ...foal, ...walked, goal: null, pace },
+    way: straight || near ? [parent.at] : way,
+  };
+}
+
+/**
+ * Where a foal near its parent heads for its spot when it can't walk straight there: to its other
+ * side, round its parent's back (a corner behind it on its own side, then on the other), never
+ * under its head; otherwise straight on, round whatever's in the way.
+ */
+function roundTo(
+  foal: UnicornState,
+  parent: UnicornState,
+  spot: Point | null,
+  radius: number,
+  data: GameData,
+): Point | null {
+  if (!spot) return null;
+  const mine = sideOf(parent, foal.at);
+  const theirs = sideOf(parent, spot);
+  if (mine === theirs) return spot;
+  const body = roomRound(parent, data);
+  const clear = radius + data.walk.arrive;
+  const corner = (side: number): Point =>
+    inFrame(
+      parent,
+      side * (body.half[0] + clear),
+      -(body.half[1] - data.care.body.forward + clear),
+    );
+  const far = corner(theirs);
+  if (clearWay(foal.at, far, radius, data, [body])) return far;
+  const near = corner(mine);
+  return roomFor(near, radius, data, body) ? near : spot;
+}
+
+/**
+ * Whether a foal this wide has room here: clear of everything in the way and its parent's body,
+ * its middle on the ground (as a walk keeps it: right to the lane's edge).
+ */
+function roomFor(p: Point, radius: number, data: GameData, body: Obstacle): boolean {
+  return onGround(p, data) && [body, ...obstacles(data)].every((o) => !pushOut(o, p, radius));
+}
+
+/** A foal's footprint on the ground (m), at this size (a share of a grown one's). */
+function footprint(data: GameData, size: number): number {
+  return data.foals.follow.footprint * size;
+}
+
+/** A parent's body as its foal walks round it: `follow.room` clear of its sides and its ends. */
+function roomRound(parent: UnicornState, data: GameData): Obstacle {
+  const body = bodyOf(parent, data);
+  const [side, ends] = data.foals.follow.room;
+  return { ...body, half: [body.half[0] + side, body.half[1] + ends] };
+}
+
+/**
+ * Where a foal stands beside its parent (see `followParent`): `follow.ahead` m forward of its
+ * middle, about level with its shoulder, and `follow.side` m out (at its small size, and as much
+ * further as it's grown wider); on the side it's on, or away from her while its parent stands
+ * within `follow.herM` of her; closer in (`follow.tight`) where there's no room (the lane); then
+ * the other side. Null if none fits.
+ */
+export function besideParent(
+  foal: UnicornState,
+  parent: UnicornState,
+  her: Point,
+  size: number,
+  data: GameData,
+): Point | null {
+  const { side, tight, ahead, herM, footprint: wide } = data.foals.follow;
+  const grown = wide * (size - data.foals.small);
+  const body = roomRound(parent, data);
+  const radius = footprint(data, size);
+  const at = (x: number): Point => inFrame(parent, x, ahead);
+  const away = (p: Point): number => Math.hypot(p[0] - her[0], p[1] - her[1]);
+  // (Only while its parent stands: walking, it keeps its side, rather than crossing behind it.)
+  const nearHer = !parent.goal && Math.hypot(parent.at[0] - her[0], parent.at[1] - her[1]) < herM;
+  const left = nearHer ? away(at(side)) >= away(at(-side)) : sideOf(parent, foal.at) === 1;
+  const way = left ? 1 : -1;
+  const spots = [way * side, way * tight, -way * side, -way * tight].map((x) =>
+    at(x + Math.sign(x) * grown),
+  );
+  return spots.find((p) => roomFor(p, radius, data, body)) ?? null;
+}
+
+/**
+ * The game's data with a wedding paced at `timing.quickLessons` of its length (the owl's opening,
+ * the nuzzle and its rubbing, the hearts, each step and move of the camera, and the owl's word
+ * about family), for tests that play one through for
+ * what happens, not its timing (`?quick`, as lessons').
+ */
+export function quickWedding(data: GameData): GameData {
+  const share = data.timing.quickLessons;
+  const w = data.wedding;
+  return {
+    ...data,
+    wedding: {
+      ...w,
+      vowsS: w.vowsS * share,
+      nuzzleS: w.nuzzleS * share,
+      heartsS: w.heartsS * share,
+      beats: { ...w.beats, stepS: w.beats.stepS * share, bornS: w.beats.bornS * share },
+      nuzzle: { ...w.nuzzle, afterS: w.nuzzle.afterS * share, rubS: w.nuzzle.rubS * share },
+      camera: { ...w.camera, moveS: w.camera.moveS * share },
+      card: { ...w.card, familyS: w.card.familyS * share },
+    },
+  };
+}

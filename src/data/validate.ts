@@ -832,6 +832,76 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['rest', 'ask'], `Its line "${rest.ask}" isn't said as the card comes up`);
   }
 
+  // The wedding: its colours, and each of its lines said on the right moment (Dad's as the picker
+  // comes up; the owl's through the wedding).
+  const { wedding } = data;
+  const w = ['wedding'];
+  colour(wedding.card.dim, [...w, 'card', 'dim']);
+  colour(wedding.card.ink, [...w, 'card', 'ink']);
+  colour(wedding.card.picked, [...w, 'card', 'picked']);
+  for (const [i, key] of wedding.garland.colours.entries()) {
+    colour(key, [...w, 'garland', 'colours', i]);
+  }
+  colour(wedding.garland.leafColour, [...w, 'garland', 'leafColour']);
+  for (const burst of ['petals', 'hearts', 'pop'] as const) {
+    colour(wedding[burst].colour, [...w, burst, 'colour']);
+  }
+  for (const [part, id] of Object.entries(wedding.lines)) {
+    const line = lineCalled(id);
+    const on = part === 'ask' ? 'weddingAsk' : 'wedding';
+    if (!line) issue([...w, 'lines', part], `No voice line called "${id}"`);
+    else if (line.on !== on) issue([...w, 'lines', part], `Its line "${id}" isn't said on ${on}`);
+  }
+  const { arch } = ranch.spots;
+  for (const [i, key] of arch.flowers.entries()) {
+    colour(key, ['ranch', 'spots', 'arch', 'flowers', i]);
+  }
+  if (
+    wedding.places.couple <= arch.size[2] / 2 ||
+    wedding.places.hero[1] <= wedding.places.couple
+  ) {
+    issue([...w, 'places'], 'The couple stand in front of the arch, and she in front of them');
+  }
+  // The owl officiates from behind the couple, and fits under the arch's top on his stump.
+  if (wedding.places.stump >= wedding.places.couple) {
+    issue([...w, 'places', 'stump'], 'The owl’s stump is behind the couple');
+  }
+  if (wedding.places.perch >= arch.size[1] - data.school.owl.radius * 2) {
+    issue([...w, 'places', 'perch'], 'The owl on his stump fits under the arch’s top');
+  }
+  // Each beat brings them no further apart than they stood for the vows (they step in, then back),
+  // and each step, and the rubbing, is over before its part of the wedding is.
+  const { beats, nuzzle } = wedding;
+  if ([beats.cheek.apart, beats.pop].some((d) => d > wedding.places.apart)) {
+    issue(
+      [...w, 'beats'],
+      'The couple step in from where they stood for the vows, never out past it',
+    );
+  }
+  if (Math.max(beats.stepS, beats.bornS) > data.wild.intro.seconds) {
+    issue(
+      [...w, 'beats'],
+      "They've stepped apart, and their foal's popped up, before its card goes",
+    );
+  }
+  if (nuzzle.afterS + nuzzle.rubs * nuzzle.rubS > wedding.nuzzleS) {
+    issue([...w, 'nuzzle'], 'The rubbing is over before the nuzzle is');
+  }
+  // The garland's flowers are packed: nearer each other along it than they're wide, both waiting
+  // as a ring and draped over the couple's necks (at its longest: an oval round both, their necks
+  // `both` apart).
+  const { garland } = wedding;
+  const ring = 2 * Math.PI * garland.radius;
+  const long = garland.both / 2 + garland.over;
+  const draped = 2 * Math.PI * Math.sqrt((long * long + garland.wide * garland.wide) / 2);
+  if (Math.max(ring, draped) / (garland.count * 2) > garland.flower * 2 * garland.small * 0.75) {
+    issue([...w, 'garland', 'count'], 'Too few flowers to pack the garland with no gaps');
+  }
+  // A foal beside its parent: closer in only where there's no room further out.
+  if (data.foals.follow.tight > data.foals.follow.side) {
+    issue(['foals', 'follow', 'tight'], 'Closer in than `side`, where there’s no room for that');
+  }
+
   // Each wild unicorn is in the herd (once), with its name and its lines, brought by an apple
   // there is; each apple brings it closer to the rail, and it lands in the yard.
   const { wild } = data;

@@ -92,6 +92,10 @@ const namingLines = rawGameData.voice.lines.filter(
 );
 // The "who goes to rest?" card's line (queue 10).
 const restLines = rawGameData.voice.lines.filter((l) => l.on === 'restAsk');
+// The wedding's lines (queue 24).
+const weddingLines = rawGameData.voice.lines.filter(
+  (l) => l.on === 'weddingAsk' || l.on === 'wedding',
+);
 // Each wild unicorn's lines (Dad says who's come, and that it's her friend now: each by name).
 const wildLines = rawGameData.voice.lines.filter((l) => l.about !== undefined);
 
@@ -107,6 +111,7 @@ function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
     ...lessonLines,
     ...namingLines,
     ...restLines,
+    ...weddingLines,
     ...wildLines,
   ];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
@@ -228,6 +233,7 @@ describe('which line a moment says', () => {
             !lessonLines.includes(l) &&
             !namingLines.includes(l) &&
             !restLines.includes(l) &&
+            !weddingLines.includes(l) &&
             !wildLines.includes(l) &&
             l.on !== 'offer',
         )

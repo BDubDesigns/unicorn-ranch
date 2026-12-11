@@ -251,6 +251,38 @@ const screens: Screen[] = [
     },
   },
   {
+    name: 'the wedding’s picker, eight to choose from, its arch and ✗ beside them',
+    at: '/?named&new&test&guests=6',
+    least: 64,
+    go: async (page) => {
+      await call(page, 'atArch');
+      await expect(body(page)).toHaveAttribute('data-wedding-card', 'pick');
+      await expect(page.locator('#wedding [data-bride]')).toHaveCount(8);
+    },
+  },
+  {
+    name: 'the wedding’s picker, family in their little house',
+    at: '/?named&new&test&family',
+    least: 64,
+    go: async (page) => {
+      await call(page, 'atArch');
+      await page.locator('[data-bride="guest1"]').click();
+      await page.locator('[data-bride="guest2"]').click();
+      await expect(body(page)).toHaveAttribute('data-wedding-card', 'family');
+      // Their bounce together held at its peak, where they're nearest each other: apart then,
+      // apart always (measured mid-bounce, it passed or failed by when it was looked at).
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          if (!(animation instanceof CSSAnimation) || animation.animationName !== 'bounce-together')
+            continue;
+          const { duration } = animation.effect?.getComputedTiming() ?? {};
+          animation.pause();
+          animation.currentTime = typeof duration === 'number' ? duration / 2 : 0;
+        }
+      });
+    },
+  },
+  {
     name: 'naming, the names beside the window',
     at: '/?new&test',
     least: 76,

@@ -10,6 +10,7 @@ import {
   type UnicornData,
   type Wardrobe,
 } from '../data';
+import type { Colour, Looks } from '../core/mixing';
 import { Horn } from './horn';
 import { markGeometry } from './mark';
 import type { Materials } from './materials';
@@ -46,6 +47,13 @@ export class Unicorn {
    */
   #lean = 0;
   #leanHoldS = 0;
+  /** How far its head's dipped, rubbing (radians): see `rub`. */
+  #rub = 0;
+  /** How steady it holds its neck (0 to 1, eased), and whether it should: see `steady`. */
+  #steady = 0;
+  #steadyTo = false;
+  /** Each neck bone's pose at the start of its resting clip, to hold steady at. */
+  #steadyAt: (THREE.Quaternion | null)[] | null = null;
   readonly #leanAt = new THREE.Vector3();
   readonly #eyesData: UnicornData['eyes'];
   /**
@@ -145,7 +153,7 @@ export class Unicorn {
   static async load(
     config: UnicornData,
     look: string,
-    traits: Traits,
+    traits: Looks,
     horns: Wardrobe['horns'],
     materials: Materials,
   ): Promise<Unicorn> {
@@ -167,7 +175,7 @@ export class Unicorn {
     unicorn.look = look;
     // A part its traits colour (its mane by its first colour), or else a palette colour.
     const parts: readonly string[] = lookParts;
-    const colourOf = (key: string): string => {
+    const colourOf = (key: string): Colour => {
       if (!parts.includes(key)) return key;
       if (key === 'mane') return traits.mane[0] ?? key;
       return traits[key as Exclude<(typeof lookParts)[number], 'mane'>];
@@ -303,6 +311,35 @@ export class Unicorn {
   lean(to: THREE.Vector3): void {
     this.#leanHoldS = this.#nuzzle.holdS;
     this.#leanAt.copy(to);
+  }
+
+  /** Lets go of a lean now (its head eases back straight), rather than holding it a while. */
+  straighten(): void {
+    this.#leanHoldS = 0;
+  }
+
+  /**
+   * Dips its head this far (radians; below 0, lifts it) on top of its pose: rubbing its head and
+   * neck against another's (a nuzzle, at their wedding). 0 lets it go.
+   */
+  rub(dip: number): void {
+    this.#rub = dip;
+  }
+
+  /**
+   * Holds its neck and head steady (at the start of its resting clip's pose, easing there) rather
+   * than swaying with the clip: cheek to cheek with another, a sway of a few cm each would put
+   * one's head through the other's. Its body still breathes.
+   */
+  steady(on: boolean): void {
+    this.#steadyTo = on;
+  }
+
+  /** Where the middle of its neck is (the bone inside it), in the world. */
+  neckPosition(target: THREE.Vector3): THREE.Vector3 {
+    this.root.updateMatrixWorld(true);
+    const bone = this.#neck[Math.floor(this.#neck.length / 2)];
+    return bone ? bone.getWorldPosition(target) : this.foreheadPosition(target);
   }
 
   /**
@@ -495,6 +532,7 @@ export class Unicorn {
     const by = dtS / this.#nuzzle.easeS;
     this.#lean = toward > this.#lean ? Math.min(1, this.#lean + by) : Math.max(0, this.#lean - by);
     this.#contentS = Math.max(0, this.#contentS - dtS);
+    this.#steady = this.#steadyTo ? Math.min(1, this.#steady + by) : Math.max(0, this.#steady - by);
     const stride = dtS / this.#gait.easeS;
     this.#stride = this.#walking
       ? Math.min(1, this.#stride + stride)
@@ -541,6 +579,7 @@ export class Unicorn {
     for (const [index, bone] of this.#neck.entries()) {
       (this.#unbent[index] ??= new THREE.Quaternion()).copy(bone.quaternion);
     }
+    this.#holdSteady();
     this.#bend();
     this.#aimDrink(dtS);
     this.#horn?.update(dtS);
@@ -600,6 +639,20 @@ export class Unicorn {
     return { shake: Math.sin(u * shakes * 2 * Math.PI) * away, away };
   }
 
+  /** Holds its neck bones toward their pose at the start of its resting clip (see `steady`). */
+  #holdSteady(): void {
+    if (this.#steady === 0) return;
+    this.#steadyAt ??= this.#neck.map((bone) => {
+      const track = this.#clips[0]?.tracks.find((t) => t.name === `${bone.name}.quaternion`);
+      return track ? new THREE.Quaternion().fromArray(track.values) : null;
+    });
+    const by = this.#steady * this.#steady * (3 - 2 * this.#steady);
+    for (const [index, bone] of this.#neck.entries()) {
+      const at = this.#steadyAt[index];
+      if (at) bone.quaternion.slerp(at, by);
+    }
+  }
+
   /**
    * Turns its neck and head on top of whatever clip is playing: toward her and down a little in a
    * lean (easing in, holding, easing out), and up in a toss. The turn is shared between the neck
@@ -616,6 +669,7 @@ export class Unicorn {
     const { shake, away } = this.#declining();
     if (
       nuzzle === 0 &&
+      this.#rub === 0 &&
       toss === 0 &&
       droop === 0 &&
       drink === 0 &&
@@ -641,6 +695,7 @@ export class Unicorn {
       this.#eatTurn * drink;
     const dip =
       THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle * (1 - away) +
+      this.#rub +
       THREE.MathUtils.degToRad(this.#droopData.dipDeg) * droop -
       THREE.MathUtils.degToRad(this.#gait.liftDeg) * walk -
       THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss;

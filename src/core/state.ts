@@ -34,7 +34,15 @@ import {
   type Closet,
   type Placed,
 } from './stickers';
-import { askWhoRests, walkerDoorOpen, walkToBarn, type RestCard } from './barn';
+import { askWhoRests, isFoal, walkerDoorOpen, walkToBarn, type RestCard } from './barn';
+import {
+  followParent,
+  inWedding,
+  openArch,
+  stepWedding,
+  type FoalState,
+  type Wedding,
+} from './wedding';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import { enterHome, stepHome, stopHome, type HomeState } from './home';
 import { barePlot, cover, dig, sow } from './farm';
@@ -185,6 +193,13 @@ export interface GameState {
   barnDoorS: number | null;
   /** The "who goes to rest?" card, while it's up (see barn.ts), or null. */
   resting: RestCard | null;
+  /**
+   * Her foals, each with its own looks and its parents (see wedding.ts): the couples married, as
+   * each couple has one foal, at its wedding.
+   */
+  foals: FoalState[];
+  /** A wedding at the arch, from its picker to the naming card, or null. Never saved. */
+  wedding: Wedding | null;
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
   caring: number | null;
   /** A wild unicorn waiting at the fence to be befriended, or null. */
@@ -300,6 +315,8 @@ export function newGame(data: GameData): GameState {
     toBarn: null,
     barnDoorS: null,
     resting: null,
+    foals: [],
+    wedding: null,
     caring: null,
     wild: null,
     wildDue: null,
@@ -363,8 +380,9 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   const { walk } = data;
   const rng = new Rng(state.rng);
   const going = state.hero.goal;
-  // She walks round the unicorns, never through them.
-  const bodies = state.unicorns.map((unicorn) => bodyOf(unicorn, data));
+  // She walks round the unicorns, never through them (but foals: they're small, and step aside).
+  const grown = (u: UnicornState): boolean => !isFoal(state, u.look);
+  const bodies = state.unicorns.filter(grown).map((unicorn) => bodyOf(unicorn, data));
   const hero = {
     ...state.hero,
     ...walkStep(state.hero, walk.hero.speed, walk.hero.radius, dt, data, bodies),
@@ -376,29 +394,47 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   const levels: Record<Errand, number> = { water: state.trough, hay: state.manger, attention: 1 };
   const moved: UnicornState[] = [];
   for (const [index, unicorn] of state.unicorns.entries()) {
-    const others = [...moved, ...state.unicorns.slice(index + 1)];
+    // A foal follows its parent (below, once its parent's moved); none's in anyone's way.
+    if (!grown(unicorn)) {
+      moved.push(unicorn);
+      continue;
+    }
+    const others = [...moved, ...state.unicorns.slice(index + 1)].filter(grown);
     moved.push(
       // One going in for a rest walks on to the barn's doors (see barn.ts), as one stepping out to
-      // meet her walks to her.
+      // meet her walks to her, and one at a wedding to its place at the arch (and stays there).
       going?.pet === index ||
         state.caring === index ||
         inClass(state, unicorn) ||
-        unicorn.look === state.toBarn
+        unicorn.look === state.toBarn ||
+        inWedding(state, unicorn.look)
         ? meet(
             unicorn,
             dt,
             data,
-            others.map((u) => bodyOf(u, data)),
+            // (A couple at their wedding come nose to nose: never in each other's way.)
+            others.filter((u) => !inWedding(state, u.look)).map((u) => bodyOf(u, data)),
           )
         : wander(unicorn, dt, rng, data, levels, hero.at, others),
     );
   }
+  // Each foal walks beside the parent it's with (at their wedding, it stays where it popped).
+  let foals = state.foals;
+  for (const [index, unicorn] of moved.entries()) {
+    const record = foals.find((f) => f.look === unicorn.look && !f.grown);
+    const parent = moved.find((u) => u.look === record?.follows);
+    if (!record || !parent || inWedding(state, parent.look)) continue;
+    const followed = followParent(unicorn, parent, record.way, dt, data, hero.at);
+    moved[index] = followed.foal;
+    foals = foals.map((f) => (f === record ? { ...f, way: followed.way } : f));
+  }
   // Thirst and hunger build; a unicorn at the trough drinks from it, at the manger eats from it.
   // Loneliness builds too, but not while she's with it or it's still full of love; and tangles,
-  // but not while she's with it (she might be brushing it).
+  // but not while she's with it (she might be brushing it). A foal has no needs yet.
   let trough = state.trough;
   let manger = state.manger;
   const unicorns = moved.map((unicorn, index) => {
+    if (!grown(unicorn)) return unicorn;
     const drank = drink(unicorn, trough, dt, data);
     trough = drank.trough;
     const ate = eat(drank.unicorn, manger, dt, data);
@@ -413,21 +449,26 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   // One walking to the barn goes in once it's there; with more out than room, the card asks who
   // goes in for a rest.
   const next = askWhoRests(
-    walkToBarn(
-      stepLevels(
-        stepIntro(
-          stepWild(
-            {
-              ...state,
-              elapsedS: state.elapsedS + dt,
-              hero,
-              unicorns,
-              trough,
-              manger,
-              tree: growTree(state.tree, dt, data),
-              plots: state.plots.map((plot) => growPlot(plot, dt, data)),
-              rng: rng.state,
-            },
+    stepWedding(
+      walkToBarn(
+        stepLevels(
+          stepIntro(
+            stepWild(
+              {
+                ...state,
+                elapsedS: state.elapsedS + dt,
+                hero,
+                unicorns,
+                foals,
+                trough,
+                manger,
+                tree: growTree(state.tree, dt, data),
+                plots: state.plots.map((plot) => growPlot(plot, dt, data)),
+                rng: rng.state,
+              },
+              dt,
+              data,
+            ),
             dt,
             data,
           ),
@@ -471,6 +512,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.spot === 'house' && !hero.goal) {
     // At her front door: it swings open and she goes in.
     return enterHome(next);
+  }
+  if (going?.spot === 'arch' && !hero.goal) {
+    // At the wedding arch: the picker comes up (who will marry?).
+    return openArch(next);
   }
   if (going?.spot === 'stable' && !hero.goal) {
     // At the stable's doors: they swing open and she goes in.
@@ -820,8 +865,17 @@ export function leaveCare(state: GameState, data: GameData): GameState {
  */
 export function touchUnicorn(state: GameState, index: number, data: GameData): GameState {
   const was = state.unicorns[index];
-  // Not one walking to the barn for a rest: she chose that, and it's on its way.
-  if (!was || state.caring === index || crossing(state) || was.look === state.toBarn) return state;
+  // Not one walking to the barn for a rest: she chose that, and it's on its way. Not a foal: it
+  // can't be cared for till it's grown.
+  if (
+    !was ||
+    state.caring === index ||
+    crossing(state) ||
+    was.look === state.toBarn ||
+    isFoal(state, was.look)
+  ) {
+    return state;
+  }
   // Still stepping out to meet her: let it finish.
   const unicorn = was.pace > 1 && was.goal ? was : stopUnicorn(was, data);
   const pose = poseAfter(unicorn);
@@ -958,7 +1012,7 @@ function wander(
   const here = unicorn.at;
   const choices = walk.wander.filter((p) => Math.hypot(p[0] - here[0], p[1] - here[1]) > 1);
   const at = rng.pick(choices.length > 0 ? choices : walk.wander);
-  const via = wayRoundManger(here, at, data);
+  const via = wayHome(here, at, data);
   return { ...unicorn, restS: 0, goal: { at, spot: null, face: null, pet: null, via } };
 }
 
@@ -985,7 +1039,7 @@ function goFor(
       const heading = headingTo(unicorn.at, her);
       return { ...unicorn, heading, restS: data.walk.unicorn.rest[0] };
     }
-    const via = wayRoundManger(unicorn.at, spot.at, data);
+    const via = wayHome(unicorn.at, spot.at, data);
     return {
       ...unicorn,
       restS: 0,
@@ -1003,9 +1057,18 @@ function goFor(
       spot: place,
       face: spot.face,
       pet: null,
-      via: wayRoundManger(unicorn.at, spot.at, data),
+      via: wayHome(unicorn.at, spot.at, data),
     },
   };
+}
+
+/**
+ * A unicorn's way to somewhere on the ranch: round the manger if it's behind it, and first up the
+ * lane if it's out in the orchard (a couple and their foal after a wedding, or loaded there).
+ */
+function wayHome(from: Point, to: Point, data: GameData): Point[] {
+  const lane = tripVia(from, to, data);
+  return [...lane, ...wayRoundManger(lane[lane.length - 1] ?? from, to, data)];
 }
 
 /**

@@ -60,7 +60,7 @@ export function obstacles(data: GameData): Obstacle[] {
   let list = cache.get(data);
   if (list) return list;
   const { spots } = data.ranch;
-  type Boxed = 'stable' | 'house' | 'school' | 'trough' | 'tree' | 'tap' | 'sign';
+  type Boxed = 'stable' | 'house' | 'school' | 'trough' | 'tree' | 'tap' | 'sign' | 'arch';
   const box = (spot: Boxed, extra = 0): Obstacle => {
     const s = spots[spot];
     return { spot, at: s.at, yaw: s.yaw, half: [s.size[0] / 2 + extra, s.size[2] / 2] };
@@ -89,6 +89,7 @@ export function obstacles(data: GameData): Obstacle[] {
     { spot: 'field', at: field.at, yaw: 0, half: [field.size[0] / 2, field.size[1] / 2] },
     box('tap'),
     box('sign'),
+    box('arch'),
     // The seed plots: what grows in them stands where the red tree's trunk does, as big a box.
     ...data.ranch.plots.at
       .filter(([x, z]) => Math.hypot(x - spots.tree.at[0], z - spots.tree.at[1]) >= 1e-6)
@@ -335,6 +336,8 @@ export function standPoint(spot: SpotName, data: GameData): Point {
   const { points } = data.walk.lane;
   if (spot === 'grove') return points[points.length - 1] ?? data.ranch.spots.grove.at;
   if (spot === 'sign') return points[0] ?? data.ranch.spots.sign.at;
+  // At the arch she stands back, facing it, the couple between her and it (queue 24).
+  if (spot === 'arch') return spotPoint(data.ranch.spots.arch, ...data.wedding.places.hero);
   if (spot === 'field') {
     const { at, size } = data.ranch.spots.field;
     return [at[0], at[1] - size[1] / 2 - gap];

@@ -67,6 +67,17 @@ import {
   turnValve,
   type GameState,
 } from './core/state';
+import {
+  archPoint,
+  brides,
+  closeArch,
+  looksOf,
+  openArch,
+  pickBride,
+  placeGarland,
+  quickWedding,
+  weddingLine,
+} from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { brush, holdBrush } from './core/brush';
 import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
@@ -91,7 +102,7 @@ import {
   wearAtMirror,
 } from './core/stable';
 import { besideBarn, chooseRest, closeRestCard, sendOutside } from './core/barn';
-import { guestsToCome, guestUnicorn, mostGuests, withGuests } from './core/guests';
+import { guestLook, guestsToCome, guestUnicorn, mostGuests, withGuests } from './core/guests';
 import {
   grantCloset,
   insideHome,
@@ -105,6 +116,7 @@ import { BackGuard } from './view/backGuard';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
+import { ArchCard } from './view/archCard';
 import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
 import { outfitPicks } from './view/outfits';
@@ -118,8 +130,8 @@ import { brushIcon, Tray } from './view/tray';
 
 const params = new URLSearchParams(location.search);
 // Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons
-// faster.
-const loaded = params.has('quick') ? quickLessons(loadGameData()) : loadGameData();
+// and weddings faster.
+const loaded = params.has('quick') ? quickWedding(quickLessons(loadGameData())) : loadGameData();
 // ?guests=3: her two out (Midnight befriended) and three stand-in unicorns resting in the barn's
 // stalls, and ?arrive: one more arriving on the ranch now as a new friend (the "who goes to rest?" card follows, with two out), for the
 // barn's tests and screenshots, and to try it (queue 10: today she can only have two). Stand-ins
@@ -127,8 +139,12 @@ const loaded = params.has('quick') ? quickLessons(loadGameData()) : loadGameData
 // own save is left as it was.
 const guests = Math.min(mostGuests, Math.max(0, Math.floor(Number(params.get('guests')) || 0)));
 const arriving = params.has('arrive');
-const sandbox = params.has('guests') || arriving;
-const data = sandbox ? withGuests(loaded, guests + (arriving ? 1 : 0)) : loaded;
+// ?family: as ?guests=2, with the two resting stand-ins sisters (grown foals of her first and
+// Midnight, who are married), to try the wedding's "family can't marry" (queue 24).
+const kin = params.has('family');
+const sandbox = params.has('guests') || arriving || kin;
+const guestCount = Math.max(guests, kin ? 2 : 0);
+const data = sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded;
 // The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
 const firstWild = data.wild.arrivals[0]?.look ?? '';
 const host = document.getElementById('app');
@@ -316,10 +332,30 @@ const voice = new Voice(data, state);
 if (sandbox) {
   state = join(comeToFence(state, firstWild, data), data);
   const coming = guestsToCome(state, data);
-  for (const guest of coming.slice(0, guests)) {
+  for (const guest of coming.slice(0, guestCount)) {
     state = { ...state, barn: [...state.barn, guestUnicorn(guest, [0, 0], 0, data)] };
   }
-  const next = coming[guests];
+  if (kin) {
+    const first = data.unicorn.start;
+    const sisters = coming.slice(0, 2).flatMap((guest) => {
+      const look = guestLook(guest);
+      const looks = data.herd[look];
+      return looks
+        ? [
+            {
+              look,
+              looks,
+              parents: [first, firstWild] as [string, string],
+              follows: first,
+              grown: true,
+              way: [],
+            },
+          ]
+        : [];
+    });
+    state = { ...state, foals: sisters };
+  }
+  const next = coming[guestCount];
   if (arriving && next !== undefined) {
     const friend = guestUnicorn(next, besideBarn(data), 0, data);
     state = { ...state, unicorns: [...state.unicorns, friend] };
@@ -332,7 +368,10 @@ const mine = [...state.unicorns, ...state.barn].map((u) => u.look);
 const looks = [
   ...mine,
   ...data.wild.arrivals.map((a) => a.look).filter((look) => !mine.includes(look)),
-];
+].flatMap((look) => {
+  const own = looksOf(state, look, data);
+  return own ? [{ look, looks: own }] : [];
+});
 const view = await RanchView.create(host, data, looks);
 // ?pose=crown: every twirl at her mirror is in that dance pose (to show one off, or screenshot and
 // test it), not one at random. A name that isn't in the data is left out with a warning.
@@ -364,6 +403,11 @@ view.listen({
     // Nor while she's naming one (the card's over everything). In the schoolhouse, the big number
     // buttons and the door are what she taps.
     if (state.intro || state.naming || crossing(state) || state.lesson) return;
+    // At a wedding: a tap on the garland (or the couple) puts it over their necks; nothing else.
+    if (state.wedding) {
+      if (tap.kind === 'garland') state = placeGarland(state);
+      return;
+    }
     // Inside the stable: a tap on the mirror, or on the unicorn at it (it stands in front of it),
     // goes up to the mirror; a tap on one resting (or its stall) steps it forward, with 🪞 and ☀️.
     if (state.stable) {
@@ -477,7 +521,8 @@ let cardFor: number | null = null;
 function showTabs(): void {
   if (!tabs) return;
   const names = state.unicorns.map((unicorn) => `${unicorn.look}:${nameOf(unicorn, data)}`);
-  const now = `${names.join(' ')} ${state.toBarn ?? ''}`;
+  const foals = state.foals.filter((f) => !f.grown).map((f) => f.look);
+  const now = `${names.join(' ')} ${state.toBarn ?? ''} ${foals.join(' ')}`;
   if (now === tabLooks) return;
   tabLooks = now;
   tabButtons = state.unicorns.map((unicorn, index) => {
@@ -504,7 +549,8 @@ function showTabs(): void {
     plate.hidden = name === '';
     button.append(ring, window, level, plate);
     // One walking to the barn for a rest: she's chosen, so its tab's gone already (queue 10).
-    button.hidden = unicorn.look === state.toBarn;
+    // A foal has no tab till it's grown: no needs, no card (queue 24).
+    button.hidden = unicorn.look === state.toBarn || foals.includes(unicorn.look);
     button.addEventListener('click', () => {
       // In the stable, its tab brings it to the mirror; elsewhere it opens its card.
       if (state.stable) state = chooseAtMirror(state, index);
@@ -732,7 +778,7 @@ function askName(): void {
 document.addEventListener(
   'pointerdown',
   (event) => {
-    if (state.naming || state.paused || unnamed(state, data) === null) return;
+    if (state.naming || state.intro || state.paused || unnamed(state, data) === null) return;
     state = openNaming(state, data);
     namingCard.show(state);
     event.stopPropagation();
@@ -853,6 +899,43 @@ function showRest(): void {
   const stable = state.stable;
   const forward = stable?.way === 'inside' && !stable.mirror ? stable.forward : null;
   if (stallTools) stallTools.hidden = forward === null || state.resting !== null;
+}
+
+/**
+ * The wedding (queue 24): the arch's picker (she taps two; Dad asks who's getting married as it
+ * comes up, again at a tap on its arch or round it), and each of the owl's lines as its part of the
+ * wedding starts (`weddingLine`). The foal's figure is made the moment it's born. Test hooks:
+ * <body>'s data-wedding is the wedding's phase, data-foals how many foals she has.
+ */
+const archRoot = document.getElementById('wedding');
+if (!archRoot) throw new Error('Missing #wedding');
+const archCard = new ArchCard(archRoot, data, {
+  pick: (look: string) => {
+    state = pickBride(state, look, data);
+  },
+  close: () => {
+    state = closeArch(state);
+  },
+  ask: () => {
+    if (voice.on && state.wedding?.phase === 'pick') {
+      const few = brides(state).length < 2;
+      voice.say(few ? data.wedding.lines.few : data.wedding.lines.ask, state.elapsedS);
+    }
+  },
+});
+let weddingHeard = state;
+function showWedding(): void {
+  archCard.show(state);
+  view.showArchWindows(archCard.windows);
+  const line = weddingLine(weddingHeard, state, data);
+  if (line !== null) voice.say(line, state.elapsedS);
+  weddingHeard = state;
+  for (const foal of state.foals) void view.addUnicorn(foal.look, foal.looks);
+  const tags = document.body.dataset;
+  const phase = state.wedding?.phase;
+  if (phase === undefined) delete tags['wedding'];
+  else if (tags['wedding'] !== phase) tags['wedding'] = phase;
+  if (tags['foals'] !== String(state.foals.length)) tags['foals'] = String(state.foals.length);
 }
 
 /**
@@ -1090,7 +1173,12 @@ function showIntro(): void {
   if (now === introShown || !intro || !introName) return;
   introShown = now;
   intro.hidden = now === null;
-  introName.textContent = now === null ? '' : (data.herd[now]?.name ?? now);
+  // A foal's reveal: its own line, and no name yet (she names it next).
+  const foal = now !== null && state.foals.some((f) => f.look === now);
+  const unicorn = state.unicorns.find((u) => u.look === now);
+  introName.textContent =
+    now === null ? '' : unicorn ? nameOf(unicorn, data) : (data.herd[now]?.name ?? now);
+  if (introLine) introLine.textContent = foal ? data.wedding.line : data.wild.intro.card.line;
   if (now === null) document.body.removeAttribute('data-intro');
   else document.body.setAttribute('data-intro', now);
 }
@@ -1378,6 +1466,18 @@ if (params.has('test')) {
     // Where the wild one at the fence is on the screen (its side, a little above its middle).
     wildOnScreen: () => (state.wild ? view.screenOf(state.wild.at, 1.0) : null),
     // Straight home to the ranch, by the yard's middle (so a test of something there needn't walk).
+    // Home on the ranch, a step from one of her unicorns (toward the yard's middle), so it's near
+    // her wherever it's wandered.
+    besideUnicorn: (index = 0) => {
+      const unicorn = state.unicorns[index];
+      if (!unicorn) return;
+      const [cx, cz] = data.walk.areas.ranch.at;
+      const [x, z] = unicorn.at;
+      const d = Math.hypot(cx - x, cz - z) || 1;
+      const step = Math.min(1.5, d);
+      const at: [number, number] = [x + ((cx - x) / d) * step, z + ((cz - z) / d) * step];
+      state = { ...leave(state, data), hero: { ...state.hero, at, goal: null } };
+    },
     goHome: () => {
       const [x, , z] = data.ranch.hero.position;
       state = { ...leave(state, data), hero: { ...state.hero, at: [x, z], goal: null } };
@@ -1589,6 +1689,45 @@ if (params.has('test')) {
       state = { ...leave(state, data), hosing: true, valve: 0 };
       state = { ...state, hero: { ...state.hero, at: standPoint('tap', data), goal: null } };
     },
+    // In the orchard, a few steps in front of the wedding arch (so a test of a wedding needn't
+    // walk the lane), and where the arch is on the screen (its flowered top), to tap.
+    nearArch: () => {
+      const at = archPoint(0.3, data.wedding.places.hero[1] + 0.7, data);
+      state = { ...leave(state, data), hero: { ...state.hero, at, goal: null } };
+    },
+    // At the arch, its picker up (for screenshots and layout tests: a wedding test taps the arch).
+    atArch: () => {
+      const at = standPoint('arch', data);
+      state = openArch({ ...leave(state, data), hero: { ...state.hero, at, goal: null } });
+    },
+    archAt: () => view.screenOf(data.ranch.spots.arch.at, data.ranch.spots.arch.size[1] * 0.8),
+    // The wedding (its phase, who's picked, its foal), her foals, and on the screen the garland
+    // and the couple (between their heads), to tap or drag it onto.
+    wedding: () => state.wedding,
+    foals: () =>
+      state.foals.map((f) => ({
+        look: f.look,
+        parents: f.parents,
+        follows: f.follows,
+        grown: f.grown,
+      })),
+    garlandAt: () => view.garlandOnScreen(),
+    coupleAt: () => view.coupleOnScreen(),
+    // How close the wedding's figures come as drawn (m), and a camera pinned in the arch's frame
+    // (a side view for frame sheets; null lets it go).
+    weddingGaps: () => view.weddingGaps(),
+    weddingShot: () => view.weddingShot(),
+    // Each foal and the parent it's with, as drawn (see the view's foalGaps); the ranch camera on
+    // one of her unicorns rather than her (null, her).
+    foalGaps: () => view.foalGaps(),
+    cameraOn: (look: string | null) => {
+      view.pinCameraOn(look);
+    },
+    archCamera: (eye: [number, number, number] | null, look?: [number, number, number]) => {
+      view.pinArchCamera(eye, look);
+    },
+    // Where one of her unicorns is, by who it is (out on the ranch), or null.
+    unicornNamed: (look: string) => state.unicorns.find((u) => u.look === look) ?? null,
     // Where the apple tree's canopy is on the screen (to shake it across).
     treeAt: () => view.treeOnScreen(),
     // Straight to a seed plot (its index), as if she'd walked there: its planting view, or its
@@ -1722,6 +1861,7 @@ function frame(now: number): void {
   namingCard.show(state);
   askName();
   showRest();
+  showWedding();
   showPicker();
   showIntro();
   showHearts();

@@ -80,6 +80,9 @@ test('a green brings her a step nearer befriended, saved for her next visit', as
 test('with the last green she hops over and joins, and the rest card asks who rests', async ({
   page,
 }) => {
+  // Feeding at the fence, the hop and Dad's line play out in game time: about 19 s on CI's
+  // software 3D, and 30 s or more on a busy machine (main, too), at the default limit.
+  test.setTimeout(60_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
   await watchTag(page, 'hop');

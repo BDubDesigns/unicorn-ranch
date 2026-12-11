@@ -742,3 +742,76 @@ export function appleTree(t: AppleTree): Parts {
   }
   return parts;
 }
+
+/** The wedding arch. */
+type Arch = Ranch['spots']['arch'];
+
+/**
+ * The wedding arch (queue 24): two white posts and a round top, twined with flowers in turns
+ * through its colours and a few leaves, and the owl's tall stump under it (`stump` m out of its
+ * front, its top `perch` m up: he marries them from up there, above their heads). Built facing
+ * +z, set on its spot.
+ */
+export function weddingArch(f: Arch, stump: number, perch: number): Parts {
+  const c = (part: string): string => f.colours[part] ?? 'trim';
+  const [width, height] = f.size;
+  const parts = new Parts();
+  const radius = width / 2;
+  const rise = height - radius;
+  for (const side of [-1, 1]) {
+    parts.add(new THREE.CylinderGeometry(f.post, f.post * 1.2, rise, 10), c('wood'), [
+      side * radius,
+      rise / 2,
+      0,
+    ]);
+  }
+  parts.add(new THREE.TorusGeometry(radius, f.post, 8, 28, Math.PI), c('wood'), [0, rise, 0]);
+  // Flowers all the way round the top and down the posts, a leaf between each.
+  const flower = f.post * 2.1;
+  const along = Math.PI * radius + rise * 2;
+  const count = Math.round(along / (flower * 2.2));
+  for (let i = 0; i <= count; i++) {
+    const d = (i / count) * along;
+    let x: number;
+    let y: number;
+    if (d < rise) {
+      x = -radius;
+      y = d;
+    } else if (d > rise + Math.PI * radius) {
+      x = radius;
+      y = along - d;
+    } else {
+      const a = Math.PI - (d - rise) / radius;
+      x = Math.cos(a) * radius;
+      y = rise + Math.sin(a) * radius;
+    }
+    // Thicker over the top, a few low down the posts.
+    if (y < rise * 0.35 && i % 2 === 1) continue;
+    const colour = f.flowers[i % f.flowers.length] ?? 'cloud';
+    const out = i % 2 === 0 ? 1 : -1;
+    parts.add(new THREE.IcosahedronGeometry(flower, 1), colour, [x, y, f.post * 0.6 * out]);
+    parts.add(new THREE.SphereGeometry(flower * 0.35, 8, 6), c('middle'), [
+      x,
+      y,
+      f.post * 0.6 * out + flower * 0.8 * out,
+    ]);
+    parts.add(new THREE.IcosahedronGeometry(flower * 0.6, 0), c('leaf'), [
+      x + flower * 0.9,
+      y - flower * 0.4,
+      -f.post * 0.3 * out,
+    ]);
+  }
+  // The owl's stump: a tall trunk, wider at its foot, a paler top.
+  parts.add(new THREE.CylinderGeometry(0.2, 0.25, perch - 0.02, 12), c('stump'), [
+    0,
+    (perch - 0.02) / 2,
+    stump,
+  ]);
+  parts.add(new THREE.CylinderGeometry(0.27, 0.33, 0.16, 12), c('stump'), [0, 0.08, stump]);
+  parts.add(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 12), c('stumpTop'), [
+    0,
+    perch - 0.01,
+    stump,
+  ]);
+  return parts.place(f.at, f.yaw);
+}

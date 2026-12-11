@@ -266,7 +266,7 @@ describe('mixing a foal: seeded', () => {
 describe('mixing data', () => {
   const withMixing = (mixing: Record<string, unknown>): unknown => ({
     ...rawGameData,
-    foals: { mixing: { ...rawGameData.foals.mixing, ...mixing } },
+    foals: { ...rawGameData.foals, mixing: { ...rawGameData.foals.mixing, ...mixing } },
   });
 
   it('fails loudly if the coat would not blend', () => {

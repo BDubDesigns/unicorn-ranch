@@ -27,16 +27,17 @@ export interface RestCard {
 
 /**
  * The foal that goes in and out with a unicorn (Dec 10: "A foal goes in and out with its parent"),
- * by who it is, or null. Foals don't exist yet (queue 24 brings the first; 26 says what one is),
- * so none has one. When they do, this is the one place that says how a parent's foal is found:
- * going in for a rest or out again (`intoBarn`, `outOfBarn`), its foal goes too, and a foal never
- * counts toward `rest.out` (`isFoal`).
+ * by who it is, or null: the foal (not grown up) that's with it, following at its heel (queue 24).
+ * Going in for a rest or out again (`intoBarn`, `outOfBarn`), its foal goes too (unless its other
+ * parent's out: it stays out with that one), and a foal never counts toward `rest.out` (`isFoal`).
  */
-export const foalOf: (state: GameState, look: string) => string | null = () => null;
+export function foalOf(state: GameState, look: string): string | null {
+  return state.foals.find((f) => !f.grown && f.follows === look)?.look ?? null;
+}
 
-/** Whether a unicorn is a foal (some unicorn's: see `foalOf`). */
+/** Whether a unicorn is a foal (not grown up yet). */
 export function isFoal(state: GameState, look: string): boolean {
-  return everyone(state).some((u) => foalOf(state, u.look) === look);
+  return state.foals.some((f) => f.look === look && !f.grown);
 }
 
 /** Every one of her unicorns, out and resting. */
@@ -117,6 +118,7 @@ export function askWhoRests(state: GameState, data: GameData): GameState {
     state.lesson !== null ||
     state.stable !== null ||
     state.home !== null ||
+    state.wedding !== null ||
     (state.landedS !== null && state.elapsedS - state.landedS < data.rest.welcomeS);
   return busy ? state : { ...state, resting: { coming: coming.look } };
 }
@@ -214,7 +216,7 @@ function swap(state: GameState, coming: string, going: string | null, data: Game
 
 /**
  * A unicorn's foal (if it has one) goes along with it: into the barn, or out of it beside it.
- * (No foals yet: see `foalOf`.)
+ * Going in, if its other parent's out on the ranch, the foal stays out with that one instead.
  */
 function withFoals(
   state: GameState,
@@ -225,6 +227,13 @@ function withFoals(
   const foal = parent === null ? null : foalOf(state, parent);
   if (foal === null) return state;
   if (way === 'in') {
+    const record = state.foals.find((f) => f.look === foal);
+    const other = record?.parents.find((p) => p !== parent);
+    const out = state.unicorns.some((u) => u.look === other && u.look !== state.toBarn);
+    if (record && other !== undefined && out) {
+      const foals = state.foals.map((f) => (f === record ? { ...f, follows: other, way: [] } : f));
+      return { ...state, foals };
+    }
     const index = state.unicorns.findIndex((u) => u.look === foal);
     const it = state.unicorns[index];
     if (!it) return state;
@@ -237,6 +246,7 @@ function withFoals(
     ...state,
     barn: state.barn.filter((u) => u.look !== foal),
     unicorns: [...state.unicorns, { ...stopUnicorn(it, data), at }],
+    foals: state.foals.map((f) => (f.look === foal ? { ...f, way: [] } : f)),
   };
 }
 

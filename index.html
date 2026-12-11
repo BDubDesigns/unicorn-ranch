@@ -1001,6 +1001,166 @@
         display: none;
       }
       /*
+       * The wedding arch's picker (src/view/archCard.ts; sizes and colours from the data,
+       * src/data/wedding.ts): the game dimmed with a hole at each portrait, a little flowered arch,
+       * her grown unmarried unicorns in big framed portraits (a few to a row), names under them,
+       * and a ✗. The one she's picked lifts, ringed. Family: just the two, bouncing together in a
+       * little drawn house.
+       */
+      #wedding {
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(12 * var(--u));
+        font-family: system-ui, sans-serif;
+      }
+      #wedding[hidden] {
+        display: none;
+      }
+      body[data-wedding-card] #map,
+      body[data-wedding-card] #done,
+      body[data-wedding-card] #hearts,
+      body[data-wedding-card] #tabs {
+        visibility: hidden;
+      }
+      #wedding .dim {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      #wedding.play .arch,
+      #wedding.play .choices,
+      #wedding.play .close {
+        animation: level-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #wedding .arch {
+        display: flex;
+        align-items: flex-start;
+      }
+      #wedding .arch svg {
+        width: var(--wed-arch-px);
+        height: calc(var(--wed-arch-px) * 0.92);
+        filter: drop-shadow(0 calc(3 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 30%));
+      }
+      #wedding .arch .hearts {
+        font-size: calc(var(--wed-arch-px) * 0.36);
+        line-height: 1;
+        animation: zzz 2.4s ease-in-out infinite;
+      }
+      #wedding .choices {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(var(--wed-columns), auto);
+        justify-content: center;
+        gap: var(--wed-gap-px);
+      }
+      #wedding .choice {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(2 * var(--u));
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          scale 0.15s,
+          translate 0.2s;
+      }
+      #wedding .choice:active {
+        scale: 0.94;
+      }
+      #wedding .choice[data-picked] {
+        translate: 0 calc(-8 * var(--u));
+      }
+      #wedding .stage {
+        position: relative;
+        width: var(--wed-frame-px);
+        height: var(--wed-frame-px);
+        border-radius: 50%;
+        isolation: isolate;
+      }
+      #wedding .choice[data-picked] .stage {
+        box-shadow: 0 0 0 calc(6 * var(--u)) var(--wed-picked);
+      }
+      #wedding .stage::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: var(--wed-frame) center / 100% 100% no-repeat;
+        pointer-events: none;
+      }
+      #wedding .window {
+        position: absolute;
+        left: calc((var(--wed-frame-px) - var(--wed-window-px)) / 2);
+        top: calc((var(--wed-frame-px) - var(--wed-window-px)) / 2);
+        width: var(--wed-window-px);
+        height: var(--wed-window-px);
+        border-radius: 50%;
+      }
+      #wedding .label {
+        color: #fff;
+        font-size: var(--wed-label-px);
+        font-weight: 900;
+        -webkit-text-stroke: calc(4 * var(--u)) var(--wed-ink);
+        paint-order: stroke fill;
+      }
+      #wedding .close {
+        width: var(--wed-close-px);
+        height: var(--wed-close-px);
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #ff9fb0;
+        box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+        color: #fff;
+        font:
+          900 calc(var(--wed-close-px) * 0.5) / 1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      /* Family: the two side by side in a little house (drawn behind them), bouncing together. */
+      #wedding.family .choices {
+        grid-template-columns: repeat(2, auto);
+        padding: calc(var(--wed-frame-px) * 0.42) calc(var(--wed-frame-px) * 0.16)
+          calc(var(--wed-frame-px) * 0.12);
+      }
+      #wedding.family .close {
+        visibility: hidden;
+      }
+      #wedding .house {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+      }
+      #wedding .house svg {
+        width: 100%;
+        height: 100%;
+      }
+      #wedding.family .choice {
+        animation: bounce-together 0.7s ease-in-out infinite;
+      }
+      #wedding.family .choice:first-of-type {
+        --toward: 1;
+      }
+      #wedding.family .choice:last-of-type {
+        --toward: -1;
+      }
+      @keyframes bounce-together {
+        50% {
+          /* Toward each other, never touching: under half the gap each. */
+          translate: calc(var(--toward, 0) * var(--wed-gap-px) * 0.4) calc(-10 * var(--u));
+        }
+      }
+      /*
        * Naming a unicorn (src/view/namingCard.ts; sizes and colours from the data,
        * src/data/naming.ts): its head up close in a big window framed as its tab is, the game dimmed
        * round it (the window's shadow, as the level-up card's), the name she's tapped big and white
@@ -2102,6 +2262,28 @@
       :root[data-wide] #rest .close {
         grid-area: close;
       }
+      /* The wedding's picker: its arch over its ✗ down the left, the portraits beside them. */
+      :root[data-wide] #wedding:not([hidden]) {
+        display: grid;
+        grid-template-areas: 'arch choices' 'close choices';
+        place-content: center;
+        place-items: center;
+        column-gap: calc(20 * var(--u));
+        row-gap: calc(16 * var(--u));
+      }
+      :root[data-wide] #wedding .arch {
+        grid-area: arch;
+      }
+      :root[data-wide] #wedding .choices {
+        grid-area: choices;
+        grid-template-columns: repeat(var(--wed-columns-wide), auto);
+      }
+      :root[data-wide] #wedding.family .choices {
+        grid-template-columns: repeat(2, auto);
+      }
+      :root[data-wide] #wedding .close {
+        grid-area: close;
+      }
       /* A level-up: its ✗ and ✓ beside the frame. */
       :root[data-wide] #levelup {
         flex-direction: row;
@@ -2404,6 +2586,12 @@
     <div id="rest" role="dialog" aria-label="Who goes to rest?" hidden>
       <svg class="dim"><path fill-rule="evenodd" /></svg>
       <div class="barn"></div>
+      <div class="choices"></div>
+      <button class="close" type="button" aria-label="Not now">✗</button>
+    </div>
+    <div id="wedding" role="dialog" aria-label="Who will marry?" hidden>
+      <svg class="dim"><path fill-rule="evenodd" /></svg>
+      <div class="arch"></div>
       <div class="choices"></div>
       <button class="close" type="button" aria-label="Not now">✗</button>
     </div>
