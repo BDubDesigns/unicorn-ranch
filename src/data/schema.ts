@@ -1338,13 +1338,22 @@ export const walkSchema = z.object({
   arrive: positive,
   standGap: positive,
   /**
-   * Held up by her unicorns (one within `touch` m of her, and she's making less than `headway` of
-   * her pace toward where she's going) for `heldS` in all, she walks through them till she's clear
-   * of every one (Brandon, Dec 11: following them home down the lane she got stuck, her head
-   * shaking). Only unicorns: everything else stays solid. Held up, she faces where she's going,
-   * not each way she's pushed.
+   * Held up by her unicorns for `heldS`, she walks through them until she gets where she's going
+   * (or a tap sends her somewhere else); then they're solid again (Brandon, Dec 11: following
+   * them home down the lane she got stuck, her head shaking; and the first fix, which counted
+   * only frames with little headway and took time off for the rest, never added up as she
+   * shuffled back and forth in real play). One within `touch` m of her starts the clock; fresh
+   * ground toward her goal (nearer it than she's yet been) pays it back, a second for every
+   * `headway` of a second's walk. One she's already `deep` m inside (it walked into her, or she
+   * stopped in it) she walks out of, never pushed out. Only unicorns: everything else stays
+   * solid; and only on a walk to a place, not up to a unicorn to care for it. Held up, she faces where she's going, not each way she's pushed.
    */
-  ghost: z.object({ heldS: positive, headway: share, touch: positive }),
+  ghost: z.object({
+    heldS: positive,
+    headway: z.number().positive().max(1),
+    touch: positive,
+    deep: positive,
+  }),
   areas: z.object({ ranch: areaSchema, orchard: areaSchema }),
   /**
    * The lane from the ranch to the orchard: a path through these `points`, from the ranch's side of

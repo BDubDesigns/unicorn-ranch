@@ -8,10 +8,12 @@ export const walk = {
   unicorn: { speed: 0.9, radius: 0.6, rest: [3, 8] },
   arrive: 0.12,
   standGap: 0.9,
-  // Held up by unicorns for a second, she walks through them (a guess: going round one standing
-  // broadside takes her about 0.7 s of sliding, which should still happen; much longer and she
-  // seems stuck).
-  ghost: { heldS: 1, headway: 0.5, touch: 0.05 },
+  // Held up by her unicorns for 0.6 s, she walks through them till she gets where she's going (a
+  // guess: long enough that she still walks round one she meets near its end or at an angle, about
+  // 0.4 s; one she meets broadside in its middle, 0.7 s to go round, she walks through). Fresh
+  // ground at under half her pace counts as held up; a unicorn within 15 cm is by her; one she's
+  // 6 cm inside she walks out of.
+  ghost: { heldS: 0.6, headway: 0.5, touch: 0.15, deep: 0.06 },
   areas: {
     ranch: { at: [0, 0], radius: 11.5 },
     // Off the ranch's right edge, past the grove: just big enough for its three plots, the tap and

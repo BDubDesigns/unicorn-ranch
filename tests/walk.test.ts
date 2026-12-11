@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bodyOf, fits } from '../src/core/care';
+import { newUnicorn } from '../src/core/herd';
+import { Rng } from '../src/core/rng';
 import {
   newGame,
   sendToGround,
@@ -11,6 +13,7 @@ import {
 import {
   goToGround,
   headingTo,
+  pushOut,
   spotAt,
   standPoint,
   walkStep,
@@ -128,6 +131,8 @@ describe('walking through unicorns that hold her up', () => {
   /** A unicorn standing at (x, z) facing `heading`, as something in her way. */
   const unicornAt = (x: number, z: number, heading: number): Obstacle =>
     bodyOf({ at: [x, z], heading }, data);
+  /** Whether she (at `p`) overlaps a body. */
+  const pushOutOf = (o: Obstacle, p: Point): boolean => pushOut(o, p, hero.radius) !== null;
   /** Walks her toward a goal round (or through) these bodies, a frame at a time. */
   function trip(from: Point, to: Point, bodies: Obstacle[], seconds: number) {
     const goal = goToGround(to, hero.radius, data, from);
@@ -137,7 +142,7 @@ describe('walking through unicorns that hold her up', () => {
     for (let t = 0; t < seconds && w.goal; t += frame) {
       w = walkStep(w, hero.speed, hero.radius, frame, data, bodies, ghost);
       headings.push(w.heading);
-      ghosted ||= w.ghost === true;
+      ghosted ||= w.held?.through === true;
     }
     return { w, headings, ghosted };
   }
@@ -183,16 +188,65 @@ describe('walking through unicorns that hold her up', () => {
   });
 
   it('one simply in the way out in the open: she still walks round it', () => {
-    const { w, ghosted } = trip([-4, 3], [4, 3], [unicornAt(0, 3, 0)], 10);
+    // Met toward its rump, not square in its middle: round its end is a short way.
+    const { w, ghosted } = trip([-4, 2.5], [4, 2.5], [unicornAt(0, 3, 0)], 10);
     expect(ghosted).toBe(false);
+    expect(near(w.at, [4, 2.5])).toBe(true);
+  });
+
+  it('stays a ghost till she gets there, then they are solid again', () => {
+    // Two across the lane, and a third standing in the yard, right on her way home.
+    const lane = [unicornAt(12.6, 1.1, -Math.PI / 2), unicornAt(12.6, 1.9, -Math.PI / 2)];
+    const yard = unicornAt(4, 2, 0);
+    const goal = goToGround([2, 2], hero.radius, data, [18, 0]);
+    let w: Walker = { at: [18, 0], heading: 0, goal, stuckS: 0, slide: 0 };
+    let inYard = false;
+    for (let t = 0; t < 15 && w.goal; t += frame) {
+      const was = w.held?.through === true;
+      w = walkStep(w, hero.speed, hero.radius, frame, data, [...lane, yard], ghost);
+      // Once a ghost, a ghost the whole way: straight through the one in the yard too.
+      if (was) expect(w.held?.through ?? w.goal === null).toBe(true);
+      inYard ||= pushOutOf(yard, w.at);
+    }
+    expect(w.goal).toBeNull();
+    expect(inYard).toBe(true);
+    expect(w.held).toBeNull();
+    // Her next walk, the one in the yard is solid: she goes round it.
+    // (Past its rump, a short way round.)
+    const back = trip(w.at, [6, 0.8], [yard], 10);
+    expect(back.ghosted).toBe(false);
+    expect(near(back.w.at, [6, 0.8])).toBe(true);
+  });
+
+  it('sent somewhere else as a ghost, she is solid again, and walks out of one she is in', () => {
+    const body = unicornAt(0, 3, 0);
+    // In the middle of it, as a tap sends her on.
+    const goal = goToGround([4, 3], hero.radius, data, [0, 3.2]);
+    let w: Walker = { at: [0, 3.2], heading: 0, goal, stuckS: 0, slide: 0 };
+    for (let t = 0; t < 5 && w.goal; t += frame) {
+      const before = w.at;
+      w = walkStep(w, hero.speed, hero.radius, frame, data, [body], ghost);
+      // Walked out, never popped out: no further in a frame than a step.
+      const moved = Math.hypot(w.at[0] - before[0], w.at[1] - before[1]);
+      expect(moved).toBeLessThanOrEqual(hero.speed * frame + 1e-9);
+      expect(w.held?.through ?? false).toBe(false);
+    }
     expect(near(w.at, [4, 3])).toBe(true);
   });
 
-  it('is clear of them again once through: the next one she meets, she goes round', () => {
-    const bodies = [unicornAt(12.6, 1.1, -Math.PI / 2), unicornAt(12.6, 1.9, -Math.PI / 2)];
-    const { w } = trip([18, 0], [2, 2], bodies, 15);
-    expect(w.ghost).toBe(false);
-    expect(w.heldS).toBe(0);
+  it('shuffling back and forth against them still adds up (the first fix never did)', () => {
+    // One across the lane's gap that steps at her and back, frame about: she makes ground one
+    // frame and loses it the next, and still walks through it within a moment.
+    const goal = goToGround([2, 2], hero.radius, data, [18, 0]);
+    let w: Walker = { at: [18, 0], heading: 0, goal, stuckS: 0, slide: 0 };
+    let heldFor = 0;
+    for (let i = 0; i < 900 && w.goal && w.held?.through !== true; i++) {
+      const body = unicornAt(12.6 + (i % 2) * 0.08, 1.5, 0);
+      w = walkStep(w, hero.speed, hero.radius, frame, data, [body], ghost);
+      if ((w.held?.s ?? 0) > 0) heldFor += frame;
+    }
+    expect(w.held?.through).toBe(true);
+    expect(heldFor).toBeLessThan(ghost.heldS * 2 + 0.5);
   });
 
   it('never walks through anything else: a building stays solid', () => {
@@ -209,5 +263,98 @@ describe('walking through unicorns that hold her up', () => {
       w = walkStep(w, hero.speed, hero.radius, frame, data, [], ghost);
       expect(spotAt(w.at, data)).not.toBe('stable');
     }
+  });
+});
+
+describe('getting there among her unicorns, as a phone plays it', () => {
+  // The whole game's rules (`step`), her unicorns wandering, coming to her and waiting for her by
+  // the grove, on a phone's uneven frames: the first fix passed its own tidy test (one unicorn
+  // parked across the lane) and still left her stuck in play (Brandon, Dec 11).
+  const { hero, ghost, wander } = data.walk;
+  /** The middle of the yard's open grass. */
+  const yard: Point = [0, 3];
+  /** How much longer than `heldS` her unicorns may cost her on a walk (s). */
+  const late = 1.5;
+  const looks = Object.keys(data.herd);
+  /** A game with `count` unicorns out, some of them lonely (they come to her). */
+  function herd(count: number, rng: Rng): GameState {
+    const start = newGame(data);
+    const more = Array.from({ length: count - 1 }, (_, i) => {
+      const at = rng.pick(wander);
+      const needs = { thirst: 0, hunger: 0, loneliness: rng.range(0, 1), tangles: 0 };
+      return newUnicorn(looks[(i + 1) % looks.length] ?? '', at, rng.range(-3, 3), needs, data);
+    });
+    return { ...start, unicorns: [...start.unicorns, ...more] };
+  }
+
+  /** How many of the walks below her unicorns held her up on, till she walked through them. */
+  let heldUp = 0;
+
+  // Her two (the most she has out today), and a bigger herd, at three frame rates.
+  for (const [count, fps, seed] of [
+    [2, 60, 'a'],
+    [2, 30, 'b'],
+    [2, 45, 'c'],
+    [3, 30, 'd'],
+    [5, 60, 'e'],
+    [5, 30, 'f'],
+  ] as const) {
+    it(`${String(count)} unicorns out at ${String(fps)} fps: every walk gets there in good time`, () => {
+      const rng = new Rng(`walks ${seed}`);
+      let s = herd(count, rng);
+      let walks = 0;
+      for (let walk = 0; walk < 40; walk++) {
+        // A while between walks: they wander off, or come and stand by her.
+        for (let t = 0; t < rng.range(0, 6); t += 1 / fps) s = step(s, 1 / fps, data);
+        // Out to the orchard and home again every fourth walk; between, anywhere on the grass.
+        const away = walk % 8 >= 4;
+        if (walk % 4 === 3) s = sendToSpot(s, away ? 'sign' : 'grove', data);
+        else if (away) s = sendToGround(s, [rng.range(16, 22), rng.range(-3.4, 2.6)], data);
+        else s = sendToGround(s, [rng.range(-8, 8), rng.range(-5, 6)], data);
+        const goal = s.hero.goal;
+        if (!goal) continue;
+        // (A tap on a spot is a visit to it, not just a walk: not this test's.)
+        if (walk % 4 !== 3 && goal.spot !== null) {
+          s = { ...s, hero: { ...s.hero, goal: null } };
+          continue;
+        }
+        // The same walk with no unicorns about. (One that doesn't get there even so, wedged
+        // behind a building or in a corner of the fence, isn't this test's: she starts the next
+        // from the middle of the yard.)
+        let alone: Walker = s.hero;
+        let aloneS = 0;
+        while (alone.goal && aloneS < 60) {
+          alone = walkStep(alone, hero.speed, hero.radius, 1 / 60, data);
+          aloneS += 1 / 60;
+        }
+        if (!near(alone.at, goal.at, data.walk.arrive * 2)) {
+          s = { ...s, hero: { ...s.hero, at: yard, goal: null } };
+          continue;
+        }
+        walks++;
+        let took = 0;
+        let through = false;
+        while (s.hero.goal && took < 60) {
+          // A phone's frames: uneven, and now and then a hitch.
+          const dt = rng.range(0, 1) < 0.02 ? 0.1 : rng.range(0.7, 1.6) / fps;
+          s = step(s, dt, data);
+          took += dt;
+          through ||= s.hero.held?.through === true;
+        }
+        if (through) heldUp++;
+        const where = `walk ${String(walk)} to ${goal.at.join(', ')}`;
+        const there = near(s.hero.at, goal.at, data.walk.arrive * 2);
+        expect(there, `${where}: stopped at ${s.hero.at.join(', ')}`).toBe(true);
+        // Her unicorns cost her little: going round one or two, or `heldS` held up and then
+        // through them (and a moment more where they walk at her, pushing her back first).
+        expect(took - aloneS, where).toBeLessThan(ghost.heldS + late);
+      }
+      // (Most walks are this test's.)
+      expect(walks).toBeGreaterThan(30);
+    });
+  }
+
+  it('and on some of those walks they did hold her up, and she walked through them', () => {
+    expect(heldUp).toBeGreaterThan(5);
   });
 });
