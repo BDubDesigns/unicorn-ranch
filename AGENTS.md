@@ -46,6 +46,12 @@ rules the code follows. Design, decisions, history and progress live in **Notion
 - **Keep small fixes lean.** One screenshot of the changed screen at one size (360×640 unless the
   bug is size-specific), and locally only the specs that touch it; CI runs the rest. Full
   screenshot passes are for new screens, layout changes and feel or design work.
+- **Hand over feel fixes fast.** When the owner asked for a change they'll judge by eye (a look,
+  a motion, a feel), push as soon as it works and send them the preview link. Run locally only the
+  specs it touches and let CI run the rest; stress runs (`--repeat-each` under load) only for a
+  test that has actually flaked. _Why (Unicorn Ranch, Dec 10): a wedding staging fix was pushed
+  early but reached Brandon about an hour later, after four local runs queued one behind another
+  that CI's machines were already doing._
 - **The owner tests on their phone through deployed URLs.** Cloudflare Pages builds every branch:
   `https://<branch>.<project>.pages.dev`; `main` is production. Check the preview yourself before
   handing it over.
