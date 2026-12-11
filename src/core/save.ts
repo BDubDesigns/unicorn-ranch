@@ -14,9 +14,9 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 19: foals (queue 24): each foal's own looks, its parents (the married couple) and the parent
-// it's with (18 is the barn: who's resting).
-const version = 19;
+// 20: growing up (queue 26): each foal's age (19 is foals: their own looks, parents and the parent
+// each is with).
+const version = 20;
 
 const point = z.tuple([z.number(), z.number()]);
 const treeSchema = z.object({
@@ -87,6 +87,7 @@ const foalSchema = z.object({
   parents: z.tuple([z.string(), z.string()]),
   follows: z.string(),
   grown: z.boolean(),
+  ageS: z.number().min(0),
 });
 const savedSchema = z.object({
   version: z.literal(version),
@@ -176,12 +177,13 @@ export function toSave(state: GameState): string {
         state.resting && !state.barn.some((u) => u.look === state.resting?.coming)
           ? state.resting
           : null,
-      foals: state.foals.map(({ look, looks, parents, follows, grown }) => ({
+      foals: state.foals.map(({ look, looks, parents, follows, grown, ageS }) => ({
         look,
         looks,
         parents,
         follows,
         grown,
+        ageS,
       })),
       wildDue: state.wildDue,
       school: state.school,
@@ -336,7 +338,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     if (level > Math.min(levelOf(hearts, data), topLevel(data))) {
       return { problem: `level ${String(level)} with ${String(hearts)} hearts` };
     }
-    const has = earned(unicorn, data);
+    const own = saved.foals.find((f) => f.look === unicorn.look)?.looks;
+    const has = earned(unicorn, data, own ?? data.herd[unicorn.look]);
     if ((unicorn.sparkles && !has.sparkles) || (unicorn.shimmer && !has.shimmer)) {
       return { problem: `${unicorn.look} wears what level ${String(level)} hasn't given it` };
     }
@@ -377,8 +380,15 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     toBarn: saved.toBarn,
     barnDoorS: null,
     resting: saved.resting,
-    foals: saved.foals.map((foal) => ({ ...foal, way: [] })),
+    foals: saved.foals.map((foal) => ({
+      ...foal,
+      ageS: Math.min(foal.ageS, data.foals.growth.grownS),
+      way: [],
+      switchS: data.foals.switchS.min,
+      reactS: null,
+    })),
     wedding: null,
+    grownUp: null,
     // It waits where its apples brought it; saved part way over the fence, it's landed.
     wild: wild && {
       ...wild,

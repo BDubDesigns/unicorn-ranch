@@ -43,8 +43,30 @@ export interface FoalState {
   follows: string;
   /** Grown up (queue 26): a unicorn like any other, no longer following. */
   grown: boolean;
+  /** How long it's been out with her since it was born (s of play): it grows with this. */
+  ageS: number;
+  /** How long (s) till it trots over to its other parent (with both out). Never saved. */
+  switchS: number;
+  /** How far through the hop she's tapped it into (s), or null. Never saved. */
+  reactS: number | null;
   /** The way its parent's gone since it last caught up, to follow (points, oldest first). Never saved. */
   way: Point[];
+}
+
+/**
+ * A foal's record, new: born to `parents`, with the first (just born, not grown; or grown, for a
+ * try-out link's grown-up family), and `switchS` till it first trots to the other.
+ */
+export function newFoal(
+  look: string,
+  looks: Looks,
+  parents: [string, string],
+  switchS: number,
+  data: GameData,
+  grown = false,
+): FoalState {
+  const ageS = grown ? data.foals.growth.grownS : 0;
+  return { look, looks, parents, follows: parents[0], grown, way: [], ageS, switchS, reactS: null };
 }
 
 /** Why two can't marry: one is the other's parent, or they're brothers or sisters. */
@@ -272,29 +294,53 @@ export function stepWedding(state: GameState, dt: number, data: GameData): GameS
 /** The pop: their foal stands between them, mixed from them, and the reveal card comes up. */
 function born(state: GameState, w: Wedding, data: GameData): GameState {
   const [a, b] = w.picked;
-  const x = a === undefined ? undefined : looksOf(state, a, data);
-  const y = b === undefined ? undefined : looksOf(state, b, data);
   const pa = state.unicorns.find((u) => u.look === a);
   const pb = state.unicorns.find((u) => u.look === b);
-  if (a === undefined || b === undefined || !x || !y || !pa || !pb)
-    return { ...state, wedding: null };
+  if (!pa || !pb) return { ...state, wedding: null };
+  const at: Point = [(pa.at[0] + pb.at[0]) / 2, (pa.at[1] + pb.at[1]) / 2];
+  const toHer = headingTo(at, archPoint(...data.wedding.places.hero, data));
+  const added = addFoal(state, pa.look, pb.look, at, toHer, data);
+  if (!added) return { ...state, wedding: null };
+  return {
+    ...added.state,
+    intro: { look: added.look, s: 0 },
+    wedding: { ...w, phase: 'reveal', s: 0, foal: added.look },
+  };
+}
+
+/**
+ * A foal of `a` and `b`'s (mixed from them, seeded), standing at `at` facing `heading`, with `a`:
+ * out on the ranch, small, needing nothing. Its name among her unicorns is the next `foalN`. Null if
+ * either parent's looks aren't known.
+ */
+export function addFoal(
+  state: GameState,
+  a: string,
+  b: string,
+  at: Point,
+  heading: number,
+  data: GameData,
+): { state: GameState; look: string } | null {
+  const x = looksOf(state, a, data);
+  const y = looksOf(state, b, data);
+  if (!x || !y) return null;
   const rng = new Rng(state.rng);
   const looks = mixFoal(x, y, rng, data);
   let n = state.foals.length + 1;
   while (everyone(state).some((u) => u.look === `foal${String(n)}`)) n++;
   const look = `foal${String(n)}`;
-  const at: Point = [(pa.at[0] + pb.at[0]) / 2, (pa.at[1] + pb.at[1]) / 2];
-  const toHer = headingTo(at, archPoint(...data.wedding.places.hero, data));
   const still = { thirst: 0, hunger: 0, loneliness: 0, tangles: 0 };
-  const foal: UnicornState = { ...newUnicorn(look, at, toHer, still, data), horn: looks.horn };
-  const record: FoalState = { look, looks, parents: [a, b], follows: a, grown: false, way: [] };
+  const foal: UnicornState = { ...newUnicorn(look, at, heading, still, data), horn: looks.horn };
+  const { min, max } = data.foals.switchS;
+  const record = newFoal(look, looks, [a, b], rng.range(min, max), data);
   return {
-    ...state,
-    rng: rng.state,
-    unicorns: [...state.unicorns, foal],
-    foals: [...state.foals, record],
-    intro: { look, s: 0 },
-    wedding: { ...w, phase: 'reveal', s: 0, foal: look },
+    look,
+    state: {
+      ...state,
+      rng: rng.state,
+      unicorns: [...state.unicorns, foal],
+      foals: [...state.foals, record],
+    },
   };
 }
 

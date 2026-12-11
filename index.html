@@ -668,14 +668,16 @@
       #levelup[hidden] {
         display: none;
       }
-      #levelup .stage {
+      #levelup .stage,
+      #grown .stage {
         position: relative;
         width: var(--level-frame-px);
         height: var(--level-frame-px);
         isolation: isolate;
       }
       /* The frame's art, over the dimming (its window's a hole, so the unicorn shows through). */
-      #levelup .stage::after {
+      #levelup .stage::after,
+      #grown .stage::after {
         content: '';
         position: absolute;
         inset: 0;
@@ -683,10 +685,12 @@
         background: var(--level-frame) center / 100% 100% no-repeat;
         pointer-events: none;
       }
-      #levelup.play .stage {
+      #levelup.play .stage,
+      #grown.play .stage {
         animation: level-pop var(--level-pop) cubic-bezier(0.3, 1.6, 0.6, 1) both;
       }
-      #levelup .window {
+      #levelup .window,
+      #grown .window {
         position: absolute;
         left: calc((var(--level-frame-px) - var(--level-window-px)) / 2);
         top: calc((var(--level-frame-px) - var(--level-window-px)) / 2);
@@ -756,6 +760,78 @@
       }
       #levelup .keep {
         background: #7fd48a;
+      }
+      /*
+       * "All grown up!" (src/view/grownCard.ts): the grown foal in the level-up card's frame, the
+       * words over it in the reveal card's lettering, its name and a big ✓ under it.
+       */
+      #grown {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(18 * var(--u));
+        font-family: system-ui, sans-serif;
+      }
+      #grown[hidden] {
+        display: none;
+      }
+      body[data-grown-up] #map,
+      body[data-grown-up] #done,
+      body[data-grown-up] #hearts,
+      body[data-grown-up] #tabs {
+        visibility: hidden;
+      }
+      #grown .words {
+        color: var(--grown-gold);
+        font-size: calc(38 * var(--u));
+        font-weight: 900;
+        font-style: italic;
+        -webkit-text-stroke: calc(7 * var(--u)) var(--grown-ink);
+        paint-order: stroke fill;
+        rotate: -4deg;
+      }
+      #grown.play .words {
+        animation: level-slam 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) var(--level-pop) both;
+      }
+      /* Over the window's dimming (the stage's a stacking context of its own). */
+      #grown .words,
+      #grown .side {
+        position: relative;
+        z-index: 1;
+      }
+      #grown .side {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(12 * var(--u));
+      }
+      #grown .name {
+        color: #fff;
+        font-size: calc(22 * var(--u));
+        font-weight: 900;
+        -webkit-text-stroke: calc(5 * var(--u)) var(--grown-ink);
+        paint-order: stroke fill;
+      }
+      #grown .keep {
+        width: calc(96 * var(--u));
+        height: calc(96 * var(--u));
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+        color: #fff;
+        font:
+          900 calc(54 * var(--u)) / 1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #grown .keep:active {
+        transform: scale(0.92);
       }
       #levelup .back {
         background: #ff8f9c;
@@ -2284,6 +2360,25 @@
       :root[data-wide] #wedding .close {
         grid-area: close;
       }
+      /* All grown up: the words over the frame, its name and ✓ beside it. */
+      :root[data-wide] #grown:not([hidden]) {
+        display: grid;
+        grid-template-areas: 'words words' 'stage side';
+        place-content: center;
+        place-items: center;
+        column-gap: calc(36 * var(--u));
+        row-gap: calc(4 * var(--u));
+      }
+      :root[data-wide] #grown .words {
+        grid-area: words;
+        font-size: calc(30 * var(--u));
+      }
+      :root[data-wide] #grown .stage {
+        grid-area: stage;
+      }
+      :root[data-wide] #grown .side {
+        grid-area: side;
+      }
       /* A level-up: its ✗ and ✓ beside the frame. */
       :root[data-wide] #levelup {
         flex-direction: row;
@@ -2594,6 +2689,14 @@
       <div class="arch"></div>
       <div class="choices"></div>
       <button class="close" type="button" aria-label="Not now">✗</button>
+    </div>
+    <div id="grown" role="dialog" aria-label="All grown up!" hidden>
+      <div class="words">All grown up!</div>
+      <div class="stage"><span class="window"></span></div>
+      <div class="side">
+        <div class="name"></div>
+        <button class="keep" type="button" aria-label="Yay!">✓</button>
+      </div>
     </div>
     <div id="levelup" hidden>
       <div class="stage">

@@ -1,3 +1,4 @@
+import { looksOf } from './wedding';
 import type { GameData } from '../data';
 import { everyone, stallOf, swapDone, type Swap } from './barn';
 import { earned } from './levels';
@@ -123,7 +124,7 @@ export function forwardToMirror(state: GameState): GameState {
 export function wearAtMirror(state: GameState, choice: MirrorChoice, data: GameData): GameState {
   const unicorn = state.stable?.mirror ? atMirror(state) : undefined;
   if (!unicorn) return state;
-  const has = earned(unicorn, data);
+  const has = earned(unicorn, data, looksOf(state, unicorn.look, data));
   if (choice.kind === 'horn' && !has.horns.includes(choice.horn)) return state;
   if (choice.kind !== 'horn' && !has[choice.kind]) return state;
   const worn =

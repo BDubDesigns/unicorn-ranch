@@ -35,6 +35,7 @@ import {
   type Placed,
 } from './stickers';
 import { askWhoRests, isFoal, walkerDoorOpen, walkToBarn, type RestCard } from './barn';
+import { foalSize, reactFoal, stepGrowing } from './growing';
 import {
   followParent,
   inWedding,
@@ -200,6 +201,8 @@ export interface GameState {
   foals: FoalState[];
   /** A wedding at the arch, from its picker to the naming card, or null. Never saved. */
   wedding: Wedding | null;
+  /** A foal that's just grown up, on the "All grown up!" card (who it is), or null. Never saved. */
+  grownUp: string | null;
   /** The unicorn she's caring for, up close in the care view (its index), or null on the ranch. */
   caring: number | null;
   /** A wild unicorn waiting at the fence to be befriended, or null. */
@@ -317,6 +320,7 @@ export function newGame(data: GameData): GameState {
     resting: null,
     foals: [],
     wedding: null,
+    grownUp: null,
     caring: null,
     wild: null,
     wildDue: null,
@@ -424,7 +428,9 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
     const record = foals.find((f) => f.look === unicorn.look && !f.grown);
     const parent = moved.find((u) => u.look === record?.follows);
     if (!record || !parent || inWedding(state, parent.look)) continue;
-    const followed = followParent(unicorn, parent, record.way, dt, data, hero.at);
+    // (As big as it's grown: further out from its parent as it grows wider.)
+    const size = foalSize(record, data);
+    const followed = followParent(unicorn, parent, record.way, dt, data, hero.at, size);
     moved[index] = followed.foal;
     foals = foals.map((f) => (f === record ? { ...f, way: followed.way } : f));
   }
@@ -449,23 +455,27 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   // One walking to the barn goes in once it's there; with more out than room, the card asks who
   // goes in for a rest.
   const next = askWhoRests(
-    stepWedding(
-      walkToBarn(
-        stepLevels(
-          stepIntro(
-            stepWild(
-              {
-                ...state,
-                elapsedS: state.elapsedS + dt,
-                hero,
-                unicorns,
-                foals,
-                trough,
-                manger,
-                tree: growTree(state.tree, dt, data),
-                plots: state.plots.map((plot) => growPlot(plot, dt, data)),
-                rng: rng.state,
-              },
+    stepGrowing(
+      stepWedding(
+        walkToBarn(
+          stepLevels(
+            stepIntro(
+              stepWild(
+                {
+                  ...state,
+                  elapsedS: state.elapsedS + dt,
+                  hero,
+                  unicorns,
+                  foals,
+                  trough,
+                  manger,
+                  tree: growTree(state.tree, dt, data),
+                  plots: state.plots.map((plot) => growPlot(plot, dt, data)),
+                  rng: rng.state,
+                },
+                dt,
+                data,
+              ),
               dt,
               data,
             ),
@@ -865,17 +875,12 @@ export function leaveCare(state: GameState, data: GameData): GameState {
  */
 export function touchUnicorn(state: GameState, index: number, data: GameData): GameState {
   const was = state.unicorns[index];
-  // Not one walking to the barn for a rest: she chose that, and it's on its way. Not a foal: it
-  // can't be cared for till it's grown.
-  if (
-    !was ||
-    state.caring === index ||
-    crossing(state) ||
-    was.look === state.toBarn ||
-    isFoal(state, was.look)
-  ) {
+  // Not one walking to the barn for a rest: she chose that, and it's on its way.
+  if (!was || state.caring === index || crossing(state) || was.look === state.toBarn) {
     return state;
   }
+  // A foal can't be cared for till it's grown: it hops and squeaks instead (queue 26).
+  if (isFoal(state, was.look)) return reactFoal(state, was.look);
   // Still stepping out to meet her: let it finish.
   const unicorn = was.pace > 1 && was.goal ? was : stopUnicorn(was, data);
   const pose = poseAfter(unicorn);

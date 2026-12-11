@@ -119,6 +119,7 @@ export function askWhoRests(state: GameState, data: GameData): GameState {
     state.stable !== null ||
     state.home !== null ||
     state.wedding !== null ||
+    state.grownUp !== null ||
     (state.landedS !== null && state.elapsedS - state.landedS < data.rest.welcomeS);
   return busy ? state : { ...state, resting: { coming: coming.look } };
 }
@@ -240,7 +241,9 @@ function withFoals(
     return intoBarn(state, index, data);
   }
   const it = state.barn.find((u) => u.look === foal);
-  if (!it) return state;
+  // One foal out at a time (queue 26): with another out, it waits in the barn.
+  const another = state.unicorns.some((u) => u.look !== foal && isFoal(state, u.look));
+  if (!it || another) return state;
   const at = besideBarn(data);
   return {
     ...state,

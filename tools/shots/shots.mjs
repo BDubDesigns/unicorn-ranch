@@ -398,6 +398,14 @@ const views = {
       await settle(page, 1500);
     },
   },
+  // Growing up (queue 26): the "All grown up!" card.
+  'grown-up': {
+    at: '/?named&test&foal&grow=2',
+    go: async (page) => {
+      await has(page, 'grown-up', 'foal1');
+      await settle(page, 1500);
+    },
+  },
   levelup: {
     at: '/?named&new&test&hearts=4',
     go: async (page) => {

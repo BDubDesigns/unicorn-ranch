@@ -283,6 +283,14 @@ const screens: Screen[] = [
     },
   },
   {
+    name: '"All grown up!", its name and ✓ beside the frame',
+    at: '/?named&new&test&foal&grow=2',
+    least: 96,
+    go: async (page) => {
+      await expect(body(page)).toHaveAttribute('data-grown-up', 'foal1', { timeout: 20_000 });
+    },
+  },
+  {
     name: 'naming, the names beside the window',
     at: '/?new&test',
     least: 76,

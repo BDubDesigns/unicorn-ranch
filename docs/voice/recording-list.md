@@ -18,6 +18,7 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | `name-ask.mp3`             | Dad | What will you call your unicorn?                      | The naming card comes up (the first time the game opens)                |          |
 | `rest-ask.mp3`             | Dad | Which unicorn would like a rest in the barn? Tap one! | The "who goes to rest?" card comes up (three would be out on the ranch) |          |
 | `wed-ask.mp3`              | Dad | Who would like to get married? Tap two unicorns!      | She taps the wedding arch: the picker comes up (who will marry?)        |          |
+| `grown-up.mp3`             | Dad | All grown up!                                         | A foal has grown up: the "All grown up!" card comes up                  |          |
 | `name-twinkle.mp3`         | Dad | Twinkle!                                              | She taps this name on the naming card                                   |          |
 | `name-sprinkles.mp3`       | Dad | Sprinkles!                                            | She taps this name on the naming card                                   |          |
 | `name-clover.mp3`          | Dad | Clover!                                               | She taps this name on the naming card                                   |          |
