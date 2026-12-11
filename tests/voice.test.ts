@@ -86,9 +86,12 @@ const lessonLines = rawGameData.voice.lines.filter(
 /** The lines offering each level's reward, as shipped (each level names its own). */
 const offerLines = rawGameData.voice.lines.filter((line) => line.on === 'offer');
 
-/** The naming card's lines, as shipped (the card asks with one, and each name has its own). */
+/**
+ * The naming card's lines, as shipped (the card asks with one, and each name has its own), and the
+ * names of unicorns that came with theirs (said under a family photo).
+ */
 const namingLines = rawGameData.voice.lines.filter(
-  (line) => line.on === 'name' || line.on === 'nameAsk',
+  (line) => line.on === 'name' || line.on === 'nameAsk' || line.on === 'photoName',
 );
 // The "who goes to rest?" card's line (queue 10).
 const restLines = rawGameData.voice.lines.filter((l) => l.on === 'restAsk');

@@ -23,6 +23,11 @@ export const wedding = {
     parent: 'owl-wed-parent',
     sibling: 'owl-wed-sibling',
     few: 'owl-wed-few',
+    // The owl as the new family lines up for their photo, and when she taps one of hers in the
+    // picker who's married already (no names in it: a recording can only have one spliced on at
+    // its start or end; the partner's picture shows who).
+    snap: 'owl-wed-snap',
+    married: 'owl-wed-married',
   },
   // The picker (as the "who goes to rest?" card, in the page's px): big framed portraits `framePx`
   // across, `columns` a row (upright, and sideways), names under them, a little arch over them, a ✗. A
@@ -40,6 +45,12 @@ export const wedding = {
     dimShare: 0.45,
     ink: 'cardInk',
     familyS: 4.5,
+    // Married ones stay in the picker (Brandon, Dec 11), greyed (`marriedShare` of their colour
+    // showing) with a 💍 (`ringPx` across): a tap on one slides its partner's picture in beside it
+    // with a heart, for `marriedS`, while the owl says they're married already.
+    marriedShare: 0.45,
+    ringPx: 30,
+    marriedS: 3.2,
   },
   // Where they stand, in the arch's frame (m: x across it, z out of its front toward where she
   // stands): the couple `apart` apart at `couple` (between their middles), facing each other, their
@@ -145,6 +156,40 @@ export const wedding = {
     },
   },
   reveal: { eye: [0.4, 0.95, 2.0], look: [0, 0.45, 0] },
+  // The family photo (Brandon, Dec 11), after the foal is named: the owl calls them together and
+  // they line up under the arch, the couple stepping to `apart` (between their middles) and
+  // turning out to her, `turn` (radians) in toward their foal between them, facing her; for
+  // `lineUpS`. A camera's click (`click`) and a white flash over the screen (`flashS`, in
+  // `flash`); the photo shows on the screen (`cardPx` wide upright, `sidewaysCardPx` on a phone on
+  // its side) for `showS`, then slides off toward her house in `slideS`, shrinking to `shrink` of
+  // its size, so she sees where it went (it hangs on her room's wall: photos.ts). Then they go home.
+  // The camera's `shot` is straight on, all three in it.
+  snap: {
+    apart: 2.5,
+    turn: 0.55,
+    lineUpS: 2.4,
+    flashS: 0.5,
+    flash: 'cloud',
+    showS: 2.2,
+    slideS: 1.2,
+    shrink: 0.2,
+    cardPx: 260,
+    sidewaysCardPx: 220,
+    click: {
+      wave: 'triangle',
+      notes: [2637, 1760],
+      noteS: 0.05,
+      attackS: 0.002,
+      ringS: 0.07,
+      bend: 0.85,
+      volume: 0.24,
+    },
+    shot: {
+      eye: [0, 1.9, 6.2],
+      look: [0, 0.85, 0.9],
+      upright: { eye: [0, 2.4, 8.6], look: [0, 0.9, 0.9] },
+    },
+  },
   // The reveal card's line for a foal (Unicorns & Foals: "A new friend appeared!").
   line: 'A new friend appeared!',
 } satisfies GameDataInput['wedding'];

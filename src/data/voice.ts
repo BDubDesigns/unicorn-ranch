@@ -43,6 +43,7 @@ export const voice = {
     weddingAsk: 'She taps the wedding arch: the picker comes up (who will marry?)',
     wedding: 'The owl through a wedding: each line as its part starts',
     grownUp: 'A foal has grown up: the "All grown up!" card comes up',
+    photoName: 'A family photo opened big says the names under it (unicorns that came named)',
     thirsty: 'A unicorn is thirsty (as it starts, then now and then)',
     hungry: 'A unicorn is hungry (as it starts, then now and then)',
     lonely: 'A unicorn wants petting (as it starts, then now and then)',
@@ -559,6 +560,23 @@ export const voice = {
       on: 'wedding',
       cooldownS: 0,
     },
+    // The family photo (Brandon, Dec 11): the owl calls the new family together for it, after the
+    // foal's named; and in the picker, a tap on one who's married already (no names: the partner's
+    // picture shows who).
+    {
+      id: 'owl-wed-snap',
+      who: 'owl',
+      words: 'Everyone together for a photo! Big smiles!',
+      on: 'wedding',
+      cooldownS: 0,
+    },
+    {
+      id: 'owl-wed-married',
+      who: 'owl',
+      words: 'Already married!',
+      on: 'wedding',
+      cooldownS: 0,
+    },
     // Growing up (queue 26): a stand-in for Dad's recording.
     { id: 'grown-up', who: 'narrator', words: 'All grown up!', on: 'grownUp', cooldownS: 0 },
     { id: 'name-twinkle', who: 'narrator', words: 'Twinkle!', on: 'name', cooldownS: 0 },
@@ -573,6 +591,15 @@ export const voice = {
     { id: 'name-pudding', who: 'narrator', words: 'Pudding!', on: 'name', cooldownS: 0 },
     { id: 'name-willow', who: 'narrator', words: 'Willow!', on: 'name', cooldownS: 0 },
     { id: 'name-pebble', who: 'narrator', words: 'Pebble!', on: 'name', cooldownS: 0 },
+    // The names of unicorns that came with their own (photos.names), said under a family photo.
+    { id: 'name-midnight', who: 'narrator', words: 'Midnight!', on: 'photoName', cooldownS: 0 },
+    {
+      id: 'name-cotton-candy',
+      who: 'narrator',
+      words: 'Cotton Candy!',
+      on: 'photoName',
+      cooldownS: 0,
+    },
     // A wild unicorn arrives at the fence: its name (placeholders for Brandon to rewrite and record).
     {
       id: 'midnight-arrives',

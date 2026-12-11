@@ -45,6 +45,7 @@ import {
   type Wedding,
 } from './wedding';
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
+import type { FamilyPhoto } from './photos';
 import { enterHome, stepHome, stopHome, type HomeState } from './home';
 import { barePlot, cover, dig, sow } from './farm';
 import type { PlotPoint } from '@qcfailed/kit/dig';
@@ -199,7 +200,12 @@ export interface GameState {
    * each couple has one foal, at its wedding.
    */
   foals: FoalState[];
-  /** A wedding at the arch, from its picker to the naming card, or null. Never saved. */
+  /**
+   * Her family photos, one per wedding, oldest first: each a frozen copy of how the new family
+   * looked at it (see photos.ts), hung on her room's wall.
+   */
+  photos: FamilyPhoto[];
+  /** A wedding at the arch, from its picker to the family photo, or null. Never saved. */
   wedding: Wedding | null;
   /** A foal that's just grown up, on the "All grown up!" card (who it is), or null. Never saved. */
   grownUp: string | null;
@@ -319,6 +325,7 @@ export function newGame(data: GameData): GameState {
     barnDoorS: null,
     resting: null,
     foals: [],
+    photos: [],
     wedding: null,
     grownUp: null,
     caring: null,

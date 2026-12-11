@@ -2,6 +2,7 @@ import type { GameData } from '../data';
 import { everyone, isFoal } from './barn';
 import { newUnicorn } from './herd';
 import { mixFoal, type Looks } from './mixing';
+import { takePhoto } from './photos';
 import { Rng } from './rng';
 import type { GameState, UnicornState } from './state';
 import { bodyOf, clearWay, inFrame, sideOf } from './care';
@@ -26,7 +27,9 @@ import {
  * (with his joke: `wedding.joke`); they come cheek to cheek, and she places a garland over both
  * their necks; petals, "You may now… nuzzle!", and they rub necks; hearts swirl, a pop, and their
  * foal stands between them, mixed from them
- * (`mixFoal`). Then the reveal card and the naming card, and the three of them go home up the lane.
+ * (`mixFoal`). Then the reveal card and the naming card, the family photo (Brandon, Dec 11: they
+ * line up under the arch, a flash, and the photo slides off to her house: photos.ts), and the three
+ * of them go home up the lane.
  *
  * Married couples are kept as each foal's parents: one foal per couple, and it comes at the
  * wedding, so a unicorn is married exactly when it's some foal's parent.
@@ -74,9 +77,18 @@ export type Kin = 'parent' | 'sibling';
 
 /** Where the wedding's got to (see `stepWedding`). */
 export type WeddingPhase =
-  'pick' | 'family' | 'walk' | 'vows' | 'garland' | 'nuzzle' | 'hearts' | 'reveal' | 'naming';
+  | 'pick'
+  | 'family'
+  | 'walk'
+  | 'vows'
+  | 'garland'
+  | 'nuzzle'
+  | 'hearts'
+  | 'reveal'
+  | 'naming'
+  | 'snap';
 
-/** A wedding, from the arch's picker to the naming card. Never saved. */
+/** A wedding, from the arch's picker to the family photo. Never saved. */
 export interface Wedding {
   phase: WeddingPhase;
   /**
@@ -89,6 +101,11 @@ export interface Wedding {
   s: number;
   /** Their foal, once it's come. */
   foal: string | null;
+  /**
+   * Picking, one she tapped who's married already, with its partner's picture beside it while the
+   * owl says so (`card.marriedS`): who, and for how long (s). Null otherwise.
+   */
+  married: { look: string; s: number } | null;
 }
 
 /** A unicorn's looks: its own, if it's a foal of hers, or its traits in the herd. */
@@ -120,20 +137,33 @@ export function kinOf(state: GameState, a: string, b: string): Kin | null {
   return null;
 }
 
+/** Who a married unicorn married (the other parent of its foal), or null. */
+export function partnerOf(state: GameState, look: string): string | null {
+  const parents = state.foals.find((f) => f.parents.includes(look))?.parents;
+  return parents?.find((p) => p !== look) ?? null;
+}
+
 /**
- * Who the arch's picker offers: every one of her grown unicorns (out or resting) that isn't
- * married, nor on its way into the barn, in the order she has them.
+ * Who the arch's picker shows (Brandon, Dec 11: "the picker should show the unicorns who are
+ * already married, so it makes sense"): every one of her grown unicorns (out or resting), not on
+ * its way into the barn, in the order she has them; the married ones greyed (see `brides`).
  */
+export function archChoices(state: GameState): UnicornState[] {
+  return everyone(state).filter((u) => !isFoal(state, u.look) && u.look !== state.toBarn);
+}
+
+/** Who the arch's picker offers to marry: the ones it shows that aren't married. */
 export function brides(state: GameState): UnicornState[] {
-  return everyone(state).filter(
-    (u) => !isFoal(state, u.look) && !isMarried(state, u.look) && u.look !== state.toBarn,
-  );
+  return archChoices(state).filter((u) => !isMarried(state, u.look));
 }
 
 /** At the arch: the picker comes up. */
 export function openArch(state: GameState): GameState {
   if (state.wedding) return state;
-  return { ...state, wedding: { phase: 'pick', picked: [], kin: null, s: 0, foal: null } };
+  return {
+    ...state,
+    wedding: { phase: 'pick', picked: [], kin: null, s: 0, foal: null, married: null },
+  };
 }
 
 /** The picker's ✗: not now (only while picking). */
@@ -142,12 +172,18 @@ export function closeArch(state: GameState): GameState {
 }
 
 /**
- * She taps a portrait on the picker. The first is picked (a tap on it again unpicks it); the
- * second, if they're family, has the owl explain (`family`), and then clears; otherwise they marry.
+ * She taps a portrait on the picker. One who's married already: its partner's picture slides in
+ * beside it, with a heart, while the owl says so (`married`; her pick, if any, stays). Otherwise the
+ * first is picked (a tap on it again unpicks it); the second, if they're family, has the owl
+ * explain (`family`), and then clears; otherwise they marry.
  */
 export function pickBride(state: GameState, look: string, data: GameData): GameState {
-  const wedding = state.wedding;
-  if (wedding?.phase !== 'pick' || !brides(state).some((u) => u.look === look)) return state;
+  const was = state.wedding;
+  if (was?.phase !== 'pick' || !archChoices(state).some((u) => u.look === look)) return state;
+  if (isMarried(state, look)) {
+    return { ...state, wedding: { ...was, married: { look, s: 0 } } };
+  }
+  const wedding = { ...was, married: null };
   const [first] = wedding.picked;
   if (first === look) return { ...state, wedding: { ...wedding, picked: [] } };
   if (first === undefined) return { ...state, wedding: { ...wedding, picked: [look] } };
@@ -222,7 +258,7 @@ function marry(state: GameState, a: string, b: string, data: GameData): GameStat
     ...state,
     unicorns,
     barn: state.barn.filter((u) => u.look !== a && u.look !== b),
-    wedding: { phase: 'walk', picked: [a, b], kin: null, s: 0, foal: null },
+    wedding: { phase: 'walk', picked: [a, b], kin: null, s: 0, foal: null, married: null },
   };
 }
 
@@ -249,9 +285,14 @@ export function stepWedding(state: GameState, dt: number, data: GameData): GameS
   if (!w) return state;
   const s = w.s + dt;
   const next = (phase: WeddingPhase): GameState => ({ ...state, wedding: { ...w, phase, s: 0 } });
-  const { places, vowsS, nuzzleS, heartsS, card } = data.wedding;
+  const { places, vowsS, nuzzleS, heartsS, card, snap } = data.wedding;
   switch (w.phase) {
-    case 'pick':
+    case 'pick': {
+      // A married one's partner shows for a while, then the picker's as it was.
+      const married = w.married && { ...w.married, s: w.married.s + dt };
+      const still = married && married.s < card.marriedS ? married : null;
+      return { ...state, wedding: { ...w, s, married: still } };
+    }
     case 'garland':
       return { ...state, wedding: { ...w, s } };
     case 'family':
@@ -283,12 +324,52 @@ export function stepWedding(state: GameState, dt: number, data: GameData): GameS
       if (state.intro) return { ...state, wedding: { ...w, s } };
       const index = state.unicorns.findIndex((u) => u.look === w.foal);
       const named = index < 0 || state.unicorns[index]?.name !== null;
-      if (named) return goHome(state, data);
+      if (named) return lineUp(state, data);
       return { ...next('naming'), naming: { index, picked: null } };
     }
     case 'naming':
-      return state.naming ? { ...state, wedding: { ...w, s } } : goHome(state, data);
+      return state.naming ? { ...state, wedding: { ...w, s } } : lineUp(state, data);
+    case 'snap': {
+      // The flash: the photo's taken, as they are now; it shows, slides off to her house, and
+      // they go home.
+      const [a, b] = w.picked;
+      const flash = w.s < snap.lineUpS && s >= snap.lineUpS;
+      const snapped =
+        flash && a !== undefined && b !== undefined && w.foal !== null
+          ? takePhoto(state, a, b, w.foal, data)
+          : state;
+      if (s < snap.lineUpS + snap.showS + snap.slideS) {
+        return { ...snapped, wedding: { ...w, s } };
+      }
+      return goHome(snapped, data);
+    }
   }
+}
+
+/**
+ * The family photo (Brandon, Dec 11): the owl calls them together, and they line up under the
+ * arch for it, the couple either side of their foal turned out to her (`snap.turn` in toward it),
+ * their foal facing her. With no foal (it never came), they just go home.
+ */
+function lineUp(state: GameState, data: GameData): GameState {
+  const w = state.wedding;
+  if (!w?.foal) return goHome(state, data);
+  const { yaw } = data.ranch.spots.arch;
+  const middle = archPoint(0, 0, data);
+  const across: Point = [Math.cos(yaw), -Math.sin(yaw)];
+  const unicorns = state.unicorns.map((u) => {
+    if (u.look === w.foal) return { ...u, goal: null, heading: yaw };
+    if (!w.picked.includes(u.look)) return u;
+    // (Its side of the middle, across the arch: turned in toward the other side.)
+    const side = (u.at[0] - middle[0]) * across[0] + (u.at[1] - middle[1]) * across[1];
+    return { ...u, goal: null, heading: yaw - Math.sign(side) * data.wedding.snap.turn };
+  });
+  return {
+    ...state,
+    unicorns,
+    naming: null,
+    wedding: { ...w, phase: 'snap', s: 0, married: null },
+  };
 }
 
 /** The pop: their foal stands between them, mixed from them, and the reveal card comes up. */
@@ -365,10 +446,16 @@ function goHome(state: GameState, data: GameData): GameState {
 export function weddingLine(before: GameState, after: GameState, data: GameData): string | null {
   const w = after.wedding;
   const was = before.wedding;
-  if (!w || was?.phase === w.phase) return null;
+  // (A married one tapped since: newly shown, another one, or the same one again, its time restarted.)
+  const m = w?.married;
+  const n = was?.married;
+  const tapped = m != null && (n == null || m.look !== n.look || m.s < n.s);
+  if (!w || (was?.phase === w.phase && !tapped)) return null;
   const { lines, joke } = data.wedding;
   switch (w.phase) {
     case 'pick':
+      // (A tap on one who's married already: the owl says so, each tap.)
+      if (tapped) return lines.married;
       return was ? null : brides(after).length < 2 ? lines.few : lines.ask;
     case 'family':
       return w.kin === 'parent' ? lines.parent : lines.sibling;
@@ -379,6 +466,8 @@ export function weddingLine(before: GameState, after: GameState, data: GameData)
       return lines.garland;
     case 'nuzzle':
       return lines.nuzzle;
+    case 'snap':
+      return lines.snap;
     default:
       return null;
   }
@@ -548,7 +637,13 @@ export function quickWedding(data: GameData): GameData {
       beats: { ...w.beats, stepS: w.beats.stepS * share, bornS: w.beats.bornS * share },
       nuzzle: { ...w.nuzzle, afterS: w.nuzzle.afterS * share, rubS: w.nuzzle.rubS * share },
       camera: { ...w.camera, moveS: w.camera.moveS * share },
-      card: { ...w.card, familyS: w.card.familyS * share },
+      card: { ...w.card, familyS: w.card.familyS * share, marriedS: w.card.marriedS * share },
+      snap: {
+        ...w.snap,
+        lineUpS: w.snap.lineUpS * share,
+        showS: w.snap.showS * share,
+        slideS: w.snap.slideS * share,
+      },
     },
   };
 }

@@ -72,9 +72,13 @@ export function guestLook(index: number): string {
 /** The game's data with `count` stand-in unicorns in its herd (at most `mostGuests`). */
 export function withGuests(data: GameData, count: number): GameData {
   const herd: Record<string, Traits> = { ...data.herd };
+  const names: Record<string, string> = { ...data.photos.names };
   const first = data.herd[data.unicorn.start];
   if (!first) return data;
   for (const [index, look] of looks.slice(0, Math.max(0, count)).entries()) {
+    // Its name said under a family photo: the naming card's line for the same name.
+    const line = data.naming.names.find((choice) => choice.name === look.name)?.line;
+    if (line !== undefined) names[guestLook(index)] = line;
     herd[guestLook(index)] = {
       ...first,
       name: look.name,
@@ -84,7 +88,7 @@ export function withGuests(data: GameData, count: number): GameData {
       mark: { shape: look.mark, colour: 'heart' },
     };
   }
-  return { ...data, herd };
+  return { ...data, herd, photos: { ...data.photos, names } };
 }
 
 /** A stand-in (by its index) as a unicorn of hers, at `at` facing `heading`, its needs half met. */

@@ -9,6 +9,7 @@ import { levels } from './levels';
 import { naming } from './naming';
 import { rest, stable } from './stable';
 import { palette } from './palette';
+import { photos } from './photos';
 import { planting } from './planting';
 import { ranch } from './ranch';
 import { scene, timing } from './scene';
@@ -33,6 +34,7 @@ export const rawGameData: GameDataInput = {
   herd,
   foals,
   wedding,
+  photos,
   marks,
   apples,
   frames,
