@@ -14,7 +14,7 @@ import {
   type PlantingRules,
 } from '../src/core/farm';
 import { growPlot, plotThirsty, seedPlots, treeStage } from '../src/core/orchard';
-import { fullHeaps, heapAngle, type PlotPoint } from '../src/core/hole';
+import { fullHeaps, heapAngle, type PlotPoint } from '@qcfailed/kit/dig';
 import { fromSave, toSave } from '../src/core/save';
 import {
   atPlot,

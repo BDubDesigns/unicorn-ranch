@@ -21,7 +21,7 @@ import { nextStop, panRange, panToStall, rowArrows, rowMiddle, settleRow } from 
 import { buildings, type Building } from '../core/door';
 import { atMirror, type StableState } from '../core/stable';
 import { growth } from '../core/farm';
-import type { PlotPoint } from '../core/hole';
+import type { PlotPoint } from '@qcfailed/kit/dig';
 import { eating, lessonPassage, sumOf } from '../core/lesson';
 import { Rng } from '../core/rng';
 import { shakeMove, shakeStart, type Shake } from '../core/shake';

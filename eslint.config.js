@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 const renderingLibraries = {
   patterns: [
     {
-      group: ['phaser', 'phaser/*', 'three', 'three/*'],
+      group: ['phaser', 'phaser/*', 'three', 'three/*', '@qcfailed/kit/dig/soil'],
       message: 'Rules, core and data code must stay renderer-free.',
     },
   ],
