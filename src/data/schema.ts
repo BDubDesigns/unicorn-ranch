@@ -1354,6 +1354,14 @@ export const walkSchema = z.object({
     touch: positive,
     deep: positive,
   }),
+  /**
+   * Finding her way round what's in the way (Dec 11: she was trapped in the notch between the
+   * school and the hay pile, and between the boulder and the field fence, sliding along one thing
+   * into the other and back): the shortest way round, turning only at corners grown by her
+   * radius and `margin` m more. A goal where she doesn't fit moves to the nearest place she does,
+   * looked for in rings `step` m apart, out to `within` m.
+   */
+  route: z.object({ margin: positive, step: positive, within: positive }),
   areas: z.object({ ranch: areaSchema, orchard: areaSchema }),
   /**
    * The lane from the ranch to the orchard: a path through these `points`, from the ranch's side of

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyOf, fits } from '../src/core/care';
+import { bodyOf, fits, inFrame, neckOf } from '../src/core/care';
 import { newUnicorn } from '../src/core/herd';
 import { Rng } from '../src/core/rng';
 import {
@@ -11,8 +11,12 @@ import {
   type GameState,
 } from '../src/core/state';
 import {
+  aimFor,
+  clearSpot,
   goToGround,
   headingTo,
+  obstacles,
+  onGround,
   pushOut,
   spotAt,
   standPoint,
@@ -32,6 +36,8 @@ function run(state: GameState, seconds: number): GameState {
   for (let t = 0; t < seconds; t += frame) s = step(s, frame, data);
   return s;
 }
+
+const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 const near = (a: readonly number[], b: readonly number[], within = 0.2): boolean =>
   Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0)) <= within;
@@ -87,7 +93,177 @@ describe('walking', () => {
     if (!unicorn) throw new Error('No unicorn');
     const after = run(sendToUnicorn(start, 0, data), 0.1);
     const goal = after.hero.goal;
-    expect(goal?.face).toEqual(unicorn.at);
+    expect(goal?.face).toEqual(neckOf(unicorn, data));
+  });
+
+  // Its fallback stopped her 1.1 m from its middle, give or take `arrive`: up to 1.22 m, past
+  // startCare's 1.06 m reach, so she stood there and nothing happened (and from in front, its
+  // body kept her farther off still).
+  it('sent to a unicorn by the fallback, from any side, she ends up caring for it', () => {
+    const fresh = newGame(data);
+    const was = fresh.unicorns[0];
+    if (!was) throw new Error('No unicorn');
+    const unicorn = { ...was, at: [-1, 1] as Point, heading: 0.5, goal: null, restS: 1e6 };
+    for (const [x, z] of [
+      [3, 0],
+      [-3, 0],
+      [0, 3],
+      [0, -3],
+      [2, 2],
+    ] as const) {
+      const from = inFrame(unicorn, x, z);
+      const hero = { ...fresh.hero, at: from, goal: null };
+      let s = sendToUnicorn({ ...fresh, hero, unicorns: [unicorn] }, 0, data);
+      for (let t = 0; t < 8 && s.caring === null; t += frame) s = step(s, frame, data);
+      expect({ from: [x, z], caring: s.caring }).toEqual({ from: [x, z], caring: 0 });
+    }
+  });
+});
+
+describe('finding her way round the scenery', () => {
+  const { speed, radius } = data.walk.hero;
+  // A frame at a time as a slow phone draws them.
+  const slow = 1 / 30;
+
+  /** Whether she stands clear of every footprint, on the ground (as walking keeps her). */
+  const clear = (p: Point): boolean =>
+    onGround(p, data) && obstacles(data).every((o) => pushOut(o, p, radius - 1e-6) === null);
+
+  /** The length of the shortest way round the scenery, corner to corner (m). */
+  function wayLength(from: Point, to: Point): number {
+    let at = from;
+    let length = 0;
+    for (let i = 0; i < 50 && apart(at, to) > 1e-9; i++) {
+      const next = aimFor(at, to, radius, data);
+      length += apart(at, next);
+      at = next;
+    }
+    return length;
+  }
+
+  /**
+   * She taps `tap` from `from` and walks there (no unicorns about): how long it took, where she
+   * stopped, and whether she ever stood somewhere she doesn't fit.
+   */
+  function walk(from: Point, tap: Point): { s: number; left: number; snug: boolean; goal: Point } {
+    const goal = goToGround(tap, radius, data, from);
+    if (!goal) throw new Error(`no goal at ${tap.join(', ')}`);
+    let w: Walker = { at: from, heading: 0, goal, stuckS: 0, slide: 0, held: null };
+    let s = 0;
+    let snug = true;
+    for (; s < 30 && w.goal; s += slow) {
+      w = walkStep(w, speed, radius, slow, data, [], data.walk.ghost);
+      snug &&= clear(w.at);
+    }
+    return { s, left: apart(w.at, goal.at), snug, goal: goal.at };
+  }
+
+  /** She gets there, standing clear all the way, in the time the shortest way takes (and a bit). */
+  function expectGetsThere(from: Point, tap: Point): void {
+    const { s, left, snug, goal } = walk(from, tap);
+    const most = wayLength(from, goal) / speed + 0.5;
+    const got = { from, tap, there: left <= data.walk.arrive + 1e-6, snug, late: s > most };
+    expect(got).toEqual({ from, tap, there: true, snug: true, late: false });
+  }
+
+  // The school and the manger's hay pile stand closer than she's wide: she slid along one into
+  // the other and back, shaking there and never giving up (Dec 11).
+  it('never traps her in the notch between the school and the hay pile', () => {
+    const notch: Point = [3.6, -3.3];
+    // A tap in it sends her to the nearest place she fits, just outside it.
+    const goal = goToGround(notch, radius, data, [0, 0]);
+    expect(goal && clear(goal.at)).toBe(true);
+    // To it from all round, and from just outside it all over the yard.
+    for (const from of [
+      [0, 0],
+      [5, -2],
+      [2, -4.5],
+      [6.5, -4.5],
+      [-2, -9.5],
+    ] as Point[]) {
+      expectGetsThere(from, notch);
+    }
+    const mouth = goal?.at ?? notch;
+    for (const tap of [
+      [0, 0],
+      [5, -2],
+      [2, -4.5],
+      [4.7, 1.5],
+      [-1.6, 0.8],
+    ] as Point[]) {
+      expectGetsThere(mouth, tap);
+    }
+  });
+
+  it("walks her out of a place she doesn't fit at once, never back and forth", () => {
+    // Deep in the notch (as a save or a unicorn could leave her), going to the yard.
+    const goal = goToGround([0, 0], radius, data, [3.9, -3.6]);
+    let w: Walker = { at: [3.9, -3.6], heading: 0, goal, stuckS: 0, slide: 0, held: null };
+    w = walkStep(w, speed, radius, slow, data, [], data.walk.ghost);
+    expect(clear(w.at)).toBe(true);
+    expect(apart(w.at, [3.9, -3.6])).toBeLessThan(0.5);
+  });
+
+  // A big stone by the field fence at each side of the yard: she was wedged between it and the
+  // fence (the one at -7.2, 5.4 for Brandon on Dec 11), and a tap away wedged her again.
+  it('never wedges her between a stone and the field fence', () => {
+    const cases: [Point, Point][] = [
+      [
+        [-9.2, 5.82],
+        [5.43, 3.03],
+      ],
+      [
+        [-7.88, 5.9],
+        [-3, 5.4],
+      ],
+      [
+        [-7.88, 5.9],
+        [-4, 7.5],
+      ],
+      [
+        [-6.4, 5.95],
+        [-9.5, 5],
+      ],
+      [
+        [9.32, 5.18],
+        [-8.32, 5.86],
+      ],
+      [
+        [7.87, 5.9],
+        [3, 5],
+      ],
+      [
+        [8.29, 5.82],
+        [-1.8, 3.31],
+      ],
+    ];
+    for (const [from, tap] of cases) expectGetsThere(clearSpot(from, radius, data), tap);
+  });
+
+  it('gets her to seeded taps all over the ranch and the orchard, by the shortest way', () => {
+    const rng = new Rng('round the scenery');
+    const somewhere = (area: 'ranch' | 'orchard'): Point => {
+      const { at, radius: r } = data.walk.areas[area];
+      for (;;) {
+        const out = r * Math.sqrt(rng.next());
+        const turn = rng.next() * Math.PI * 2;
+        const p: Point = [at[0] + out * Math.sin(turn), at[1] + out * Math.cos(turn)];
+        if (fits(p, radius, data)) return p;
+      }
+    };
+    let walks = 0;
+    for (const area of ['ranch', 'ranch', 'orchard'] as const) {
+      for (let i = 0; i < 100; i++) {
+        const from = somewhere(area);
+        const tap = somewhere(area);
+        // (Not out between the areas, where a tap goes nowhere, nor along the lane.)
+        const goal = goToGround(tap, radius, data, from);
+        if (!goal || goal.cross) continue;
+        expectGetsThere(from, tap);
+        walks += 1;
+      }
+    }
+    expect(walks).toBeGreaterThan(250);
   });
 });
 

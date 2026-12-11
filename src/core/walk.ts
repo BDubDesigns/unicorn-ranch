@@ -1,7 +1,17 @@
 import { areaNames, type Area, type GameData, type SpotName } from '../data';
+import {
+  cornersOf,
+  crosses,
+  inside,
+  nextOnWay,
+  toLocal,
+  toWorld,
+  type Box,
+  type Corners,
+  type Point,
+} from './route';
 
-/** A point on the ground: x, z (m). */
-export type Point = readonly [number, number];
+export type { Point } from './route';
 
 /**
  * Where someone is going: the point, the spot it belongs to (if any), what to face there, and which
@@ -75,11 +85,8 @@ export interface Ghosting {
  * A rectangle on the ground nobody walks through, turned by `yaw`: a spot's footprint, or (with no
  * spot) a unicorn's body.
  */
-export interface Obstacle {
+export interface Obstacle extends Box {
   spot: SpotName | null;
-  at: Point;
-  yaw: number;
-  half: Point;
 }
 
 /** How long someone can be held up before they stop trying (s): long enough to slide the length of
@@ -160,28 +167,12 @@ export function solidScenery(data: GameData): Obstacle[] {
   });
 }
 
-/** A point turned by `yaw` about y (as three.js turns things), from an obstacle's frame. */
-function toWorld(o: Obstacle, x: number, z: number): Point {
-  const c = Math.cos(o.yaw);
-  const s = Math.sin(o.yaw);
-  return [o.at[0] + x * c + z * s, o.at[1] - x * s + z * c];
-}
-
-/** A world point in an obstacle's own frame. */
-function toLocal(o: Obstacle, p: Point): Point {
-  const dx = p[0] - o.at[0];
-  const dz = p[1] - o.at[1];
-  const c = Math.cos(o.yaw);
-  const s = Math.sin(o.yaw);
-  return [dx * c - dz * s, dx * s + dz * c];
-}
-
 /**
  * A point in a spot's own frame (m: x across it, z out its front), in the world: turned by its yaw
  * as three.js turns things.
  */
 export function spotPoint(spot: { at: Point; yaw: number }, x: number, z: number): Point {
-  return toWorld({ spot: null, at: spot.at, yaw: spot.yaw, half: [0, 0] }, x, z);
+  return toWorld({ at: spot.at, yaw: spot.yaw, half: [0, 0] }, x, z);
 }
 
 /**
@@ -212,32 +203,6 @@ function outOf(o: Obstacle, p: Point, radius: number): Point {
     hx - Math.abs(x) < hz - Math.abs(z) ? [x >= 0 ? 1 : -1, 0] : [0, z >= 0 ? 1 : -1];
   const tip = toWorld(o, normal[0], normal[1]);
   return [tip[0] - o.at[0], tip[1] - o.at[1]];
-}
-
-/**
- * Whether the way from `a` to `b` (both in an obstacle's own frame) passes through the inside of a
- * rectangle this big (half sizes), not just along its edge.
- */
-function crosses(a: Point, b: Point, hx: number, hz: number): boolean {
-  let from = 0;
-  let to = 1;
-  const edge = 1e-6;
-  for (const [start, end, half] of [
-    [a[0], b[0], hx - edge],
-    [a[1], b[1], hz - edge],
-  ] as const) {
-    const d = end - start;
-    if (Math.abs(d) < 1e-12) {
-      if (Math.abs(start) >= half) return false;
-      continue;
-    }
-    const t1 = (-half - start) / d;
-    const t2 = (half - start) / d;
-    from = Math.max(from, Math.min(t1, t2));
-    to = Math.min(to, Math.max(t1, t2));
-    if (from >= to) return false;
-  }
-  return true;
 }
 
 /**
@@ -421,8 +386,7 @@ export function goToGround(p: Point, radius: number, data: GameData, from: Point
   if (spot === 'field') return toFence(p, radius, data, from);
   if (spot) return goToSpot(spot, from, data);
   if (betweenAreas(p, data)) return null;
-  let at = ontoGround(p, data);
-  for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
+  const at = clearSpot(ontoGround(p, data), radius, data);
   const cross = areaAt(from, data) !== areaAt(at, data);
   return { at, spot: null, face: null, pet: null, via: tripVia(from, at, data), cross };
 }
@@ -434,27 +398,10 @@ export function goToGround(p: Point, radius: number, data: GameData, from: Point
 function toFence(p: Point, radius: number, data: GameData, from: Point): Goal {
   const { at: middle, size } = data.ranch.spots.field;
   const line = middle[1] - size[1] / 2;
-  let at = ontoGround([p[0], line - data.walk.standGap], data, radius);
-  for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
+  const at = clearSpot(ontoGround([p[0], line - data.walk.standGap], data, radius), radius, data);
   const cross = areaAt(from, data) !== areaAt(at, data);
   const face: Point = [at[0], line + 1];
   return { at, spot: 'field', face, pet: null, via: tripVia(from, at, data), cross };
-}
-
-/**
- * A goal beside someone (a unicorn): just out of their way, on the near side, facing them, and
- * petting them on arrival if `pet` is their index.
- */
-export function goToWalker(target: Walker, from: Point, gap: number, pet: number | null): Goal {
-  const dx = from[0] - target.at[0];
-  const dz = from[1] - target.at[1];
-  const length = Math.hypot(dx, dz) || 1;
-  return {
-    at: [target.at[0] + (dx / length) * gap, target.at[1] + (dz / length) * gap],
-    spot: null,
-    face: target.at,
-    pet,
-  };
 }
 
 /**
@@ -480,13 +427,70 @@ function ontoGround(p: Point, data: GameData, inset = 0): Point {
   return edges.reduce((best, e) => (apart(p, e) < apart(p, best) ? e : best));
 }
 
-/** Keeps a walker this wide out of every footprint (and these others) and on the ground. */
+/**
+ * Keeps a walker this wide out of every footprint (and these others) and on the ground. Pushed
+ * out of one footprint into another (in the notch where two stand closer than they're wide), they
+ * go to the nearest place they fit instead: pushed back and forth between the two, every frame,
+ * Lara shook there and never gave up (the school and the hay pile, Dec 11).
+ */
 function settle(p: Point, radius: number, data: GameData, others: readonly Obstacle[]): Point {
   let at = ontoGround(p, data);
   for (let pass = 0; pass < 2; pass++) {
     for (const o of [...others, ...obstacles(data)]) at = pushOut(o, at, radius)?.at ?? at;
   }
+  return standsClear(at, radius, data) ? at : clearSpot(at, radius, data);
+}
+
+/** Whether someone this wide stands here clear of every footprint, on the ground. */
+function standsClear(p: Point, radius: number, data: GameData): boolean {
+  return onGround(p, data) && obstacles(data).every((o) => !inside(o, p, radius));
+}
+
+/**
+ * The nearest place to `p` someone this wide stands clear of every footprint, on the ground:
+ * pushed out of the footprints it's in, or if that leaves it in another (a notch narrower than
+ * they are), the nearest clear point round it, looked for in rings `walk.route.step` apart out to
+ * `walk.route.within` m (`p` itself if there's none).
+ */
+export function clearSpot(p: Point, radius: number, data: GameData): Point {
+  let at = p;
+  for (const o of obstacles(data)) at = pushOut(o, at, radius)?.at ?? at;
+  if (standsClear(at, radius, data)) return at;
+  const { step, within } = data.walk.route;
+  for (let r = step; r <= within + 1e-9; r += step) {
+    const around = Math.max(8, Math.ceil((2 * Math.PI * r) / step));
+    for (let k = 0; k < around; k++) {
+      const turn = (2 * Math.PI * k) / around;
+      const q: Point = [p[0] + Math.sin(turn) * r, p[1] + Math.cos(turn) * r];
+      if (standsClear(q, radius, data)) return q;
+    }
+  }
   return at;
+}
+
+const ways = new WeakMap<GameData, Map<number, Corners>>();
+
+/** The footprints' corners for a walker this wide, to find a way round them (see route.ts). */
+function cornersFor(data: GameData, radius: number): Corners {
+  let byRadius = ways.get(data);
+  if (!byRadius) {
+    byRadius = new Map();
+    ways.set(data, byRadius);
+  }
+  let corners = byRadius.get(radius);
+  if (!corners) {
+    corners = cornersOf(obstacles(data), radius, data.walk.route.margin, (p) => onGround(p, data));
+    byRadius.set(radius, corners);
+  }
+  return corners;
+}
+
+/**
+ * Where a walker this wide at `from` heads next for `target`: straight there if no footprint is in
+ * the way, else the next corner on the shortest way round them (`target` if there's none).
+ */
+export function aimFor(from: Point, target: Point, radius: number, data: GameData): Point {
+  return nextOnWay(from, target, cornersFor(data, radius)) ?? target;
 }
 
 /** A walker's fresh start, going nowhere: no headway lost, nothing to slide round or walk through. */
@@ -553,8 +557,12 @@ export function walkStep(
   const out =
     ghost !== null && among.length > 0 && (w.held?.out === true || within(ghost.deep).length > 0);
   const solid = through ? [] : out ? others.filter((o) => !among.includes(o)) : others;
-  const stride = Math.min(speed * dtS, distance);
-  const dir: Point = [dx / distance, dz / distance];
+  // Round the footprints by the shortest way: straight for the next corner on it (others, the
+  // unicorns, move: those she slides round as she meets them).
+  const aim = aimFor(w.at, target, radius, data);
+  const toAim = Math.max(1e-9, apart(w.at, aim));
+  const stride = Math.min(speed * dtS, toAim);
+  const dir: Point = [(aim[0] - w.at[0]) / toAim, (aim[1] - w.at[1]) / toAim];
   let move: Point = dir;
   let slide = 0;
   const ahead: Point = [w.at[0] + dir[0] * stride, w.at[1] + dir[1] * stride];
@@ -572,12 +580,15 @@ export function walkStep(
     // it to the goal (one way round if it's dead ahead).
     const [nx, nz] = blocked.out;
     const along: Point = [-nz, nx];
-    slide = w.slide !== 0 ? w.slide : shorterWay(blocked.o, w.at, along, target, radius);
+    // (Round one of the others, toward where she's going, not the corner the way turns at: one
+    // standing on that corner sent a foal round its parent's back, away from its spot.)
+    const toward = solid.includes(blocked.o) ? target : aim;
+    slide = w.slide !== 0 ? w.slide : shorterWay(blocked.o, w.at, along, toward, radius);
     move = [along[0] * slide, along[1] * slide];
   }
   const at = settle([w.at[0] + move[0] * stride, w.at[1] + move[1] * stride], radius, data, solid);
-  const left = Math.hypot(target[0] - at[0], target[1] - at[1]);
-  const stuck = left > distance - stride * 0.25 ? w.stuckS + dtS : 0;
+  const left = apart(aim, at);
+  const stuck = left > toAim - stride * 0.25 ? w.stuckS + dtS : 0;
   if (stuck > stuckS) return { ...w, at, goal: null, ...still };
   const moved = Math.hypot(at[0] - w.at[0], at[1] - w.at[1]);
   let heading = moved > 1e-6 ? headingTo(w.at, at) : w.heading;
@@ -601,7 +612,7 @@ export function walkStep(
   const by = others.some((o) => pushOut(o, at, radius + ghost.touch) !== null);
   const paid = (before - best) / (speed * ghost.headway);
   const s = Math.max(0, (w.held?.s ?? 0) + (by || (w.held?.s ?? 0) > 0 ? dtS : 0) - paid);
-  if (s > 0 && distance > 1e-6) heading = headingTo(at, target);
+  if (s > 0 && toAim > 1e-6) heading = headingTo(at, aim);
   // (Not on her way to care for one: it picked a side she can get to, and she stands clear there.)
   if (s > ghost.heldS && goal.pet === null) {
     return {
