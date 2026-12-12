@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { appName, hex, iconFiles, manifestOf } from './src/core/homeApp.ts';
-import { precacheList, type OfflineRules } from './src/core/offline.ts';
+import { precacheList, type OfflineRules, type PrecacheEntry } from './src/core/offline.ts';
 import { app } from './src/data/app.ts';
 import { hero } from './src/data/hero.ts';
 import { palette } from './src/data/palette.ts';
@@ -60,7 +60,7 @@ function voiceFiles(): Plugin {
  * - the web app manifest (`manifest.webmanifest`, served by the dev server too) and the page's tags
  *   for it (the manifest, the icons, the theme colour, iOS's home-screen tags);
  * - the offline cache's service worker, `/sw.js` (src/offline/sw.ts, built on its own as a classic
- *   script once the game's built), given this build's file list and a version (a hash of every
+ *   script once the game's built), given this build's file list (each file's hash) and a version (a hash of every
  *   file it caches, so any change installs a new worker).
  * A missing icon fails the build (tools/icons/ makes them).
  */
@@ -142,13 +142,18 @@ function homeApp(): Plugin {
       };
       const built = Object.keys(bundle);
       const publicFiles = config.build.copyPublicDir ? filesIn(publicDir) : [];
-      const precache = precacheList(built, publicFiles, rules, workerFile);
-      // The version: every cached file's contents, and the rules.
+      const paths = precacheList(built, publicFiles, rules, workerFile);
+      // Each file's hash (so the next build copies the ones it hasn't changed), and the version:
+      // all of them, and the rules.
+      const precache: PrecacheEntry[] = paths.map((path) => ({
+        path,
+        hash: createHash('sha256')
+          .update(readFileSync(join(outDir, path === '' ? 'index.html' : path)))
+          .digest('hex')
+          .slice(0, 16),
+      }));
       const hash = createHash('sha256').update(JSON.stringify(data.app.offline));
-      for (const path of precache) {
-        hash.update(`${path}\0`);
-        hash.update(readFileSync(join(outDir, path === '' ? 'index.html' : path)));
-      }
+      for (const entry of precache) hash.update(`${entry.path}\0${entry.hash}\0`);
       const version = hash.digest('hex').slice(0, 12);
       await build({
         configFile: false,
@@ -182,6 +187,30 @@ function homeApp(): Plugin {
   };
 }
 
+/**
+ * Every file the game ships under public/ (but the voice's recordings) and its size in bytes, made
+ * as it builds: `import bytes from 'virtual:public-bytes'`. The title's loading bar (queue 30)
+ * counts the models' real bytes, even when a download doesn't say how big it is.
+ */
+function publicBytes(): Plugin {
+  const id = 'virtual:public-bytes';
+  const resolved = `\0${id}`;
+  const publicDir = join(import.meta.dirname, 'public');
+  return {
+    name: 'public-bytes',
+    resolveId: (source) => (source === id ? resolved : null),
+    load: (source) => {
+      if (source !== resolved) return null;
+      const sizes: Record<string, number> = {};
+      for (const file of filesIn(publicDir)) {
+        if (file.startsWith(`${voice.recordings.dir}/`)) continue;
+        sizes[file] = statSync(join(publicDir, file)).size;
+      }
+      return `export default ${JSON.stringify(sizes)};`;
+    },
+  };
+}
+
 /** A git answer, or undefined where there's no git (or no repo). */
 function git(...args: string[]): string | undefined {
   try {
@@ -202,7 +231,7 @@ const branch = process.env['CF_PAGES_BRANCH'] ?? git('rev-parse', '--abbrev-ref'
 const commit = process.env['CF_PAGES_COMMIT_SHA'] ?? git('rev-parse', 'HEAD') ?? '';
 
 export default defineConfig({
-  plugins: [voiceFiles(), homeApp()],
+  plugins: [voiceFiles(), publicBytes(), homeApp()],
   define: {
     'import.meta.env.VITE_BRANCH': JSON.stringify(branch),
     'import.meta.env.VITE_COMMIT': JSON.stringify(commit),

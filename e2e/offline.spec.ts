@@ -7,6 +7,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -14,6 +15,7 @@ import { extname, join, normalize } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { rangeOf } from '../src/core/offline';
 import { app } from '../src/data/app';
+import { title } from '../src/data/title';
 
 /**
  * The home-screen app's offline cache (queue 32): the only tests with its service worker (the game
@@ -93,21 +95,23 @@ class Site {
 
   /**
    * A new deploy: the page changes (here a `build` meta tag, as a new build's page names new
-   * files) and so does the worker (its version, as every new build's does).
+   * files), and so does the worker: the page's hash in its list, and its version, as every new
+   * build's do. Everything else is unchanged, as most files are from one deploy to the next.
    */
   deploy(build: string): void {
     const page = join(this.#root, 'index.html');
-    writeFileSync(
-      page,
-      readFileSync(page, 'utf8').replace(
-        '</head>',
-        `<meta name="build" content="${build}"></head>`,
-      ),
+    const html = readFileSync(page, 'utf8').replace(
+      '</head>',
+      `<meta name="build" content="${build}"></head>`,
     );
+    writeFileSync(page, html);
+    const pageHash = createHash('sha256').update(html).digest('hex').slice(0, 16);
     const worker = join(this.#root, 'sw.js');
     writeFileSync(
       worker,
-      readFileSync(worker, 'utf8').replace(/version:`[0-9a-f]+`/, `version:\`${build}\``),
+      readFileSync(worker, 'utf8')
+        .replace(/version:`[0-9a-f]+`/, `version:\`${build}\``)
+        .replace(/path:``,hash:`[0-9a-f]+`/, `path:\`\`,hash:\`${pageHash}\``),
     );
   }
 
@@ -164,17 +168,17 @@ test('a reload with the network off still plays, test switches and all', async (
   test.setTimeout(60_000);
   const errors = watchErrors(page);
   await openInstalled(page, site);
-  // Her first tap loads the voice's recordings, and they're kept as they come.
-  await page.getByRole('button', { name: 'Map' }).click();
-  await expect(page.locator('body')).toHaveAttribute('data-map-ready', '', { timeout: 20_000 });
-  await expect
-    .poll(async () => Object.values(await cached(page)).flat(), { timeout: 30_000 })
-    .toContain('/voice/level-up.mp3');
+  // The whole build is kept as it installs, its sounds too.
   const caches = await cached(page);
   expect(Object.keys(caches)).toHaveLength(1);
   const kept = Object.values(caches)[0] ?? [];
-  expect(kept).toContain('/');
-  expect(kept).toContain('/models/horse/horse_white.glb');
+  for (const path of [
+    '/',
+    '/models/horse/horse_white.glb',
+    '/voice/level-up.mp3',
+    `/${title.song.file}`,
+  ])
+    expect(kept).toContain(path);
   await context.setOffline(true);
   const asked = site.asked.length;
   // Another test switch than the first load's: the kept page serves any of them.
@@ -192,6 +196,39 @@ test('a reload with the network off still plays, test switches and all', async (
   expect(errors).toEqual([]);
 });
 
+/** Presses the title's Play: twice if the song was waiting for her first tap (e2e/title.spec.ts). */
+async function pressPlay(page: Page): Promise<void> {
+  const body = page.locator('body');
+  const play = page.locator('#title-play');
+  await expect(body).toHaveAttribute('data-title', 'ready', { timeout: 60_000 });
+  // (It pulses for ever, so it's never "stable" to Playwright: tapped where it is.)
+  await play.tap({ force: true });
+  if ((await body.getAttribute('data-title')) === 'ready') await play.tap({ force: true });
+  await expect(body).not.toHaveAttribute('data-title', 'ready');
+}
+
+test('offline, it opens through the title, its song plays from the copy, and Play goes in', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  // As she opens it: the title, no test switches.
+  await page.goto(`${site.origin}/?sw&named`);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, {
+    timeout: 30_000,
+  });
+  await pressPlay(page);
+  await expect(body).toHaveAttribute('data-song', /playing|off/);
+  await context.setOffline(true);
+  await page.goto(`${site.origin}/?sw&named`);
+  await pressPlay(page);
+  await expect(body).toHaveAttribute('data-song', /playing|off/);
+  await expect(body).toHaveAttribute('data-view', 'ready', { timeout: 60_000 });
+  expect(errors).toEqual([]);
+});
+
 test('a new deploy reaches an installed copy the next time it opens', async ({ page, context }) => {
   // Three loads of the whole game (drawn in software on CI: about 10 s each).
   test.setTimeout(90_000);
@@ -203,10 +240,14 @@ test('a new deploy reaches an installed copy the next time it opens', async ({ p
   await page.reload();
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready', { timeout: 60_000 });
   await expect(page.locator('meta[name="build"]')).toHaveAttribute('content', 'b0b0b0b0b0b0');
-  // …and the new build's worker takes over, its cache replacing the old one.
+  // …and the new build's worker takes over, its cache replacing the old one…
   await expect
     .poll(async () => Object.keys(await cached(page)), { timeout: 30_000 })
     .toEqual([`${app.offline.cachePrefix}-b0b0b0b0b0b0`]);
+  // …with the files the deploy didn't change copied over, not downloaded again (the song: nobody
+  // plays it under ?test, so only the first install ever asked for it).
+  expect(site.asked.filter((path) => path === `/${title.song.file}`)).toHaveLength(1);
+  expect(Object.values(await cached(page)).flat()).toContain(`/${title.song.file}`);
   expect(before).not.toContain(`${app.offline.cachePrefix}-b0b0b0b0b0b0`);
   // Offline after, it's the new build it opens, not the one installed first.
   await context.setOffline(true);
@@ -238,46 +279,45 @@ test('the playtest log always goes to the network, never a cache', async ({ page
   expect(offline).toBe('failed');
 });
 
-test('a recording is kept once played, and plays offline from its range requests', async ({
-  page,
-  context,
-}) => {
-  await openInstalled(page, site);
-  const file = '/voice/level-up.mp3';
-  const size = statSync(join(dist, file)).size;
-  // The first play: <audio> asks for ranges, the network answers them, and the whole file's fetched
-  // into the cache behind it.
-  const first = await page.evaluate(async (url) => {
-    const response = await fetch(url, { headers: { Range: 'bytes=0-' } });
-    return response.status;
-  }, file);
-  expect(first).toBe(206);
-  await expect
-    .poll(async () => Object.values(await cached(page)).flat(), { timeout: 30_000 })
-    .toContain(file);
-  await context.setOffline(true);
-  const part = await page.evaluate(async (url) => {
-    const response = await fetch(url, { headers: { Range: 'bytes=10-19' } });
-    return {
-      status: response.status,
-      range: response.headers.get('content-range'),
-      bytes: (await response.arrayBuffer()).byteLength,
-    };
-  }, file);
-  expect(part).toEqual({ status: 206, range: `bytes 10-19/${String(size)}`, bytes: 10 });
-  // And an <audio> element, as the game's song is, loads it from the cache with the network off.
-  const played = await page.evaluate(
-    (url) =>
-      new Promise<string>((resolve) => {
-        const audio = new Audio(url);
-        audio.addEventListener('loadedmetadata', () => {
-          resolve('loaded');
-        });
-        audio.addEventListener('error', () => {
-          resolve('error');
-        });
-      }),
-    file,
-  );
-  expect(played).toBe('loaded');
-});
+// A recording, and the title's song (streamed by <audio>, queue 30).
+for (const file of ['/voice/level-up.mp3', `/${title.song.file}`]) {
+  test(`${file} is kept as it installs, and plays offline from its range requests`, async ({
+    page,
+    context,
+  }) => {
+    await openInstalled(page, site);
+    const size = statSync(join(dist, file)).size;
+    // <audio> asks for ranges: each is cut from the kept copy.
+    const first = await page.evaluate(async (url) => {
+      const response = await fetch(url, { headers: { Range: 'bytes=0-' } });
+      return response.status;
+    }, file);
+    expect(first).toBe(206);
+    expect(Object.values(await cached(page)).flat()).toContain(file);
+    await context.setOffline(true);
+    const part = await page.evaluate(async (url) => {
+      const response = await fetch(url, { headers: { Range: 'bytes=10-19' } });
+      return {
+        status: response.status,
+        range: response.headers.get('content-range'),
+        bytes: (await response.arrayBuffer()).byteLength,
+      };
+    }, file);
+    expect(part).toEqual({ status: 206, range: `bytes 10-19/${String(size)}`, bytes: 10 });
+    // And an <audio> element, as the game's song is, loads it from the cache with the network off.
+    const played = await page.evaluate(
+      (url) =>
+        new Promise<string>((resolve) => {
+          const audio = new Audio(url);
+          audio.addEventListener('loadedmetadata', () => {
+            resolve('loaded');
+          });
+          audio.addEventListener('error', () => {
+            resolve('error');
+          });
+        }),
+      file,
+    );
+    expect(played).toBe('loaded');
+  });
+}

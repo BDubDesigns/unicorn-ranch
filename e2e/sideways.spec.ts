@@ -138,6 +138,14 @@ interface Screen {
 const body = (page: Page) => page.locator('body');
 
 const screens: Screen[] = [
+  {
+    name: 'the title, the logo beside Play',
+    at: '/?new&test&title',
+    least: 92,
+    go: async (page) => {
+      await expect(body(page)).toHaveAttribute('data-title', 'ready', { timeout: 30_000 });
+    },
+  },
   { name: 'the ranch', least: 72, go: () => Promise.resolve() },
   {
     name: 'care, with the tray down the left',

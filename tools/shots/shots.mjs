@@ -47,6 +47,26 @@ const settle = (page, ms = 900) => page.waitForTimeout(ms);
 
 /** Every view: the address it starts from, and how to get there once the page is ready. */
 const views = {
+  // The title screen (queue 30): loading (?title=loading holds the bar), ready with Play, and
+  // mid-tour inside the barn (?tourAt).
+  'title-loading': {
+    at: '/?new&test&title=loading',
+    go: async (page) => settle(page, 1500),
+  },
+  title: {
+    at: '/?new&test&title',
+    go: async (page) => {
+      await has(page, 'title', 'ready');
+      await settle(page, 1500);
+    },
+  },
+  'title-tour': {
+    at: '/?new&test&title&tourAt=22',
+    go: async (page) => {
+      await has(page, 'title', 'ready');
+      await settle(page, 1500);
+    },
+  },
   ranch: { go: async (page) => settle(page, 300) },
   'ranch-two': {
     go: async (page) => {

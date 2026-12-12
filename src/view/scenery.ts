@@ -5,6 +5,21 @@ import type { Ranch } from '../data';
 import type { Materials } from './materials';
 import { Parts, plain } from './parts';
 
+/**
+ * Told how far a model's download has got: its path in public/, bytes so far, and its size (0 if
+ * the download doesn't say). For the title's loading bar (queue 30).
+ */
+export type OnBytes = (path: string, loaded: number, total: number) => void;
+
+/** A loader's progress, told as bytes of `path`. */
+export function bytesOf(path: string, onBytes: OnBytes | undefined) {
+  return onBytes
+    ? (event: ProgressEvent): void => {
+        onBytes(path, event.loaded, event.lengthComputable ? event.total : 0);
+      }
+    : undefined;
+}
+
 /** One model from the nature kit: its pieces, each with the palette colour its material takes. */
 type Model = Parts;
 
@@ -13,12 +28,17 @@ type Model = Parts;
  * palette colour from its material's name, and its facets are smoothed into one soft surface where
  * they meet at less than the crease angle, so trees and bushes read as plush, not low-poly.
  */
-export async function loadNature(nature: Ranch['nature']): Promise<Map<string, Model>> {
+export async function loadNature(
+  nature: Ranch['nature'],
+  onBytes?: OnBytes,
+): Promise<Map<string, Model>> {
   const loader = new GLTFLoader();
   const models = await Promise.all(
     nature.models.map(async (name) => {
+      const path = `${nature.folder}/${name}.glb`;
       const gltf = await loader.loadAsync(
-        `${import.meta.env.BASE_URL}${nature.folder}/${name}.glb`,
+        `${import.meta.env.BASE_URL}${path}`,
+        bytesOf(path, onBytes),
       );
       const model = new Parts();
       gltf.scene.traverse((object) => {

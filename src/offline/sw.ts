@@ -6,6 +6,7 @@ import {
   staleCaches,
   type OfflineRoute,
   type OfflineRules,
+  type PrecacheEntry,
 } from '../core/offline';
 
 // The home-screen app's service worker (queue 32): it keeps the built game on the device so it
@@ -13,12 +14,18 @@ import {
 // (vite.config.ts's homeApp plugin) as the classic script /sw.js, with the build's file list and
 // version in __OFFLINE__. The rules are core/offline.ts's. It never reads, keeps or touches a save
 // (those are the page's localStorage, which a worker can't even see), nor the playtest log.
+//
+// Each build's cache is the whole build, as one: its page, code, models, icons, the voice's
+// recordings and the title's song, all kept as it installs (a file the build hasn't changed is
+// copied from the build before, so a deploy downloads only what changed). Nothing is added to it as
+// she plays, so with the network off she always gets one build whole, never a new page with old
+// files or the other way round.
 
 declare const __OFFLINE__: {
-  /** This build's version: a hash of every file it caches. A new one installs a new worker. */
+  /** This build's version: a hash of every file it keeps. A new one installs a new worker. */
   version: string;
-  /** Paths inside the site to cache as it installs ('' is the page). */
-  precache: string[];
+  /** What to keep as it installs ('' is the page), each with its contents' hash. */
+  precache: PrecacheEntry[];
   rules: OfflineRules;
   networkTimeoutMs: number;
   cachePrefix: string;
@@ -45,15 +52,49 @@ const worker = self as unknown as WorkerScope;
 const offline = __OFFLINE__;
 const current = cacheName(offline.cachePrefix, offline.version);
 const scope = worker.registration.scope;
+/** The header a kept file carries its contents' hash in (to copy it to the next build). */
+const hashHeader = 'x-ranch-hash';
 
-// Installing: every file the game needs, fresh from the network (never the browser's HTTP cache,
-// which could hold the build before), then straight in: the next request is this build's.
+/** A copy of a response with its hash, and none of the network's redirect history. */
+async function stamped(response: Response, hash: string): Promise<Response> {
+  const headers = new Headers(response.headers);
+  headers.set(hashHeader, hash);
+  return new Response(await response.blob(), { status: response.status, headers });
+}
+
+/** The same file kept by an older build, if its contents are the same. */
+async function unchanged(url: string, hash: string, older: string[]): Promise<Response | null> {
+  for (const name of older) {
+    const copy = await (await caches.open(name)).match(url);
+    if (copy?.headers.get(hashHeader) === hash) return copy;
+  }
+  return null;
+}
+
+// Installing: every file the game needs (an unchanged one copied from the build before, the rest
+// fresh from the network, never the browser's HTTP cache), then straight in: the next request is
+// this build's. One file missing (or answered with the page, as Cloudflare Pages answers a missing
+// file) fails the whole install, and the build before stays, whole.
 worker.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(current);
-      await cache.addAll(
-        offline.precache.map((path) => new Request(new URL(path, scope), { cache: 'reload' })),
+      const older = staleCaches(await caches.keys(), offline.cachePrefix, offline.version);
+      await Promise.all(
+        offline.precache.map(async ({ path, hash }) => {
+          const url = new URL(path, scope).href;
+          const copy = await unchanged(url, hash, older);
+          if (copy) {
+            await cache.put(url, copy);
+            return;
+          }
+          const response = await fetch(new Request(url, { cache: 'reload' }));
+          const route = path === '' ? 'page' : 'public';
+          if (!cacheable(route, response.status, response.headers.get('content-type'))) {
+            throw new Error(`Can't keep ${path || 'the page'}: ${String(response.status)}`);
+          }
+          await cache.put(url, await stamped(response, hash));
+        }),
       );
       await worker.skipWaiting();
     })(),
@@ -93,9 +134,9 @@ function answer(route: OfflineRoute, request: Request, event: LifetimeEvent): Pr
   switch (route) {
     // The page, whatever its test switches (?new, ?named…): one copy, kept as the site's root.
     case 'page':
-      return networkFirst(route, request, scope, event);
+      return networkFirst(request, scope);
     case 'public':
-      return networkFirst(route, request, request.url, event);
+      return networkFirst(request, request.url);
     case 'hashed':
       return cacheFirst(route, request, event);
     case 'media':
@@ -115,33 +156,14 @@ function after<T>(ms: number, value: T): Promise<T> {
 }
 
 /**
- * The network's answer, kept for next time (in the background: the page gets it as it streams);
- * the kept copy if the network fails or takes longer than networkTimeoutMs (it still refreshes
- * the copy when it comes).
+ * The network's answer (a new deploy's page or model, the moment there is one); this build's copy
+ * if the network fails, errs, or takes longer than networkTimeoutMs. What the network says isn't
+ * kept: this build's cache stays this build (the new build's worker keeps the new files).
  */
-async function networkFirst(
-  route: OfflineRoute,
-  request: Request,
-  key: string,
-  event: LifetimeEvent,
-): Promise<Response> {
-  const cache = await caches.open(current);
-  let kept: Promise<unknown> = Promise.resolve();
-  const fromNetwork = fetch(request).then((response) => {
-    if (cacheable(route, response.status, response.headers.get('content-type'))) {
-      kept = cache.put(key, response.clone()).catch(() => undefined);
-    }
-    return response;
-  });
-  event.waitUntil(
-    fromNetwork.then(
-      () => kept,
-      () => undefined,
-    ),
-  );
-  const copy = await cache.match(key);
+async function networkFirst(request: Request, key: string): Promise<Response> {
+  const fromNetwork = fetch(request);
+  const copy = await (await caches.open(current)).match(key);
   if (!copy) return fromNetwork;
-  // A server error (a deploy mid-way, say) gets the kept copy too.
   return Promise.race([
     fromNetwork.then(
       (response) => (response.ok ? response : copy),
@@ -151,13 +173,15 @@ async function networkFirst(
   ]);
 }
 
-/** A built file (its name changes with its contents): the kept copy, or the network's, kept. */
+/**
+ * A built file (its name changes with its contents): any build's copy (a page opened before a
+ * deploy still asks for its own build's files), or the network's, kept.
+ */
 async function cacheFirst(
   route: OfflineRoute,
   request: Request,
   event: LifetimeEvent,
 ): Promise<Response> {
-  // Any build's copy: a page opened before a deploy still asks for its own build's files.
   const copy = await caches.match(request);
   if (copy) return copy;
   const response = await fetch(request);
@@ -172,23 +196,16 @@ async function cacheFirst(
 const fetchingWhole = new Set<string>();
 
 /**
- * A recording or the song. <audio> asks for ranges of the file (`Range: bytes=0-`, then on as it
- * streams or loops): a cache can't keep a part (206), so the first time the network answers the
- * range as asked (it starts playing at once) while the whole file is fetched into the cache behind
- * it; after that every range is cut from the kept copy.
+ * A recording or the song, which <audio> asks for in ranges (`Range: bytes=0-`, then on as it
+ * streams or loops): cut from this build's copy. One the build doesn't list (none should be) is
+ * answered by the network as asked, and fetched whole into the cache behind it (a cache can't keep
+ * a part).
  */
 async function media(request: Request, event: LifetimeEvent): Promise<Response> {
   const cache = await caches.open(current);
   const range = request.headers.get('range');
   const copy = await cache.match(request.url);
   if (copy) return cut(copy, range);
-  if (range === null) {
-    const response = await fetch(request);
-    if (cacheable('media', response.status, response.headers.get('content-type'))) {
-      event.waitUntil(cache.put(request.url, response.clone()).catch(() => undefined));
-    }
-    return response;
-  }
   if (!fetchingWhole.has(request.url)) {
     fetchingWhole.add(request.url);
     event.waitUntil(

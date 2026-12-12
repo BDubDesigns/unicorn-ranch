@@ -11,7 +11,7 @@ export interface OfflineRules {
   base: string;
   /** Vite's folder of hashed files (build.assetsDir): a file there never changes. */
   hashed: string;
-  /** public/ folders cached once fetched (the recordings, the song). */
+  /** public/ folders of sound <audio> asks for in ranges (the recordings, the song). */
   media: readonly string[];
   /** Folders never cached nor answered by the worker (the playtest log's endpoint). */
   network: readonly string[];
@@ -25,7 +25,7 @@ export interface OfflineRules {
  * - `hashed`: a built file whose name has its contents' hash: the cache first, it never changes.
  * - `public`: a file from public/ that keeps its name across deploys (the models, the icons): like
  *   the page, network first, so a deploy that changes one never leaves an old copy in play.
- * - `media`: a recording or the song: the cache first, and fetched whole into it the first time.
+ * - `media`: a recording or the song: cut from the cache (<audio> asks for ranges of it).
  */
 export type OfflineRoute = 'pass' | 'page' | 'hashed' | 'public' | 'media';
 
@@ -114,12 +114,18 @@ export function staleCaches(names: readonly string[], prefix: string, version: s
   return names.filter((name) => name.startsWith(`${prefix}-`) && name !== current);
 }
 
+/** One file the app keeps as it installs: its path inside the site, and its contents' hash. */
+export interface PrecacheEntry {
+  path: string;
+  hash: string;
+}
+
 /**
- * What the app caches as it installs, as paths inside the site: the page itself (as the site's
- * root, `''`: Cloudflare Pages redirects /index.html there), every built file, and every public file
- * but the media (cached once played), dot files, the host's own (`_headers`, `_redirects`), source
- * maps and the packs' credits (.md). The
- * worker's own script is never listed (the browser keeps it).
+ * What the app keeps as it installs, as paths inside the site: the page itself (as the site's
+ * root, `''`: Cloudflare Pages redirects /index.html there), every built file, and every public
+ * file (the models, the icons, the recordings, the song), but dot files, the host's own
+ * (`_headers`, `_redirects`), source maps, the packs' credits (.md) and the network-only folders.
+ * The worker's own script is never listed (the browser keeps it).
  */
 export function precacheList(
   built: readonly string[],
@@ -132,8 +138,7 @@ export function precacheList(
     if (path === worker || name.startsWith('.') || name.startsWith('_')) return false;
     // Source maps and the packs' credits: the game never asks for them.
     if (path.endsWith('.map') || path.endsWith('.md')) return false;
-    const folder = topFolder(path);
-    return !rules.media.includes(folder) && !rules.network.includes(folder);
+    return !rules.network.includes(topFolder(path));
   };
   const paths = new Set<string>();
   for (const path of [...built, ...publicFiles]) {

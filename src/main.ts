@@ -17,7 +17,6 @@ import {
   sumOf,
   wordOf,
 } from './core/lesson';
-import { screenShape } from './core/fit';
 import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, saveVersion, toSave } from './core/save';
@@ -141,10 +140,17 @@ import { RanchView, type Tap } from './view/ranch';
 import { StarSwoop } from './view/starSwoop';
 import { StickerBook } from './view/stickerBook';
 import { TurnMe } from './view/turnMe';
+import { shapePage as fitPage } from './view/page';
+import { titleScreen } from './view/title';
+import { tourAt } from './core/tour';
 import { WordLesson } from './view/wordLesson';
 import { brushIcon, Tray } from './view/tray';
 
 const params = new URLSearchParams(location.search);
+// The title screen (queue 30), up since boot.ts: the game's code is in, its first part of the bar.
+// Null in a test that skips it (?test without ?title).
+const title = titleScreen();
+title?.done('code');
 // Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons
 // and weddings faster.
 const paced = params.has('quick') ? quickWedding(quickLessons(loadGameData())) : loadGameData();
@@ -201,31 +207,14 @@ if (!host || !mapButton || !heartBadge || !doneButton) {
   throw new Error('Missing #app, #map, #hearts or #done');
 }
 /**
- * The page's shape, from the screen's (scene.page, core/fit.ts), kept up as the phone turns or the
- * window's resized: `--u`, one of the page's px as drawn for a phone held upright (index.html
- * sizes everything in these), and data-wide on <html> while it's laid out sideways (a phone on its
- * side, a tablet, a laptop), which index.html's sideways layouts hang on. Measured by the small
- * viewport (what's left with the browser's bars showing), so nothing's ever under a bar.
- */
-const smallViewport = document.createElement('div');
-smallViewport.style.cssText =
-  'position:fixed;left:0;top:0;width:100svw;height:100svh;visibility:hidden;pointer-events:none';
-document.body.appendChild(smallViewport);
-/**
  * "Turn me", the fallback for a phone on its side if playing sideways doesn't work out (off in the
  * data; ?turnme switches it on, to try it).
  */
 const turnMe = new TurnMe(document.body, data);
 const turnMeOn = data.scene.page.turnMe.on || params.has('turnme');
+/** The page's shape, kept up as the phone turns or the window's resized (view/page.ts). */
 function shapePage(): void {
-  const shape = screenShape(
-    smallViewport.clientWidth || innerWidth,
-    smallViewport.clientHeight || innerHeight,
-    data.scene.page,
-  );
-  const root = document.documentElement;
-  root.style.setProperty('--u', `${String(shape.unit)}px`);
-  root.toggleAttribute('data-wide', shape.wide);
+  const shape = fitPage(data.scene.page);
   turnMe.show(turnMeOn && shape.phoneSideways);
 }
 shapePage();
@@ -267,7 +256,8 @@ function load(): GameState {
  */
 let saveFailed = false;
 function save(): void {
-  if (sandbox) return;
+  // (Nor behind the title: the game stands still till she presses Play.)
+  if (sandbox || behindTitle()) return;
   try {
     localStorage.setItem(data.save.key, toSave(state));
   } catch (error) {
@@ -448,7 +438,24 @@ const looks = [
   const own = looksOf(state, look, data);
   return own ? [{ look, looks: own }] : [];
 });
-const view = await RanchView.create(host, data, looks);
+const view = await RanchView.create(
+  host,
+  data,
+  looks,
+  title
+    ? (path, bytes, total) => {
+        title.bytes(path, bytes, total);
+      }
+    : undefined,
+);
+// Behind the title, the rest of the load: the ranch built, then every shader compiled, so her first
+// look at each place doesn't stutter.
+if (title) {
+  title.modelsDone();
+  title.done('build');
+  await view.warmUp();
+  title.done('compile');
+}
 screenNow = () => screenOf(view.mode, state, data);
 // ?pose=crown: every twirl at her mirror is in that dance pose (to show one off, or screenshot and
 // test it), not one at random. A name that isn't in the data is left out with a warning.
@@ -858,6 +865,8 @@ document.addEventListener(
   'pointerdown',
   (event) => {
     if (state.naming || state.intro || state.paused || unnamed(state, data) === null) return;
+    // (On the title, a tap's the title's: Play opens the card once she's in.)
+    if (title?.up) return;
     state = openNaming(state, data);
     namingCard.show(state);
     event.stopPropagation();
@@ -1591,6 +1600,8 @@ function showPaused(): void {
   else delete document.body.dataset['paused'];
 }
 const backGuard = new BackGuard(() => {
+  // On the title there's nothing to pause (a second back leaves, as ever; Play arms it again).
+  if (behindTitle()) return;
   state = pause(state);
   save();
   showPaused();
@@ -1615,6 +1626,10 @@ if (params.has('test')) {
   Object.assign(window, {
     // Time played (s): it stands still while paused.
     elapsed: () => state.elapsedS,
+    // The title's tour: on to `s` s into its loop (it carries on from there).
+    tourTo: (s: number) => {
+      tourS = s;
+    },
     // Every voice line said so far: its id, when (s of play) and how it sounded.
     said: () => voice.said,
     // Where one of her unicorns is on the screen (the first, unless another's index is given).
@@ -2010,6 +2025,93 @@ if (params.has('test')) {
   });
 }
 
+/**
+ * The title's tour (queue 30): once everything's loaded, a slow loop round the ranch, the orchard
+ * and inside the barn, her house and the school (title.tour), behind the logo. ?tourAt=20 starts
+ * it 20 s in (screenshots). Test hook: <body>'s data-tour names the stop it's at.
+ */
+let tourS = Math.max(0, Number(params.get('tourAt')) || 0);
+/** Play: from inside a building, fading out onto the ranch first (s so far), then flying down. */
+let leavingS: number | null = null;
+/** Whether the naming card's still to come up once she's in (a new game). */
+let nameAfterPlay = false;
+/** When Play could first be pressed (ms since the page opened), for the log. */
+let readyAtMs: number | null = null;
+
+/** Whether the game's standing still behind the title (it's up, and she hasn't pressed Play). */
+function behindTitle(): boolean {
+  return title !== null && title.up && !title.going;
+}
+
+/** Moves the tour on by `dtS`; false once it's over (she's pressed Play and is on her way in). */
+function touring(dtS: number): boolean {
+  if (!title?.up || (title.going && leavingS === null)) return false;
+  const { tour: path } = data.title;
+  if (leavingS !== null) {
+    // Going in from inside a building: fade to the sky, then out onto the ranch and down to her.
+    leavingS += dtS;
+    title.tourFade = Math.min(1, Math.max(title.tourFade, leavingS / path.fadeS));
+    if (title.tourFade < 1) return true;
+    const first = path.stops.find((stop) => stop.place === 'ranch');
+    if (first) view.tour('ranch', first.from);
+    flyDown();
+    return true;
+  }
+  if (title.ready) tourS += dtS;
+  if (title.ready && readyAtMs === null) {
+    // The load: how long from opening the page till Play could be pressed, and the song's state.
+    readyAtMs = performance.now();
+    logger.log('title.ready', {
+      loadMs: Math.round(readyAtMs),
+      song: document.body.dataset['song'] ?? 'none',
+    });
+  }
+  const at = tourAt(path.stops, path.fadeS, tourS);
+  title.tourFade = at.fade;
+  view.tour(at.stop.place, at.shot);
+  if (document.body.dataset['tour'] !== at.stop.id) document.body.dataset['tour'] = at.stop.id;
+  return true;
+}
+
+/** The camera flies down to her, and the sky's fade (if any) lifts as it does. */
+function flyDown(): void {
+  leavingS = null;
+  view.endTour(data.title.play.flyS);
+  delete document.body.dataset['tour'];
+  const lift = (): void => {
+    if (!title) return;
+    title.tourFade = Math.max(0, title.tourFade - 1 / 30 / data.title.tour.fadeS);
+    if (title.tourFade > 0 && title.up) requestAnimationFrame(lift);
+  };
+  requestAnimationFrame(lift);
+}
+
+if (title) {
+  title.onPlay = () => {
+    // From inside the tap: back pauses again from here on.
+    backGuard.arm();
+    nameAfterPlay = unnamed(state, data) !== null;
+    logger.log('title.play', {
+      waitedS: readyAtMs === null ? 0 : Math.round((performance.now() - readyAtMs) / 100) / 10,
+      song: document.body.dataset['song'] ?? 'none',
+      newGame: nameAfterPlay,
+    });
+    const place = document.body.dataset['tour'];
+    const outside = data.title.tour.stops.find((stop) => stop.id === place)?.place === 'ranch';
+    if (outside) flyDown();
+    else leavingS = 0;
+  };
+}
+
+/** A new game: once the title's gone (she's in), the naming card comes up, as her first tap did. */
+function openNamingAfterPlay(): void {
+  if (!nameAfterPlay || title?.up) return;
+  nameAfterPlay = false;
+  if (state.naming || unnamed(state, data) === null) return;
+  state = openNaming(state, data);
+  namingCard.show(state);
+}
+
 // The playtest log's events (core/events.ts: what changed each frame), the frame rate per screen
 // (qc-kit's FrameRecorder), and the grown-ups' menu: a pattern of corner taps (logs.gesture), never
 // a button, so it can stay on her own link (Brandon, Dec 11). It pauses the game while it's open.
@@ -2130,6 +2232,19 @@ function frame(now: number): void {
   const frameMs = now - last;
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
   last = now;
+  // On the title: the tour, and nothing else (the game stands still: not a step, a save or a word).
+  if (touring(dtS)) {
+    view.render(state, dtS);
+    // Its frame rate, as a screen of its own (the tour draws every place behind the logo).
+    recorder.frame(frameMs, 'title', view.stats.pixelRatio);
+    if (!ready) {
+      ready = true;
+      document.body.dataset['view'] = 'ready';
+    }
+    requestAnimationFrame(frame);
+    return;
+  }
+  openNamingAfterPlay();
   const going = state.hero.goal;
   const before = state;
   // (Behind "turn me" the game waits where it is, as if paused, and carries on when it's gone.)

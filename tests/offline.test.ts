@@ -111,7 +111,7 @@ describe('staleCaches', () => {
 });
 
 describe('precacheList', () => {
-  it('lists the page as the site’s root, every built file, and the public files the game loads', () => {
+  it('lists the page as the site’s root, every built file, and every public file the game loads', () => {
     const list = precacheList(
       ['index.html', 'assets/index-abc.js', 'manifest.webmanifest', 'sw.js', 'assets/a.js.map'],
       [
@@ -133,6 +133,8 @@ describe('precacheList', () => {
       'icons/icon-192.png',
       'manifest.webmanifest',
       'models/horse/horse_white.glb',
+      'music/title.mp3',
+      'voice/level-up.mp3',
     ]);
   });
 });

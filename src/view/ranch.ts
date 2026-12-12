@@ -77,6 +77,7 @@ import {
 } from './buildings';
 import { Classroom } from './classroom';
 import { DoorFade, SwingingDoor } from './door';
+import type { Shot, TourPlace } from '../core/tour';
 import { CareHand } from './hand';
 import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
@@ -100,7 +101,15 @@ import { Pops } from './pops';
 import { acrossScreen } from './fit';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
-import { fence, grove, loadNature, orchardFence, pathStones, scenery } from './scenery';
+import {
+  fence,
+  grove,
+  loadNature,
+  orchardFence,
+  pathStones,
+  scenery,
+  type OnBytes,
+} from './scenery';
 import { StableRoom } from './stableRoom';
 import { HomeRoom } from './homeRoom';
 import { OutfitPictures } from './outfits';
@@ -141,6 +150,17 @@ export type Tap =
  * in her house, looking round her room or over her shoulder into her mirror.
  */
 export type CameraMode = (typeof cameraModes)[number];
+
+/**
+ * The camera's view for each of the title tour's places: the map's outside (never the follow view,
+ * so Play's fly down to her is a swoop to it), and each building's room.
+ */
+const tourModes: Record<TourPlace, CameraMode> = {
+  ranch: 'map',
+  stable: 'stable',
+  home: 'home',
+  school: 'school',
+};
 
 /**
  * The camera's lens: how much it shows up and down (degrees), and how far its picture's moved over
@@ -469,8 +489,15 @@ export class RanchView {
   readonly #fromLook = new THREE.Vector3();
   /** Where the camera settles up close (the care or water view). */
   readonly #closeEye = new THREE.Vector3();
-  /** How far through a swoop between views (s); past `camera.swoopS` it's done. */
+  /** How far through a swoop between views (s); past its length it's done. */
   #swoopS = Infinity;
+  /** How long the swoop going now takes (s): `camera.swoopS`, or Play's fly down to her. */
+  #swoopLength = 0;
+  /**
+   * The title's tour (queue 30), while it plays: the camera's on it, not on the state's view (the
+   * game stands still behind the title; nothing here changes it).
+   */
+  #tour: { place: TourPlace; shot: Shot } | null = null;
   #placed = false;
   /** How far ahead of her the follow camera looks (core/lead.ts), and where she was last frame. */
   #lead: Lead = noLead;
@@ -643,6 +670,7 @@ export class RanchView {
     host: HTMLElement,
     data: GameData,
     looks: readonly { look: string; looks: Looks }[],
+    onBytes?: OnBytes,
   ): Promise<RanchView> {
     const herd = looks
       .filter((u, i) => looks.findIndex((v) => v.look === u.look) === i)
@@ -657,10 +685,10 @@ export class RanchView {
     const [unicorns, nature] = await Promise.all([
       Promise.all(
         herd.map(({ look, traits }) =>
-          Unicorn.load(data.unicorn, look, traits, data.wardrobe.horns, materials),
+          Unicorn.load(data.unicorn, look, traits, data.wardrobe.horns, materials, onBytes),
         ),
       ),
-      loadNature(data.ranch.nature),
+      loadNature(data.ranch.nature, onBytes),
     ]);
     for (const unicorn of unicorns) unicorn.play(data.unicorn.clips[0] ?? 'Idle');
     const { spots } = data.ranch;
@@ -768,6 +796,7 @@ export class RanchView {
     this.#fromLook.copy(this.#look);
     Object.assign(this.#fromLens, this.#lens);
     this.#swoopS = 0;
+    this.#swoopLength = this.#data.camera.swoopS;
     document.body.dataset['camera'] = mode;
     delete document.body.dataset['mapReady'];
     delete document.body.dataset['careReady'];
@@ -790,6 +819,70 @@ export class RanchView {
     this.#hand.jump();
     this.#aimIn = false;
     this.#loaded = false;
+  }
+
+  /**
+   * The title's tour (queue 30): puts the camera at `shot` in `place` (out on the ranch, or inside
+   * one of the buildings, in its room's own frame), drawing that room. While it's set, the state's
+   * view is ignored (the game stands still behind the title).
+   */
+  tour(place: TourPlace, shot: Shot): void {
+    const mode = tourModes[place];
+    if (!this.#tour || this.#mode !== mode) {
+      this.setMode(mode);
+      // Straight there, no swoop, at the room's own width (as through a door).
+      this.#swoopS = Infinity;
+      this.#tour = { place, shot };
+      this.resize();
+    }
+    this.#tour = { place, shot };
+  }
+
+  /**
+   * The tour's over (Play): the camera flies down to her from where it is, over `flyS`. (From
+   * outside: main.ts takes the tour back out onto the ranch before it ends.)
+   */
+  endTour(flyS: number): void {
+    if (!this.#tour) return;
+    this.#tour = null;
+    this.setMode('follow');
+    this.#swoopLength = flyS;
+    this.resize();
+  }
+
+  /** The camera on the tour's shot: in the world out on the ranch, in its room's frame inside. */
+  #tourFrame(place: TourPlace, shot: Shot): void {
+    const eye = new THREE.Vector3();
+    const look = new THREE.Vector3();
+    if (place === 'stable') {
+      this.#room.point(...shot.eye, eye);
+      this.#room.point(...shot.look, look);
+    } else if (place === 'home') {
+      this.#homeRoom.point(...shot.eye, eye);
+      this.#homeRoom.point(...shot.look, look);
+    } else if (place === 'school') {
+      this.#classroom.world(...shot.eye, eye);
+      this.#classroom.world(...shot.look, look);
+    } else {
+      eye.set(...shot.eye);
+      look.set(...shot.look);
+    }
+    this.#aimLens(this.#toLens);
+    Object.assign(this.#lens, this.#toLens);
+    this.#useLens();
+    this.#eye.copy(eye);
+    this.#look.copy(look);
+    this.#placed = true;
+    this.#camera.position.copy(eye);
+    this.#camera.lookAt(look);
+  }
+
+  /**
+   * Compiles every material's shaders now, every room's (shown or not), so the first look at each
+   * doesn't stutter while it's playing (the title's loading bar waits for it).
+   */
+  async warmUp(): Promise<void> {
+    await this.#renderer.compileAsync(this.#scene, this.#camera);
   }
 
   /**
@@ -2304,9 +2397,11 @@ export class RanchView {
             : null;
     const doorway = this.#fade.busy || (inside !== null) !== this.#indoors;
     const through = state.lesson ? 'school' : state.home ? 'house' : 'stable';
-    this.#goThroughDoor(inside, through, dtS);
+    if (!this.#tour) this.#goThroughDoor(inside, through, dtS);
     this.#swingDoors(state);
-    if (doorway) {
+    if (this.#tour) {
+      // The title's tour: in the place it's at (the camera's set in #frame).
+    } else if (doorway) {
       // Going through the door: the fade sees to the camera.
     } else if (inside !== null) {
       if (this.#mode !== inside) this.setMode(inside);
@@ -3619,6 +3714,10 @@ export class RanchView {
     this.#stepLead(state.hero.at, dtS);
     const unicorn = state.caring === null ? undefined : state.unicorns[state.caring];
     const tapAt = this.#hoseTap;
+    if (this.#tour) {
+      this.#tourFrame(this.#tour.place, this.#tour.shot);
+      return;
+    }
     if (this.#mode === 'school') {
       // At her desk in class, looking at the owl over her desk.
       const { eye: e, look: l } = this.#data.school.room;
@@ -3731,9 +3830,9 @@ export class RanchView {
       this.#placed = true;
       document.body.dataset['camera'] = this.#mode;
       if (this.#inside || this.#atHome) document.body.dataset['room'] = this.#mode;
-    } else if (this.#swoopS < camera.swoopS) {
+    } else if (this.#swoopS < this.#swoopLength) {
       this.#swoopS += dtS;
-      const t = Math.min(1, this.#swoopS / camera.swoopS);
+      const t = Math.min(1, this.#swoopS / this.#swoopLength);
       const eased = t * t * (3 - 2 * t);
       this.#eye.lerpVectors(this.#fromEye, eye, eased);
       this.#look.lerpVectors(this.#fromLook, look, eased);

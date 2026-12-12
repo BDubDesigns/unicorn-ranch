@@ -75,6 +75,14 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       `The voice's folder (${data.voice.recordings.dir}) is media`,
     );
   }
+  // The title's song streams by range requests: it's media, cut from the kept copy.
+  const songFolder = data.title.song.file.split('/')[0] ?? '';
+  if (!data.title.song.file.includes('/') || !app.offline.media.includes(songFolder)) {
+    issue(
+      ['app', 'offline', 'media'],
+      `The title's song (${data.title.song.file}) is in a media folder`,
+    );
+  }
   for (const [index, dir] of app.offline.network.entries()) {
     if (app.offline.media.includes(dir)) {
       issue(['app', 'offline', 'network', index], `${dir} is media too`);
@@ -1279,6 +1287,30 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   for (const [part, key] of Object.entries(stickers.look.colours)) {
     colour(key, ['stickers', 'look', 'colours', part]);
+  }
+
+  // The title (queue 30): its frame's real, the loading bar's shares fill it exactly, each band
+  // runs low to high (and under what a phone hears), and a kick's sizes are in order.
+  const { title } = data;
+  known(data.frames, title.logo.frame, ['title', 'logo', 'frame'], 'frame');
+  for (const [part, key] of Object.entries(title.colours)) colour(key, ['title', 'colours', part]);
+  const shares = Object.values(title.loading.shares).reduce((sum, v) => sum + v, 0);
+  if (Math.abs(shares - 1) > 1e-6) {
+    issue(['title', 'loading', 'shares'], `The bar's shares add up to ${String(shares)}, not 1`);
+  }
+  for (const band of ['kick', 'sparkle'] as const) {
+    const [low, high] = title.beat[band].band;
+    if (low >= high)
+      issue(['title', 'beat', band, 'band'], `${String(low)} Hz isn't below ${String(high)} Hz`);
+    if (high > 20000) issue(['title', 'beat', band, 'band'], 'Past 20 kHz: nothing to hear there');
+  }
+  const { spring } = title.beat;
+  if (spring.least > spring.most || spring.most > spring.cap) {
+    issue(['title', 'beat', 'spring'], 'least ≤ most ≤ cap, please');
+  }
+  const stopIds = title.tour.stops.map((stop) => stop.id);
+  if (new Set(stopIds).size !== stopIds.length) {
+    issue(['title', 'tour', 'stops'], `Two tour stops share a name (${stopIds.join(', ')})`);
   }
 
   // The playtest log: a menu pattern that's hard to hit by accident, a frame-rate screen for every

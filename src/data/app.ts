@@ -58,14 +58,15 @@ export const app = {
     },
   },
   offline: {
-    // The page (index.html) asks the network first, so a new deploy is picked up on the next open,
-    // but waits only this long before it opens the copy it has (a slow Wi-Fi shouldn't hold up
-    // Christmas morning); the network's answer still refreshes the copy for next time. Files that
-    // keep their name across deploys (the models, the icons) are asked the same way.
+    // The whole build is kept on the device as the app installs (each new build's files too, but
+    // only those it changed): the page, code, models, icons, recordings and the title's song. The
+    // page (index.html) still asks the network first, so a new deploy is picked up on the next
+    // open, but waits only this long before it opens the copy it has (a slow Wi-Fi shouldn't hold
+    // up Christmas morning). Files that keep their name across deploys (the models, the icons) are
+    // asked the same way.
     networkTimeoutMs: 3000,
-    // Folders in public/ whose files are cached once she's heard them, not as the game installs:
-    // the voice's recordings (voice.recordings.dir) and the title's song. Played by <audio> with
-    // range requests, so each is fetched whole once, behind the scenes, and answered from the copy.
+    // Folders in public/ of sound <audio> plays in ranges: the voice's recordings
+    // (voice.recordings.dir) and the title's song. Each range is cut from the kept copy.
     media: ['voice', 'music'],
     // Never cached, never answered by the worker: the playtest log's endpoint (functions/api).
     network: ['api'],

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { bytesOf, type OnBytes } from './scenery';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
@@ -156,11 +157,12 @@ export class Unicorn {
     traits: Looks,
     horns: Wardrobe['horns'],
     materials: Materials,
+    onBytes?: OnBytes,
   ): Promise<Unicorn> {
     const url = `${import.meta.env.BASE_URL}${config.model}`;
     let loading = Unicorn.#loading.get(url);
     if (!loading) {
-      loading = new GLTFLoader().loadAsync(url);
+      loading = new GLTFLoader().loadAsync(url, bytesOf(config.model, onBytes));
       Unicorn.#loading.set(url, loading);
     }
     const gltf = await loading;

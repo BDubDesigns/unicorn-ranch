@@ -21,7 +21,7 @@ test.describe("at the phone's own resolution", () => {
 
   test('opens on the ranch and draws its first frame with no console errors', async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?named&named');
+    await page.goto('/?named&named&notitle');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await expect(page.locator('#app canvas')).toBeVisible();
@@ -51,7 +51,7 @@ const tryOns = [
 for (const [kind, name] of tryOns) {
   test(`puts on the ${name} ${kind} from a try-on link`, async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto(`/?named&${kind}=${name}`);
+    await page.goto(`/?named&notitle&${kind}=${name}`);
     await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
     await expect(page.locator('body')).toHaveAttribute(`data-${kind}`, name);
     expect(errors).toEqual([]);
@@ -60,14 +60,14 @@ for (const [kind, name] of tryOns) {
 
 test('leaves out a try-on that is not in the wardrobe', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?named&hair=mohawk');
+  await page.goto('/?named&notitle&hair=mohawk');
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
   await expect(page.locator('body')).toHaveAttribute('data-hair', 'pigtails');
   expect(errors).toEqual([]);
 });
 
 test('shows the frame-rate readout with ?hud', async ({ page }) => {
-  await page.goto('/?named&hud');
+  await page.goto('/?named&notitle&hud');
   await expect(page.locator('#hud')).toContainText('Lara');
   await expect(page.locator('#hud')).toContainText('fps');
 });
@@ -77,7 +77,7 @@ test(
   { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?named&named');
+    await page.goto('/?named&named&notitle');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-camera', 'follow');
     await page.getByRole('button', { name: 'Map' }).click();
@@ -95,7 +95,7 @@ test(
 );
 
 test('the map button comes back to following Lara', async ({ page }) => {
-  await page.goto('/?named&named');
+  await page.goto('/?named&named&notitle');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await page.getByRole('button', { name: 'Map' }).click();
@@ -106,7 +106,7 @@ test('the map button comes back to following Lara', async ({ page }) => {
 
 test('a tap on the grass up close walks Lara there', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/?named&named');
+  await page.goto('/?named&named&notitle');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   // Just below her, toward the camera: the yard's grass.
