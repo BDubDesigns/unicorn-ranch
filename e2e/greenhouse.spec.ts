@@ -198,9 +198,10 @@ test(
     await water(cdp, page, 0);
     await expect(body).toHaveAttribute('data-beds', 'r-----', { timeout: 20_000 });
     await expect(body).toHaveAttribute('data-ready', '1');
-    // Its stages came in order.
+    // Its stages came in order: thirsty again the moment its leaves came (its watering lasts
+    // exactly to them), then watered, then ready.
     const seen = (await tagSeen(page, 'beds')).map((b) => b?.[0]);
-    const order = ['S', 's', 'p', 'l', 'L', 'r'].map((s) => seen.indexOf(s));
+    const order = ['S', 's', 'p', 'L', 'l', 'r'].map((s) => seen.indexOf(s));
     expect(order.every((at, i) => at >= 0 && (i === 0 || at > (order[i - 1] ?? 0)))).toBe(true);
     expect(errors).toEqual([]);
   },
