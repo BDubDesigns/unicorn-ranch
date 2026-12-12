@@ -1258,6 +1258,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // runs low to high (and under what a phone hears), and a kick's sizes are in order.
   const { title } = data;
   known(data.frames, title.logo.frame, ['title', 'logo', 'frame'], 'frame');
+  for (const [part, key] of Object.entries(title.colours)) colour(key, ['title', 'colours', part]);
   const shares = Object.values(title.loading.shares).reduce((sum, v) => sum + v, 0);
   if (Math.abs(shares - 1) > 1e-6) {
     issue(['title', 'loading', 'shares'], `The bar's shares add up to ${String(shares)}, not 1`);

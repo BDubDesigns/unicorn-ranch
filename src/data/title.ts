@@ -14,8 +14,11 @@ export const title = {
     frame: 'storybook',
     beads: 26,
     // The logo's size on a phone held upright (the page's px; it shrinks on a short screen).
-    size: [300, 150],
+    size: [300, 190],
   },
+  // Its colours (the palette's): the words' outline and the owner's line, as a new friend's card;
+  // the soft sky behind it while the world loads, top to bottom.
+  colours: { ink: 'cardInk', gold: 'cardGold', sky: 'sky', skyHigh: 'cardSky' },
   // Claude's pick (Dec 11, Brandon wasn't sure between "Play", "Go!", "Go play" and ▶): a big
   // pulsing rainbow button with a unicorn on it and "Play!" ("play" is a first sight word, and she
   // reads it beside the picture).

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -48,8 +48,32 @@ function voiceFiles(): Plugin {
   };
 }
 
+/**
+ * Every file the game ships under public/ (but the voice's recordings) and its size in bytes, made
+ * as it builds: `import bytes from 'virtual:public-bytes'`. The title's loading bar (queue 30)
+ * counts the models' real bytes, even when a download doesn't say how big it is.
+ */
+function publicBytes(): Plugin {
+  const id = 'virtual:public-bytes';
+  const resolved = `\0${id}`;
+  const publicDir = join(import.meta.dirname, 'public');
+  return {
+    name: 'public-bytes',
+    resolveId: (source) => (source === id ? resolved : null),
+    load: (source) => {
+      if (source !== resolved) return null;
+      const sizes: Record<string, number> = {};
+      for (const file of filesIn(publicDir)) {
+        if (file.startsWith(`${voice.recordings.dir}/`)) continue;
+        sizes[file] = statSync(join(publicDir, file)).size;
+      }
+      return `export default ${JSON.stringify(sizes)};`;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [voiceFiles()],
+  plugins: [voiceFiles(), publicBytes()],
   build: {
     target: 'es2022',
     // three.js alone is about 550 kB minified: that's expected, not a regression.

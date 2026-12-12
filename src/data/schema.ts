@@ -3120,6 +3120,7 @@ export const titleSchema = z.object({
     /** Its size (the page's px: width, height). */
     size: z.tuple([positive, positive]),
   }),
+  colours: z.object({ ink: paletteKey, gold: paletteKey, sky: paletteKey, skyHigh: paletteKey }),
   button: z.object({ word: z.string().min(1), picture: z.string().min(1), pulseS: positive }),
   song: z.object({
     /** Under public/: one swap for another song. */
