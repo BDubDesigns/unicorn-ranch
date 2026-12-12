@@ -9,6 +9,7 @@ import { displayModeOf, type DisplayMode } from '../core/homeApp';
  * - `offline.registered` once the browser has it (`controlled`: this page was opened through it).
  * - `offline.updated` when a new build's worker takes over while she plays (the next open is it).
  * - `offline.failed` if the browser refused it.
+ * It asks for a new build each time it opens and comes back from the background.
  *
  * Only in a built game (the dev server has no build to keep), and not in a browser a test drives
  * (`navigator.webdriver`: Playwright's tests and screenshot tools), so no test ever gets a file a
@@ -31,8 +32,18 @@ export function startHomeApp(log: Log, params: URLSearchParams): DisplayMode {
   });
   const base = import.meta.env.BASE_URL;
   workers.register(`${base}sw.js`, { scope: base }).then(
-    () => {
+    (registration) => {
       log.log('offline.registered', { controlled });
+      // Ask for a new build every time it opens, and when it's back from the background (an
+      // installed app may be left open for days): the browser's own checks can't be counted on
+      // to come soon. Offline, the ask just fails, quietly.
+      const update = (): void => {
+        registration.update().catch(() => undefined);
+      };
+      if (controlled) update();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') update();
+      });
     },
     (error: unknown) => {
       log.log('offline.failed', { error: String(error) });
