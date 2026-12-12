@@ -144,6 +144,13 @@ test(
     tag: '@sideways',
   },
   async ({ page }) => {
+    // No console errors or uncaught exceptions, the title through to the naming card (a shader
+    // that fails to compile, warming up or touring, logs one).
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('/?new&test&title');
     await expect(body(page)).toHaveAttribute('data-title', 'ready', { timeout: 30_000 });
     await pressPlay(page);
@@ -154,6 +161,7 @@ test(
     await expect(page.locator('#title')).toBeHidden();
     await expect(body(page)).toHaveAttribute('data-naming', '0');
     await expect(page.locator('#naming')).toBeVisible();
+    expect(errors).toEqual([]);
   },
 );
 

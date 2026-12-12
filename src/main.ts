@@ -189,7 +189,8 @@ const turnMe = new TurnMe(document.body, data);
 const turnMeOn = data.scene.page.turnMe.on || params.has('turnme');
 /** The page's shape, kept up as the phone turns or the window's resized (view/page.ts). */
 function shapePage(): void {
-  turnMe.show(turnMeOn && fitPage(data.scene.page).phoneSideways);
+  const shape = fitPage(data.scene.page);
+  turnMe.show(turnMeOn && shape.phoneSideways);
 }
 shapePage();
 

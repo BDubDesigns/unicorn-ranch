@@ -8,8 +8,8 @@ import { showTitle, TitleScreen } from './view/title';
 // the game's code are still on their way), then the game's code loads behind it (main.ts), filling
 // the loading bar as it goes.
 //
-// Test switches: ?test skips the title (the e2e tests start in the game, as before); ?title shows
-// it even then (the title's own tests). ?title=loading holds it loading (the bar never finishes),
+// Test switches: ?test skips the title (the e2e tests start in the game, as before), as does
+// ?notitle (a test without ?test's hooks); ?title shows it even then (the title's own tests). ?title=loading holds it loading (the bar never finishes),
 // for screenshots of the bar. ?tourAt=20 starts the tour 20 s in (main.ts).
 
 const params = new URLSearchParams(location.search);
@@ -17,7 +17,7 @@ const data = loadGameData();
 shapePage(data.scene.page);
 const root = document.getElementById('title');
 if (!root) throw new Error('Missing #title');
-if (params.has('test') && !params.has('title')) {
+if ((params.has('test') || params.has('notitle')) && !params.has('title')) {
   root.hidden = true;
 } else {
   // The models the game loads, and how big each is (the build measures them).

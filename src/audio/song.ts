@@ -28,6 +28,12 @@ export class Song {
     audio.loop = true;
     audio.preload = 'auto';
     this.#audio = audio;
+    // Quiet while the game's in the background (another app, the phone locked), on again after.
+    document.addEventListener('visibilitychange', () => {
+      if (this.#state !== 'playing') return;
+      if (document.visibilityState === 'hidden') audio.pause();
+      else void audio.play().catch(() => {});
+    });
   }
 
   get state(): SongState {
