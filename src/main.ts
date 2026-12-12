@@ -2035,8 +2035,11 @@ const menu = mountDebugMenu({
       ],
     },
   ],
+  // Paused as the phone's back pauses it: the save's written, and ▶ plays on once it's closed.
   onOpen: () => {
     state = pause(state);
+    save();
+    showPaused();
   },
   beforeExport: () => {
     recorder.flush();
