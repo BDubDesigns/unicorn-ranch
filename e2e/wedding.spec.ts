@@ -101,7 +101,7 @@ test(
     await expect(body).toHaveAttribute('data-intro', 'foal1');
     await expect(page.locator('#intro-line')).toHaveText('A new friend appeared!');
     await expect(body).toHaveAttribute('data-wedding', 'naming', { timeout: 20_000 });
-    await page.locator('#naming').getByRole('button', { name: 'Clover' }).click();
+    await page.locator('#naming').getByRole('button', { name: 'Jellybean' }).click();
     await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
     await expect(body).not.toHaveAttribute('data-wedding');
     // Saved with both parents; it has no tab (three grown out: the card asks who rests).
@@ -141,7 +141,7 @@ test('a wedding at the real pace, the garland placed with a tap; they never wed 
   await expect(body).toHaveAttribute('data-wedding', 'naming', { timeout: 30_000 });
   await expectSeen(page, 'wedding', 'hearts');
   await expectSeen(page, 'wedding', 'reveal');
-  await page.locator('#naming').getByRole('button', { name: 'Daisy' }).click();
+  await page.locator('#naming').getByRole('button', { name: 'Buttercup' }).click();
   await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
   // (Their family photo first, at its real pace.)
   await expect(body).not.toHaveAttribute('data-wedding', { timeout: 20_000 });
@@ -324,7 +324,7 @@ test('home from the wedding, the foal walks beside its parent: never touching it
   const at = await call<[number, number]>(page, 'garlandAt');
   await page.mouse.click(at[0], at[1]);
   await expect(body).toHaveAttribute('data-wedding', 'naming', { timeout: 30_000 });
-  await page.locator('#naming').getByRole('button', { name: 'Daisy' }).click();
+  await page.locator('#naming').getByRole('button', { name: 'Buttercup' }).click();
   await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
   await pauseNow(page);
   let closest = Infinity;

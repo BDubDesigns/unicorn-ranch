@@ -24,6 +24,9 @@ export class SparkleTrail {
   readonly #motes: Mote[] = [];
   #backS = 0;
   #hoofS = 0;
+  /** Sparkly hooves (a trait: Honeydrop's), a sparkle every this many s at all times, or null. */
+  readonly #hoofEveryS: number | null;
+  #sparklyS = 0;
   /** Which hoof twinkles next, and a counter for the spread (looks only, so no seeded RNG). */
   #hoof = 0;
   #seed = 0;
@@ -33,8 +36,14 @@ export class SparkleTrail {
   readonly #size = new THREE.Vector3();
   readonly #zAxis = new THREE.Vector3(0, 0, 1);
 
-  constructor(look: Levels['sparkles'], colour: string, materials: Materials) {
+  constructor(
+    look: Levels['sparkles'],
+    colour: string,
+    materials: Materials,
+    hoofSparkle?: { everyS: number },
+  ) {
     this.#look = look;
+    this.#hoofEveryS = hoofSparkle?.everyS ?? null;
     this.mesh = new THREE.InstancedMesh(sparkle(look.size), materials.get(colour), look.pool);
     this.mesh.count = 0;
     // They're spread round the unicorn, not round the mesh's own origin.
@@ -48,10 +57,17 @@ export class SparkleTrail {
 
   /**
    * Moves them on by `dtS`, facing the camera, and, while `on` (it's wearing its sparkles), lets
-   * new ones off its back and, walking, at its hooves.
+   * new ones off its back and, walking, at its hooves. Sparkly hooves twinkle whatever it's doing.
    */
   update(unicorn: Unicorn, on: boolean, dtS: number, camera: THREE.Camera): void {
     const look = this.#look;
+    if (this.#hoofEveryS !== null && unicorn.root.visible) {
+      this.#sparklyS += dtS;
+      while (this.#sparklyS >= this.#hoofEveryS) {
+        this.#sparklyS -= this.#hoofEveryS;
+        this.#emit(unicorn.hoofPosition(this.#hoof++, new THREE.Vector3()), 0.6);
+      }
+    }
     if (on && unicorn.root.visible) {
       this.#backS += dtS;
       while (this.#backS >= look.everyS) {

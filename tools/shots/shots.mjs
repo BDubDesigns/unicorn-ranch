@@ -193,6 +193,28 @@ const views = {
       await settle(page);
     },
   },
+  // Honeydrop (queue 33) at the fence, wanting a golden apple, her hooves sparkling.
+  'fence-honey': {
+    at: '/?named&new&test&friends=midnight,cottonCandy&basket=red:1,golden:3',
+    go: async (page) => {
+      await call(page, 'callWild', 'honeydrop');
+      await has(page, 'wild');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      await tapAt(page, 'wildOnScreen');
+      await has(page, 'befriending');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  // Honeydrop one of hers, out on the ranch with her first (her honey drop mark on her flank).
+  'ranch-honey': {
+    at: '/?named&new&test&friends=honeydrop',
+    go: async (page) => {
+      await has(page, 'tabs', 2);
+      await settle(page);
+    },
+  },
   barn: {
     go: async (page) => {
       await call(page, 'atStable');
@@ -442,7 +464,7 @@ const views = {
       await settle(page, 600);
       await tapAt(page, 'garlandAt');
       await has(page, 'wedding', 'naming');
-      await page.locator('#naming').getByRole('button', { name: 'Clover' }).click();
+      await page.locator('#naming').getByRole('button', { name: 'Jellybean' }).click();
       await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
       await has(page, 'snapped');
       await has(page, 'snap', 'show');
@@ -501,6 +523,20 @@ const views = {
   // Cotton Candy's reveal: the first green apple picked (Midnight hers already).
   'reveal-cotton': {
     at: '/?named&new&test&friends=midnight&tree=green',
+    go: async (page) => {
+      await call(page, 'atPlot', 0);
+      await has(page, 'tree-ready');
+      await tapAt(page, 'appleAt', 0);
+      await has(page, 'basket', 1);
+      await button(page, 'Done').click({ force: true });
+      await call(page, 'goHome');
+      await has(page, 'intro-card');
+      await settle(page, 700);
+    },
+  },
+  // Honeydrop's reveal: the first golden apple picked (Midnight and Cotton Candy hers already).
+  'reveal-honey': {
+    at: '/?named&new&test&friends=midnight,cottonCandy&tree=golden',
     go: async (page) => {
       await call(page, 'atPlot', 0);
       await has(page, 'tree-ready');
