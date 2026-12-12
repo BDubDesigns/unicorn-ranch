@@ -1,7 +1,7 @@
 import type { Log } from '@qcfailed/kit/logs';
 import type { cameraModes, GameData } from '../data';
 import type { Screen } from '../data/logs';
-import { cropStage } from './greenhouse';
+import { cropStage, cropThirsty } from './greenhouse';
 import { isSum, type LessonState } from './lesson';
 import type { GameState, UnicornState } from './state';
 import { areaAt, type Walker } from './walk';
@@ -222,7 +222,7 @@ export class EventWatcher {
             log('crop.harvested', { crop: was.crop, ...where, basket: after.basket[was.crop] });
           }
         } else if (crop && was) {
-          if (was.water <= 0 && crop.water > 0) {
+          if (cropThirsty(was, this.#data) && !cropThirsty(crop, this.#data)) {
             log('crop.watered', { crop: crop.crop, ...where, stage: cropStage(crop, this.#data) });
           }
           const stage = cropStage(crop, this.#data);

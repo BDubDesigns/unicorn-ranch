@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   cropStage,
   cropThirsty,
+  cropWater,
   spotIn,
   spotNear,
   type BedState,
@@ -20,7 +21,7 @@ import { dropTexture, treatTexture } from './thought';
 /** What the greenhouse hands back to the rules: a seed planted, a crop watered, a carrot tugged up. */
 export interface GreenhouseInput {
   plant: (bed: number, spot: number) => void;
-  water: (bed: number, spot: number, seconds: number) => void;
+  water: (bed: number, spot: number) => void;
   harvest: (bed: number, spot: number) => void;
 }
 
@@ -785,7 +786,7 @@ export class GreenhouseRoom {
         view.lift = 0;
       } else view.popS += dtS;
       const pop = popIn(view.popS / plant.popS);
-      const wet = crop ? Math.min(1, crop.water * 1.6) : 0;
+      const wet = crop ? Math.min(1, cropWater(crop, this.#data) * 1.6) : 0;
       view.wet += (wet - view.wet) * Math.min(1, dtS * 4);
       view.soil.color.copy(dry).lerp(wetColour, view.wet);
       view.mound.visible = stage !== null && stage !== 'ready';
@@ -889,16 +890,19 @@ export class GreenhouseRoom {
       this.#drops.instanceMatrix.needsUpdate = true;
       const spot = spotNear([this.#canAt.x, this.#canAt.z], can.reach, this.#data);
       const crop = spot ? this.#state?.beds[spot.bed]?.[spot.spot] : null;
-      if (spot && crop && crop.water < 1 && cropStage(crop, this.#data) !== 'ready') {
-        input.water(spot.bed, spot.spot, dtS);
+      // The first drop on a thirsty crop waters it all the way (a burst of sparkles); pouring on
+      // over a growing one keeps the sparkles coming, the reward for watering.
+      if (spot && crop && cropStage(crop, this.#data) !== 'ready') {
+        const thirsty = cropThirsty(crop, this.#data);
+        if (thirsty) input.water(spot.bed, spot.spot);
         this.#sparkleS += dtS;
-        if (this.#sparkleS >= 0.18) {
+        if (thirsty || this.#sparkleS >= can.sparkleS) {
           this.#sparkleS = 0;
           const p = spotIn(spot.bed, spot.spot, this.#data);
           if (p) {
             this.#sparkles.burst(
               new THREE.Vector3(p[0], this.#soil + 0.05, p[1]).add(this.group.position),
-              1,
+              thirsty ? can.burst : 1,
             );
           }
         }

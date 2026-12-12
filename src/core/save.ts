@@ -126,7 +126,7 @@ const savedSchema = z.object({
           .object({
             crop: z.string(),
             grownS: z.number().min(0),
-            water: z.number().min(0).max(1),
+            wateredToS: z.number().min(0),
           })
           .nullable(),
       ),

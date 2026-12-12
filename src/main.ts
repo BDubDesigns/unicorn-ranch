@@ -587,8 +587,8 @@ view.listen({
   plantSeed: (bed, spot) => {
     state = plantSeed(state, bed, spot, data);
   },
-  waterCrop: (bed, spot, seconds) => {
-    state = waterSpot(state, bed, spot, seconds, data);
+  waterCrop: (bed, spot) => {
+    state = waterSpot(state, bed, spot, data);
   },
   harvest: (bed, spot) => {
     state = harvest(state, bed, spot, data);
@@ -1944,7 +1944,7 @@ if (params.has('test')) {
     ) => view.greenhouseOnScreen(what, bed, spot),
     // What her finger's holding in the greenhouse, whether the can's pouring, how far up a carrot.
     greenhouseHolding: () => view.greenhouseHolding,
-    // The crop in a bed's spot (its name, how long it's grown, its water), or null.
+    // The crop in a bed's spot (its name, how long it's grown, how far its water lasts), or null.
     cropAt: (bed: number, spot: number) => state.beds[bed]?.[spot] ?? null,
     // A seed planted in a bed's spot, as a drag from the basket would (inside the greenhouse).
     plantAt: (bed: number, spot: number) => {
@@ -1955,7 +1955,9 @@ if (params.has('test')) {
     growCrops: (seconds: number, bed?: number, spot?: number) => {
       const one = (b: number, s: number): boolean => bed === undefined || (b === bed && s === spot);
       const watered = state.beds.map((crops, b) =>
-        crops.map((c, s) => (c && one(b, s) ? { ...c, water: 1 } : c)),
+        crops.map((c, s) =>
+          c && one(b, s) ? { ...c, wateredToS: data.crops[c.crop]?.growS ?? c.wateredToS } : c,
+        ),
       );
       const grown = growBeds(watered, seconds, data);
       state = {

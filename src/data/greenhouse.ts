@@ -10,11 +10,11 @@ export const crops = {
     colours: { root: 'carrot', deep: 'carrotDeep', leaf: 'carrotLeaf', light: 'carrotLeafLight' },
     seed: 'carrotSeed',
     // Two minutes of growing (time passes only while she plays), watered twice: one watering
-    // lasts a minute of it, so it's thirsty again halfway (with its water drop over it).
+    // lasts a minute of it, so it's thirsty again halfway (with its water drop over it). The first
+    // drop from the can waters it all the way (Brandon, Dec 12: "autoswitch to fully water once
+    // any water at all hits it").
     growS: 120,
     drinkS: 60,
-    // Pouring on it this long fills it all the way.
-    fillS: 0.7,
     // Its stages, as shares of `growS` grown: a sprout soon after its first water, then leaves
     // halfway; ready at the end (a stage of its own). Each pops in.
     stages: [
@@ -89,8 +89,9 @@ export const greenhouse = {
   // The watering can (a pastel can with a rose on its spout): `size` across its body, waiting on
   // the bench at `x`. Picked up, it rides `lift` m over the soil under her finger (aimed `aboveUp`
   // of the screen above it, so her finger never hides the pour); over a bed it tips `tipDeg` over
-  // `tipS` and pours from its rose, watering the crop under it (within `reach` m). Let go, it goes
-  // back to the bench over `homeS`.
+  // `tipS` and pours from its rose (`drops` falling), watering the crop under it (within `reach` m):
+  // a thirsty one at its first drop, with a `burst` of sparkles, and a sparkle every `sparkleS` as
+  // it pours on over a growing one. Let go, it goes back to the bench over `homeS`.
   can: {
     x: 0.72,
     size: 0.27,
@@ -101,6 +102,8 @@ export const greenhouse = {
     reach: 0.22,
     homeS: 0.35,
     drops: 18,
+    sparkleS: 0.18,
+    burst: 5,
   },
   // A seed carried from the basket rides `aboveUp` of the screen above her finger, `lift` m over
   // the soil; let go over an empty spot in a bed (within `reach` m of it), it's planted there.

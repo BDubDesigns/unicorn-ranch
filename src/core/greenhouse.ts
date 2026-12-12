@@ -14,11 +14,17 @@ import { callToFence } from './wild';
  * being inside never is (a game always starts on the ranch).
  */
 
-/** A crop growing in a bed: which (a name in the crops), how long it's grown (s), its water (0 to 1). */
+/**
+ * A crop growing in a bed: which (a name in the crops), how long it's grown (s), and how far it can
+ * grow on the water it has (s grown): once `grownS` reaches `wateredToS` it's thirsty and waits.
+ * (Kept as a point on its growing, not a level that drains, so a watering lasts exactly `drinkS`
+ * however the frames fall: a level drained by `dt / drinkS` a frame runs out a hair early, owing
+ * an extra watering for a sliver of growth.)
+ */
 export interface CropState {
   crop: string;
   grownS: number;
-  water: number;
+  wateredToS: number;
 }
 
 /** A bed's spots, in rows from the back (each `cols` long): a crop growing, or empty (null). */
@@ -88,21 +94,24 @@ export function cropStage(crop: CropState, data: GameData): string {
 
 /** Whether a crop needs watering (its water drop over it): not ready, and its water's run out. */
 export function cropThirsty(crop: CropState, data: GameData): boolean {
-  return !isReady(crop, data) && crop.water <= 0;
+  return !isReady(crop, data) && crop.grownS >= crop.wateredToS;
+}
+
+/** How much water a crop has left, from 1 (just watered) to 0 (thirsty): how wet its soil looks. */
+export function cropWater(crop: CropState, data: GameData): number {
+  const look = data.crops[crop.crop];
+  if (!look) return 0;
+  return Math.min(1, Math.max(0, (crop.wateredToS - crop.grownS) / look.drinkS));
 }
 
 /**
- * A moment of a crop's life: watered, it grows, drinking its water (one watering lasts `drinkS` of
- * growing); out of water, or ready, it waits.
+ * A moment of a crop's life: watered, it grows, up to where its water lasts (one watering lasts
+ * `drinkS` of growing); out of water, or ready, it waits.
  */
 export function growCrop(crop: CropState, dtS: number, data: GameData): CropState {
   const look = data.crops[crop.crop];
-  if (!look || crop.water <= 0 || crop.grownS >= look.growS) return crop;
-  return {
-    ...crop,
-    grownS: Math.min(look.growS, crop.grownS + dtS),
-    water: Math.max(0, crop.water - dtS / look.drinkS),
-  };
+  if (!look || crop.grownS >= crop.wateredToS || crop.grownS >= look.growS) return crop;
+  return { ...crop, grownS: Math.min(look.growS, crop.wateredToS, crop.grownS + dtS) };
 }
 
 /** A moment of play for every bed (time passes only while she plays, wherever she is). */
@@ -138,27 +147,20 @@ export function plantSeed(state: GameState, bed: number, spot: number, data: Gam
     return state;
   }
   if (cropAt(state, bed, spot) !== null) return state;
-  return withCrop(state, bed, spot, { crop, grownS: 0, water: 0 });
+  return withCrop(state, bed, spot, { crop, grownS: 0, wateredToS: 0 });
 }
 
 /**
- * The can pours on a spot for `seconds`: its crop drinks it in (pouring `fillS` fills it all the
- * way). A ready one, a full one, an empty spot, or not inside: nothing changes.
+ * The can's water reaches a spot: a thirsty crop there is watered all the way at once, for
+ * `drinkS` more of growing (Brandon, Dec 12: "fully water once any water at all hits it"). One
+ * that still has water, a ready one, an empty spot, or not inside: nothing changes.
  */
-export function waterSpot(
-  state: GameState,
-  bed: number,
-  spot: number,
-  seconds: number,
-  data: GameData,
-): GameState {
+export function waterSpot(state: GameState, bed: number, spot: number, data: GameData): GameState {
   const crop = cropAt(state, bed, spot);
   const look = crop ? data.crops[crop.crop] : undefined;
-  if (!isInGreenhouse(state) || !crop || !look || isReady(crop, data) || crop.water >= 1) {
-    return state;
-  }
-  const water = Math.min(1, crop.water + Math.max(0, seconds) / look.fillS);
-  return withCrop(state, bed, spot, { ...crop, water });
+  if (!isInGreenhouse(state) || !crop || !look || !cropThirsty(crop, data)) return state;
+  const wateredToS = Math.min(look.growS, crop.grownS + look.drinkS);
+  return withCrop(state, bed, spot, { ...crop, wateredToS });
 }
 
 /**
@@ -240,7 +242,7 @@ export function readyBeds(data: GameData): BedState[] {
     return Array.from({ length: bed.cols * bed.rows }, () => ({
       crop: bed.crop,
       grownS: growS,
-      water: 0,
+      wateredToS: growS,
     }));
   });
 }

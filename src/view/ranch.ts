@@ -220,7 +220,7 @@ export interface Input {
   /** In the greenhouse: a seed let go over an empty spot in a bed. */
   plantSeed: (bed: number, spot: number) => void;
   /** In the greenhouse: the can poured on a spot's crop for `seconds`. */
-  waterCrop: (bed: number, spot: number, seconds: number) => void;
+  waterCrop: (bed: number, spot: number) => void;
   /** In the greenhouse: a ready carrot tugged all the way up. */
   harvest: (bed: number, spot: number) => void;
 }

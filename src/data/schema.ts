@@ -3250,7 +3250,7 @@ export const titleSchema = z.object({
 /**
  * A crop (queue 34): a treat grown in the greenhouse's beds (its name is a treat, as the apples'
  * are: in her basket, a unicorn's favourite, what brings a wild one). Planted (a seed, `seed` its
- * colour) it's thirsty; watered (pouring on it `fillS` fills it), it grows for `growS` of play in
+ * colour) it's thirsty; watered (the can's first drop waters it), it grows for `growS` of play in
  * all, each watering lasting `drinkS` of that (then it's thirsty again, its water drop over it,
  * and waits). Its `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it
  * grows; grown all the way it's ready, picked as `pick` says (carrots are tugged). `colours` are its
@@ -3261,7 +3261,6 @@ export const cropSchema = z.object({
   seed: paletteKey,
   growS: positive,
   drinkS: positive,
-  fillS: positive,
   stages: z
     .array(z.object({ id: z.string().regex(/^[a-z]+$/), at: z.number().min(0).lt(1) }))
     .min(1),
@@ -3357,6 +3356,8 @@ export const greenhouseSchema = z.object({
     reach: positive,
     homeS: positive,
     drops: z.int().min(1).max(64),
+    sparkleS: positive,
+    burst: z.int().min(1).max(12),
   }),
   seed: z.object({ size: positive, lift: positive, aboveUp: share, reach: positive }),
   tug: z.object({

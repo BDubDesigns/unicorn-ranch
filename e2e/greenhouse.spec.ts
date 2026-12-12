@@ -73,27 +73,22 @@ async function sow(cdp: CDPSession, page: Page, spot: number): Promise<void> {
   await touch(cdp, page, await room(page, 'seeds'), await room(page, 'sow', 0, spot));
 }
 
-/** The can picked up off the bench and held pouring over a spot till its crop's watered. */
+/**
+ * The can picked up off the bench and held pouring over a spot till its crop's watered (its first
+ * drop waters it all the way: its letter in `data-beds` goes lower case, no longer thirsty).
+ */
 async function water(cdp: CDPSession, page: Page, spot: number): Promise<void> {
   const body = page.locator('body');
   await touch(cdp, page, await room(page, 'can'), await room(page, 'pour', 0, spot), {
     hold: true,
   });
   await expect(body).toHaveAttribute('data-pouring', '');
-  // Poured on till it's had all it can drink (as long as a small child would hold it there).
   await expect
-    .poll(
-      () =>
-        page.evaluate(
-          (s) =>
-            (
-              window as unknown as { cropAt: (b: number, s: number) => { water: number } | null }
-            ).cropAt(0, s)?.water ?? 0,
-          spot,
-        ),
-      { timeout: 20_000 },
-    )
-    .toBeGreaterThanOrEqual(1);
+    .poll(async () => {
+      const letter = (await body.getAttribute('data-beds'))?.[spot] ?? '';
+      return letter !== '' && letter === letter.toLowerCase();
+    })
+    .toBe(true);
   await lift(cdp);
   await expect(body).not.toHaveAttribute('data-holding');
 }
