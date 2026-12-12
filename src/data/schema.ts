@@ -3086,6 +3086,97 @@ export const homeSchema = z.object({
   door: doorSchema,
 });
 
+/** A band of the spectrum (Hz): [lowest, highest]. */
+const bandSchema = z.tuple([z.number().min(0), positive]);
+
+/** How one band's onsets are found (core/beat.ts's OnsetTuning). */
+const onsetSchema = z.object({
+  band: bandSchema,
+  averageS: positive,
+  sensitivity: z.number().min(1),
+  minRise: share,
+  gapS: z.number().min(0),
+  fullRatio: z.number().min(1),
+});
+
+/** Where a title tour stop is: out on the ranch, or inside one of the buildings. */
+export const tourPlaces = ['ranch', 'stable', 'home', 'school'] as const;
+
+/** A tour camera: where it is and what it looks at (the world's m, or a room's own frame inside). */
+const tourShotSchema = z.object({ eye: vec3, look: vec3 });
+
+/**
+ * The title screen (queue 30): her logo in a frame over the sky, a real loading bar that turns into
+ * the Play button, the song (streamed) with the logo bouncing to its beat, and a slow tour of the
+ * ranch behind it. See src/data/title.ts.
+ */
+export const titleSchema = z.object({
+  logo: z.object({
+    /** The line over the name; `{name}` is the hero's. */
+    owner: z.string().min(1),
+    name: z.string().min(1),
+    /** A frame in `frames`: its beads go round the logo. */
+    frame: z.string().min(1),
+    beads: z.number().int().min(8),
+    /** Its size (the page's px: width, height). */
+    size: z.tuple([positive, positive]),
+  }),
+  colours: z.object({ ink: paletteKey, gold: paletteKey, sky: paletteKey, skyHigh: paletteKey }),
+  button: z.object({ word: z.string().min(1), picture: z.string().min(1), pulseS: positive }),
+  song: z.object({
+    /** Under public/: one swap for another song. */
+    file: z.string().min(1),
+    volume: share,
+    fadeOutS: positive,
+  }),
+  loading: z.object({
+    shares: z.object({
+      code: share,
+      models: share,
+      build: share,
+      compile: share,
+      song: share,
+    }),
+    easeS: z.number().min(0),
+  }),
+  worldFadeS: positive,
+  beat: z.object({
+    fftSize: z.union([
+      z.literal(256),
+      z.literal(512),
+      z.literal(1024),
+      z.literal(2048),
+      z.literal(4096),
+    ]),
+    smoothing: z.number().min(0).max(0.99),
+    kick: onsetSchema,
+    spring: z.object({
+      least: z.number().min(0),
+      most: z.number().min(0),
+      cap: positive,
+      stiffness: positive,
+      damping: z.number().min(0),
+    }),
+    sparkle: onsetSchema,
+    sparkles: z.number().int().min(0),
+  }),
+  tour: z.object({
+    fadeS: positive,
+    stops: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          place: z.enum(tourPlaces),
+          holdS: positive,
+          from: tourShotSchema,
+          to: tourShotSchema,
+        }),
+      )
+      .min(1),
+  }),
+  play: z.object({ flyS: positive }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -3127,6 +3218,7 @@ export const gameDataShape = z.object({
   camera: cameraSchema,
   scene: sceneSchema,
   timing: timingSchema,
+  title: titleSchema,
   /** The playtest log, the grown-ups' menu and the ?perf tour (src/data/logs.ts). */
   logs: logsSchema,
 });

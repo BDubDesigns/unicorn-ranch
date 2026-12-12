@@ -2964,10 +2964,203 @@
           sans-serif;
         pointer-events: none;
       }
+      /*
+       * The title screen (queue 30, src/view/title.ts; its words, colours, sizes and timing from
+       * src/data/title.ts): her logo in the storybook frame and the loading bar over a soft sky at
+       * once, the bar turning into the Play button once everything's loaded. The sky fades away
+       * once the world's ready (the tour plays behind the logo) and between the tour's places.
+       * Over everything; the corner buttons wait till she presses Play.
+       */
+      #title {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+        font-weight: 900;
+      }
+      #title[hidden] {
+        display: none;
+      }
+      body[data-title]:not([data-title='going']) #map,
+      body[data-title]:not([data-title='going']) #done,
+      body[data-title]:not([data-title='going']) #hearts,
+      body[data-title]:not([data-title='going']) #tabs {
+        visibility: hidden;
+      }
+      /* Going in: the camera flies down to her as the title fades; taps are the game's again. */
+      body[data-title='going'] #title {
+        pointer-events: none;
+      }
+      #title .sky {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(var(--title-sky-high, #9fdcff), var(--title-sky, #cfe9ff));
+      }
+      #title .logo {
+        position: absolute;
+        left: 50%;
+        top: max(13%, calc(16 * var(--u)));
+        translate: -50% 0;
+        width: calc(var(--logo-w) * var(--u));
+        height: calc(var(--logo-h) * var(--u));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background-size: 100% 100%;
+        line-height: 1;
+        text-align: center;
+        filter: drop-shadow(0 calc(5 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 20%));
+      }
+      #title .owner {
+        color: var(--title-gold);
+        font-size: calc(30 * var(--u));
+        -webkit-text-stroke: calc(6 * var(--u)) var(--title-ink);
+        paint-order: stroke fill;
+        text-shadow: 0 calc(3 * var(--u)) 0 var(--title-ink);
+      }
+      #title .name {
+        max-width: calc((var(--logo-w) - 60) * var(--u));
+        margin-top: calc(2 * var(--u));
+        color: #fff;
+        font-size: calc(44 * var(--u));
+        letter-spacing: calc(1 * var(--u));
+        -webkit-text-stroke: calc(7 * var(--u)) var(--title-ink);
+        paint-order: stroke fill;
+        text-shadow: 0 calc(4 * var(--u)) 0 var(--title-ink);
+      }
+      /* The sparkles round the frame, twinkling on the song's claps. */
+      #title .sparkle {
+        position: absolute;
+        translate: -50% -50%;
+        font-size: calc(26 * var(--u));
+        opacity: 0;
+        text-shadow: 0 0 calc(6 * var(--u)) #fff;
+        pointer-events: none;
+      }
+      #title .sparkle.on {
+        animation: title-twinkle 0.55s ease-out;
+      }
+      @keyframes title-twinkle {
+        from {
+          opacity: 0;
+          scale: 0.3;
+          rotate: -30deg;
+        }
+        35% {
+          opacity: var(--twinkle, 1);
+          scale: 1.25;
+        }
+        to {
+          opacity: 0;
+          scale: 0.6;
+          rotate: 40deg;
+        }
+      }
+      /* The loading bar, and in its place once it's full, the Play button: low in the middle. */
+      #title .bar,
+      #title-play {
+        position: absolute;
+        left: 50%;
+        bottom: max(16%, calc(24 * var(--u)));
+        translate: -50% 0;
+      }
+      #title .bar {
+        width: calc(240 * var(--u));
+        height: calc(30 * var(--u));
+        box-sizing: border-box;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: calc(15 * var(--u));
+        background: rgb(255 255 255 / 55%);
+        box-shadow: 0 calc(3 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 18%);
+        overflow: hidden;
+        /* Centred on the button that takes its place. */
+        margin-bottom: calc(31 * var(--u));
+      }
+      #title .bar[hidden] {
+        display: none;
+      }
+      #title .bar .fill {
+        height: 100%;
+        width: 0;
+        border-radius: calc(10 * var(--u));
+        background: linear-gradient(90deg, var(--title-rainbow));
+      }
+      #title-play {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: calc(10 * var(--u));
+        width: calc(230 * var(--u));
+        height: calc(92 * var(--u));
+        padding: 0;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: calc(46 * var(--u));
+        background: linear-gradient(90deg, var(--title-rainbow));
+        box-shadow: 0 calc(6 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 25%);
+        color: #fff;
+        font:
+          900 calc(42 * var(--u)) / 1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+        animation:
+          title-pop 0.45s cubic-bezier(0.3, 1.6, 0.6, 1) both,
+          title-pulse var(--title-pulse, 1.4s) ease-in-out 0.45s infinite;
+      }
+      #title-play[hidden] {
+        display: none;
+      }
+      #title-play .picture {
+        font-size: calc(48 * var(--u));
+      }
+      #title-play .word {
+        -webkit-text-stroke: calc(6 * var(--u)) var(--title-ink);
+        paint-order: stroke fill;
+        text-shadow: 0 calc(3 * var(--u)) 0 var(--title-ink);
+      }
+      #title-play:active {
+        scale: 0.94;
+      }
+      @keyframes title-pop {
+        from {
+          scale: 0.3;
+          opacity: 0;
+        }
+        to {
+          scale: 1;
+          opacity: 1;
+        }
+      }
+      @keyframes title-pulse {
+        50% {
+          scale: 1.07;
+        }
+      }
+      /* Sideways: the logo on the left, the bar (then Play) beside it on the right. */
+      :root[data-wide] #title .logo {
+        left: calc(50% - 262 * var(--u));
+        top: 50%;
+        translate: 0 -50%;
+      }
+      :root[data-wide] #title .bar,
+      :root[data-wide] #title-play {
+        left: calc(50% + 48 * var(--u));
+        top: 50%;
+        bottom: auto;
+        translate: 0 -50%;
+        margin: 0;
+      }
+      :root[data-wide] #title .bar {
+        width: calc(200 * var(--u));
+        left: calc(50% + 63 * var(--u));
+      }
     </style>
   </head>
   <body>
     <div id="app"></div>
+    <div id="title"><div class="sky"></div></div>
     <button id="map" type="button" aria-label="Map">🗺️</button>
     <button id="done" type="button" aria-label="Done" hidden>✓</button>
     <button id="salt" type="button" aria-label="Salt lick" hidden>🧂</button>
@@ -3085,6 +3278,6 @@
         <div class="bar"><div id="brush-bar"></div></div>
       </div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

@@ -16,6 +16,7 @@ import { ranch } from './ranch';
 import { scene, timing } from './scene';
 import { school } from './school';
 import { stickers } from './stickers';
+import { title } from './title';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { voice } from './voice';
@@ -63,6 +64,7 @@ export const rawGameData: GameDataInput = {
   camera,
   scene,
   timing,
+  title,
   logs,
 };
 

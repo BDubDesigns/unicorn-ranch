@@ -29,6 +29,8 @@ export const screens = [
   'home',
   'homeMirror',
   'wedding',
+  // The title screen and its tour behind the logo (queue 30).
+  'title',
 ] as const;
 export type Screen = (typeof screens)[number];
 
