@@ -55,7 +55,7 @@ function playUntil(s: GameState, until: (s: GameState) => boolean, most = 30): G
 /** Her first and Midnight out (Midnight befriended), as after M2, with her first named. */
 function twoOut(): GameState {
   const s = join(comeToFence(newGame(data), midnight, data), data);
-  return { ...s, unicorns: s.unicorns.map((u) => ({ ...u, name: 'twinkle' })) };
+  return { ...s, unicorns: s.unicorns.map((u) => ({ ...u, name: 'moontwinkle' })) };
 }
 
 /** Two out, and stand-ins resting in the barn. */
@@ -90,7 +90,7 @@ function wed(s: GameState, a: string, b: string): GameState {
   now = playUntil(now, (x) => x.wedding?.phase === 'garland');
   now = placeGarland(now);
   now = playUntil(now, (x) => x.wedding?.phase === 'naming');
-  now = step(keepName(pickName(now, 'clover', data)), frame, data);
+  now = step(keepName(pickName(now, 'jellybean', data)), frame, data);
   return playUntil(now, (x) => x.wedding === null);
 }
 
@@ -184,7 +184,7 @@ describe('a wedding', () => {
     // Then the naming card, for the foal.
     s = playUntil(s, (x) => x.wedding?.phase === 'naming');
     expect(s.unicorns[s.naming?.index ?? -1]?.look).toBe(foal?.look);
-    s = keepName(pickName(s, 'clover', data));
+    s = keepName(pickName(s, 'jellybean', data));
     s = step(s, frame, data);
     // Then the family photo: the owl calls them together, they line up facing her, and the flash.
     expect(s.wedding?.phase).toBe('snap');

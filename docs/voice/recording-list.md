@@ -10,6 +10,7 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | -------------------------- | --- | ----------------------------------------------------- | ---------------------------------------------------------------------------- | -------- |
 | `new-friend.mp3`           | Dad | Midnight is your friend now!                          | A wild unicorn hops the fence and joins her (Midnight)                       |          |
 | `cotton-candy-friend.mp3`  | Dad | Cotton Candy is your friend now!                      | A wild unicorn hops the fence and joins her (Cotton Candy)                   |          |
+| `honeydrop-friend.mp3`     | Dad | Honeydrop is your friend now!                         | A wild unicorn hops the fence and joins her (Honeydrop)                      |          |
 | `sunnysnap-friend.mp3`     | Dad | Sunnysnap is your friend now!                         | A wild unicorn hops the fence and joins her (Sunnysnap)                      |          |
 | `want-sparkles.mp3`        | Dad | Do you want sparkles?                                 | After a level-up, Dad offers its reward (yes or no)                          |          |
 | `want-gold-horn.mp3`       | Dad | Do you want to wear the gold horn?                    | After a level-up, Dad offers its reward (yes or no)                          |          |
@@ -20,23 +21,25 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | `rest-ask.mp3`             | Dad | Which unicorn would like a rest in the barn? Tap one! | The "who goes to rest?" card comes up (three would be out on the ranch)      |          |
 | `wed-ask.mp3`              | Dad | Who would like to get married? Tap two unicorns!      | She taps the wedding arch: the picker comes up (who will marry?)             |          |
 | `grown-up.mp3`             | Dad | All grown up!                                         | A foal has grown up: the "All grown up!" card comes up                       |          |
-| `name-twinkle.mp3`         | Dad | Twinkle!                                              | She taps this name on the naming card                                        |          |
+| `name-moontwinkle.mp3`     | Dad | Moontwinkle!                                          | She taps this name on the naming card                                        |          |
 | `name-sprinkles.mp3`       | Dad | Sprinkles!                                            | She taps this name on the naming card                                        |          |
-| `name-clover.mp3`          | Dad | Clover!                                               | She taps this name on the naming card                                        |          |
-| `name-daisy.mp3`           | Dad | Daisy!                                                | She taps this name on the naming card                                        |          |
-| `name-honey.mp3`           | Dad | Honey!                                                | She taps this name on the naming card                                        |          |
 | `name-marshmallow.mp3`     | Dad | Marshmallow!                                          | She taps this name on the naming card                                        |          |
-| `name-biscuit.mp3`         | Dad | Biscuit!                                              | She taps this name on the naming card                                        |          |
-| `name-juniper.mp3`         | Dad | Juniper!                                              | She taps this name on the naming card                                        |          |
-| `name-maple.mp3`           | Dad | Maple!                                                | She taps this name on the naming card                                        |          |
-| `name-pudding.mp3`         | Dad | Pudding!                                              | She taps this name on the naming card                                        |          |
-| `name-willow.mp3`          | Dad | Willow!                                               | She taps this name on the naming card                                        |          |
-| `name-pebble.mp3`          | Dad | Pebble!                                               | She taps this name on the naming card                                        |          |
+| `name-sugarplum.mp3`       | Dad | Sugarplum!                                            | She taps this name on the naming card                                        |          |
+| `name-glitterbean.mp3`     | Dad | Glitterbean!                                          | She taps this name on the naming card                                        |          |
+| `name-snowdrop.mp3`        | Dad | Snowdrop!                                             | She taps this name on the naming card                                        |          |
+| `name-buttercup.mp3`       | Dad | Buttercup!                                            | She taps this name on the naming card                                        |          |
+| `name-bubblegum.mp3`       | Dad | Bubblegum!                                            | She taps this name on the naming card                                        |          |
+| `name-snickerdoodle.mp3`   | Dad | Snickerdoodle!                                        | She taps this name on the naming card                                        |          |
+| `name-jellybean.mp3`       | Dad | Jellybean!                                            | She taps this name on the naming card                                        |          |
+| `name-dewdrop.mp3`         | Dad | Dewdrop!                                              | She taps this name on the naming card                                        |          |
+| `name-peppermint.mp3`      | Dad | Peppermint!                                           | She taps this name on the naming card                                        |          |
 | `name-midnight.mp3`        | Dad | Midnight!                                             | A family photo opened big says the names under it (unicorns that came named) |          |
 | `name-cotton-candy.mp3`    | Dad | Cotton Candy!                                         | A family photo opened big says the names under it (unicorns that came named) |          |
+| `name-honeydrop.mp3`       | Dad | Honeydrop!                                            | A family photo opened big says the names under it (unicorns that came named) |          |
 | `name-sunnysnap.mp3`       | Dad | Sunnysnap!                                            | A family photo opened big says the names under it (unicorns that came named) |          |
 | `midnight-arrives.mp3`     | Dad | Look! It’s Midnight!                                  | A wild unicorn arrives at the fence (Midnight)                               |          |
 | `cotton-candy-arrives.mp3` | Dad | Look! It’s Cotton Candy!                              | A wild unicorn arrives at the fence (Cotton Candy)                           |          |
+| `honeydrop-arrives.mp3`    | Dad | Look! It’s Honeydrop!                                 | A wild unicorn arrives at the fence (Honeydrop)                              |          |
 | `sunnysnap-arrives.mp3`    | Dad | Look! It’s Sunnysnap!                                 | A wild unicorn arrives at the fence (Sunnysnap)                              |          |
 | `good-job.mp3`             | Dad | Good job!                                             | A job up close is done (the ✓ pulses)                                        |          |
 | `orchard.mp3`              | Dad | Here’s the orchard!                                   | She gets to the orchard                                                      |          |
@@ -173,6 +176,8 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | `wants-red-favourite.mp3`    | A unicorn | Red apples are my favourite!    | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is red)    |          |
 | `wants-green.mp3`            | A unicorn | Do you have a green apple?      | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is green)  |          |
 | `wants-green-favourite.mp3`  | A unicorn | Green apples are my favourite!  | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is green)  |          |
+| `wants-golden.mp3`           | A unicorn | Do you have a golden apple?     | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is golden) |          |
+| `wants-golden-favourite.mp3` | A unicorn | Golden apples are my favourite! | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is golden) |          |
 | `wants-carrot.mp3`           | A unicorn | Do you have a carrot?           | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is carrot) |          |
 | `wants-carrot-favourite.mp3` | A unicorn | Carrots are my favourite!       | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is carrot) |          |
 

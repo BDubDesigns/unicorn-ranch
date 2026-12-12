@@ -90,7 +90,12 @@ export class Figure {
       materials,
       rainbow,
     );
-    this.trail = new SparkleTrail(data.levels.sparkles, traits.sparkle, materials);
+    this.trail = new SparkleTrail(
+      data.levels.sparkles,
+      traits.sparkle,
+      materials,
+      traits.hoofSparkle,
+    );
     // The treat it loves best, for its bubble while it's wild (as the tray draws treats).
     const treat = treatTexture(traits.favourite, data, materials);
     const brush = {
@@ -152,7 +157,7 @@ export class Figure {
       this.brushed.group,
       this.tufts.group,
       this.rainbow.group,
-      this.trail.mesh,
+      this.trail.group,
     ];
   }
 

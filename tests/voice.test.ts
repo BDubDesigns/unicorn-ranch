@@ -458,10 +458,10 @@ describe('the asking lines as data', () => {
     );
     const noHay = rawGameData.voice.lines.filter((l) => l.on !== 'hungry');
     expect(() => withVoice({ lines: noHay })).toThrow(/when it's hungry/);
-    const golden = { ...rawGameData.herd['midnight'], favourite: 'golden' };
-    expect(() =>
-      parseGameData({ ...rawGameData, herd: { ...rawGameData.herd, midnight: golden } }),
-    ).toThrow(/No line for midnight to ask for its favourite, golden/);
+    const noGolden = rawGameData.voice.lines.filter((l) => l.likes !== 'golden');
+    expect(() => withVoice({ lines: noGolden })).toThrow(
+      /No line for honeydrop to ask for its favourite, golden/,
+    );
     expect(() => withLines([{ ...line, words: 'Hi!', likes: 'purple' }])).toThrow(
       /voice\.lines\[0\]\.likes/,
     );

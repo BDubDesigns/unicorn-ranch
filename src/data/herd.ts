@@ -1,7 +1,8 @@
 import type { GameDataInput } from './schema';
 
 // Every unicorn's traits, by name: how it looks and what it loves. The first is hers from the
-// start; the others are wild ones that come to the fence (Midnight in M2, Cotton Candy in M4).
+// start; the others are wild ones that come to the fence (Midnight in M2, Cotton Candy in M4,
+// Honeydrop in M5).
 // Colours are palette names; the horn, mark and favourite name things in the wardrobe's horns,
 // the marks and the apples below. Locked with Brandon on Dec 7 (Unicorns & Foals in Notion).
 export const herd = {
@@ -56,6 +57,25 @@ export const herd = {
     // Green (Brandon, Dec 9: befriended with green apples, as the first green picked brings her).
     favourite: 'green',
   },
+  // A honey-gold coat, a cream mane and sparkly gold hooves (Brandon, Dec 12), befriended with
+  // golden apples. Her mark and sparkle aren't chosen, so Claude's picks for Brandon to judge: a
+  // honey drop for her name, in deep amber, and pale gold sparkles. Her hooves twinkle a sparkle
+  // every so often, standing or walking, whether or not she wears her level's sparkles yet.
+  honeydrop: {
+    name: 'Honeydrop',
+    coat: 'honeyCoat',
+    coatLight: 'honeyLight',
+    muzzle: 'honeyMuzzle',
+    hooves: 'honeyHooves',
+    mane: ['honeyCream', 'honeyCreamLight'],
+    horn: 'classic',
+    sparkle: 'honeySparkle',
+    // A bright gold sparkle at a hoof every 0.3 s, 10 cm across, from just above it, staying low
+    // (rising 15 cm, not the 60 cm of her level's): first guesses for Brandon's feel test.
+    hoofSparkle: { everyS: 0.3, size: 0.1, colour: 'honeyGlint', lift: 0.06, rise: 0.15 },
+    mark: { shape: 'drop', colour: 'honeyAmber' },
+    favourite: 'golden',
+  },
   // Carrots (queue 34; Brandon, Dec 12): a soft orange coat and a peach mane with leafy-green tips
   // (a green stripe after each two orange: the mane's stripes run forehead to tail). Her sun mark,
   // orange sparkles and pearly hooves are Claude's picks for Brandon to judge.
@@ -77,12 +97,13 @@ export const herd = {
 // The marks a unicorn can have on its flank (drawn from M2's Midnight PR), and that her shirts can
 // have sewn on the front (the sticker book's prizes): one drawing serves both. No unicorn wears the
 // snowflake yet; it's drawn for the snowflake sweater and ready for Snowball (Christmas lists).
-// Cotton Candy wears the flower.
+// Cotton Candy wears the flower, Honeydrop the drop of honey, Sunnysnap the sun.
 export const marks = [
   'heart',
   'star',
   'snowflake',
   'flower',
+  'drop',
   'sun',
 ] satisfies GameDataInput['marks'];
 

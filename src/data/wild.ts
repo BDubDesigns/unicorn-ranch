@@ -1,8 +1,8 @@
 import type { GameDataInput } from './schema';
 
 // Wild unicorns at the fence (Brandon, Dec 7, 8 and 9). Each comes the first time she picks an
-// apple that `brings` it (Midnight a red, Cotton Candy a green: "as Midnight comes with the first
-// red"), once nobody's waiting at the fence, and waits in the field by its rail; `befriend` of its
+// apple that `brings` it (Midnight a red, Cotton Candy a green, Honeydrop a golden: "as Midnight
+// comes with the first red"), once nobody's waiting at the fence, and waits in the field by its rail; `befriend` of its
 // favourite apples (its traits in the herd), fed by hand over the rail (over as many visits as it
 // takes), befriend it. Each brings it a step closer; with the last it hops the fence and joins. A
 // new wild unicorn is one more line here (and its traits, voice and lines). Distances, the hop and
@@ -12,6 +12,8 @@ export const wild = {
     { look: 'midnight', brings: 'red', befriend: 3 },
     // Pink and baby blue (Brandon, Dec 9: "yes on cotton candy m4"), with green apples.
     { look: 'cottonCandy', brings: 'green', befriend: 3 },
+    // A honey-gold coat, a cream mane, sparkly gold hooves (Brandon, Dec 12), with golden apples.
+    { look: 'honeydrop', brings: 'golden', befriend: 3 },
     // A soft orange with leafy-green tips (queue 34; Brandon, Dec 12), with her first carrot from
     // the greenhouse: `brings` is any treat, an apple's colour or a crop.
     { look: 'sunnysnap', brings: 'carrot', befriend: 3 },

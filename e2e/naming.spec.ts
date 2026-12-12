@@ -116,3 +116,57 @@ test("the phone's back pauses over the naming card, and ▶ plays on with it sti
   await expect(body).not.toHaveAttribute('data-naming');
   expect(errors).toEqual([]);
 });
+
+test(
+  'the card shows Brandon’s twelve names in his order, each name whole on its button',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?new&test');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    await firstTap(page);
+    await expect(body).toHaveAttribute('data-naming', '0');
+    // Brandon, Dec 12: his list, in his order (written out here, so a change to the data shows).
+    const labels = page.locator('#naming .name .label');
+    await expect(labels).toHaveText([
+      'Moontwinkle',
+      'Sprinkles',
+      'Marshmallow',
+      'Sugarplum',
+      'Glitterbean',
+      'Snowdrop',
+      'Buttercup',
+      'Bubblegum',
+      'Snickerdoodle',
+      'Jellybean',
+      'Dewdrop',
+      'Peppermint',
+    ]);
+    await expect(page.locator('#naming .name .icon')).toHaveText(
+      naming.names.map((choice) => choice.icon),
+    );
+    // None cut off: every label fits inside its button.
+    const clipped = await labels.evaluateAll((all) =>
+      all.filter((label) => label.scrollWidth > label.clientWidth + 0.5).map((l) => l.textContent),
+    );
+    expect(clipped).toEqual([]);
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  'the longest name sits whole on her tab’s plate, not cut off',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?named=snickerdoodle&test');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    const plate = page.locator('.tab .plate').first();
+    await expect(plate).toHaveText('Snickerdoodle');
+    const cut = await plate.evaluate((el) => el.scrollWidth > el.clientWidth + 0.5);
+    expect(cut).toBe(false);
+    expect(errors).toEqual([]);
+  },
+);

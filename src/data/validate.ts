@@ -60,6 +60,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     for (const [index, key] of traits.mane.entries()) colour(key, at('mane', index));
     colour(traits.mark.colour, at('mark', 'colour'));
+    if (traits.hoofSparkle) colour(traits.hoofSparkle.colour, at('hoofSparkle', 'colour'));
   }
   // The greenhouse (queue 34): each crop's colours and stages in order; each bed grows a crop
   // there is, inside the glass and clear of the bench; the colours are the palette's; and its
