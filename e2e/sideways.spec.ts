@@ -7,7 +7,7 @@ import { loadGameData } from '../src/data';
  * buttons are whole, on the screen, clear of each other and as big as upright; turning the phone
  * mid-chore keeps her place; and "turn me" (the fallback) shows only when it's switched on.
  */
-const { scene } = loadGameData();
+const { scene, logs } = loadGameData();
 const sideways = { width: 640, height: 360 };
 const upright = { width: 360, height: 640 };
 
@@ -130,6 +130,8 @@ interface Screen {
   at?: string;
   /** The smallest button on it, upright (the page's px): none is smaller sideways. */
   least: number;
+  /** For a screen that takes a while to reach (ms). */
+  timeout?: number;
   go: (page: Page) => Promise<void>;
 }
 
@@ -315,6 +317,32 @@ const screens: Screen[] = [
     },
   },
   {
+    name: 'the grown-ups’ menu, its sections side by side',
+    least: 44,
+    go: async (page) => {
+      for (const corner of logs.gesture.pattern) {
+        await page.touchscreen.tap(
+          corner.endsWith('left') ? 12 : 628,
+          corner.startsWith('top') ? 12 : 348,
+        );
+        await page.waitForTimeout(120);
+      }
+      await expect(page.getByRole('dialog', { name: 'Debug menu' })).toBeVisible();
+    },
+  },
+  {
+    name: 'the frame-rate tour’s summary, its passes side by side',
+    at: '/?named&perf&quick&test',
+    least: 56,
+    timeout: 90_000,
+    go: async (page) => {
+      await page.route('**/api/logs', (route) =>
+        route.fulfill({ json: { code: 'K7QX', key: 'x' } }),
+      );
+      await expect(body(page)).toHaveAttribute('data-perf', 'done', { timeout: 60_000 });
+    },
+  },
+  {
     name: 'naming, the names beside the window',
     at: '/?new&test',
     least: 76,
@@ -330,6 +358,7 @@ for (const screen of screens) {
     `sideways, ${screen.name}: every button whole, apart and full size`,
     { tag: '@sideways' },
     async ({ page }) => {
+      if (screen.timeout) test.setTimeout(screen.timeout);
       await page.goto(screen.at ?? '/?named&new&test');
       await expect(body(page)).toHaveAttribute('data-view', 'ready');
       await expectSideways(page);

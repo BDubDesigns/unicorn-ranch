@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { logsSchema } from './logs';
 
 const positive = z.number().positive();
 const share = z.number().min(0).max(1);
@@ -3126,6 +3127,8 @@ export const gameDataShape = z.object({
   camera: cameraSchema,
   scene: sceneSchema,
   timing: timingSchema,
+  /** The playtest log, the grown-ups' menu and the ?perf tour (src/data/logs.ts). */
+  logs: logsSchema,
 });
 
 /** The data as written in src/data (before validation). */

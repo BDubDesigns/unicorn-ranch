@@ -1,3 +1,4 @@
+import { noLog, type Log } from '@qcfailed/kit/logs';
 import type { Fill } from '../core/recordings';
 import { voiceOf, wordsOf } from '../core/voice';
 import type { GameData, VoiceLine } from '../data';
@@ -72,6 +73,7 @@ export class Speech {
     private readonly data: GameData,
     private readonly synth: Synth | null,
     private readonly utter: Utter,
+    private readonly log: Log = noLog,
   ) {
     synth?.addEventListener('voiceschanged', () => {
       this.chosen.clear();
@@ -79,12 +81,13 @@ export class Speech {
   }
 
   /** The browser's speech, if it has any. */
-  static browser(data: GameData): Speech {
+  static browser(data: GameData, log: Log = noLog): Speech {
     const has = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
     return new Speech(
       data,
       has ? window.speechSynthesis : null,
       (text) => new SpeechSynthesisUtterance(text),
+      log,
     );
   }
 
@@ -115,7 +118,7 @@ export class Speech {
       // Not kept while there's none: the voices may just not have loaded yet.
       if (!voice) return null;
       this.chosen.set(who, voice);
-      console.info(`The ${who} speaks in "${voice.name}" (${voice.lang})`);
+      this.log.log('voice.chosen', { who, voice: voice.name, lang: voice.lang });
     }
     return this.chosen.get(who) ?? null;
   }
@@ -151,7 +154,7 @@ export class Speech {
       if (this.current === utterance) this.current = null;
       // Cut off by the next line: that's meant.
       if (event.error === 'interrupted' || event.error === 'canceled') return;
-      console.info(`Could not say "${line.id}" (${event.error}); its chime plays`);
+      this.log.log('voice.speechFailed', { line: line.id, error: event.error });
       failed();
     };
     this.hush();
