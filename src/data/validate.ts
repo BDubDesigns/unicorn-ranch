@@ -31,6 +31,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const colour = (key: string, path: Path): void => {
     known(data.palette, key, path, 'palette colour');
   };
+  // Every treat: the apples' colours and the crops (queue 34). No crop shares an apple's name.
+  const treats: Record<string, unknown> = { ...data.apples, ...data.crops };
+  for (const crop of Object.keys(data.crops)) {
+    if (crop in data.apples) issue(['crops', crop], `"${crop}" is an apple and a crop`);
+  }
 
   // What she and the unicorns start wearing must be in the wardrobe.
   const { wardrobe } = data;
@@ -49,13 +54,52 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       at('mark', 'shape'),
       'mark',
     );
-    known(data.apples, traits.favourite, at('favourite'), 'apple');
+    known(treats, traits.favourite, at('favourite'), 'treat (an apple or a crop)');
     for (const part of ['coat', 'coatLight', 'muzzle', 'hooves', 'sparkle'] as const) {
       colour(traits[part], at(part));
     }
     for (const [index, key] of traits.mane.entries()) colour(key, at('mane', index));
     colour(traits.mark.colour, at('mark', 'colour'));
   }
+  // The greenhouse (queue 34): each crop's colours and stages in order; each bed grows a crop
+  // there is, inside the glass and clear of the bench; the colours are the palette's; and its
+  // camera is a view there is.
+  for (const [name, crop] of Object.entries(data.crops)) {
+    const at = (...path: Path): Path => ['crops', name, ...path];
+    for (const [part, key] of Object.entries(crop.colours)) colour(key, at('colours', part));
+    colour(crop.seed, at('seed'));
+    for (const [index, stage] of crop.stages.entries()) {
+      const before = crop.stages[index - 1];
+      if (before && stage.at <= before.at) issue(at('stages', index, 'at'), 'Stages come in order');
+      if (['seed', 'ready'].includes(stage.id)) {
+        issue(at('stages', index, 'id'), `"${stage.id}" is a stage of its own already`);
+      }
+    }
+    if (crop.drinkS > crop.growS) issue(at('drinkS'), 'One watering lasts longer than it grows');
+  }
+  const house = data.greenhouse;
+  for (const [part, key] of Object.entries(house.colours)) {
+    colour(key, ['greenhouse', 'colours', part]);
+  }
+  const [width, , depth] = house.size;
+  const benchFront = house.bench.at[1] + house.bench.size[2] / 2;
+  for (const [index, bed] of house.beds.entries()) {
+    const at: Path = ['greenhouse', 'beds', index];
+    known(data.crops, bed.crop, [...at, 'crop'], 'crop');
+    const halfW = (bed.cols * bed.apart) / 2;
+    const halfD = (bed.rows * bed.apart) / 2;
+    if (Math.abs(bed.at[0]) + halfW > width / 2 || bed.at[1] + halfD > house.front) {
+      issue([...at, 'at'], 'The bed runs through the glass');
+    }
+    if (bed.at[1] - halfD < benchFront) issue([...at, 'at'], 'The bed runs into the bench');
+    if (bed.at[1] - halfD < -depth / 2) issue([...at, 'at'], 'The bed runs through the back wall');
+  }
+  for (const x of [house.seeds.x, house.can.x, ...house.pots]) {
+    if (Math.abs(x) > house.bench.size[0] / 2) {
+      issue(['greenhouse', 'bench'], `Something on the bench at ${String(x)} is off its end`);
+    }
+  }
+
   // The home-screen app (queue 32): its colours are the palette's, its icon is a unicorn in the
   // herd, the voice's recordings are cached as media, and no folder is both media and network-only.
   const { app } = data;
@@ -782,7 +826,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     } else if (numbers > 0 || line.one !== undefined) {
       issue([...at, 'words'], `Only a story sum’s line has a number in it, not one ${line.on}`);
     }
-    if (line.likes !== undefined) known(data.apples, line.likes, [...at, 'likes'], 'apple');
+    if (line.likes !== undefined) known(treats, line.likes, [...at, 'likes'], 'treat');
+    if (line.fed !== undefined) {
+      known(treats, line.fed, [...at, 'fed'], 'treat');
+      if (line.on !== 'treat') issue([...at, 'fed'], 'Only a treat line is about what she fed');
+    }
     if (line.about !== undefined) {
       known(data.herd, line.about, [...at, 'about'], 'unicorn in the herd');
     }
@@ -806,7 +854,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         line.on === 'wantsApple' && (line.likes === undefined || line.likes === traits.favourite),
     );
     if (!asksForIt) {
-      issue(['voice', 'lines'], `No line for ${who} to ask for a ${traits.favourite} apple`);
+      issue(['voice', 'lines'], `No line for ${who} to ask for its favourite, ${traits.favourite}`);
     }
   }
   // Every unicorn in the herd has its own voice, and no two sound the same.
@@ -1031,7 +1079,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     const at: Path = ['wild', 'arrivals', index];
     const { look } = arrival;
     known(data.herd, look, [...at, 'look'], 'unicorn in the herd');
-    known(data.apples, arrival.brings, [...at, 'brings'], 'apple');
+    known(treats, arrival.brings, [...at, 'brings'], 'treat (an apple or a crop)');
     if (wild.arrivals.findIndex((other) => other.look === look) !== index) {
       issue([...at, 'look'], `${look} comes to the fence twice`);
     }

@@ -69,7 +69,7 @@ describe('game data', () => {
     const bad = { ...rawGameData, herd: { ...rawGameData.herd, midnight: odd } };
     expect(() => parseGameData(bad)).toThrow(/herd\.midnight\.horn/);
     expect(() => parseGameData(bad)).toThrow(/No mark called "skull"/);
-    expect(() => parseGameData(bad)).toThrow(/No apple called "banana"/);
+    expect(() => parseGameData(bad)).toThrow(/No treat \(an apple or a crop\) called "banana"/);
     expect(() => parseGameData(bad)).toThrow(/herd\.midnight\.mane\[1\]/);
   });
 

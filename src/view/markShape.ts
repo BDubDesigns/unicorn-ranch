@@ -8,7 +8,7 @@
 export type Outline = [number, number][][];
 
 /** The shapes there are; a mark in the data must be one of these (a unit test checks). */
-export const markShapes = ['heart', 'star', 'snowflake', 'flower'] as const;
+export const markShapes = ['heart', 'star', 'snowflake', 'flower', 'sun'] as const;
 
 /** Whether there's a drawing of this shape. */
 export function isMarkShape(shape: string): shape is (typeof markShapes)[number] {
@@ -22,6 +22,7 @@ export function markOutline(shape: string, size: number): Outline {
   if (shape === 'star') return [star(s)];
   if (shape === 'snowflake') return snowflake(s);
   if (shape === 'flower') return flower(s);
+  if (shape === 'sun') return sun(s);
   throw new Error(`No drawing of a ${shape} mark`);
 }
 
@@ -130,6 +131,25 @@ function flower(s: number): [number, number][][] {
   const ys = pieces.flat().map(([, y]) => y);
   const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   return pieces.map((ring) => ring.map(([x, y]) => [x, y - cy]));
+}
+
+/**
+ * A sun (Sunnysnap's, queue 34): a round middle and eight pointed rays round it, chunky enough to
+ * read small (pieces that overlap, drawn as one).
+ */
+function sun(s: number): [number, number][][] {
+  const pieces: [number, number][][] = [circle(0, 0, s * 0.52)];
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const half = Math.PI / 11;
+    const r = s * 0.42;
+    pieces.push([
+      [Math.sin(a + half) * r, Math.cos(a + half) * r],
+      [Math.sin(a) * s, Math.cos(a) * s],
+      [Math.sin(a - half) * r, Math.cos(a - half) * r],
+    ]);
+  }
+  return pieces;
 }
 
 /** A circle round (x, y), `r` across from its middle (anticlockwise, 24 points). */

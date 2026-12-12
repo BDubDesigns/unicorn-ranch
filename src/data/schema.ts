@@ -585,6 +585,12 @@ export const ranchSchema = z.object({
     stable: barnSchema,
     house: houseSchema,
     school: schoolHouseSchema,
+    /**
+     * The greenhouse (queue 34), on the orchard's lawn: white posts and glass panes over a low
+     * base, a glass roof with its ridge `roofHeight` above the walls, and a glass door that swings in
+     * as her house's does.
+     */
+    greenhouse: houseSchema,
     trough: fixtureSchema,
     /**
      * The manger by the stable door, where hay goes, with the hay pile beside it: `pile.at` along
@@ -1744,6 +1750,7 @@ export const voiceTriggers = [
   'orchard',
   'joins',
   'wildArrives',
+  'cropReady',
   'lessonHello',
   'sumHave',
   'sumMore',
@@ -1881,7 +1888,7 @@ const speechSchema = z.object({
  * `on`, and how long (s of play) before it can play again (so petting doesn't chatter). `{name}`
  * in the words is the hero's name, filled in as it's said, and only ever first or last, set off by
  * a comma ("{name}, I'm thirsty!"), so a recorded name can be spliced on. A line that `likes` an
- * apple is said only by a unicorn whose favourite it is ("Do you have a red apple?"), and one
+ * treat (an apple's colour, a crop) is said only by a unicorn whose favourite it is ("Do you have a red apple?"), and one
  * `about` a unicorn (a name in the herd) only of that one ("Look! It's Midnight!"). A story sum's
  * line (`lessonTriggers`) may have `{n}` in its words instead, the number of apples it's about, and
  * its words for just one apple in `one` ("You have one apple."); a words lesson's, `{word}` (the
@@ -1899,6 +1906,8 @@ const lineSchema = z.object({
   likes: z.string().min(1).optional(),
   about: z.string().min(1).optional(),
   subject: z.enum(subjects).optional(),
+  /** A `treat` line said only when what she fed was this treat ("Crunch! Yum, a carrot!"). */
+  fed: z.string().min(1).optional(),
 });
 
 /**
@@ -2342,6 +2351,7 @@ export const cameraModes = [
   'home',
   'homeMirror',
   'wedding',
+  'greenhouse',
 ] as const;
 
 export const cameraSchema = z.object({
@@ -3223,6 +3233,139 @@ export const titleSchema = z.object({
   play: z.object({ flyS: positive }),
 });
 
+/**
+ * A crop (queue 34): a treat grown in the greenhouse's beds (its name is a treat, as the apples'
+ * are: in her basket, a unicorn's favourite, what brings a wild one). Planted (a seed, `seed` its
+ * colour) it's thirsty; watered (pouring on it `fillS` fills it), it grows for `growS` of play in
+ * all, each watering lasting `drinkS` of that (then it's thirsty again, its water drop over it,
+ * and waits). Its `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it
+ * grows; grown all the way it's ready, picked as `pick` says (carrots are tugged). `colours` are its
+ * look's palette names.
+ */
+export const cropSchema = z.object({
+  colours: z.object({ root: paletteKey, deep: paletteKey, leaf: paletteKey, light: paletteKey }),
+  seed: paletteKey,
+  growS: positive,
+  drinkS: positive,
+  fillS: positive,
+  stages: z
+    .array(z.object({ id: z.string().regex(/^[a-z]+$/), at: z.number().min(0).lt(1) }))
+    .min(1),
+  pick: z.enum(['tug']),
+});
+
+/**
+ * The greenhouse (queue 34): its outside is the ranch's `spots.greenhouse`; inside, built `at` (x,
+ * y, z) far off the ranch, a glass room `size` (width, height to the eaves, depth: the back wall
+ * `depth / 2` behind its middle), the roof's ridge `roof` over the eaves, its walls running on to
+ * the front wall `front` in front of the middle (behind the camera), fitted as `fit` says. Glass
+ * panes `pane` wide over a `base` tall, tiles `tile` square underfoot.
+ *
+ * The potting bench along the back (`bench`: its middle, its top's size) holds the seed basket
+ * (`seeds`: x along it; endless seeds) and the watering can (`can.x`). Her basket stands by the
+ * beds (`basket`). Each of the `beds` grows one `crop` (a name in the crops), `cols` × `rows`
+ * spots `apart` m apart in a raised bed `height` tall round its middle `at`.
+ *
+ * Planting: a seed dragged from the basket rides `seed.lift` over the soil, `seed.aboveUp` of the
+ * screen above her finger; let go within `seed.reach` of an empty spot, it's planted there.
+ * Watering: the can, picked up, rides `can.lift` over the soil (`can.aboveUp` above her finger);
+ * over a bed it tips `tipDeg` over `tipS` and pours from its rose onto the crop within `reach`,
+ * `drops` drops falling; let go, it's back on the bench over `homeS`. Tugging: a finger within
+ * `tug.grabPx` of a ready carrot's leaves pulls it up; pulled `pullShare` of the screen's short
+ * side, it's out (rising `rise` m and wobbling `wobbleDeg` till then), and it arcs into her basket
+ * over `flyS`. `plant` is how crops look (sizes in m, a stage's share of `ready`), `quick` the share
+ * of their times ?quickgrow grows them in, `camera.inside` the view (held upright, its own), `door`
+ * its door, and `bubble.above` how far over its ridge the bubble floats on the ranch while a crop's
+ * ready.
+ */
+export const greenhouseSchema = z.object({
+  at: vec3,
+  size: vec3,
+  roof: positive,
+  front: positive,
+  fit: fitShape,
+  colours: z.object({
+    glass: paletteKey,
+    shine: paletteKey,
+    frame: paletteKey,
+    base: paletteKey,
+    floor: paletteKey,
+    floorDark: paletteKey,
+    sky: paletteKey,
+    background: paletteKey,
+    bounce: paletteKey,
+    bench: paletteKey,
+    benchDark: paletteKey,
+    bed: paletteKey,
+    bedDark: paletteKey,
+    soil: paletteKey,
+    soilWet: paletteKey,
+    basket: paletteKey,
+    weave: paletteKey,
+    can: paletteKey,
+    canDeep: paletteKey,
+    pot: paletteKey,
+    leaf: paletteKey,
+    water: paletteKey,
+    sparkle: paletteKey,
+    glow: paletteKey,
+  }),
+  pane: positive,
+  base: positive,
+  tile: positive,
+  bench: z.object({ at: vec2, size: vec3 }),
+  seeds: z.object({ x: z.number(), radius: positive, height: positive }),
+  pots: z.array(z.number()),
+  basket: z.object({ at: vec2, radius: positive, height: positive, shown: z.int().min(0) }),
+  beds: z
+    .array(
+      z.object({
+        crop: name,
+        at: vec2,
+        cols: z.int().min(1).max(6),
+        rows: z.int().min(1).max(4),
+        apart: positive,
+        height: positive,
+      }),
+    )
+    .min(1),
+  can: z.object({
+    x: z.number(),
+    size: positive,
+    lift: positive,
+    aboveUp: share,
+    tipDeg: z.number().min(10).max(90),
+    tipS: positive,
+    reach: positive,
+    homeS: positive,
+    drops: z.int().min(1).max(64),
+  }),
+  seed: z.object({ size: positive, lift: positive, aboveUp: share, reach: positive }),
+  tug: z.object({
+    grabPx: positive,
+    pullShare: share,
+    rise: positive,
+    wobbleDeg: z.number().min(0),
+    flyS: positive,
+  }),
+  plant: z.object({
+    mound: positive,
+    ready: positive,
+    root: positive,
+    sprout: share,
+    leaves: share,
+    popS: positive,
+    drop: z.object({ size: positive, above: positive, bob: z.number().min(0) }),
+    sparkles: z.object({ count: z.int().min(0).max(24), size: positive, s: positive }),
+  }),
+  quick: z.number().positive().max(1),
+  camera: z.object({
+    inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
+  }),
+  door: doorSchema,
+  bubble: z.object({ above: positive }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -3238,6 +3381,9 @@ export const gameDataShape = z.object({
   marks: z.array(z.string().min(1)).min(1),
   /** The apples the tree grows, each its own colour. */
   apples: z.record(z.string(), z.object({ colour: paletteKey })),
+  /** The crops grown in the greenhouse's beds (treats too, as the apples are). */
+  crops: z.record(z.string(), cropSchema),
+  greenhouse: greenhouseSchema,
   /** The portrait tab's frames. */
   frames: z.record(z.string(), frameSchema),
   levels: levelsSchema,
@@ -3296,6 +3442,9 @@ export type VoiceLine = Voice['lines'][number];
 export type School = GameData['school'];
 export type Door = School['door'];
 export type Home = GameData['home'];
+export type Crop = GameData['crops'][string];
+export type Greenhouse = GameData['greenhouse'];
+export type Bed = Greenhouse['beds'][number];
 export type MirrorLook = z.output<typeof mirrorSchema>;
 export type Limb = z.output<typeof limbSchema>;
 export type Joints = z.output<typeof jointsSchema>;
@@ -3325,6 +3474,7 @@ export const spotNames = [
   'tap',
   'sign',
   'arch',
+  'greenhouse',
 ] as const satisfies readonly SpotName[];
 /** The world's areas: the ranch, and the orchard through the grove at its right edge. */
 export type Area = keyof Walk['areas'];
