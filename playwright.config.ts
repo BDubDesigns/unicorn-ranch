@@ -9,6 +9,11 @@ export default defineConfig({
   // Every test is its own page and save, so CI's shards split by test, not by file.
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
+  // Every test's limit is at least twice its slowest normal CI time. A runner can run ~1.7× slow
+  // for minutes at a time (Dec 12: main's e2e (1) did, and two tests that used 60–80% of their
+  // limit timed out on both tries while the same code had passed twice on the PR). So CI's
+  // default is 60 s, not Playwright's 30 s; a test that sets its own limit keeps the same rule.
+  timeout: process.env.CI ? 60_000 : 30_000,
   // One browser per CI machine: two software-3D browsers on one runner slow each other's frames.
   // Locally in software (PW_SOFTWARE=1) likewise only two at once: the software renderer is
   // itself multi-threaded, so a browser per core starves them all, and every finger move a test
