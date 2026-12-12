@@ -528,6 +528,30 @@ const views = {
       await settle(page, 1700);
     },
   },
+  // The grown-ups' menu (logs.gesture: top-left twice, top-right twice, top-left), after a Send.
+  'grown-ups': {
+    go: async (page) => {
+      await page.route('**/api/logs', (route) =>
+        route.fulfill({ json: { code: 'K7QX', key: 'x' } }),
+      );
+      const { width } = page.viewportSize();
+      for (const corner of ['top-left', 'top-left', 'top-right', 'top-right', 'top-left']) {
+        await page.mouse.click(corner.endsWith('left') ? 12 : width - 12, 12);
+        await settle(page, 120);
+      }
+      await button(page, 'Send logs').click();
+      await page.waitForSelector('.qc-debug-panel[data-sent]');
+      await settle(page, 200);
+    },
+  },
+  // ?perf's summary card, after a quick tour.
+  'perf-summary': {
+    at: '/?named&perf&quick&test',
+    go: async (page) => {
+      await has(page, 'perf', 'done');
+      await settle(page, 400);
+    },
+  },
   paused: {
     go: async (page) => {
       await tapAt(page, 'unicornOnScreen');

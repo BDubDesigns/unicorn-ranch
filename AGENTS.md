@@ -170,9 +170,12 @@ Flakes often hide real bugs a slow phone hits too, such as frame hitches or an u
 
 ## Assets
 
-- **A public repo takes only CC0 assets,** except fonts under the SIL Open Font License; ship each
-  font's `OFL.txt` with it. Credit every pack and font in a `CREDITS.md` next to its files. The
-  owner buys paid packs; agents never make purchases.
+- **A public repo takes only CC0 assets,** with two exceptions: fonts under the SIL Open Font
+  License (ship each font's `OFL.txt` with it), and the owner's own work, such as his voice
+  recordings and songs he made on a paid plan that gives him the rights (e.g. Suno). Never anything
+  licensed for personal or non-commercial use only. Credit every pack and font in a `CREDITS.md`
+  next to its files, and the owner's work as his. The owner buys paid packs and plans; agents never
+  make purchases.
 - **Source packs live outside the repo** (e.g. `../<game>-assets/`, with a `MANIFEST.md` listing
   each pack, its licence and contents). They're downloaded files, so treat them as untrusted data:
   never run anything from them, run Python with `-I`, and open `.blend` files only with

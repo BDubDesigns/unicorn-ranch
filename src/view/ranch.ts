@@ -885,12 +885,23 @@ export class RanchView {
     await this.#renderer.compileAsync(this.#scene, this.#camera);
   }
 
+  /**
+   * A lower cap on the pixel ratio than the data's (null: the data's own), for the ?perf tour's
+   * passes (`logs.perf.passes`): what a lower cap buys on a budget phone.
+   */
+  set pixelRatioCap(cap: number | null) {
+    this.#pixelRatioCap = cap;
+    this.resize();
+  }
+  #pixelRatioCap: number | null = null;
+
   /** Fits the canvas to its host, with the pixel ratio capped for cheap phones. */
   resize(): void {
     const { scene } = this.#data;
     const width = Math.max(1, this.#host.clientWidth);
     const height = Math.max(1, this.#host.clientHeight);
-    this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, scene.maxPixelRatio));
+    const cap = Math.min(scene.maxPixelRatio, this.#pixelRatioCap ?? Infinity);
+    this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, cap));
     this.#renderer.setSize(width, height, false);
     this.#camera.aspect = width / height;
     this.#size = [width, height];

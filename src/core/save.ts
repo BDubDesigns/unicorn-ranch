@@ -18,6 +18,8 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
 // 21: family photos (Brandon, Dec 11), one per wedding (20 is growing up: each foal's age; 19 is
 // foals: their own looks, parents and the parent each is with).
 const version = 21;
+/** The save's version now (the playtest log names it in `session.start`). */
+export const saveVersion = version;
 
 const point = z.tuple([z.number(), z.number()]);
 const treeSchema = z.object({

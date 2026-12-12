@@ -1,4 +1,9 @@
+import { mountDebugMenu } from '@qcfailed/kit/debug-menu';
+import { buildLabel } from '@qcfailed/kit/logs';
+import { startLogger } from '@qcfailed/kit/logs/browser';
+import { FrameRecorder } from '@qcfailed/kit/perf';
 import { Voice } from './audio/voice';
+import { EventWatcher, screenOf } from './core/events';
 import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
 import { buildings } from './core/door';
@@ -13,8 +18,9 @@ import {
 } from './core/lesson';
 import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
-import { fromSave, toSave } from './core/save';
+import { fromSave, saveVersion, toSave } from './core/save';
 import { areaAt, standPoint } from './core/walk';
+import type { Point } from './core/route';
 import { growPlot, growTree } from './core/orchard';
 import {
   anotherLesson,
@@ -127,6 +133,8 @@ import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
 import { outfitPicks } from './view/outfits';
 import { MirrorPicker } from './view/picker';
+import { PerfTour } from './view/perfTour';
+import type { Screen } from './data/logs';
 import { RanchView, type Tap } from './view/ranch';
 import { StarSwoop } from './view/starSwoop';
 import { StickerBook } from './view/stickerBook';
@@ -169,11 +177,25 @@ const withFoal = params.has('foal');
 const photoLink = params.has('photos')
   ? Math.min(2, Math.max(1, Math.floor(Number(params.get('photos')) || 1)))
   : 0;
-const sandbox = params.has('guests') || arriving || kin || withFoal || photoLink > 0;
+// ?perf: the frame-rate tour (view/perfTour.ts), for a budget phone nobody's holding. Like the
+// stand-ins, a sandbox: it never saves.
+const perfLink = params.has('perf');
+const sandbox = params.has('guests') || arriving || kin || withFoal || photoLink > 0 || perfLink;
 const guestCount = Math.max(guests, kin ? 2 : 0, photoLink === 2 ? 3 : 0);
 const data = sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded;
 // The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
 const firstWild = data.wild.arrivals[0]?.look ?? '';
+// The playtest log (qc-kit's logs): kept on this device, sent from the grown-ups' menu. JS errors
+// are logged with the screen she was on (`screenNow`, once the view's up).
+const build = buildLabel(import.meta.env.VITE_BRANCH, import.meta.env.VITE_COMMIT);
+let screenNow = (): string => 'loading';
+const logger = await startLogger({
+  dbName: data.logs.dbName,
+  keepEvents: data.logs.keepEvents,
+  build,
+  start: { save: saveVersion, link: location.search, sandbox },
+  screen: () => screenNow(),
+});
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
 const heartBadge = document.getElementById('hearts');
@@ -200,27 +222,44 @@ shapePage();
  */
 function load(): GameState {
   try {
-    if (sandbox) return newGame(data);
-    if (params.has('new')) localStorage.removeItem(data.save.key);
+    if (sandbox) {
+      logger.log('save.sandbox');
+      return newGame(data);
+    }
+    if (params.has('new')) {
+      localStorage.removeItem(data.save.key);
+      logger.log('save.cleared');
+    }
     const text = localStorage.getItem(data.save.key);
-    if (text === null) return newGame(data);
+    if (text === null) {
+      logger.log('save.new');
+      return newGame(data);
+    }
     const loaded = fromSave(text, data);
-    if ('state' in loaded) return loaded.state;
-    console.info(`Save thrown away (it doesn't fit this version): ${loaded.problem}`);
+    if ('state' in loaded) {
+      logger.log('save.loaded', { bytes: text.length, playedS: Math.round(loaded.state.elapsedS) });
+      return loaded.state;
+    }
+    logger.log('save.discarded', { problem: loaded.problem });
   } catch (error) {
-    console.info('No save on this device:', error);
+    logger.log('save.failed', { when: 'load', error: String(error) });
   }
   return newGame(data);
 }
 
-/** Writes the save; a full or blocked storage just means no save this time. */
+/**
+ * Writes the save; a full or blocked storage just means no save this time (logged the first time,
+ * not every few seconds after).
+ */
+let saveFailed = false;
 function save(): void {
   // (Nor behind the title: the game stands still till she presses Play.)
   if (sandbox || behindTitle()) return;
   try {
     localStorage.setItem(data.save.key, toSave(state));
   } catch (error) {
-    console.info('Could not save:', error);
+    if (!saveFailed) logger.log('save.failed', { when: 'save', error: String(error) });
+    saveFailed = true;
   }
 }
 
@@ -336,7 +375,7 @@ if (params.has('named')) state = nameAll(state, params.get('named') || null, dat
 
 // The voice: says a line at the moments in its list, and the unicorns ask for what they need
 // (text-to-speech or placeholder chimes till the recordings land).
-const voice = new Voice(data, state);
+const voice = new Voice(data, state, logger);
 
 // The stand-ins (see ?guests): with her two out (Midnight befriended, as after M2), resting in the
 // barn, a stall each, and one arriving by the barn.
@@ -414,6 +453,7 @@ if (title) {
   await view.warmUp();
   title.done('compile');
 }
+screenNow = () => screenOf(view.mode, state, data);
 // ?pose=crown: every twirl at her mirror is in that dance pose (to show one off, or screenshot and
 // test it), not one at random. A name that isn't in the data is left out with a warning.
 const poseLink = params.get('pose');
@@ -1992,6 +2032,8 @@ let tourS = Math.max(0, Number(params.get('tourAt')) || 0);
 let leavingS: number | null = null;
 /** Whether the naming card's still to come up once she's in (a new game). */
 let nameAfterPlay = false;
+/** When Play could first be pressed (ms since the page opened), for the log. */
+let readyAtMs: number | null = null;
 
 /** Whether the game's standing still behind the title (it's up, and she hasn't pressed Play). */
 function behindTitle(): boolean {
@@ -2001,19 +2043,27 @@ function behindTitle(): boolean {
 /** Moves the tour on by `dtS`; false once it's over (she's pressed Play and is on her way in). */
 function touring(dtS: number): boolean {
   if (!title?.up || (title.going && leavingS === null)) return false;
-  const { tour } = data.title;
+  const { tour: path } = data.title;
   if (leavingS !== null) {
     // Going in from inside a building: fade to the sky, then out onto the ranch and down to her.
     leavingS += dtS;
-    title.tourFade = Math.min(1, Math.max(title.tourFade, leavingS / tour.fadeS));
+    title.tourFade = Math.min(1, Math.max(title.tourFade, leavingS / path.fadeS));
     if (title.tourFade < 1) return true;
-    const first = tour.stops.find((stop) => stop.place === 'ranch');
+    const first = path.stops.find((stop) => stop.place === 'ranch');
     if (first) view.tour('ranch', first.from);
     flyDown();
     return true;
   }
   if (title.ready) tourS += dtS;
-  const at = tourAt(tour.stops, tour.fadeS, tourS);
+  if (title.ready && readyAtMs === null) {
+    // The load: how long from opening the page till Play could be pressed, and the song's state.
+    readyAtMs = performance.now();
+    logger.log('title.ready', {
+      loadMs: Math.round(readyAtMs),
+      song: document.body.dataset['song'] ?? 'none',
+    });
+  }
+  const at = tourAt(path.stops, path.fadeS, tourS);
   title.tourFade = at.fade;
   view.tour(at.stop.place, at.shot);
   if (document.body.dataset['tour'] !== at.stop.id) document.body.dataset['tour'] = at.stop.id;
@@ -2038,6 +2088,11 @@ if (title) {
     // From inside the tap: back pauses again from here on.
     backGuard.arm();
     nameAfterPlay = unnamed(state, data) !== null;
+    logger.log('title.play', {
+      waitedS: readyAtMs === null ? 0 : Math.round((performance.now() - readyAtMs) / 100) / 10,
+      song: document.body.dataset['song'] ?? 'none',
+      newGame: nameAfterPlay,
+    });
     const place = document.body.dataset['tour'];
     const outside = data.title.tour.stops.find((stop) => stop.id === place)?.place === 'ranch';
     if (outside) flyDown();
@@ -2053,6 +2108,101 @@ function openNamingAfterPlay(): void {
   state = openNaming(state, data);
   namingCard.show(state);
 }
+
+// The playtest log's events (core/events.ts: what changed each frame), the frame rate per screen
+// (qc-kit's FrameRecorder), and the grown-ups' menu: a pattern of corner taps (logs.gesture), never
+// a button, so it can stay on her own link (Brandon, Dec 11). It pauses the game while it's open.
+const watcher = new EventWatcher(logger, data);
+let seen = state;
+const recorder = new FrameRecorder(logger, data.logs.recorder);
+const menu = mountDebugMenu({
+  root: document.body,
+  logger,
+  build,
+  upload: data.logs.upload,
+  filePrefix: data.logs.filePrefix,
+  gesture: data.logs.gesture,
+  title: 'Grown-ups',
+  sections: [
+    {
+      title: 'Frame rate',
+      note: 'A tour of every screen, twice (it never saves), then a summary to send.',
+      items: [
+        {
+          label: 'Run the frame-rate tour',
+          run: () => {
+            location.assign(`${location.pathname}?named&perf`);
+          },
+        },
+      ],
+    },
+  ],
+  // Paused as the phone's back pauses it: the save's written, and ▶ plays on once it's closed.
+  onOpen: () => {
+    state = pause(state);
+    save();
+    showPaused();
+  },
+  beforeExport: () => {
+    recorder.flush();
+  },
+});
+document.addEventListener('visibilitychange', () => {
+  const hidden = document.visibilityState === 'hidden';
+  // Its stretch of frames is logged before the phone may drop the page.
+  if (hidden) recorder.flush();
+  logger.log(hidden ? 'page.hidden' : 'page.shown');
+});
+
+/**
+ * ?perf: each step of the tour from the game it started with (so a step never depends on how the
+ * last ended): on the ranch and in the orchard walking somewhere, in her house, in the barn, in a
+ * lesson, and at a wedding of her two (Midnight's joined, in the sandbox).
+ */
+const tourStart = state;
+function tourTo(screen: Screen): void {
+  const start = leave(tourStart, data);
+  const put = (at: Point): GameState => ({ ...start, hero: { ...start.hero, at, goal: null } });
+  const [x, , z] = data.ranch.hero.position;
+  switch (screen) {
+    case 'orchard':
+      state = sendToGround(put(data.walk.areas.orchard.at), standPoint('tap', data), data);
+      return;
+    case 'home':
+      state = insideHome(put(standPoint('house', data)));
+      return;
+    case 'stable':
+      state = insideStable(put(standPoint('stable', data)));
+      return;
+    case 'school':
+      state = startLesson(put(standPoint('school', data)), data);
+      return;
+    case 'wedding': {
+      let at = openArch(put(standPoint('arch', data)));
+      for (const bride of brides(at).slice(0, 2)) at = pickBride(at, bride.look, data);
+      state = at;
+      return;
+    }
+    default:
+      state = sendToGround(put([x, z]), standPoint('trough', data), data);
+  }
+}
+const tour = perfLink
+  ? new PerfTour({
+      plan: data.logs.perf,
+      pace: params.has('quick') ? data.logs.perf.quick : 1,
+      recorder,
+      log: logger,
+      goTo: tourTo,
+      capPixelRatio: (cap) => {
+        view.pixelRatioCap = cap;
+      },
+      send: () => menu.send(),
+      done: () => {
+        state = tourStart;
+      },
+    })
+  : null;
 
 // ?debug: testing tools, never in her game. A salt lick makes the unicorn as thirsty as can be.
 const saltButton = document.getElementById('salt');
@@ -2076,11 +2226,14 @@ let fps = 0;
 let last = performance.now();
 let ready = false;
 function frame(now: number): void {
+  const frameMs = now - last;
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
   last = now;
   // On the title: the tour, and nothing else (the game stands still: not a step, a save or a word).
   if (touring(dtS)) {
     view.render(state, dtS);
+    // Its frame rate, as a screen of its own (the tour draws every place behind the logo).
+    recorder.frame(frameMs, 'title', view.stats.pixelRatio);
     if (!ready) {
       ready = true;
       document.body.dataset['view'] = 'ready';
@@ -2148,6 +2301,17 @@ function frame(now: number): void {
     const { calls, triangles, pixelRatio } = view.stats;
     hud.textContent = `${data.hero.name} · ${fps.toFixed(0)} fps · ${String(calls)} draws · ${String(triangles)} tris · ${pixelRatio.toFixed(2)}x`;
   }
+  // The log: what changed this frame, and the frame's time on the screen she's on.
+  if (state !== seen) {
+    watcher.watch(seen, state);
+    seen = state;
+  }
+  const sample = recorder.frame(frameMs, screenNow(), view.stats.pixelRatio);
+  tour?.frame(
+    Math.min(frameMs, data.logs.recorder.pauseMs) / 1000,
+    sample,
+    state.paused || turnMe.shown,
+  );
   // Test hook: set once the first frame is drawn (the e2e tests wait for it).
   if (!ready) {
     ready = true;

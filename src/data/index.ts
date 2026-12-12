@@ -6,6 +6,7 @@ import { hero } from './hero';
 import { home } from './home';
 import { apples, frames, herd, marks } from './herd';
 import { levels } from './levels';
+import { logs } from './logs';
 import { naming } from './naming';
 import { rest, stable } from './stable';
 import { palette } from './palette';
@@ -64,6 +65,7 @@ export const rawGameData: GameDataInput = {
   scene,
   timing,
   title,
+  logs,
 };
 
 /** The validated game data. Throws a GameDataError if anything in src/data is wrong. */
