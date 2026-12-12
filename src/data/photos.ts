@@ -92,5 +92,9 @@ export const photos = {
   },
   // The names said for her unicorns that came to her with a name of their own (not one she picked
   // on the naming card, which have their own lines): a voice line each, by its name in the herd.
-  names: { midnight: 'name-midnight', cottonCandy: 'name-cotton-candy' },
+  names: {
+    midnight: 'name-midnight',
+    cottonCandy: 'name-cotton-candy',
+    sunnysnap: 'name-sunnysnap',
+  },
 } satisfies GameDataInput['photos'];

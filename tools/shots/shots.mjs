@@ -193,6 +193,27 @@ const views = {
       await settle(page);
     },
   },
+  // Sunnysnap (queue 34) at the fence wanting a carrot, and one of hers on the ranch.
+  'fence-sunnysnap': {
+    at: '/?named&new&test&basket=carrot:3',
+    go: async (page) => {
+      await call(page, 'callWild', 'sunnysnap');
+      await has(page, 'wild');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      await tapAt(page, 'wildOnScreen');
+      await has(page, 'befriending');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  'ranch-sunnysnap': {
+    at: '/?named&new&test&friends=sunnysnap',
+    go: async (page) => {
+      await has(page, 'tabs', 2);
+      await settle(page);
+    },
+  },
   barn: {
     go: async (page) => {
       await call(page, 'atStable');
@@ -284,6 +305,46 @@ const views = {
       await tapAt(page, 'mirrorOnScreen');
       await has(page, 'room', 'homeMirror');
       await settle(page, 1800);
+    },
+  },
+  // The greenhouse (queue 34): inside with its beds ready to tug, and the orchard's map with its
+  // bubble over the roof.
+  greenhouse: {
+    at: '/?named&new&test&carrots&basket=carrot:2',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+    },
+  },
+  'greenhouse-growing': {
+    at: '/?named&new&test&quickgrow',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      for (const [spot, seconds] of [
+        [0, 0],
+        [1, 0.5],
+        [2, 2],
+        [3, 4],
+      ]) {
+        await call(page, 'plantAt', 0, spot);
+        if (seconds > 0) await call(page, 'growCrops', seconds, 0, spot);
+      }
+      await settle(page, 1200);
+    },
+  },
+  'greenhouse-outside': {
+    at: '/?named&new&test&carrots',
+    go: async (page) => {
+      await call(page, 'atTree');
+      await has(page, 'tree-ready');
+      await button(page, 'Done').click({ force: true });
+      await has(page, 'camera', 'follow');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      await has(page, 'roof-bubble');
+      await settle(page, 1200);
     },
   },
   school: {

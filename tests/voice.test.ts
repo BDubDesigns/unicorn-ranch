@@ -23,7 +23,7 @@ import {
 } from '../src/core/voice';
 import { comeToFence, join } from '../src/core/wild';
 import { troughPoint } from '../src/core/water';
-import { feedApple, holdApple } from '../src/core/treats';
+import { feedTreat, holdTreat } from '../src/core/treats';
 import {
   askTriggers,
   lessonTriggers,
@@ -157,9 +157,9 @@ describe('the moments a line plays on', () => {
 
   it('an apple fed from her hand is a treat (not a petHeart), once', () => {
     const start = { ...caring(), basket: { red: 1 } };
-    const holding = holdApple(start, 'red');
+    const holding = holdTreat(start, 'red');
     expect(on(start, holding, data)).toEqual([]);
-    const fed = feedApple(holding, data);
+    const fed = feedTreat(holding, data);
     expect(on(holding, fed, data)).toEqual(['treat']);
     expect(on(fed, fed, data)).toEqual([]);
   });
@@ -461,7 +461,7 @@ describe('the asking lines as data', () => {
     const golden = { ...rawGameData.herd['midnight'], favourite: 'golden' };
     expect(() =>
       parseGameData({ ...rawGameData, herd: { ...rawGameData.herd, midnight: golden } }),
-    ).toThrow(/No line for midnight to ask for a golden apple/);
+    ).toThrow(/No line for midnight to ask for its favourite, golden/);
     expect(() => withLines([{ ...line, words: 'Hi!', likes: 'purple' }])).toThrow(
       /voice\.lines\[0\]\.likes/,
     );

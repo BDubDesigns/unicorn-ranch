@@ -56,13 +56,35 @@ export const herd = {
     // Green (Brandon, Dec 9: befriended with green apples, as the first green picked brings her).
     favourite: 'green',
   },
+  // Carrots (queue 34; Brandon, Dec 12): a soft orange coat and a peach mane with leafy-green tips
+  // (a green stripe after each two orange: the mane's stripes run forehead to tail). Her sun mark,
+  // orange sparkles and pearly hooves are Claude's picks for Brandon to judge.
+  sunnysnap: {
+    name: 'Sunnysnap',
+    coat: 'sunnyCoat',
+    coatLight: 'sunnyLight',
+    muzzle: 'sunnyMuzzle',
+    hooves: 'pearl',
+    mane: ['sunnyMane', 'sunnyManeLight', 'sunnyLeaf'],
+    horn: 'classic',
+    sparkle: 'sunnySparkle',
+    mark: { shape: 'sun', colour: 'sunnySparkle' },
+    // A carrot (a crop: favourites are any treat, an apple's colour or a crop).
+    favourite: 'carrot',
+  },
 } satisfies GameDataInput['herd'];
 
 // The marks a unicorn can have on its flank (drawn from M2's Midnight PR), and that her shirts can
 // have sewn on the front (the sticker book's prizes): one drawing serves both. No unicorn wears the
 // snowflake yet; it's drawn for the snowflake sweater and ready for Snowball (Christmas lists).
 // Cotton Candy wears the flower.
-export const marks = ['heart', 'star', 'snowflake', 'flower'] satisfies GameDataInput['marks'];
+export const marks = [
+  'heart',
+  'star',
+  'snowflake',
+  'flower',
+  'sun',
+] satisfies GameDataInput['marks'];
 
 // The apples the tree grows: every unicorn loves one colour best.
 export const apples = {

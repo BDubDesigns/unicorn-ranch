@@ -1,0 +1,327 @@
+import { describe, expect, it } from 'vitest';
+import { EventWatcher } from '../src/core/events';
+import {
+  cropStage,
+  cropThirsty,
+  enterGreenhouse,
+  growBeds,
+  growCrop,
+  harvest,
+  insideGreenhouse,
+  isInGreenhouse,
+  isReady,
+  newBeds,
+  plantSeed,
+  quickCrops,
+  readyBeds,
+  readyCount,
+  spotIn,
+  spotNear,
+  stepOutOfGreenhouse,
+  waterSpot,
+  type CropState,
+} from '../src/core/greenhouse';
+import { thoughts, wildThoughts } from '../src/core/mood';
+import { fromSave, toSave } from '../src/core/save';
+import { leave, newGame, sendToSpot, step, type GameState } from '../src/core/state';
+import { feedTreat, fillBasket, holdTreat, isTreat, treatNames } from '../src/core/treats';
+import { moments, newVoice, pickLine } from '../src/core/voice';
+import { standPoint } from '../src/core/walk';
+import { arrive, callToFence, comeToFence, feedWild, join } from '../src/core/wild';
+import { loadGameData, parseGameData, rawGameData } from '../src/data';
+
+const data = loadGameData();
+const frame = 1 / 30;
+const carrot = data.crops['carrot'];
+if (!carrot) throw new Error('No carrot crop');
+const { growS, drinkS, fillS } = carrot;
+
+/** Runs the rules for `seconds`, a frame at a time. */
+function run(state: GameState, seconds: number): GameState {
+  let s = state;
+  for (let t = 0; t < seconds; t += frame) s = step(s, frame, data);
+  return s;
+}
+
+/** A new game, inside the greenhouse. */
+function inside(): GameState {
+  return insideGreenhouse(newGame(data));
+}
+
+/** A carrot planted, grown this long, with this much water. */
+function crop(grownS: number, water: number): CropState {
+  return { crop: 'carrot', grownS, water };
+}
+
+describe('the greenhouse’s beds', () => {
+  it('has a bed of carrots, empty at first, its spots in rows from the back', () => {
+    const beds = newBeds(data);
+    expect(beds).toHaveLength(data.greenhouse.beds.length);
+    const bed = data.greenhouse.beds[0];
+    if (!bed) throw new Error('No bed');
+    expect(bed.crop).toBe('carrot');
+    expect(beds[0]).toEqual(Array.from({ length: bed.cols * bed.rows }, () => null));
+    const first = spotIn(0, 0, data);
+    const next = spotIn(0, 1, data);
+    const below = spotIn(0, bed.cols, data);
+    if (!first || !next || !below) throw new Error('No spots');
+    expect(next[0] - first[0]).toBeCloseTo(bed.apart);
+    expect(below[1] - first[1]).toBeCloseTo(bed.apart);
+    expect(spotIn(0, bed.cols * bed.rows, data)).toBeNull();
+    // A point near a spot finds it; one far from every spot, none.
+    expect(spotNear([first[0] + 0.05, first[1]], data.greenhouse.seed.reach, data)).toEqual({
+      bed: 0,
+      spot: 0,
+    });
+    expect(spotNear([first[0] + 5, first[1]], data.greenhouse.seed.reach, data)).toBeNull();
+  });
+
+  it('plants a seed in an empty spot (its bed’s crop), thirsty, only inside', () => {
+    const planted = plantSeed(inside(), 0, 2, data);
+    expect(planted.beds[0]?.[2]).toEqual(crop(0, 0));
+    expect(cropStage(crop(0, 0), data)).toBe('seed');
+    expect(cropThirsty(crop(0, 0), data)).toBe(true);
+    // Taken: nothing changes. Not inside, or no such spot: nothing either.
+    expect(plantSeed(planted, 0, 2, data)).toBe(planted);
+    const out = newGame(data);
+    expect(plantSeed(out, 0, 2, data)).toBe(out);
+    expect(plantSeed(inside(), 0, 99, data).beds).toEqual(newBeds(data));
+  });
+
+  it('waters a crop as the can pours on it, full after `fillS` of pouring', () => {
+    const planted = plantSeed(inside(), 0, 0, data);
+    const half = waterSpot(planted, 0, 0, fillS / 2, data);
+    expect(half.beds[0]?.[0]?.water).toBeCloseTo(0.5);
+    const full = waterSpot(half, 0, 0, fillS, data);
+    expect(full.beds[0]?.[0]?.water).toBe(1);
+    expect(waterSpot(full, 0, 0, 1, data)).toBe(full);
+    // An empty spot, or a ready crop: nothing to water.
+    expect(waterSpot(planted, 0, 1, 1, data)).toBe(planted);
+    const ready = { ...inside(), beds: readyBeds(data) };
+    expect(waterSpot(ready, 0, 0, 1, data)).toBe(ready);
+  });
+
+  it('grows only while it has water, through its stages in order, and drinks as it grows', () => {
+    // Dry: it waits.
+    expect(growCrop(crop(0, 0), 10, data)).toEqual(crop(0, 0));
+    const stages = [carrot.stages[0], carrot.stages[1]];
+    const sprout = stages[0];
+    const leaves = stages[1];
+    if (!sprout || !leaves) throw new Error('Two stages');
+    let c = crop(0, 1);
+    const seen: string[] = [cropStage(c, data)];
+    for (let t = 0; t < growS * 2; t += 0.5) {
+      c = growCrop(c.water <= 0 ? { ...c, water: 1 } : c, 0.5, data);
+      const stage = cropStage(c, data);
+      if (seen.at(-1) !== stage) seen.push(stage);
+    }
+    expect(seen).toEqual(['seed', sprout.id, leaves.id, 'ready']);
+    expect(isReady(c, data)).toBe(true);
+    // One watering lasts `drinkS` of growing: then it's thirsty, and waits.
+    const drunk = growCrop(crop(0, 1), drinkS, data);
+    expect(drunk.water).toBeCloseTo(0);
+    expect(drunk.grownS).toBeCloseTo(drinkS);
+    expect(cropThirsty(drunk, data)).toBe(true);
+    expect(growCrop(drunk, 30, data)).toBe(drunk);
+    // Ready, it doesn't drink or grow on, and isn't thirsty.
+    const ripe = crop(growS, 0);
+    expect(growCrop(ripe, 10, data)).toBe(ripe);
+    expect(cropThirsty(ripe, data)).toBe(false);
+  });
+
+  it('grows while she plays anywhere, and only then: a couple of minutes, watered twice', () => {
+    let s = waterSpot(plantSeed(inside(), 0, 0, data), 0, 0, fillS, data);
+    s = leave(s, data);
+    s = run(s, drinkS + 1);
+    expect(cropThirsty(s.beds[0]?.[0] ?? crop(0, 1), data)).toBe(true);
+    expect(s.beds[0]?.[0]?.grownS).toBeCloseTo(drinkS, 0);
+    // Paused (the back button), no time passes.
+    const paused = { ...s, paused: true };
+    expect(step(paused, 1, data)).toBe(paused);
+    // Watered again, it's ready at the end of its growing.
+    const again = { ...s, beds: s.beds.map((b) => b.map((c) => c && { ...c, water: 1 })) };
+    const done = run(again, growS - drinkS + 1);
+    expect(readyCount(done, data)).toBe(1);
+    // Beds with nothing growing aren't changed (no new array each frame).
+    const empty = newBeds(data);
+    expect(growBeds(empty, 1, data)).toBe(empty);
+  });
+
+  it('?quickgrow grows crops at `greenhouse.quick` of their times', () => {
+    const quick = quickCrops(data).crops['carrot'];
+    expect(quick?.growS).toBeCloseTo(growS * data.greenhouse.quick);
+    expect(quick?.drinkS).toBeCloseTo(drinkS * data.greenhouse.quick);
+  });
+});
+
+describe('picking carrots', () => {
+  it('tugs a ready carrot into her basket, a treat; not one that isn’t ready', () => {
+    const ready = { ...inside(), beds: readyBeds(data) };
+    expect(readyCount(ready, data)).toBe(ready.beds[0]?.length);
+    const picked = harvest(ready, 0, 3, data);
+    expect(picked.beds[0]?.[3]).toBeNull();
+    expect(picked.basket['carrot']).toBe(1);
+    expect(harvest(harvest(picked, 0, 4, data), 0, 5, data).basket['carrot']).toBe(3);
+    const growing = waterSpot(plantSeed(inside(), 0, 0, data), 0, 0, fillS, data);
+    expect(harvest(growing, 0, 0, data)).toBe(growing);
+    expect(harvest(picked, 0, 3, data)).toBe(picked);
+  });
+
+  it('calls Sunnysnap to the fence with her first carrot, as an apple calls Midnight', () => {
+    const picked = harvest({ ...inside(), beds: readyBeds(data) }, 0, 0, data);
+    expect(picked.wildDue).toBe('sunnysnap');
+    // Not while someone's at the fence already.
+    const waiting = comeToFence({ ...inside(), beds: readyBeds(data) }, 'midnight', data);
+    expect(harvest(waiting, 0, 0, data).wildDue).toBeNull();
+    // Nor once she's hers.
+    const hers = join(comeToFence(newGame(data), 'sunnysnap', data), data);
+    const again = harvest({ ...insideGreenhouse(hers), beds: readyBeds(data) }, 0, 0, data);
+    expect(again.wildDue).toBeNull();
+    // She arrives once Lara's out and home on the ranch, not while she's in the greenhouse.
+    expect(callToFence(newGame(data), 'carrot', data).wildDue).toBe('sunnysnap');
+    expect(run(picked, 1).intro).toBeNull();
+  });
+
+  it('has Dad say the carrots are ready as the first ones ripen', () => {
+    const growing = { ...inside(), beds: [[crop(growS - 0.5, 1), null, null, null, null, null]] };
+    const ripe = { ...growing, beds: growBeds(growing.beds, 1, data) };
+    const said = moments(growing, ripe, data);
+    expect(said.map((m) => m.on)).toContain('cropReady');
+    expect(pickLine(newVoice(), said, ripe.elapsedS, data).line?.id).toBe('carrots-ready');
+    // Not again while some are still ready.
+    expect(moments(ripe, { ...ripe, elapsedS: 1 }, data).map((m) => m.on)).not.toContain(
+      'cropReady',
+    );
+  });
+
+  it('logs planting, watering, growing and picking', () => {
+    const logged: { type: string; details: Record<string, unknown> }[] = [];
+    const watcher = new EventWatcher(
+      { log: (type, details) => logged.push({ type, details: { ...details } }) },
+      data,
+    );
+    const a = inside();
+    const b = plantSeed(a, 0, 1, data);
+    watcher.watch(a, b);
+    const c = waterSpot(b, 0, 1, fillS, data);
+    watcher.watch(b, c);
+    const d = { ...c, beds: growBeds(c.beds, growS * 0.2, data) };
+    watcher.watch(c, d);
+    const e = { ...d, beds: readyBeds(data) };
+    const f = harvest(e, 0, 1, data);
+    watcher.watch(e, f);
+    const types = logged.map((l) => l.type);
+    expect(types).toEqual(['crop.planted', 'crop.watered', 'crop.grown', 'crop.harvested']);
+    expect(logged[0]?.details).toMatchObject({ crop: 'carrot', bed: 0, spot: 1 });
+    expect(logged[2]?.details).toMatchObject({ stage: carrot.stages[0]?.id });
+    expect(logged[3]?.details).toMatchObject({ crop: 'carrot', basket: 1 });
+  });
+
+  it('keeps the beds in the save, and rejects a bed that doesn’t fit the data', () => {
+    const s = waterSpot(plantSeed(inside(), 0, 2, data), 0, 2, fillS, data);
+    const loaded = fromSave(toSave(s), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.beds).toEqual(s.beds);
+    // Never saved inside: a game opens on the ranch.
+    expect(loaded.state.greenhouse).toBeNull();
+    const short = fromSave(toSave({ ...s, beds: [[null]] }), data);
+    expect(short).toHaveProperty('problem');
+    const wrong = s.beds.map((b) => b.map(() => crop(0, 0)).map((c) => ({ ...c, crop: 'red' })));
+    expect(fromSave(toSave({ ...s, beds: wrong }), data)).toHaveProperty('problem');
+  });
+});
+
+describe('treats: apples and crops', () => {
+  it('knows every treat (the apples’ colours, then the crops)', () => {
+    expect(treatNames(data)).toEqual([...Object.keys(data.apples), ...Object.keys(data.crops)]);
+    expect(isTreat('carrot', data)).toBe(true);
+    expect(isTreat('red', data)).toBe(true);
+    expect(isTreat('banana', data)).toBe(false);
+    const { state, unknown } = fillBasket(newGame(data), { carrot: 2, banana: 1 }, data);
+    expect(state.basket).toEqual({ carrot: 2 });
+    expect(unknown).toEqual(['banana']);
+  });
+
+  it('feeds her own a carrot from her hand, as an apple', () => {
+    let s: GameState = { ...newGame(data), basket: { carrot: 1 }, caring: 0 };
+    s = holdTreat(s, 'carrot');
+    expect(s.held).toEqual({ kind: 'treat', treat: 'carrot' });
+    const before = s.unicorns[0]?.hearts ?? 0;
+    const fed = feedTreat(s, data);
+    expect(fed.basket['carrot']).toBe(0);
+    expect(fed.unicorns[0]?.hearts).toBe(before + data.treats.hearts.other);
+    // Dad's line for it says what she fed.
+    const said = moments(s, fed, data);
+    expect(said.find((m) => m.on === 'treat')?.fed).toBe('carrot');
+    const line = pickLine(newVoice(), said, fed.elapsedS, data).line;
+    expect(line?.id).toBe('treat-carrot');
+  });
+
+  it('befriends Sunnysnap with three carrots, and she shakes her head at an apple', () => {
+    const befriend = data.wild.arrivals.find((a) => a.look === 'sunnysnap')?.befriend ?? 0;
+    expect(befriend).toBe(3);
+    let s: GameState = {
+      ...comeToFence(newGame(data), 'sunnysnap', data),
+      befriending: true,
+      basket: { carrot: befriend, red: 1 },
+    };
+    // She thinks of a carrot while she waits.
+    expect(wildThoughts(s)).toEqual(['treat']);
+    const offered = holdTreat(s, 'red');
+    expect(feedWild(offered, data)).toBe(offered);
+    for (let i = 0; i < befriend; i++) s = feedWild(holdTreat(s, 'carrot'), data);
+    expect(s.wild?.fed).toBe(befriend);
+    expect(s.basket['carrot']).toBe(0);
+    s = run(s, data.wild.hop.waitS + data.wild.hop.seconds + 0.5);
+    expect(s.wild).toBeNull();
+    expect(s.unicorns.map((u) => u.look)).toContain('sunnysnap');
+    // One of hers, she wants carrots as the others want apples (no bubble for treats).
+    expect(thoughts(s, s.unicorns.length - 1, data)).not.toContain('treat');
+  });
+
+  it('arrives introduced, and Dad says her name', () => {
+    const due = { ...newGame(data), wildDue: 'sunnysnap' };
+    const came = arrive(due, data);
+    expect(came.intro?.look).toBe('sunnysnap');
+    const line = pickLine(newVoice(), moments(due, came, data), came.elapsedS, data).line;
+    expect(line?.id).toBe('sunnysnap-arrives');
+  });
+
+  it('checks the crops: a treat name of their own, stages in order, beds of crops there are', () => {
+    const crops = (extra: Record<string, unknown>): unknown => ({
+      ...rawGameData,
+      crops: { ...rawGameData.crops, ...extra },
+    });
+    const twin = { ...rawGameData.crops.carrot };
+    expect(() => parseGameData(crops({ red: twin }))).toThrow(/"red" is an apple and a crop/);
+    const backwards = {
+      ...twin,
+      stages: [
+        { id: 'leaves', at: 0.5 },
+        { id: 'sprout', at: 0.1 },
+      ],
+    };
+    expect(() => parseGameData(crops({ carrot: backwards }))).toThrow(/Stages come in order/);
+    const beds = [{ ...rawGameData.greenhouse.beds[0], crop: 'turnip' }];
+    expect(() =>
+      parseGameData({ ...rawGameData, greenhouse: { ...rawGameData.greenhouse, beds } }),
+    ).toThrow(/No crop called "turnip"/);
+  });
+});
+
+describe('going in and out', () => {
+  it('walks to its door, goes in, and out by the door', () => {
+    let s = sendToSpot(newGame(data), 'greenhouse', data);
+    for (let t = 0; t < 60 && !s.greenhouse; t += frame) s = step(s, frame, data);
+    expect(s.greenhouse?.way).toBe('in');
+    s = run(s, 3);
+    expect(isInGreenhouse(s)).toBe(true);
+    s = run(stepOutOfGreenhouse(s), 3);
+    expect(s.greenhouse).toBeNull();
+    const door = standPoint('greenhouse', data);
+    expect(Math.hypot(s.hero.at[0] - door[0], s.hero.at[1] - door[1])).toBeLessThan(0.05);
+    // Inside, a wild one that's due waits till she's out.
+    const due = { ...enterGreenhouse(newGame(data)), wildDue: 'sunnysnap' };
+    expect(run(due, 1).intro).toBeNull();
+  });
+});

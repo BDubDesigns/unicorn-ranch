@@ -29,7 +29,7 @@ export const voice = {
     levelUp: 'A unicorn goes up a level (with a chime)',
     offer: 'After a level-up, Dad offers its reward (yes or no)',
     petHeart: 'A stroke gives the unicorn a heart',
-    treat: 'She feeds a unicorn an apple from her hand',
+    treat: 'She feeds a unicorn a treat from her hand (an apple, a carrot)',
     fullOfLove: 'A unicorn becomes full of love',
     unicornDrinks: 'A unicorn starts drinking at the trough',
     unicornEats: 'A unicorn starts eating at the manger',
@@ -37,6 +37,7 @@ export const voice = {
     orchard: 'She gets to the orchard',
     joins: 'A wild unicorn hops the fence and joins her',
     wildArrives: 'A wild unicorn arrives at the fence',
+    cropReady: 'Crops in the greenhouse are ready (its bubble pops up over the roof)',
     nameAsk: 'The naming card comes up (the first time the game opens)',
     name: 'She taps this name on the naming card',
     restAsk: 'The "who goes to rest?" card comes up (three would be out on the ranch)',
@@ -48,7 +49,7 @@ export const voice = {
     hungry: 'A unicorn is hungry (as it starts, then now and then)',
     lonely: 'A unicorn wants petting (as it starts, then now and then)',
     messy: 'A unicorn wants brushing (as it starts, then now and then)',
-    wantsApple: 'A wild unicorn at the fence asks for its favourite apple',
+    wantsApple: 'A wild unicorn at the fence asks for its favourite treat (an apple, a carrot)',
     lessonHello: 'In class, she sits down at her desk',
     sumHave: 'A story sum starts: her apples pop onto her desk',
     sumMore: 'Adding: more apples pop up beside hers',
@@ -150,6 +151,8 @@ export const voice = {
       first: {},
       midnight: { pitch: 1.1, rate: 0.95 },
       cottonCandy: { pitch: 1.8, rate: 1.2 },
+      // Sunnysnap (queue 34): bright and bouncy, between the two (Claude's guess, to tune by ear).
+      sunnysnap: { pitch: 1.5, rate: 1.12 },
     },
   },
   // A unicorn asks for what it needs as the need starts (its bubble appearing), then again every
@@ -435,6 +438,14 @@ export const voice = {
       cooldownS: 0,
       about: 'cottonCandy',
     },
+    {
+      id: 'sunnysnap-friend',
+      who: 'narrator',
+      words: 'Sunnysnap is your friend now!',
+      on: 'joins',
+      cooldownS: 0,
+      about: 'sunnysnap',
+    },
     // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
     // with the reward on it, Dad asks if she wants it, naming it, as a yes or no for ✓ and ✗ (each
     // rung's `ask` in levels.ts; Brandon, Dec 8: "Do you like it?" confused a kid).
@@ -600,6 +611,7 @@ export const voice = {
       on: 'photoName',
       cooldownS: 0,
     },
+    { id: 'name-sunnysnap', who: 'narrator', words: 'Sunnysnap!', on: 'photoName', cooldownS: 0 },
     // A wild unicorn arrives at the fence: its name (placeholders for Brandon to rewrite and record).
     {
       id: 'midnight-arrives',
@@ -616,6 +628,24 @@ export const voice = {
       on: 'wildArrives',
       cooldownS: 0,
       about: 'cottonCandy',
+    },
+    {
+      id: 'sunnysnap-arrives',
+      who: 'narrator',
+      words: 'Look! It’s Sunnysnap!',
+      on: 'wildArrives',
+      cooldownS: 0,
+      about: 'sunnysnap',
+    },
+    // Fed a carrot (queue 34): before the apple's line, which says any other treat (`fed`: only
+    // when what she fed was this).
+    {
+      id: 'treat-carrot',
+      who: 'unicorn',
+      words: 'Crunch! Yum, a carrot!',
+      on: 'treat',
+      cooldownS: 5,
+      fed: 'carrot',
     },
     // Fed an apple from her hand (a first placeholder line, for Brandon to rewrite).
     { id: 'treat', who: 'unicorn', words: 'Crunch! Yum, an apple!', on: 'treat', cooldownS: 5 },
@@ -726,6 +756,31 @@ export const voice = {
       on: 'wantsApple',
       cooldownS: 0,
       likes: 'green',
+    },
+    // Sunnysnap at the fence, asking for a carrot (queue 34).
+    {
+      id: 'wants-carrot',
+      who: 'unicorn',
+      words: 'Do you have a carrot?',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'carrot',
+    },
+    {
+      id: 'wants-carrot-favourite',
+      who: 'unicorn',
+      words: 'Carrots are my favourite!',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'carrot',
+    },
+    // Dad, when her first carrots are ready in the greenhouse (its bubble pops up over the roof).
+    {
+      id: 'carrots-ready',
+      who: 'narrator',
+      words: 'The carrots are ready!',
+      on: 'cropReady',
+      cooldownS: 30,
     },
   ],
 } satisfies GameDataInput['voice'];

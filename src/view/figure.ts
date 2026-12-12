@@ -8,7 +8,7 @@ import { Pops } from './pops';
 import { Portrait } from './portrait';
 import { Stage } from './stage';
 import { blobShadow } from './shadow';
-import { ThoughtBubble } from './thought';
+import { ThoughtBubble, treatTexture } from './thought';
 import { SparkleTrail } from './trail';
 import type { Unicorn } from './unicorn';
 
@@ -91,14 +91,8 @@ export class Figure {
       rainbow,
     );
     this.trail = new SparkleTrail(data.levels.sparkles, traits.sparkle, materials);
-    // The apple it loves best, for its bubble while it's wild (as the tray draws apples).
-    const favourite = data.apples[traits.favourite];
-    if (!favourite) throw new Error(`No apple ${traits.favourite}`);
-    const apple = {
-      colour: materials.colour(favourite.colour),
-      stem: materials.colour(scene.treat.stem),
-      leaf: materials.colour(scene.treat.leaf),
-    };
+    // The treat it loves best, for its bubble while it's wild (as the tray draws treats).
+    const treat = treatTexture(traits.favourite, data, materials);
     const brush = {
       back: materials.colour(scene.brush.back),
       bristles: materials.colour(scene.brush.bristles),
@@ -108,7 +102,7 @@ export class Figure {
       scene.fit.horizontalDeg,
       materials,
       her,
-      apple,
+      treat,
       brush,
     );
     // Brushing throws them thick and fast, and a shimmer of them sweeps through it when it's

@@ -29,6 +29,8 @@ export const screens = [
   'home',
   'homeMirror',
   'wedding',
+  // Inside the greenhouse (queue 34).
+  'greenhouse',
   // The title screen and its tour behind the logo (queue 30).
   'title',
 ] as const;
@@ -100,6 +102,7 @@ export const logs = {
       { id: 'orchard', seconds: 15 },
       { id: 'home', seconds: 15 },
       { id: 'stable', seconds: 15 },
+      { id: 'greenhouse', seconds: 15 },
       { id: 'school', seconds: 15 },
       { id: 'wedding', seconds: 15 },
     ],

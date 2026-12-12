@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Ranch } from '../data';
 import { canopyPuffs } from './canopy';
 import type { Leaf } from './door';
@@ -815,4 +816,179 @@ export function weddingArch(f: Arch, stump: number, perch: number, owl = true): 
     stump,
   ]);
   return parts.place(f.at, f.yaw);
+}
+
+/**
+ * The greenhouse (queue 34): a low pink base all round but its doorway, white posts and rails, a
+ * gable roof's white rafters and ridge (its gable to the front, as her house's), and inside, seen
+ * through the glass, a bench of green rows and a pot. The glass itself is `greenhouseGlass` (see
+ * through, drawn after). Its door is `greenhouseDoor`.
+ */
+export function greenhouse(b: House): Parts {
+  const [width, height, depth] = b.size;
+  const parts = new Parts();
+  const c = (part: string): string => b.colours[part] ?? 'trim';
+  const frame = c('trim');
+  const front = depth / 2;
+  const [ow, oh] = b.doorway.size;
+  const base = height * 0.26;
+  const t = 0.07;
+  // The base: back and sides whole, the front either side of the doorway.
+  parts.add(box(width, base, t * 1.6, 0.03), c('base'), [0, base / 2, -front]);
+  for (const s of [-1, 1]) {
+    parts.add(box(t * 1.6, base, depth, 0.03), c('base'), [s * (width / 2), base / 2, 0]);
+    const side = (width - ow) / 2;
+    parts.add(box(side, base, t * 1.6, 0.03), c('base'), [
+      s * (ow / 2 + side / 2),
+      base / 2,
+      front,
+    ]);
+  }
+  // Posts: at the corners and every pane along each wall, and either side of the doorway.
+  const post = (x: number, z: number): void => {
+    parts.add(box(t, height, t, 0.02), frame, [x, height / 2, z]);
+  };
+  const along = (length: number): number[] => {
+    const panes = Math.max(1, Math.round(length / 0.55));
+    return Array.from({ length: panes + 1 }, (_, i) => -length / 2 + (length * i) / panes);
+  };
+  for (const x of along(width)) post(x, -front);
+  for (const z of along(depth)) for (const s of [-1, 1]) post(s * (width / 2), z);
+  for (const s of [-1, 1]) {
+    post(s * (width / 2), front);
+    post(s * (ow / 2 + t / 2), front);
+  }
+  // Rails: along the top of the base, and at the eaves.
+  for (const y of [base, height]) {
+    parts.add(box(width + t, t, t, 0.02), frame, [0, y, -front]);
+    for (const s of [-1, 1]) parts.add(box(t, t, depth + t, 0.02), frame, [s * (width / 2), y, 0]);
+  }
+  parts.add(box(width + t, t, t, 0.02), frame, [0, height, front]);
+  parts.add(box(ow + t * 2, t, t, 0.02), frame, [0, oh, front]);
+  // The roof: a ridge front to back, and rafters down each slope from it, at the front and back
+  // gables and between.
+  const ridge = height + b.roofHeight;
+  parts.add(box(t, t, depth + 0.16, 0.02), frame, [0, ridge, 0]);
+  const slope = Math.atan2(b.roofHeight, width / 2);
+  const rafter = Math.hypot(b.roofHeight, width / 2) + 0.1;
+  for (const z of along(depth)) {
+    for (const s of [-1, 1]) {
+      parts.add(
+        box(rafter, t, t, 0.02),
+        frame,
+        [(s * width) / 4, height + b.roofHeight / 2, z],
+        [0, 0, s * -slope],
+      );
+    }
+  }
+  // Inside: a bench along the back with green rows on it, and a pot of leaves by the door.
+  const bench = c('bench');
+  parts.add(box(width * 0.8, 0.06, depth * 0.3, 0.02), bench, [0, height * 0.42, -front * 0.55]);
+  for (const s of [-1, 1]) {
+    parts.add(box(0.06, height * 0.42, 0.06, 0.02), bench, [
+      s * width * 0.36,
+      height * 0.21,
+      -front * 0.55,
+    ]);
+  }
+  const leaf = c('leaf');
+  for (let i = 0; i < 4; i++) {
+    const x = -width * 0.3 + (width * 0.6 * i) / 3;
+    const puff = new THREE.SphereGeometry(0.12, 10, 8);
+    parts.add(puff, leaf, [x, height * 0.42 + 0.1, -front * 0.55]);
+  }
+  parts.add(box(width * 0.5, 0.12, depth * 0.28, 0.03), c('bed'), [
+    -width * 0.12,
+    0.06,
+    front * 0.2,
+  ]);
+  for (let i = 0; i < 3; i++) {
+    const puff = new THREE.SphereGeometry(0.1, 10, 8);
+    parts.add(puff, leaf, [-width * 0.3 + i * width * 0.18, 0.2, front * 0.2]);
+  }
+  return parts.place(b.at, b.yaw);
+}
+
+/**
+ * The greenhouse's glass, as one see-through piece on its spot: its walls above the base (the
+ * front either side of the doorway, and over it), the front and back gables, and both slopes of
+ * its roof. (`greenhouse` is the rest of it.)
+ */
+export function greenhouseGlass(b: House): THREE.BufferGeometry {
+  const [width, height, depth] = b.size;
+  const front = depth / 2;
+  const [ow, oh] = b.doorway.size;
+  const base = height * 0.26;
+  const tall = height - base;
+  const pieces: THREE.BufferGeometry[] = [];
+  const pane = (
+    w: number,
+    h: number,
+    at: [number, number, number],
+    turn: [number, number, number] = [0, 0, 0],
+  ): void => {
+    const g = new THREE.PlaneGeometry(w, h);
+    g.rotateX(turn[0]).rotateY(turn[1]).rotateZ(turn[2]);
+    g.translate(...at);
+    pieces.push(g);
+  };
+  pane(width, tall, [0, base + tall / 2, -front]);
+  for (const s of [-1, 1])
+    pane(depth, tall, [s * (width / 2), base + tall / 2, 0], [0, Math.PI / 2, 0]);
+  const side = (width - ow) / 2;
+  for (const s of [-1, 1]) pane(side, tall, [s * (ow / 2 + side / 2), base + tall / 2, front]);
+  pane(ow, height - oh, [0, oh + (height - oh) / 2, front]);
+  // The gables: a triangle each end.
+  for (const z of [-front, front]) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-width / 2, 0);
+    shape.lineTo(width / 2, 0);
+    shape.lineTo(0, b.roofHeight);
+    shape.closePath();
+    const g = new THREE.ShapeGeometry(shape);
+    g.translate(0, height, z);
+    pieces.push(g);
+  }
+  // The roof's two slopes.
+  const slope = Math.atan2(b.roofHeight, width / 2);
+  const run = Math.hypot(b.roofHeight, width / 2);
+  for (const s of [-1, 1]) {
+    const g = new THREE.PlaneGeometry(run, depth);
+    g.rotateX(-Math.PI / 2);
+    g.rotateZ(s * -slope);
+    g.translate((s * width) / 4, height + b.roofHeight / 2, 0);
+    pieces.push(g);
+  }
+  const merged = mergeGeometries(pieces.map((g) => (g.index ? g.toNonIndexed() : g)));
+  merged.rotateY(b.yaw);
+  merged.translate(b.at[0], 0, b.at[1]);
+  return merged;
+}
+
+/**
+ * The greenhouse's glass door, one leaf hinged on the left of its doorway (as her house's): a white
+ * frame round a pane of the glass's colour, a bar across it, and a brass knob.
+ */
+export function greenhouseDoor(b: House): Leaf[] {
+  const [ow, oh] = b.doorway.size;
+  const front = b.size[2] / 2;
+  const width = ow - 0.03;
+  const height = oh - 0.03;
+  const frame = b.colours['door'] ?? 'trim';
+  const parts = new Parts();
+  const t = 0.06;
+  for (const x of [t / 2, width - t / 2]) {
+    parts.add(box(t, height, 0.05, 0.015), frame, [x, height / 2 + 0.015, 0]);
+  }
+  for (const y of [t / 2, height * 0.45, height - t / 2]) {
+    parts.add(box(width, t, 0.05, 0.015), frame, [width / 2, y + 0.015, 0]);
+  }
+  parts.add(box(width - t, height - t, 0.02, 0.005), b.colours['wall'] ?? 'window', [
+    width / 2,
+    height / 2 + 0.015,
+    0,
+  ]);
+  const knob = new THREE.SphereGeometry(0.035, 12, 8);
+  parts.add(knob, b.colours['knob'] ?? 'brass', [width - 0.09, height * 0.48, 0.05]);
+  return [{ side: -1, hinge: [-ow / 2 + 0.01, front - 0.06] as const, parts }];
 }
