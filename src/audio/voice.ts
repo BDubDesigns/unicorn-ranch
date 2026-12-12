@@ -1,3 +1,4 @@
+import { noLog, type Log } from '@qcfailed/kit/logs';
 import shipped from 'virtual:voice-files';
 import {
   asks,
@@ -80,6 +81,7 @@ export class VoicePlayer {
     private readonly makeContext: () => AudioContext = () => new AudioContext(),
     private readonly files: ReadonlySet<string> = new Set(),
     private readonly fetchFile: Fetch = fetchBytes,
+    private readonly log: Log = noLog,
   ) {}
 
   /** Starts the sound on the first tap or key (and again if the phone suspends it). */
@@ -103,7 +105,7 @@ export class VoicePlayer {
     try {
       await this.context.resume();
     } catch (error) {
-      console.info('Sound not started yet:', error);
+      this.log.log('voice.soundNotStarted', { error: String(error) });
     }
     if (first) this.loadAll();
     return this.context.state === 'running';
@@ -132,7 +134,7 @@ export class VoicePlayer {
     if (!bytes) {
       const url = `${import.meta.env.BASE_URL}${this.data.voice.recordings.dir}/${file}`;
       bytes = this.fetchFile(url).catch((error: unknown) => {
-        console.info(`Could not load the recording ${url}; its stand-in plays:`, error);
+        this.log.log('voice.loadFailed', { file, error: String(error) });
         return null;
       });
       this.loaded.set(file, bytes);
@@ -160,7 +162,7 @@ export class VoicePlayer {
       }
       return buffer;
     } catch (error) {
-      console.info(`Could not decode the recording ${file}; its stand-in plays:`, error);
+      this.log.log('voice.decodeFailed', { file, error: String(error) });
       return null;
     }
   }
@@ -394,8 +396,16 @@ export class Voice {
   constructor(
     private readonly data: GameData,
     private last: GameState,
+    log: Log = noLog,
   ) {
-    this.player = new VoicePlayer(data, Speech.browser(data), undefined, new Set(shipped));
+    this.player = new VoicePlayer(
+      data,
+      Speech.browser(data, log),
+      undefined,
+      new Set(shipped),
+      fetchBytes,
+      log,
+    );
     this.player.listen(window);
   }
 

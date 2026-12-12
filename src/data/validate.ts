@@ -1,6 +1,9 @@
+import { gestureProblems } from '@qcfailed/kit/debug-menu/gesture';
 import { z } from 'zod';
+import { screens } from './logs';
 import {
   askTriggers,
+  cameraModes,
   gameDataShape,
   lessonTriggers,
   lookParts,
@@ -1252,6 +1255,31 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   for (const [part, key] of Object.entries(stickers.look.colours)) {
     colour(key, ['stickers', 'look', 'colours', part]);
+  }
+
+  // The playtest log: a menu pattern that's hard to hit by accident, a frame-rate screen for every
+  // camera view (following her, it's the ranch or the orchard), and tour passes that each draw
+  // at a pixel ratio the game would.
+  const { logs } = data;
+  for (const problem of gestureProblems(logs.gesture)) issue(['logs', 'gesture'], problem);
+  for (const mode of cameraModes) {
+    if (mode !== 'follow' && !(screens as readonly string[]).includes(mode)) {
+      issue(['logs'], `No frame-rate screen for the camera's ${mode} view (logs.ts screens)`);
+    }
+  }
+  const passIds = logs.perf.passes.map((pass) => pass.id);
+  if (new Set(passIds).size !== passIds.length)
+    issue(['logs', 'perf', 'passes'], 'Pass ids repeat');
+  for (const [i, pass] of logs.perf.passes.entries()) {
+    if (pass.pixelRatioCap !== null && pass.pixelRatioCap > data.scene.maxPixelRatio) {
+      issue(
+        ['logs', 'perf', 'passes', i, 'pixelRatioCap'],
+        `Over the game's own cap (scene.maxPixelRatio ${String(data.scene.maxPixelRatio)})`,
+      );
+    }
+  }
+  if (logs.recorder.minS > logs.recorder.sampleS) {
+    issue(['logs', 'recorder', 'minS'], "A sample can't need more than sampleS");
   }
 
   // The horn roots on the forehead, behind where the face's line is measured to.
