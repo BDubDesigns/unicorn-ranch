@@ -137,11 +137,19 @@ export const traitsSchema = z.object({
   horn: name,
   sparkle: paletteKey,
   /**
-   * Sparkly hooves (Honeydrop, Brandon, Dec 12): a sparkle of its own colour twinkles at one of its
-   * hooves every `everyS`, standing or walking, whether or not it wears its level's sparkles. Its
-   * own: a foal doesn't take it from a parent.
+   * Sparkly hooves (Honeydrop, Brandon, Dec 12): a sparkle `size` m across, in `colour`, twinkles
+   * `lift` m above one of its hooves every `everyS` and rises `rise` m, standing or walking, whether
+   * or not it wears its level's sparkles. Its own: a foal doesn't take it from a parent.
    */
-  hoofSparkle: z.object({ everyS: positive }).optional(),
+  hoofSparkle: z
+    .object({
+      everyS: positive,
+      size: positive,
+      colour: paletteKey,
+      lift: z.number().min(0),
+      rise: z.number().min(0),
+    })
+    .optional(),
   mark: z.object({ shape: name, colour: paletteKey }),
   favourite: name,
 });

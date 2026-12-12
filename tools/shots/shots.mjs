@@ -195,7 +195,7 @@ const views = {
   },
   // Honeydrop (queue 33) at the fence, wanting a golden apple, her hooves sparkling.
   'fence-honey': {
-    at: '/?named&new&test&friends=midnight,cottonCandy&basket=red:1,golden:3',
+    at: '/?named&new&test&friends=midnight&basket=red:1,golden:3',
     go: async (page) => {
       await call(page, 'callWild', 'honeydrop');
       await has(page, 'wild');
@@ -534,9 +534,9 @@ const views = {
       await settle(page, 700);
     },
   },
-  // Honeydrop's reveal: the first golden apple picked (Midnight and Cotton Candy hers already).
+  // Honeydrop's reveal: the first golden apple picked (Midnight hers already).
   'reveal-honey': {
-    at: '/?named&new&test&friends=midnight,cottonCandy&tree=golden',
+    at: '/?named&new&test&friends=midnight&tree=golden',
     go: async (page) => {
       await call(page, 'atPlot', 0);
       await has(page, 'tree-ready');

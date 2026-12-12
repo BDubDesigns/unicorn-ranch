@@ -70,7 +70,9 @@ export const herd = {
     mane: ['honeyCream', 'honeyCreamLight'],
     horn: 'classic',
     sparkle: 'honeySparkle',
-    hoofSparkle: { everyS: 0.35 },
+    // A bright gold sparkle at a hoof every 0.3 s, 10 cm across, from just above it, staying low
+    // (rising 15 cm, not the 60 cm of her level's): first guesses for Brandon's feel test.
+    hoofSparkle: { everyS: 0.3, size: 0.1, colour: 'honeyGlint', lift: 0.06, rise: 0.15 },
     mark: { shape: 'drop', colour: 'honeyAmber' },
     favourite: 'golden',
   },

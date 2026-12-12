@@ -1,6 +1,7 @@
 import { canKeep, nameChoice } from '../core/naming';
 import type { GameState } from '../core/state';
 import type { GameData } from '../data';
+import { fitText } from './fitText';
 import { cssColour, frameImage } from './frameArt';
 
 /** What the naming card's buttons hand back. */
@@ -120,24 +121,11 @@ export class NamingCard {
     else delete tags['namePicked'];
   }
 
-  /**
-   * A long name (Snickerdoodle) shrinks to fit inside its button, rather than being cut off; the
-   * rest keep the data's `labelPx`. Measured as the card opens (it's laid out then): everything is
-   * in the page's units, so the share holds at any size, upright or sideways.
-   */
+  /** A long name (Snickerdoodle) shrinks to fit inside its button, rather than being cut off. */
   #fitLabels(): void {
-    const { labelPx } = this.#data.naming.card;
     for (const button of this.#buttons.values()) {
       const label = button.querySelector<HTMLElement>('.label');
-      if (!label) continue;
-      label.style.removeProperty('font-size');
-      const room = label.clientWidth;
-      const needs = label.scrollWidth;
-      if (needs > room && room > 0) {
-        // A little under, so a font that settles a touch wider still fits.
-        const px = Math.floor(((labelPx * room * 0.96) / needs) * 10) / 10;
-        label.style.fontSize = `calc(${String(px)} * var(--u))`;
-      }
+      if (label) fitText(label);
     }
   }
 

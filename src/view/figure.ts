@@ -163,7 +163,7 @@ export class Figure {
       this.brushed.group,
       this.tufts.group,
       this.rainbow.group,
-      this.trail.mesh,
+      this.trail.group,
     ];
   }
 

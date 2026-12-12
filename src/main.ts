@@ -122,6 +122,7 @@ import {
 } from './core/home';
 import { loadGameData } from './data';
 import { BackGuard } from '@qcfailed/kit/back-guard';
+import { fitText } from './view/fitText';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
@@ -645,6 +646,8 @@ function showTabs(): void {
     return button;
   });
   tabs.replaceChildren(...tabButtons);
+  // A long name (Moontwinkle, Snickerdoodle) shrinks to fit its plate rather than being cut off.
+  for (const plate of tabs.querySelectorAll<HTMLElement>('.plate:not([hidden])')) fitText(plate);
   view.showPortraits(tabButtons.map((button) => button.querySelector('.window') ?? button));
   levelsShown = [];
   const shownTabs = tabButtons.filter((button) => !button.hidden).length;

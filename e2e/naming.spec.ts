@@ -154,3 +154,19 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+test(
+  'the longest name sits whole on her tab’s plate, not cut off',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?named=snickerdoodle&test');
+    const body = page.locator('body');
+    await expect(body).toHaveAttribute('data-view', 'ready');
+    const plate = page.locator('.tab .plate').first();
+    await expect(plate).toHaveText('Snickerdoodle');
+    const cut = await plate.evaluate((el) => el.scrollWidth > el.clientWidth + 0.5);
+    expect(cut).toBe(false);
+    expect(errors).toEqual([]);
+  },
+);
