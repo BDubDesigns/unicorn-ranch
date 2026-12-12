@@ -187,14 +187,19 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await watchTag(page, 'beds');
+    await watchTag(page, 'spot-timer');
     // Crops grow in a few seconds (?quickgrow); time passes only while she plays.
     await inside(page, '/?named&new&test&quickgrow');
     await call(page, 'plantAt', 0, 0);
     const cdp = await page.context().newCDPSession(page);
     await water(cdp, page, 0);
     await expectSeen(page, 'beds', 'p-----');
+    // Watered, its ring counts down (tenths left); thirsty, it's gone and the drop shows.
+    await expectSeen(page, 'spot-timer', '9-----');
+    await expectSeen(page, 'spot-timer', '0-----');
     // A watering lasts half its growing: thirsty again with its leaves out, it waits.
     await expect(body).toHaveAttribute('data-beds', 'L-----', { timeout: 20_000 });
+    await expect(body).toHaveAttribute('data-spot-timer', '------');
     await water(cdp, page, 0);
     await expect(body).toHaveAttribute('data-beds', 'r-----', { timeout: 20_000 });
     await expect(body).toHaveAttribute('data-ready', '1');

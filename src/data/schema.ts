@@ -3362,6 +3362,13 @@ export const greenhouseSchema = z.object({
     burst: z.int().min(1).max(12),
   }),
   seed: z.object({ size: positive, lift: positive, aboveUp: share, reach: positive }),
+  timer: z.object({
+    colour: paletteKey,
+    opacity: share,
+    width: positive,
+    radius: z.number().positive().max(0.5),
+    segments: z.int().min(8).max(128),
+  }),
   cues: z.object({
     pulse: share,
     pulseS: positive,

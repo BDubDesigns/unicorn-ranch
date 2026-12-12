@@ -339,16 +339,19 @@ const views = {
       await settle(page, 1200);
     },
   },
+  // Growing at the normal pace (so the rings hold still for the shot): a thirsty seed, one just
+  // watered (its ring nearly full), one nearly due (nearly empty), and leaves on their last
+  // watering (half).
   'greenhouse-growing': {
-    at: '/?named&new&test&quickgrow',
+    at: '/?named&new&test',
     go: async (page) => {
       await call(page, 'atGreenhouse');
       await has(page, 'room', 'greenhouse');
       for (const [spot, seconds] of [
         [0, 0],
-        [1, 0.5],
-        [2, 2],
-        [3, 4],
+        [1, 6],
+        [2, 54],
+        [3, 90],
       ]) {
         await call(page, 'plantAt', 0, spot);
         if (seconds > 0) await call(page, 'growCrops', seconds, 0, spot);

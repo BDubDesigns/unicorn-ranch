@@ -123,12 +123,12 @@ import {
 import {
   cropStage,
   cropThirsty,
-  growBeds,
   harvest,
   insideGreenhouse,
   isInGreenhouse,
   plantSeed,
   quickCrops,
+  growWatered,
   readyBeds,
   readyCount,
   stepOutOfGreenhouse,
@@ -1954,16 +1954,10 @@ if (params.has('test')) {
     // one, or the one in a bed's spot.
     growCrops: (seconds: number, bed?: number, spot?: number) => {
       const one = (b: number, s: number): boolean => bed === undefined || (b === bed && s === spot);
-      const watered = state.beds.map((crops, b) =>
-        crops.map((c, s) =>
-          c && one(b, s) ? { ...c, wateredToS: data.crops[c.crop]?.growS ?? c.wateredToS } : c,
-        ),
-      );
-      const grown = growBeds(watered, seconds, data);
       state = {
         ...state,
-        beds: grown.map((crops, b) =>
-          crops.map((c, s) => (one(b, s) ? c : (state.beds[b]?.[s] ?? c))),
+        beds: state.beds.map((crops, b) =>
+          crops.map((c, s) => (c && one(b, s) ? growWatered(c, seconds, data) : c)),
         ),
       };
     },

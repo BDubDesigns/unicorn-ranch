@@ -125,6 +125,13 @@ export const greenhouse = {
   // over a spot glowing full: tug me. Carrying a seed, the empty spots glow `faint` as strong, the one
   // it'll go in full; carrying the can, the thirsty ones faint, the one it's watering full. A spot's
   // glow is a ring `ring` of the way from its middle to the next spot.
+  // The countdown round each growing spot (Brandon, Dec 12: "Emptying ring"): a quiet soft-white
+  // ring, `opacity` see-through and `width` m wide, `radius` of the way from its middle to the next
+  // spot (just outside its green glow), lying on the soil. It runs clockwise from the top (toward
+  // the bench), and its end draws back round to the top as the wait to its next job runs out (the
+  // next watering, or ready); then the spot's green cue takes over. No digits: she's 5. Drawn in
+  // `segments` steps round.
+  timer: { colour: 'cloud', opacity: 0.55, width: 0.022, radius: 0.48, segments: 48 },
   cues: { pulse: 0.1, pulseS: 1.2, faint: 0.45, ring: 0.42, hop: 0.05, hopS: 0.35, hopEveryS: 1.8 },
   // Tugging a carrot: her finger lands within `grabPx` (CSS px) of its leaves and pulls up; it
   // comes out once she's pulled `pullShare` of the screen's short side, rising `rise` m and

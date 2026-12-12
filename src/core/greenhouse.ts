@@ -105,6 +105,43 @@ export function cropWater(crop: CropState, data: GameData): number {
 }
 
 /**
+ * How much of the wait to a crop's next job is left, from 1 (just watered) to 0 (its job's due):
+ * the next watering, or ready to pick. Null when there's nothing to wait for (thirsty, or ready:
+ * its cue's showing instead). The countdown ring round its spot (Brandon, Dec 12: "Emptying ring").
+ */
+export function cropTimer(crop: CropState, data: GameData): number | null {
+  const look = data.crops[crop.crop];
+  if (!look || cropThirsty(crop, data) || isReady(crop, data)) return null;
+  // This watering began `drinkS` before it runs out, or at the last watering before ready (each
+  // comes due `drinkS` after the one before, from planting).
+  const fromS =
+    crop.wateredToS < look.growS
+      ? crop.wateredToS - look.drinkS
+      : Math.floor((look.growS - 1e-6) / look.drinkS) * look.drinkS;
+  const lengthS = crop.wateredToS - fromS;
+  return Math.min(1, Math.max(0, (crop.wateredToS - crop.grownS) / lengthS));
+}
+
+/**
+ * A crop grown on `seconds` as play would, watered the moment it's thirsty (a test hook's and the
+ * screenshots' quick way to a crop partway grown).
+ */
+export function growWatered(crop: CropState, seconds: number, data: GameData): CropState {
+  const look = data.crops[crop.crop];
+  if (!look) return crop;
+  let c = crop;
+  let left = seconds;
+  while (left > 0 && !isReady(c, data)) {
+    if (cropThirsty(c, data))
+      c = { ...c, wateredToS: Math.min(look.growS, c.grownS + look.drinkS) };
+    const step = Math.min(left, c.wateredToS - c.grownS);
+    c = growCrop(c, step, data);
+    left -= step;
+  }
+  return c;
+}
+
+/**
  * A moment of a crop's life: watered, it grows, up to where its water lasts (one watering lasts
  * `drinkS` of growing); out of water, or ready, it waits.
  */

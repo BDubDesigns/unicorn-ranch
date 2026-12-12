@@ -3,10 +3,12 @@ import { EventWatcher } from '../src/core/events';
 import {
   cropStage,
   cropThirsty,
+  cropTimer,
   cropWater,
   enterGreenhouse,
   growBeds,
   growCrop,
+  growWatered,
   harvest,
   insideGreenhouse,
   isInGreenhouse,
@@ -181,6 +183,25 @@ describe('the greenhouse’s beds', () => {
     // Beds with nothing growing aren't changed (no new array each frame).
     const empty = newBeds(data);
     expect(growBeds(empty, 1, data)).toBe(empty);
+  });
+
+  it('counts down to its next job: full when watered, empty as it comes due, none while its cue shows', () => {
+    // Just watered: full; halfway through its watering: half; thirsty or ready: no ring.
+    expect(cropTimer(crop(0, drinkS), data)).toBe(1);
+    expect(cropTimer(crop(drinkS / 2, drinkS), data)).toBeCloseTo(0.5);
+    expect(cropTimer(crop(0, 0), data)).toBeNull();
+    expect(cropTimer(crop(drinkS, drinkS), data)).toBeNull();
+    expect(cropTimer(crop(growS, growS), data)).toBeNull();
+    // Its last watering counts down to ready, full the moment it's watered.
+    expect(cropTimer(crop(drinkS, growS), data)).toBe(1);
+    expect(cropTimer(crop(growS - drinkS / 4, growS), data)).toBeCloseTo(0.25);
+    // A crop whose growing isn't a whole number of waterings: its last is shorter, still full.
+    const odd = { ...data, crops: { carrot: { ...carrot, growS: 100, drinkS: 40 } } };
+    expect(cropTimer(crop(80, 100), odd)).toBe(1);
+    expect(cropTimer(crop(90, 100), odd)).toBeCloseTo(0.5);
+    // Grown on as play would (watered the moment it's thirsty): a test hook's way partway.
+    expect(growWatered(crop(0, 0), drinkS * 1.5, data)).toEqual(crop(drinkS * 1.5, growS));
+    expect(growWatered(crop(0, 0), growS * 3, data)).toEqual(crop(growS, growS));
   });
 
   it('?quickgrow grows crops at `greenhouse.quick` of their times', () => {

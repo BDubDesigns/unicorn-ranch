@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   cropStage,
   cropThirsty,
+  cropTimer,
   cropWater,
   spotIn,
   spotNear,
@@ -58,6 +59,8 @@ interface SpotView {
   wet: number;
   /** Its glow: a cue (see `greenhouse.cues`). */
   glow: RimGlow;
+  /** Its countdown ring, emptying to its next job (see `greenhouse.timer`). */
+  timer: THREE.Mesh;
 }
 
 /** A soft pop: up from nothing, a little past full size, and back. */
@@ -107,6 +110,8 @@ export class GreenhouseRoom {
   readonly #seedGlow: RimGlow;
   /** What's cued now (for the test hooks): the basket, the can, ready carrots; each spot's glow. */
   #cued: { things: string; spots: string } = { things: '', spots: '' };
+  /** Each spot's countdown (for the test hooks): tenths left, 9 to 0, or "-" with none. */
+  #timers = '';
   readonly #sparkles: Pops;
   #sparkleS = 0;
   readonly #basketAt: THREE.Vector3;
@@ -508,6 +513,9 @@ export class GreenhouseRoom {
     );
     glow.group.position.copy(at);
     this.group.add(glow.group);
+    const timer = this.#timerRing(apart);
+    timer.position.set(at.x, top + 0.012, at.z);
+    this.group.add(timer);
     for (const o of [mound, sprout, leaves, carrot, drop]) {
       o.visible = false;
       this.group.add(o);
@@ -527,7 +535,42 @@ export class GreenhouseRoom {
       lift: 0,
       wet: 0,
       glow,
+      timer,
     };
+  }
+
+  /**
+   * A spot's countdown ring: flat on the soil, a soft see-through white (never the cue green),
+   * starting at the top (toward the bench) and running round clockwise as seen from above; drawn
+   * from its start, its end draws back round to the top as it empties.
+   */
+  #timerRing(apart: number): THREE.Mesh {
+    const { timer } = this.#config;
+    const r = apart * timer.radius;
+    // (Flat, seen from above: its angle runs anticlockwise, so mirrored to run clockwise.)
+    const geometry = new THREE.RingGeometry(
+      r - timer.width / 2,
+      r + timer.width / 2,
+      timer.segments,
+      1,
+      Math.PI / 2,
+      Math.PI * 2,
+    )
+      .rotateX(-Math.PI / 2)
+      .scale(-1, 1, 1);
+    const ring = new THREE.Mesh(
+      geometry,
+      new THREE.MeshBasicMaterial({
+        color: this.#materials.colour(timer.colour),
+        transparent: true,
+        opacity: timer.opacity,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      }),
+    );
+    ring.visible = false;
+    return ring;
   }
 
   /**
@@ -805,6 +848,7 @@ export class GreenhouseRoom {
     const dry = new THREE.Color(this.#materials.colour(this.#config.colours.patch));
     const wetColour = new THREE.Color(this.#materials.colour(this.#config.colours.soilWet));
     const tugging = this.#holding?.kind === 'tug' ? this.#holding : null;
+    const timers: string[] = [];
     for (const [index, view] of this.#spots.entries()) {
       const crop: CropState | null = beds[view.bed]?.[view.spot] ?? null;
       const stage = crop ? cropStage(crop, this.#data) : null;
@@ -843,6 +887,13 @@ export class GreenhouseRoom {
       view.carrot.rotation.z =
         pulled > 0 ? Math.sin(this.#timeS * 28) * wobble * (0.4 + pulled) : hop * wobble * 0.5;
       view.carrot.scale.setScalar(stage === 'ready' ? pop : 1);
+      // Its countdown: the ring empties as the wait to its next job runs out (none for an empty
+      // spot, a thirsty one or a ready one: their green cue shows instead).
+      const left = crop ? cropTimer(crop, this.#data) : null;
+      const steps = left === null ? 0 : Math.ceil(left * this.#config.timer.segments);
+      view.timer.visible = steps > 0;
+      view.timer.geometry.setDrawRange(0, steps * 6);
+      timers.push(left === null ? '-' : String(Math.min(9, Math.floor(left * 10))));
       // The water drop over a thirsty one, bobbing.
       view.drop.visible = crop !== null && cropThirsty(crop, this.#data);
       if (view.drop.visible) {
@@ -860,6 +911,7 @@ export class GreenhouseRoom {
         );
       }
     }
+    this.#timers = timers.join('');
   }
 
   /**
@@ -926,6 +978,11 @@ export class GreenhouseRoom {
   /** What's cued now (for the test hooks): `things` (seeds, can, tug), each spot's glow (-, o, O). */
   get cued(): { things: string; spots: string } {
     return this.#cued;
+  }
+
+  /** Each spot's countdown ring (for the test hooks): tenths of its wait left (9 to 0), or "-". */
+  get timers(): string {
+    return this.#timers;
   }
 
   #drawHeld(dtS: number, screen: Screen, input: GreenhouseInput): void {
