@@ -15,9 +15,10 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 21: family photos (Brandon, Dec 11), one per wedding (20 is growing up: each foal's age; 19 is
-// foals: their own looks, parents and the parent each is with).
-const version = 21;
+// 22: the naming card's new names (Brandon, Dec 12: Moontwinkle and the rest), so a name kept
+// before is no longer in the list. 21 is family photos (Brandon, Dec 11), one per wedding (20 is
+// growing up: each foal's age; 19 is foals: their own looks, parents and the parent each is with).
+const version = 22;
 /** The save's version now (the playtest log names it in `session.start`). */
 export const saveVersion = version;
 

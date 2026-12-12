@@ -92,6 +92,18 @@ export const palette = {
   cottonBlueLight: 0xd2ecff,
   pearl: 0xf4eef7,
   cottonSparkle: 0xff6fbf,
+  // Honeydrop (Brandon, Dec 12): a honey-gold coat, paler underneath, a warmer muzzle, a cream mane
+  // with a buttery stripe, gold hooves brighter than the coat (they sparkle bright gold: her
+  // trait in the herd), a deep amber honey drop on her flank, and pale gold sparkles to show against her coat.
+  honeyCoat: 0xf2bf4e,
+  honeyLight: 0xf8d68a,
+  honeyMuzzle: 0xe9a94a,
+  honeyCream: 0xfff4dc,
+  honeyCreamLight: 0xffe7b3,
+  honeyHooves: 0xffd84a,
+  honeyAmber: 0xc8740f,
+  honeySparkle: 0xfff3a6,
+  honeyGlint: 0xffd23d,
   // A wild unicorn's introduction card: light, bright bands behind her.
   cardViolet: 0xa08cff,
   cardPink: 0xff9fd6,

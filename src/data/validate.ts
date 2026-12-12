@@ -55,6 +55,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     for (const [index, key] of traits.mane.entries()) colour(key, at('mane', index));
     colour(traits.mark.colour, at('mark', 'colour'));
+    if (traits.hoofSparkle) colour(traits.hoofSparkle.colour, at('hoofSparkle', 'colour'));
   }
   // The home-screen app (queue 32): its colours are the palette's, its icon is a unicorn in the
   // herd, the voice's recordings are cached as media, and no folder is both media and network-only.

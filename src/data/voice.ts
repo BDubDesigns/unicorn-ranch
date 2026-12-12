@@ -145,11 +145,13 @@ export const voice = {
     // Each unicorn in the herd in its own voice (the unicorn's above, with these changed), so she
     // can tell who's asking with her eyes shut: her first as the unicorn's, Midnight lower and
     // calmer (Brandon, Dec 8), Cotton Candy higher and quicker, the sweetest (Claude's pick: the
-    // Christmas lists don't say). Guesses, to tune by ear; recordings of each come later.
+    // Christmas lists don't say), Honeydrop between them. Guesses, to tune by ear; recordings of each come later.
     unicorns: {
       first: {},
       midnight: { pitch: 1.1, rate: 0.95 },
       cottonCandy: { pitch: 1.8, rate: 1.2 },
+      // Honeydrop sweet and a little slower, as honey pours (Claude's pick, a guess to tune by ear).
+      honeydrop: { pitch: 1.65, rate: 1.0 },
     },
   },
   // A unicorn asks for what it needs as the need starts (its bubble appearing), then again every
@@ -435,6 +437,14 @@ export const voice = {
       cooldownS: 0,
       about: 'cottonCandy',
     },
+    {
+      id: 'honeydrop-friend',
+      who: 'narrator',
+      words: 'Honeydrop is your friend now!',
+      on: 'joins',
+      cooldownS: 0,
+      about: 'honeydrop',
+    },
     // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
     // with the reward on it, Dad asks if she wants it, naming it, as a yes or no for ✓ and ✗ (each
     // rung's `ask` in levels.ts; Brandon, Dec 8: "Do you like it?" confused a kid).
@@ -579,18 +589,24 @@ export const voice = {
     },
     // Growing up (queue 26): a stand-in for Dad's recording.
     { id: 'grown-up', who: 'narrator', words: 'All grown up!', on: 'grownUp', cooldownS: 0 },
-    { id: 'name-twinkle', who: 'narrator', words: 'Twinkle!', on: 'name', cooldownS: 0 },
+    { id: 'name-moontwinkle', who: 'narrator', words: 'Moontwinkle!', on: 'name', cooldownS: 0 },
     { id: 'name-sprinkles', who: 'narrator', words: 'Sprinkles!', on: 'name', cooldownS: 0 },
-    { id: 'name-clover', who: 'narrator', words: 'Clover!', on: 'name', cooldownS: 0 },
-    { id: 'name-daisy', who: 'narrator', words: 'Daisy!', on: 'name', cooldownS: 0 },
-    { id: 'name-honey', who: 'narrator', words: 'Honey!', on: 'name', cooldownS: 0 },
     { id: 'name-marshmallow', who: 'narrator', words: 'Marshmallow!', on: 'name', cooldownS: 0 },
-    { id: 'name-biscuit', who: 'narrator', words: 'Biscuit!', on: 'name', cooldownS: 0 },
-    { id: 'name-juniper', who: 'narrator', words: 'Juniper!', on: 'name', cooldownS: 0 },
-    { id: 'name-maple', who: 'narrator', words: 'Maple!', on: 'name', cooldownS: 0 },
-    { id: 'name-pudding', who: 'narrator', words: 'Pudding!', on: 'name', cooldownS: 0 },
-    { id: 'name-willow', who: 'narrator', words: 'Willow!', on: 'name', cooldownS: 0 },
-    { id: 'name-pebble', who: 'narrator', words: 'Pebble!', on: 'name', cooldownS: 0 },
+    { id: 'name-sugarplum', who: 'narrator', words: 'Sugarplum!', on: 'name', cooldownS: 0 },
+    { id: 'name-glitterbean', who: 'narrator', words: 'Glitterbean!', on: 'name', cooldownS: 0 },
+    { id: 'name-snowdrop', who: 'narrator', words: 'Snowdrop!', on: 'name', cooldownS: 0 },
+    { id: 'name-buttercup', who: 'narrator', words: 'Buttercup!', on: 'name', cooldownS: 0 },
+    { id: 'name-bubblegum', who: 'narrator', words: 'Bubblegum!', on: 'name', cooldownS: 0 },
+    {
+      id: 'name-snickerdoodle',
+      who: 'narrator',
+      words: 'Snickerdoodle!',
+      on: 'name',
+      cooldownS: 0,
+    },
+    { id: 'name-jellybean', who: 'narrator', words: 'Jellybean!', on: 'name', cooldownS: 0 },
+    { id: 'name-dewdrop', who: 'narrator', words: 'Dewdrop!', on: 'name', cooldownS: 0 },
+    { id: 'name-peppermint', who: 'narrator', words: 'Peppermint!', on: 'name', cooldownS: 0 },
     // The names of unicorns that came with their own (photos.names), said under a family photo.
     { id: 'name-midnight', who: 'narrator', words: 'Midnight!', on: 'photoName', cooldownS: 0 },
     {
@@ -600,6 +616,7 @@ export const voice = {
       on: 'photoName',
       cooldownS: 0,
     },
+    { id: 'name-honeydrop', who: 'narrator', words: 'Honeydrop!', on: 'photoName', cooldownS: 0 },
     // A wild unicorn arrives at the fence: its name (placeholders for Brandon to rewrite and record).
     {
       id: 'midnight-arrives',
@@ -616,6 +633,14 @@ export const voice = {
       on: 'wildArrives',
       cooldownS: 0,
       about: 'cottonCandy',
+    },
+    {
+      id: 'honeydrop-arrives',
+      who: 'narrator',
+      words: 'Look! It’s Honeydrop!',
+      on: 'wildArrives',
+      cooldownS: 0,
+      about: 'honeydrop',
     },
     // Fed an apple from her hand (a first placeholder line, for Brandon to rewrite).
     { id: 'treat', who: 'unicorn', words: 'Crunch! Yum, an apple!', on: 'treat', cooldownS: 5 },
@@ -726,6 +751,22 @@ export const voice = {
       on: 'wantsApple',
       cooldownS: 0,
       likes: 'green',
+    },
+    {
+      id: 'wants-golden',
+      who: 'unicorn',
+      words: 'Do you have a golden apple?',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'golden',
+    },
+    {
+      id: 'wants-golden-favourite',
+      who: 'unicorn',
+      words: 'Golden apples are my favourite!',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'golden',
     },
   ],
 } satisfies GameDataInput['voice'];

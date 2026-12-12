@@ -301,8 +301,9 @@
         border-radius: 999px;
         background: #fff6fb;
         color: var(--ink);
+        /* A long name shrinks to fit (view/fitText.ts sets --fit). */
         font:
-          800 calc(12 * var(--u)) / 1.1 system-ui,
+          800 calc(12 * var(--u) * var(--fit, 1)) / 1.1 system-ui,
           sans-serif;
         white-space: nowrap;
         overflow: hidden;
@@ -1508,7 +1509,8 @@
       #naming .name .label {
         max-width: 100%;
         overflow: hidden;
-        font-size: var(--name-label-px);
+        /* A long name shrinks to fit (view/fitText.ts sets --fit). */
+        font-size: calc(var(--name-label-px) * var(--fit, 1));
         font-weight: 800;
         white-space: nowrap;
       }

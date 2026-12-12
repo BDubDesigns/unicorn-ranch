@@ -8,7 +8,7 @@
 export type Outline = [number, number][][];
 
 /** The shapes there are; a mark in the data must be one of these (a unit test checks). */
-export const markShapes = ['heart', 'star', 'snowflake', 'flower'] as const;
+export const markShapes = ['heart', 'star', 'snowflake', 'flower', 'drop'] as const;
 
 /** Whether there's a drawing of this shape. */
 export function isMarkShape(shape: string): shape is (typeof markShapes)[number] {
@@ -22,6 +22,7 @@ export function markOutline(shape: string, size: number): Outline {
   if (shape === 'star') return [star(s)];
   if (shape === 'snowflake') return snowflake(s);
   if (shape === 'flower') return flower(s);
+  if (shape === 'drop') return [drop(s)];
   throw new Error(`No drawing of a ${shape} mark`);
 }
 
@@ -130,6 +131,19 @@ function flower(s: number): [number, number][][] {
   const ys = pieces.flat().map(([, y]) => y);
   const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
   return pieces.map((ring) => ring.map(([x, y]) => [x, y - cy]));
+}
+
+/**
+ * A drop of honey (Honeydrop's mark): round at the bottom, drawn up to a point at the top, a little
+ * plump so it reads small (anticlockwise, 48 points).
+ */
+function drop(s: number): [number, number][] {
+  const points: [number, number][] = [];
+  for (let i = 0; i < 48; i++) {
+    const t = (i * 2 * Math.PI) / 48;
+    points.push([-s * 1.1 * Math.sin(t) * Math.sin(t / 2), s * Math.cos(t)]);
+  }
+  return centred(points);
 }
 
 /** A circle round (x, y), `r` across from its middle (anticlockwise, 24 points). */
