@@ -3272,8 +3272,9 @@ export const cropSchema = z.object({
  * y, z) far off the ranch, a glass room `size` (width, height to the eaves, depth: the back wall
  * `depth / 2` behind its middle), the roof's ridge `roof` over the eaves, its walls running on to
  * the front wall `front` in front of the middle (behind the camera), fitted as `fit` says. Glass
- * panes `pane` wide over a `base` tall (the glass `glass` solid, here and on the ranch), tiles
- * `tile` square underfoot.
+ * panes `pane` wide over a `base` tall (the glass `glass` solid, here and on the ranch). Underfoot
+ * (`floor`) is grass in the `grass` colour, with the ranch path's stepping stones (`ranch.paths`:
+ * their size, gap, colour and look) along each of `stones` (from, to: x, z).
  *
  * The potting bench along the back (`bench`: its middle, its top's size) holds the seed basket
  * (`seeds`: x along it; endless seeds) and the watering can (`can.x`). Her basket stands by the
@@ -3304,8 +3305,6 @@ export const greenhouseSchema = z.object({
     shine: paletteKey,
     frame: paletteKey,
     base: paletteKey,
-    floor: paletteKey,
-    floorDark: paletteKey,
     sky: paletteKey,
     background: paletteKey,
     bounce: paletteKey,
@@ -3329,7 +3328,10 @@ export const greenhouseSchema = z.object({
   pane: positive,
   base: positive,
   glass: share,
-  tile: positive,
+  floor: z.object({
+    grass: paletteKey,
+    stones: z.array(z.object({ from: vec2, to: vec2 })).min(1),
+  }),
   bench: z.object({ at: vec2, size: vec3 }),
   seeds: z.object({ x: z.number(), radius: positive, height: positive }),
   pots: z.array(z.number()),
@@ -3360,6 +3362,15 @@ export const greenhouseSchema = z.object({
     burst: z.int().min(1).max(12),
   }),
   seed: z.object({ size: positive, lift: positive, aboveUp: share, reach: positive }),
+  cues: z.object({
+    pulse: share,
+    pulseS: positive,
+    faint: share,
+    ring: z.number().positive().max(0.5),
+    hop: positive,
+    hopS: positive,
+    hopEveryS: positive,
+  }),
   tug: z.object({
     grabPx: positive,
     pullShare: share,

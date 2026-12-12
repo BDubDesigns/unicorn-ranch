@@ -44,8 +44,6 @@ export const greenhouse = {
     shine: 'glassShine',
     frame: 'glassFrame',
     base: 'greenhouseBase',
-    floor: 'greenhouseFloor',
-    floorDark: 'greenhouseFloorDark',
     sky: 'greenhouseSky',
     background: 'greenhouseSky',
     bounce: 'greenhouseBounce',
@@ -67,12 +65,22 @@ export const greenhouse = {
     glow: 'sparkle',
   },
   // The glass walls: panes `pane` m wide between white posts, over a low brick-pink base `base` m
-  // tall; tiles underfoot `tile` m square.
+  // tall.
   pane: 0.6,
   base: 0.45,
   // How solid its glass looks, inside and out (0 clear, 1 solid).
   glass: 0.38,
-  tile: 0.45,
+  // Underfoot, grass as the ranch's (Brandon, Dec 12: "grass with stone for the floor yes"), with
+  // the ranch path's cream stepping stones from the door: on to the bed, and round its left end to
+  // the bench by the seed basket.
+  floor: {
+    grass: 'ground',
+    stones: [
+      { from: [0, 2.6], to: [0, 0.95] },
+      { from: [-0.4, 0.98], to: [-1.12, 0.62] },
+      { from: [-1.12, 0.62], to: [-1.05, -0.6] },
+    ],
+  },
   // The potting bench along the back wall: its middle `at` (x, z), its top `size` (width, height,
   // depth); the seed basket and the watering can wait on it (x along it).
   bench: { at: [0, -1.1], size: [2.6, 0.74, 0.55] },
@@ -108,6 +116,16 @@ export const greenhouse = {
   // A seed carried from the basket rides `aboveUp` of the screen above her finger, `lift` m over
   // the soil; let go over an empty spot in a bed (within `reach` m of it), it's planted there.
   seed: { size: 0.05, lift: 0.08, aboveUp: 0.08, reach: 0.24 },
+  // What to touch next, always showing (Brandon, Dec 12: "nothing glows with the green pulse and
+  // indicates what to do at all"), in her cues' own look: the shared green glow (`scene.glow`, as
+  // round the manger's rim and a watered tree's roots) and the wedding garland's swell. With her
+  // hands free, the seed basket swells `pulse` bigger every `pulseS`, a glow round its rim, while
+  // there's an empty spot; the can the same while a crop's thirsty (and the thirsty spots glow); and
+  // each ready carrot hops `hop` m up and back over `hopS`, every `hopEveryS` (one after another),
+  // over a spot glowing full: tug me. Carrying a seed, the empty spots glow `faint` as strong, the one
+  // it'll go in full; carrying the can, the thirsty ones faint, the one it's watering full. A spot's
+  // glow is a ring `ring` of the way from its middle to the next spot.
+  cues: { pulse: 0.1, pulseS: 1.2, faint: 0.45, ring: 0.42, hop: 0.05, hopS: 0.35, hopEveryS: 1.8 },
   // Tugging a carrot: her finger lands within `grabPx` (CSS px) of its leaves and pulls up; it
   // comes out once she's pulled `pullShare` of the screen's short side, rising `rise` m and
   // wobbling as it goes. Out, it pops up and arcs into her basket over `flyS`.

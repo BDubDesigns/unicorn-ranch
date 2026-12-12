@@ -214,8 +214,6 @@ export const palette = {
   glassShine: 0xf4fffc,
   glassFrame: 0xfdfbf6,
   greenhouseBase: 0xe9b49a,
-  greenhouseFloor: 0xf2c7a8,
-  greenhouseFloorDark: 0xe8b693,
   greenhouseSky: 0xbfe8f2,
   greenhouseBounce: 0xf5e7cf,
   bench: 0xe2b07e,

@@ -68,11 +68,6 @@ async function inside(page: Page, at: string): Promise<void> {
   await expect(body).toHaveAttribute('data-room', 'greenhouse', { timeout: 20_000 });
 }
 
-/** A seed dragged from the basket on the bench and let go over a spot in the first bed. */
-async function sow(cdp: CDPSession, page: Page, spot: number): Promise<void> {
-  await touch(cdp, page, await room(page, 'seeds'), await room(page, 'sow', 0, spot));
-}
-
 /**
  * The can picked up off the bench and held pouring over a spot till its crop's watered (its first
  * drop waters it all the way: its letter in `data-beds` goes lower case, no longer thirsty).
@@ -89,6 +84,8 @@ async function water(cdp: CDPSession, page: Page, spot: number): Promise<void> {
       return letter !== '' && letter === letter.toLowerCase();
     })
     .toBe(true);
+  // The spot it's watering glows full while the can pours on it.
+  await expect.poll(async () => (await body.getAttribute('data-spot-glow'))?.[spot]).toBe('O');
   await lift(cdp);
   await expect(body).not.toHaveAttribute('data-holding');
 }
@@ -128,7 +125,7 @@ test(
 );
 
 test(
-  'a seed dragged from the basket to a spot is planted there, thirsty',
+  'the seed basket glows; a seed dragged from it to a glowing spot is planted there, thirsty',
   { tag: '@sideways' },
   async ({ page }) => {
     const errors = watchErrors(page);
@@ -136,11 +133,23 @@ test(
     await watchTag(page, 'holding');
     await inside(page, '/?named&new&test');
     await expect(body).toHaveAttribute('data-beds', '------');
+    // What to touch: the seed basket (every spot's empty), nothing glowing in the bed yet.
+    await expect(body).toHaveAttribute('data-cues', 'seeds');
+    await expect(body).toHaveAttribute('data-spot-glow', '------');
     const cdp = await page.context().newCDPSession(page);
-    await sow(cdp, page, 4);
-    await expectSeen(page, 'holding', 'seed');
+    await touch(cdp, page, await room(page, 'seeds'), await room(page, 'sow', 0, 4), {
+      hold: true,
+    });
+    await expect(body).toHaveAttribute('data-holding', 'seed');
+    // Carrying it: every empty spot glows, the one it'll go in full; the basket's done its job.
+    await expect(body).toHaveAttribute('data-spot-glow', 'ooooOo');
+    await expect(body).toHaveAttribute('data-cues', '');
+    await lift(cdp);
     // Planted where she let go (the front row's middle), thirsty (a capital: its drop over it).
     await expect(body).toHaveAttribute('data-beds', '----S-');
+    // Now the can glows too, and the thirsty spot.
+    await expect(body).toHaveAttribute('data-cues', 'seeds can');
+    await expect(body).toHaveAttribute('data-spot-glow', '----o-');
     // Let go off the beds, a seed goes nowhere.
     await touch(cdp, page, await room(page, 'seeds'), await room(page, 'can'));
     await expect(body).not.toHaveAttribute('data-holding');
@@ -159,10 +168,14 @@ test(
     await inside(page, '/?named&new&test');
     await call(page, 'plantAt', 0, 1);
     await expect(body).toHaveAttribute('data-beds', '-S----');
+    await expect(body).toHaveAttribute('data-cues', 'seeds can');
     const cdp = await page.context().newCDPSession(page);
     await water(cdp, page, 1);
     await expectSeen(page, 'holding', 'can');
+    // Its first drop watered it all the way: no longer thirsty, the can's cue gone.
     await expect(body).toHaveAttribute('data-beds', '-s----');
+    await expect(body).toHaveAttribute('data-cues', 'seeds');
+    await expect(body).toHaveAttribute('data-spot-glow', '------');
     expect(errors).toEqual([]);
   },
 );
@@ -229,6 +242,9 @@ test(
     await watchTag(page, 'holding');
     await inside(page, '/?named&new&test&carrots');
     await expect(body).toHaveAttribute('data-beds', 'rrrrrr');
+    // Every ready carrot glows and hops: tug me.
+    await expect(body).toHaveAttribute('data-cues', 'tug');
+    await expect(body).toHaveAttribute('data-spot-glow', 'OOOOOO');
     const cdp = await page.context().newCDPSession(page);
     const viewport = page.viewportSize() ?? { width: 360, height: 640 };
     const short = Math.min(viewport.width, viewport.height);

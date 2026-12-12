@@ -191,10 +191,22 @@ function scatter(n: number): number {
 /**
  * Stepping stones from the yard to each spot, as one mesh: each stone a low disc with a wandering
  * outline and a bevel, a shade lighter or darker than the next, under a soft speckle that runs on
- * across every stone (its tile is laid in world metres, so no two stones look stamped).
+ * across every stone (its tile is laid in metres, so no two stones look stamped).
  */
 export function pathStones(ranch: Ranch, materials: Materials): THREE.Mesh {
-  const { routes, radius, gap, colour, look } = ranch.paths;
+  return steppingStones(ranch.paths.routes, ranch.paths, materials);
+}
+
+/**
+ * The ranch path's stepping stones (their size, gap, colour and look: `paths`) along other
+ * `routes` (from, to: x, z, in whatever frame the mesh goes in), as one mesh: the greenhouse's floor.
+ */
+export function steppingStones(
+  routes: readonly { from: readonly [number, number]; to: readonly [number, number] }[],
+  paths: Ranch['paths'],
+  materials: Materials,
+): THREE.Mesh {
+  const { radius, gap, colour, look } = paths;
   const stones: THREE.BufferGeometry[] = [];
   let n = 0;
   for (const { from, to } of routes) {

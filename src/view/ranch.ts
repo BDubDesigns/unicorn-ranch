@@ -2586,6 +2586,16 @@ export class RanchView {
     else if (bodyTags['holding'] !== holding) bodyTags['holding'] = holding;
     if (this.#inGreenhouse && this.#greenhouse.pouring) bodyTags['pouring'] = '';
     else delete bodyTags['pouring'];
+    // data-cues: what's cued to touch next ("seeds", "can", "tug"); data-spot-glow: each spot's
+    // glow ("-" none, "o" faint, "O" full).
+    const cued = this.#inGreenhouse ? this.#greenhouse.cued : null;
+    if (!cued) {
+      delete bodyTags['cues'];
+      delete bodyTags['spotGlow'];
+    } else {
+      if (bodyTags['cues'] !== cued.things) bodyTags['cues'] = cued.things;
+      if (bodyTags['spotGlow'] !== cued.spots) bodyTags['spotGlow'] = cued.spots;
+    }
     this.#showRoofBubble(state, dtS);
     this.#snap(state);
     this.#levels(state, dtS);
