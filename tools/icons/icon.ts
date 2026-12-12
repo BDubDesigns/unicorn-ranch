@@ -79,8 +79,11 @@ function rgba(key: string, opacity: number): string {
   return `rgba(${String(channel(16))}, ${String(channel(8))}, ${String(channel(0))}, ${String(opacity)})`;
 }
 
-/** One icon: the sky, the rainbow arc, and her unicorn over it (drawn at the icon's scale). */
-function drawIcon(picture: HTMLCanvasElement, icon: IconFile, scale: number): string {
+/**
+ * One icon: the sky, the rainbow arc (centred, wider than the icon, the same on every kind: a
+ * launcher's crop only trims its ends), and her unicorn over it.
+ */
+function drawIcon(picture: HTMLCanvasElement, icon: IconFile): string {
   const size = icon.px;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -94,10 +97,10 @@ function drawIcon(picture: HTMLCanvasElement, icon: IconFile, scale: number): st
   context.fillStyle = sky;
   context.fillRect(0, 0, size, size);
   const middle = size / 2;
-  const arcY = middle + look.arcDrop * size * scale;
-  const band = look.bandShare * size * scale;
+  const arcY = middle + look.arcDrop * size;
+  const band = look.bandShare * size;
   look.bands.forEach((key, index) => {
-    const radius = look.arcRadius * size * scale - band * (index + 0.5);
+    const radius = look.arcRadius * size - band * (index + 0.5);
     context.beginPath();
     context.arc(middle, arcY, radius, Math.PI, 2 * Math.PI);
     context.lineWidth = band * 1.04;
@@ -118,11 +121,7 @@ const pictures = {
 const icons: Record<string, string> = {};
 for (const icon of iconFiles(data.app.icons)) {
   const maskable = icon.kind === 'maskable';
-  const url = drawIcon(
-    maskable ? pictures.maskable : pictures.plain,
-    icon,
-    maskable ? look.maskableFace / look.face : 1,
-  );
+  const url = drawIcon(maskable ? pictures.maskable : pictures.plain, icon);
   icons[icon.path] = url;
   const figure = document.createElement('figure');
   if (icon.kind === 'maskable') figure.className = 'round';

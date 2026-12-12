@@ -32,8 +32,10 @@ export const app = {
     // `face` of the icon's width (`maskableFace` on a maskable one, inside the middle 80% a launcher
     // always keeps) and centred `faceDrop` of the width below the middle, the rest of it drawn
     // round it so its neck runs off the edge. Behind it, the sky (a fade from top to bottom) and a
-    // rainbow arc: its outer edge `arcRadius` of the width round a centre `arcDrop` below the
-    // middle, each band `bandShare` of the width, from the outside in. A soft shadow round the
+    // rainbow arc centred across it, a bit wider than the icon so its ends run off both sides
+    // (Brandon, Dec 12: "a bit bigger than the screen is wide so it looks better"): its outer edge
+    // `arcRadius` of the width round a centre `arcDrop` below the middle, each band `bandShare` of
+    // the width, from the outside in. The same on the maskable ones (a launcher's crop trims it). A soft shadow round the
     // unicorn keeps its white coat clear of the pale sky. Guesses, for Brandon to judge.
     look: {
       unicorn: 'first',
@@ -46,9 +48,9 @@ export const app = {
         'rainbowBlue',
         'rainbowPurple',
       ],
-      arcRadius: 0.44,
-      arcDrop: 0.16,
-      bandShare: 0.05,
+      arcRadius: 0.62,
+      arcDrop: 0.3,
+      bandShare: 0.06,
       face: 0.92,
       maskableFace: 0.66,
       faceDrop: 0.1,

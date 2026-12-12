@@ -3112,7 +3112,8 @@ export const appSchema = z.object({
       /** The sky, top to bottom. */
       sky: z.tuple([paletteKey, paletteKey]),
       bands: z.array(paletteKey).min(1),
-      arcRadius: share,
+      /** Past 0.5, the arc's ends run off the icon's sides. */
+      arcRadius: z.number().positive().max(1),
       arcDrop: z.number().min(-0.5).max(0.5),
       bandShare: share,
       face: share,
