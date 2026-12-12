@@ -124,7 +124,8 @@ test(
 test('a wedding at the real pace, the garland placed with a tap; they never wed again', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  // About 52 s on CI: twice that.
+  test.setTimeout(120_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
   await watchTag(page, 'wedding');

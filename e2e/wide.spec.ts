@@ -41,8 +41,9 @@ test(
   'a care round with a mouse: walk over, pet a heart, then fill the trough',
   { tag: '@wide' },
   async ({ page }) => {
-    // Drawn in software on CI, a wide screen is nearly three times a phone's pixels.
-    test.setTimeout(90_000);
+    // Drawn in software on CI, a wide screen is nearly three times a phone's pixels: about 50 s
+    // there, so twice that.
+    test.setTimeout(120_000);
     const errors = watchErrors(page);
     await page.goto('/?named&new&test');
     const body = page.locator('body');

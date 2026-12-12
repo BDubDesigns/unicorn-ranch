@@ -109,7 +109,8 @@ test(
   '@wide stars become stickers: she fills a row (three) and its prize box opens, saved',
   { tag: '@sideways' },
   async ({ page }) => {
-    test.setTimeout(90_000);
+    // About 70 s on CI wide (1280 × 800 in software): twice that, so a slow runner can't trip it.
+    test.setTimeout(150_000);
     const errors = watchErrors(page);
     const body = page.locator('body');
     await openBook(page, stickers.perRow);
