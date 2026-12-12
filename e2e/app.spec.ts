@@ -2,7 +2,7 @@ import { devices, expect, test, type Page } from '@playwright/test';
 import { checkHits, nextFrames, type CheckPoint } from '@qcfailed/kit/hit-map';
 import { ranch } from '../src/data/ranch';
 import { scene } from '../src/data/scene';
-import { hay, walk } from '../src/data/walk';
+import { hay, treats, walk } from '../src/data/walk';
 import { expectSeen, tagSeen, watchTag } from './seen';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
@@ -894,6 +894,11 @@ async function middleOf(page: Page, selector: string): Promise<[number, number]>
   return [box.x + box.width / 2, box.y + box.height / 2];
 }
 
+/** The game's own clock (s), a test hook. */
+async function elapsed(page: Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as { elapsed: () => number }).elapsed());
+}
+
 /** The food bar on the unicorn's card (in hundredths), opening the card and closing it again. */
 async function food(page: Page): Promise<number> {
   const tab = page.getByRole('button', { name: 'Your unicorn' });
@@ -948,6 +953,7 @@ test('its favourite apple dragged from the row to its mouth is eaten: 3 hearts, 
   const body = page.locator('body');
   await goCare(page);
   await expect(page.getByRole('button', { name: 'Apples' })).toBeVisible();
+  const startS = await elapsed(page);
   const before = await food(page);
   await openRow(page);
   await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-count', '2');
@@ -962,9 +968,14 @@ test('its favourite apple dragged from the row to its mouth is eaten: 3 hearts, 
   await expect(body).not.toHaveAttribute('data-carry');
   await expect(body).toHaveAttribute('data-basket', '1');
   await expect(page.locator('[data-apple="red"]')).toHaveAttribute('data-count', '1');
-  // A little of its belly filled (a tenth; hunger builds slowly meanwhile).
+  // A little of its belly filled: the apple's share, less the hunger that built meanwhile (as
+  // much as the game time that passed: a slow machine's drag takes longer), less a point for the
+  // card's rounding of each reading.
   const after = await food(page);
-  expect(after).toBeGreaterThanOrEqual(before + 5);
+  const hungerS = (await elapsed(page)) - startS;
+  const filled = 100 * (treats.food - hay.hunger.perS * hungerS);
+  expect(filled).toBeGreaterThan(0);
+  expect(after).toBeGreaterThanOrEqual(before + Math.floor(filled) - 1);
   expect(errors).toEqual([]);
 });
 
