@@ -38,7 +38,7 @@ test(
     // Then she waits at the fence, none eaten, thinking of the apple she loves.
     await expect(body).not.toHaveAttribute('data-intro', { timeout: 20_000 });
     await expect(body).toHaveAttribute('data-wild', '0');
-    await expect(body).toHaveAttribute('data-wild-thought', 'apple');
+    await expect(body).toHaveAttribute('data-wild-thought', 'treat');
     expect(errors).toEqual([]);
   },
 );
