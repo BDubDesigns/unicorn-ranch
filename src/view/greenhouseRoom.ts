@@ -792,7 +792,7 @@ export class GreenhouseRoom {
       view.sprout.visible = stage === 'sprout';
       view.leaves.visible =
         stage !== null && stage !== 'seed' && stage !== 'sprout' && stage !== 'ready';
-      view.carrot.visible = stage === 'ready' && !(this.#fly && this.#flyingFrom(view));
+      view.carrot.visible = stage === 'ready';
       if (stage === 'seed') view.mound.scale.set(pop, 0.55 * pop, pop);
       else view.mound.scale.set(1, 0.55, 1);
       view.sprout.scale.setScalar(pop);
@@ -829,17 +829,6 @@ export class GreenhouseRoom {
         );
       }
     }
-  }
-
-  /** Whether the carrot flying to the basket came from this spot (it's not drawn there too). */
-  #flyingFrom(view: SpotView): boolean {
-    const fly = this.#fly;
-    return (
-      fly !== null &&
-      Math.abs(fly.from.x - view.at.x) < 1e-3 &&
-      Math.abs(fly.from.z - view.at.z) < 1e-3 &&
-      fly.s < 0.05
-    );
   }
 
   #drawHeld(dtS: number, screen: Screen, input: GreenhouseInput): void {

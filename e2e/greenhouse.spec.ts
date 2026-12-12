@@ -9,6 +9,10 @@ import { expectSeen, tagSeen, watchTag } from './seen';
 // Sunnysnap at the fence for carrots. Each step is its own short test, run upright and (tagged
 // @sideways) on a phone on its side. Fingers are CDP touches at a finger's pace (AGENTS.md).
 
+// Its longest tests (a walk to the fence, an introduction, a crop's whole growing) take about
+// 20 s drawn in software: room for twice a slow CI runner's time.
+test.describe.configure({ timeout: 90_000 });
+
 /** How many carrots befriend Sunnysnap. */
 const befriend = wild.arrivals.find((a) => a.look === 'sunnysnap')?.befriend ?? 0;
 
@@ -76,9 +80,20 @@ async function water(cdp: CDPSession, page: Page, spot: number): Promise<void> {
     hold: true,
   });
   await expect(body).toHaveAttribute('data-pouring', '');
+  // Poured on till it's had all it can drink (as long as a small child would hold it there).
   await expect
-    .poll(async () => (await body.getAttribute('data-beds'))?.[spot] ?? '', { timeout: 20_000 })
-    .toMatch(/[a-z]/);
+    .poll(
+      () =>
+        page.evaluate(
+          (s) =>
+            (
+              window as unknown as { cropAt: (b: number, s: number) => { water: number } | null }
+            ).cropAt(0, s)?.water ?? 0,
+          spot,
+        ),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThanOrEqual(1);
   await lift(cdp);
   await expect(body).not.toHaveAttribute('data-holding');
 }

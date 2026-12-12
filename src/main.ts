@@ -1941,6 +1941,8 @@ if (params.has('test')) {
     ) => view.greenhouseOnScreen(what, bed, spot),
     // What her finger's holding in the greenhouse, whether the can's pouring, how far up a carrot.
     greenhouseHolding: () => view.greenhouseHolding,
+    // The crop in a bed's spot (its name, how long it's grown, its water), or null.
+    cropAt: (bed: number, spot: number) => state.beds[bed]?.[spot] ?? null,
     // A seed planted in a bed's spot, as a drag from the basket would (inside the greenhouse).
     plantAt: (bed: number, spot: number) => {
       state = plantSeed(state, bed, spot, data);
