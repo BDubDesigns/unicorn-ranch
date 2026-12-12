@@ -15,6 +15,7 @@ import { ranch } from './ranch';
 import { scene, timing } from './scene';
 import { school } from './school';
 import { stickers } from './stickers';
+import { title } from './title';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { voice } from './voice';
@@ -62,6 +63,7 @@ export const rawGameData: GameDataInput = {
   camera,
   scene,
   timing,
+  title,
 };
 
 /** The validated game data. Throws a GameDataError if anything in src/data is wrong. */
