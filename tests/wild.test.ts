@@ -19,7 +19,7 @@ import {
   type GameState,
   type UnicornState,
 } from '../src/core/state';
-import { holdApple, justHadTreat } from '../src/core/treats';
+import { holdTreat, justHadTreat } from '../src/core/treats';
 import { moments, newVoice, pickLine } from '../src/core/voice';
 import { areaAt, onGround, spotAt, standPoint, type Point } from '../src/core/walk';
 import { drinkSpots } from '../src/core/water';
@@ -61,7 +61,7 @@ function walkToFence(state: GameState): GameState {
 
 /** She feeds the wild one an apple of this colour from her hand. */
 function feed(state: GameState, apple: string): GameState {
-  return feedWild(holdApple(state, apple), data);
+  return feedWild(holdTreat(state, apple), data);
 }
 
 const apart = (a: Point, b: Point): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -102,7 +102,7 @@ describe('a wild unicorn at the fence', () => {
 
   it('thinks of the apple it loves while it waits, not while introduced or hopping over', () => {
     const waiting = comeToFence(newGame(data), 'midnight', data);
-    expect(wildThoughts(waiting)).toEqual(['apple']);
+    expect(wildThoughts(waiting)).toEqual(['treat']);
     const intro = { look: 'midnight', s: 0 };
     expect(wildThoughts({ ...waiting, intro })).toEqual([]);
     const wild = waiting.wild ? { ...waiting.wild, hopS: 0 } : null;
@@ -177,7 +177,7 @@ describe('a wild unicorn at the fence', () => {
   it('shakes its head at an apple it does not love: it stays in her hand, the basket keeps it', () => {
     const s = walkToFence(atFence());
     const sniffed = feed(s, 'green');
-    expect(sniffed.held).toEqual({ kind: 'apple', apple: 'green' });
+    expect(sniffed.held).toEqual({ kind: 'treat', treat: 'green' });
     expect(sniffed.basket).toEqual(s.basket);
     expect(sniffed.wild?.fed).toBe(0);
     expect(moments(s, sniffed, data).map((m) => m.on)).not.toContain('treat');
@@ -322,7 +322,7 @@ describe('Cotton Candy', () => {
     expect(said).toContainEqual({ on: 'wildArrives', by: cotton });
     const line = pickLine(newVoice(), said, s.elapsedS, data).line;
     expect(line?.id).toBe('cotton-candy-arrives');
-    expect(wildThoughts(run(s, data.wild.intro.seconds + frame))).toEqual(['apple']);
+    expect(wildThoughts(run(s, data.wild.intro.seconds + frame))).toEqual(['treat']);
   });
 
   it('waits her turn while Midnight is at the fence, and comes with a green picked after', () => {
@@ -335,7 +335,7 @@ describe('Cotton Candy', () => {
   it('shakes her head at a red: it stays in Lara’s hand', () => {
     const s = cottonAtFence({ red: 1, green: 1 });
     const sniffed = feed(s, 'red');
-    expect(sniffed.held).toEqual({ kind: 'apple', apple: 'red' });
+    expect(sniffed.held).toEqual({ kind: 'treat', treat: 'red' });
     expect(sniffed.basket).toEqual(s.basket);
     expect(sniffed.wild?.fed).toBe(0);
   });
@@ -424,11 +424,13 @@ describe('Cotton Candy', () => {
       ...rawGameData,
       wild: { ...rawGameData.wild, arrivals: [...rawGameData.wild.arrivals, extra] },
     });
+    // (The one added goes after every wild one there is.)
+    const added = String(rawGameData.wild.arrivals.length);
     expect(() => parseGameData(arrivals({ look: 'dragon', brings: 'red', befriend: 3 }))).toThrow(
-      /wild\.arrivals\[2\]\.look/,
+      `wild.arrivals[${added}].look`,
     );
     expect(() => parseGameData(arrivals({ look: 'first', brings: 'plum', befriend: 3 }))).toThrow(
-      /wild\.arrivals\[2\]\.brings/,
+      `wild.arrivals[${added}].brings`,
     );
     expect(() =>
       parseGameData(arrivals({ look: 'midnight', brings: 'golden', befriend: 3 })),

@@ -3,7 +3,7 @@ import { subjects, type GameData } from '../data';
 import type { GameState, UnicornState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bookProblem } from './stickers';
-import { bareHand } from './treats';
+import { bareHand, isTreat } from './treats';
 import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
 import { photoProblem } from './photos';
@@ -17,7 +17,7 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  */
 // 21: family photos (Brandon, Dec 11), one per wedding (20 is growing up: each foal's age; 19 is
 // foals: their own looks, parents and the parent each is with).
-const version = 21;
+const version = 22;
 /** The save's version now (the playtest log names it in `session.start`). */
 export const saveVersion = version;
 
@@ -116,6 +116,18 @@ const savedSchema = z.object({
     plots: z.array(plotSchema),
     seeds: z.record(z.string(), z.int().min(0)),
     basket: z.record(z.string(), z.int().min(0)),
+    // The greenhouse's beds (queue 34): each spot's crop and how it's growing, or empty.
+    beds: z.array(
+      z.array(
+        z
+          .object({
+            crop: z.string(),
+            grownS: z.number().min(0),
+            water: z.number().min(0).max(1),
+          })
+          .nullable(),
+      ),
+    ),
     hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
     frame: z.string(),
     unicorns: z.array(unicornSchema).min(1),
@@ -184,6 +196,7 @@ export function toSave(state: GameState): string {
       plots: state.plots,
       seeds: state.seeds,
       basket: state.basket,
+      beds: state.beds,
       hero: { ...state.hero, ...still, held: undefined },
       frame: state.frame,
       // (Left undefined, what she's brushed toward its next heart isn't written.)
@@ -237,8 +250,21 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
   if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
-  for (const apple of Object.keys(saved.basket)) {
-    if (!(apple in data.apples)) return { problem: `no apple ${apple}` };
+  for (const treat of Object.keys(saved.basket)) {
+    if (!isTreat(treat, data)) return { problem: `no treat ${treat}` };
+  }
+  // A bed each for the greenhouse's beds as they are now, each as many spots, of its own crop.
+  const beds = data.greenhouse.beds;
+  if (saved.beds.length !== beds.length) {
+    return { problem: `${String(saved.beds.length)} greenhouse beds saved` };
+  }
+  for (const [index, spots] of saved.beds.entries()) {
+    const bed = beds[index];
+    if (!bed || spots.length !== bed.cols * bed.rows) {
+      return { problem: `${String(spots.length)} spots in greenhouse bed ${String(index)}` };
+    }
+    const wrong = spots.find((crop) => crop !== null && crop.crop !== bed.crop);
+    if (wrong) return { problem: `${wrong.crop} in the ${bed.crop} bed` };
   }
   // One plot each for the orchard's seed plots as they are now, and seeds there are.
   if (saved.plots.length !== seedPlots(data).length) {
@@ -398,6 +424,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     manger: saved.manger,
     tree: saved.tree,
     plots: saved.plots,
+    beds: saved.beds,
+    greenhouse: null,
     seeds: saved.seeds,
     planting: false,
     plot: null,

@@ -118,7 +118,7 @@ describe('the apple tree', () => {
     expect(loaded.state.tree).toEqual(s.tree);
     expect(loaded.state.basket).toEqual({ red: 2 });
     expect(fromSave(toSave({ ...s, basket: { banana: 1 } }), data)).toEqual({
-      problem: 'no apple banana',
+      problem: 'no treat banana',
     });
   });
 });

@@ -89,7 +89,7 @@ import {
 } from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { brush, holdBrush } from './core/brush';
-import { feedApple, fillBasket, holdApple, holdHand } from './core/treats';
+import { feedTreat, fillBasket, holdTreat, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
 import {
   keepName,
@@ -120,6 +120,20 @@ import {
   stepOutOfHome,
   wearAtHome,
 } from './core/home';
+import {
+  cropStage,
+  cropThirsty,
+  growBeds,
+  harvest,
+  insideGreenhouse,
+  isInGreenhouse,
+  plantSeed,
+  quickCrops,
+  readyBeds,
+  readyCount,
+  stepOutOfGreenhouse,
+  waterSpot,
+} from './core/greenhouse';
 import { loadGameData } from './data';
 import { BackGuard } from '@qcfailed/kit/back-guard';
 import { cssColour, frameImage } from './view/frameArt';
@@ -157,7 +171,10 @@ const paced = params.has('quick') ? quickWedding(quickLessons(loadGameData())) :
 // ?grow=40: foals grow up in that many seconds of play (to try growing up, and test it), the same
 // three steps.
 const growLink = Number(params.get('grow'));
-const loaded = growLink > 0 ? quickGrowth(paced, growLink) : paced;
+const grown = growLink > 0 ? quickGrowth(paced, growLink) : paced;
+// ?quickgrow: the greenhouse's crops grow at `greenhouse.quick` of their pace (a test hook, and to
+// try a whole crop in a few seconds).
+const loaded = params.has('quickgrow') ? quickCrops(grown) : grown;
 // ?guests=3: her two out (Midnight befriended) and three stand-in unicorns resting in the barn's
 // stalls, and ?arrive: one more arriving on the ranch now as a new friend (the "who goes to rest?" card follows, with two out), for the
 // barn's tests and screenshots, and to try it (queue 10: today she can only have two). Stand-ins
@@ -317,6 +334,10 @@ if (basketLink !== null) {
   state = filled.state;
   if (filled.unknown.length > 0) console.warn(`No such apples: ${filled.unknown.join(', ')}`);
 }
+
+// ?carrots: every spot in the greenhouse's beds planted and ready to tug (queue 34), to try tugging,
+// her basket of carrots and Sunnysnap at the fence without growing them first.
+if (params.has('carrots')) state = { ...state, beds: readyBeds(data) };
 
 // ?seed=green (or ?seed=green,golden) gives her those seeds to plant, as the sticker book's row
 // prizes will (one of each colour, none she's planted already). Seeds that aren't in the data are
@@ -543,7 +564,7 @@ view.listen({
   },
   // An apple let go at a mouth: the unicorn she's caring for, or the wild one at the fence.
   feed: () => {
-    state = state.befriending ? feedWild(state, data) : feedApple(state, data);
+    state = state.befriending ? feedWild(state, data) : feedTreat(state, data);
   },
   // Her brush went this far over the unicorn she's caring for.
   brush: (metres: number) => {
@@ -560,6 +581,17 @@ view.listen({
   cover: (from, to) => {
     state = coverPlot(state, from, to, data);
   },
+  // In the greenhouse: a seed let go over an empty spot, the can pouring on a crop, a carrot
+  // tugged all the way up (into her basket).
+  plantSeed: (bed, spot) => {
+    state = plantSeed(state, bed, spot, data);
+  },
+  waterCrop: (bed, spot, seconds) => {
+    state = waterSpot(state, bed, spot, seconds, data);
+  },
+  harvest: (bed, spot) => {
+    state = harvest(state, bed, spot, data);
+  },
 });
 
 /** The care view's tool tray: what's in her hand (her hand, the brush, or an apple from her basket). */
@@ -574,7 +606,7 @@ const tray = new Tray(document.body, data, {
     state = holdShovel(state);
   },
   apple: (apple: string) => {
-    state = holdApple(state, apple);
+    state = holdTreat(state, apple);
   },
   seed: (seed: string) => {
     view.carrySeed(seed);
@@ -1111,8 +1143,15 @@ function showWedding(): void {
  * walking round.
  */
 doneButton.addEventListener('click', () => {
-  // In the stable or her house it's the door: from the mirror back to the room, from the room out.
-  state = state.stable ? stepOut(state) : state.home ? stepOutOfHome(state) : leave(state, data);
+  // In the stable or her house it's the door: from the mirror back to the room, from the room out;
+  // in the greenhouse, out.
+  state = state.stable
+    ? stepOut(state)
+    : state.home
+      ? stepOutOfHome(state)
+      : state.greenhouse
+        ? stepOutOfGreenhouse(state)
+        : leave(state, data);
 });
 
 /**
@@ -1182,7 +1221,8 @@ function showCaring(): void {
   const basket = state.basket[colour] ?? 0;
   const seeds = Object.values(state.seeds).reduce((sum, n) => sum + n, 0);
   const area = areaAt(state.hero.at, data);
-  const held = state.held.kind === 'apple' ? state.held.apple : state.held.kind;
+  const held = state.held.kind === 'treat' ? state.held.treat : state.held.kind;
+  const bedsTag = bedLetters();
   const caredFor = state.caring === null ? undefined : state.unicorns[state.caring];
   const tangles = caredFor ? Math.round(caredFor.tangles * 100) : null;
   const now = [
@@ -1220,6 +1260,9 @@ function showCaring(): void {
     state.barn.map((u) => u.look).join(','),
     state.home?.mirror,
     state.home?.way,
+    state.greenhouse?.way,
+    bedsTag,
+    readyCount(state, data),
   ].join(' ');
   if (now === shown) return;
   shown = now;
@@ -1232,20 +1275,25 @@ function showCaring(): void {
     state.picking ||
     state.planting ||
     isInside(state) ||
-    isHome(state);
+    isHome(state) ||
+    isInGreenhouse(state);
   if (doneButton) {
     doneButton.hidden = !close;
     doneButton.classList.toggle('done', done);
     // In the stable or her house, a door out (at the mirror, ✓ back to the room).
     const door =
       (isInside(state) && state.stable?.mirror === false) ||
-      (isHome(state) && state.home?.mirror === false);
+      (isHome(state) && state.home?.mirror === false) ||
+      isInGreenhouse(state);
     doneButton.classList.toggle('door', door);
     doneButton.textContent = door ? '🚪' : '✓';
     doneButton.setAttribute('aria-label', door ? 'Go out' : 'Done');
   }
   // Going in or out of the stable's doors (or her own), neither (she's on her way).
-  if (mapButton) mapButton.hidden = close || state.stable !== null || state.home !== null;
+  if (mapButton) {
+    mapButton.hidden =
+      close || state.stable !== null || state.home !== null || state.greenhouse !== null;
+  }
   const tag = (name: string, value: string | null): void => {
     if (value === null) document.body.removeAttribute(`data-${name}`);
     else document.body.setAttribute(`data-${name}`, value);
@@ -1285,11 +1333,42 @@ function showCaring(): void {
   // Her house: "in" and "out" through her door, "room" or "mirror" inside.
   const home = state.home?.way;
   tag('home', home === 'inside' ? (state.home?.mirror ? 'mirror' : 'room') : (home ?? null));
+  // The greenhouse (queue 34): "in", "room" and "out"; each bed's spots, in order, as a letter for
+  // its stage ("-" empty, "s" a seed, "p" a sprout, "l" leaves, "r" ready; capital while thirsty),
+  // a bed to a comma; how many crops are ready; and her treats (data-treats="carrot:2,red:1").
+  const glass = state.greenhouse?.way;
+  tag('greenhouse', glass === 'inside' ? 'room' : (glass ?? null));
+  tag('beds', bedsTag);
+  tag('ready', String(readyCount(state, data)));
+  tag(
+    'treats',
+    Object.entries(state.basket)
+      .filter(([, n]) => n > 0)
+      .map(([name, n]) => `${name}:${String(n)}`)
+      .join(','),
+  );
+}
+
+/** A bed's spots as letters (see the greenhouse's test hooks in `showMode`). */
+function bedLetters(): string {
+  return state.beds
+    .map((bed) =>
+      bed
+        .map((crop) => {
+          if (!crop) return '-';
+          const stage = cropStage(crop, data);
+          const letter =
+            stage === 'seed' ? 's' : stage === 'sprout' ? 'p' : stage === 'ready' ? 'r' : 'l';
+          return cropThirsty(crop, data) ? letter.toUpperCase() : letter;
+        })
+        .join(''),
+    )
+    .join(',');
 }
 
 /**
  * Test hooks: <body>'s data-thought is what her first unicorn's thought bubble shows, while it
- * does, and data-wild-thought what the wild one's at the fence shows ("apple": the one it loves).
+ * does, and data-wild-thought what the wild one's at the fence shows ("treat": the one it loves).
  */
 let thinkingShown: string | null = null;
 let wildThinkingShown: string | null = null;
@@ -1846,6 +1925,41 @@ if (params.has('test')) {
     // Her family photos (how many), and where one on her wall is on the screen (in her room).
     photos: () => state.photos.length,
     photoOnScreen: (index = 0) => view.photoOnScreen(index),
+    // Straight into the greenhouse, at its door (so a test of its beds needn't walk to the orchard),
+    // and where its things are on the screen inside (seeds, can, basket, a spot, a crop's leaves).
+    atGreenhouse: () => {
+      state = {
+        ...leave(state, data),
+        hero: { ...state.hero, at: standPoint('greenhouse', data), goal: null },
+      };
+      state = insideGreenhouse(state);
+    },
+    greenhouseOnScreen: (
+      what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'sow' | 'pour',
+      bed = 0,
+      spot = 0,
+    ) => view.greenhouseOnScreen(what, bed, spot),
+    // What her finger's holding in the greenhouse, whether the can's pouring, how far up a carrot.
+    greenhouseHolding: () => view.greenhouseHolding,
+    // A seed planted in a bed's spot, as a drag from the basket would (inside the greenhouse).
+    plantAt: (bed: number, spot: number) => {
+      state = plantSeed(state, bed, spot, data);
+    },
+    // Crops in the greenhouse grown on this many seconds (watered as they need), as play would: every
+    // one, or the one in a bed's spot.
+    growCrops: (seconds: number, bed?: number, spot?: number) => {
+      const one = (b: number, s: number): boolean => bed === undefined || (b === bed && s === spot);
+      const watered = state.beds.map((crops, b) =>
+        crops.map((c, s) => (c && one(b, s) ? { ...c, water: 1 } : c)),
+      );
+      const grown = growBeds(watered, seconds, data);
+      state = {
+        ...state,
+        beds: grown.map((crops, b) =>
+          crops.map((c, s) => (one(b, s) ? c : (state.beds[b]?.[s] ?? c))),
+        ),
+      };
+    },
     // Straight into her house, at her front door (so a test of her mirror needn't walk there).
     atHome: () => {
       state = {

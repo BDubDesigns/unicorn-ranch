@@ -78,7 +78,13 @@ export const herd = {
 // have sewn on the front (the sticker book's prizes): one drawing serves both. No unicorn wears the
 // snowflake yet; it's drawn for the snowflake sweater and ready for Snowball (Christmas lists).
 // Cotton Candy wears the flower.
-export const marks = ['heart', 'star', 'snowflake', 'flower', 'sun'] satisfies GameDataInput['marks'];
+export const marks = [
+  'heart',
+  'star',
+  'snowflake',
+  'flower',
+  'sun',
+] satisfies GameDataInput['marks'];
 
 // The apples the tree grows: every unicorn loves one colour best.
 export const apples = {

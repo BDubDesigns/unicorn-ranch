@@ -3259,7 +3259,8 @@ export const cropSchema = z.object({
  * y, z) far off the ranch, a glass room `size` (width, height to the eaves, depth: the back wall
  * `depth / 2` behind its middle), the roof's ridge `roof` over the eaves, its walls running on to
  * the front wall `front` in front of the middle (behind the camera), fitted as `fit` says. Glass
- * panes `pane` wide over a `base` tall, tiles `tile` square underfoot.
+ * panes `pane` wide over a `base` tall (the glass `glass` solid, here and on the ranch), tiles
+ * `tile` square underfoot.
  *
  * The potting bench along the back (`bench`: its middle, its top's size) holds the seed basket
  * (`seeds`: x along it; endless seeds) and the watering can (`can.x`). Her basket stands by the
@@ -3273,7 +3274,8 @@ export const cropSchema = z.object({
  * `drops` drops falling; let go, it's back on the bench over `homeS`. Tugging: a finger within
  * `tug.grabPx` of a ready carrot's leaves pulls it up; pulled `pullShare` of the screen's short
  * side, it's out (rising `rise` m and wobbling `wobbleDeg` till then), and it arcs into her basket
- * over `flyS`. `plant` is how crops look (sizes in m, a stage's share of `ready`), `quick` the share
+ * over `flyS`. `plant` is how crops look (sizes in m, a stage's share of `ready`, a ready root
+ * `carrot` long), `quick` the share
  * of their times ?quickgrow grows them in, `camera.inside` the view (held upright, its own), `door`
  * its door, and `bubble.above` how far over its ridge the bubble floats on the ranch while a crop's
  * ready.
@@ -3300,6 +3302,7 @@ export const greenhouseSchema = z.object({
     bedDark: paletteKey,
     soil: paletteKey,
     soilWet: paletteKey,
+    patch: paletteKey,
     basket: paletteKey,
     weave: paletteKey,
     can: paletteKey,
@@ -3312,6 +3315,7 @@ export const greenhouseSchema = z.object({
   }),
   pane: positive,
   base: positive,
+  glass: share,
   tile: positive,
   bench: z.object({ at: vec2, size: vec3 }),
   seeds: z.object({ x: z.number(), radius: positive, height: positive }),
@@ -3351,6 +3355,7 @@ export const greenhouseSchema = z.object({
   plant: z.object({
     mound: positive,
     ready: positive,
+    carrot: positive,
     root: positive,
     sprout: share,
     leaves: share,

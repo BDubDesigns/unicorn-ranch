@@ -53,8 +53,9 @@ export const greenhouse = {
     benchDark: 'woodDark',
     bed: 'wood',
     bedDark: 'woodDark',
-    soil: 'soil',
+    soil: 'soilDug',
     soilWet: 'soilWet',
+    patch: 'soil',
     basket: 'wood',
     weave: 'woodDark',
     can: 'canBody',
@@ -69,28 +70,30 @@ export const greenhouse = {
   // tall; tiles underfoot `tile` m square.
   pane: 0.6,
   base: 0.45,
+  // How solid its glass looks, inside and out (0 clear, 1 solid).
+  glass: 0.38,
   tile: 0.45,
   // The potting bench along the back wall: its middle `at` (x, z), its top `size` (width, height,
   // depth); the seed basket and the watering can wait on it (x along it).
-  bench: { at: [0, -1.12], size: [3.0, 0.78, 0.55] },
-  seeds: { x: -0.95, radius: 0.2, height: 0.16 },
+  bench: { at: [0, -1.1], size: [2.6, 0.74, 0.55] },
+  seeds: { x: -0.8, radius: 0.24, height: 0.17 },
   // A few pots of flowers along the bench between them, for the look.
-  pots: [-0.32, 0.12, 0.45],
-  // Her basket (the apple basket, holding treats), on the floor by the beds: where tugged carrots
-  // land (as many as she has drawn in it, up to `shown`).
-  basket: { at: [1.3, 0.55], radius: 0.24, height: 0.22, shown: 8 },
+  pots: [-0.3, 0.05, 0.4],
+  // Her basket (the apple basket, holding treats), on the floor in front of the bench's right end:
+  // where tugged carrots land (as many as she has drawn in it, up to `shown`).
+  basket: { at: [1.0, -0.42], radius: 0.22, height: 0.2, shown: 8 },
   // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart, in a raised wooden bed
   // `height` m tall round them (its middle `at`: x, z). One carrot bed now; strawberries come in
   // queue 35 and pumpkins later, each one more bed here.
-  beds: [{ crop: 'carrot', at: [-0.15, 0.25], cols: 3, rows: 2, apart: 0.46, height: 0.3 }],
+  beds: [{ crop: 'carrot', at: [-0.12, 0.18], cols: 3, rows: 2, apart: 0.42, height: 0.3 }],
   // The watering can (a pastel can with a rose on its spout): `size` across its body, waiting on
   // the bench at `x`. Picked up, it rides `lift` m over the soil under her finger (aimed `aboveUp`
   // of the screen above it, so her finger never hides the pour); over a bed it tips `tipDeg` over
   // `tipS` and pours from its rose, watering the crop under it (within `reach` m). Let go, it goes
   // back to the bench over `homeS`.
   can: {
-    x: 0.95,
-    size: 0.2,
+    x: 0.72,
+    size: 0.27,
     lift: 0.42,
     aboveUp: 0.1,
     tipDeg: 55,
@@ -110,7 +113,8 @@ export const greenhouse = {
   // each stage comes (`popS`), the water drop over a thirsty one, sparkles where water lands.
   plant: {
     mound: 0.09,
-    ready: 0.34,
+    ready: 0.36,
+    carrot: 0.2,
     root: 0.075,
     sprout: 0.3,
     leaves: 0.65,
@@ -124,9 +128,9 @@ export const greenhouse = {
     // From inside the front, a little above: the bench and its seed basket and can at the back, the
     // bed in front of them, her basket by it. Held upright, closer and steeper.
     inside: {
-      eye: [0, 1.85, 2.45],
-      look: [0, 0.45, -0.55],
-      upright: { eye: [0.05, 2.15, 2.25], look: [0.05, 0.35, -0.45] },
+      eye: [0, 1.95, 2.2],
+      look: [0, 0.4, -0.45],
+      upright: { eye: [-0.05, 2.45, 1.85], look: [-0.05, 0.25, -0.4] },
     },
   },
   // Its glass door, as her house's: a light, airy creak, a soft one as it shuts, and a soft bump

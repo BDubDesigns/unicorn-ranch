@@ -47,8 +47,8 @@ export class ThoughtBubble {
   #side = 1;
 
   /**
-   * `her` is the picture of Lara as she looks now, for when it wants her (a `Likeness`); `apple`
-   * the colours of the apple it loves best (palette colours), for when it's wild and wants one;
+   * `her` is the picture of Lara as she looks now, for when it wants her (a `Likeness`); `treat`
+   * the picture of the treat it loves best (`treatTexture`), for when it's wild and wants one;
    * `brush` the brush's (as she holds it), for when it wants brushing. `acrossDeg` is what a phone
    * held upright shows across (`scene.fit.horizontalDeg`).
    */
@@ -57,7 +57,7 @@ export class ThoughtBubble {
     acrossDeg: number,
     materials: Materials,
     her: THREE.Texture,
-    apple: { colour: number; stem: number; leaf: number },
+    treat: THREE.Texture,
     brush: { back: number; bristles: number },
   ) {
     this.#config = config;
@@ -86,7 +86,7 @@ export class ThoughtBubble {
       water: picture(dropTexture(materials.colour(config.drop))),
       hay: picture(hayTexture(materials.colour(config.hay), materials.colour(config.twine))),
       attention: picture(her, true),
-      apple: picture(appleTexture(apple.colour, apple.stem, apple.leaf)),
+      treat: picture(treat),
       brush: picture(brushTexture(brush.back, brush.bristles)),
     };
     this.#icon = new THREE.Sprite(this.#pictures.water);
@@ -290,9 +290,99 @@ function hayTexture(colour: number, twine: number): THREE.Texture {
 }
 
 /**
- * A round apple with a stem, a leaf and a shine, drawn once on a canvas (as the tray's apples look):
- * the picture for the apple a wild unicorn loves best.
+ * The picture of a treat (a name in the apples or the crops), drawn once on a canvas as the tray
+ * draws it: an apple of its colour, or a carrot. The picture for the treat a wild unicorn loves
+ * best, and for the greenhouse's bubble while its crops are ready.
  */
+export function treatTexture(treat: string, data: GameData, materials: Materials): THREE.Texture {
+  const crop = data.crops[treat];
+  if (crop) {
+    const { root, deep, leaf, light } = crop.colours;
+    return carrotTexture(
+      materials.colour(root),
+      materials.colour(deep),
+      materials.colour(leaf),
+      materials.colour(light),
+    );
+  }
+  const apple = data.apples[treat];
+  if (!apple) throw new Error(`No treat ${treat}`);
+  const { stem, leaf } = data.scene.treat;
+  return appleTexture(
+    materials.colour(apple.colour),
+    materials.colour(stem),
+    materials.colour(leaf),
+  );
+}
+
+/**
+ * A plump carrot, its point down and a little to the left, with three feathery leaves out of its
+ * top and a few lines across it: drawn once on a canvas, as the tray draws one.
+ */
+function carrotTexture(root: number, deep: number, leaf: number, light: number): THREE.Texture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const draw = canvas.getContext('2d');
+  const css = (c: number): string => `#${new THREE.Color(c).getHexString()}`;
+  if (draw) {
+    const s = size / 64;
+    // Its leaves: three soft fronds fanning up from its top.
+    for (const [angle, colour] of [
+      [-28, leaf],
+      [0, light],
+      [28, leaf],
+    ] as const) {
+      draw.save();
+      draw.translate(38 * s, 20 * s);
+      draw.rotate((angle * Math.PI) / 180);
+      draw.beginPath();
+      draw.ellipse(0, -9 * s, 4.5 * s, 11 * s, 0, 0, Math.PI * 2);
+      draw.fillStyle = css(colour);
+      draw.fill();
+      draw.restore();
+    }
+    // The root: a rounded cone from its shoulders to its tip, down and left.
+    draw.save();
+    draw.translate(36 * s, 22 * s);
+    draw.rotate((28 * Math.PI) / 180);
+    const fill = draw.createLinearGradient(-9 * s, 0, 9 * s, 0);
+    fill.addColorStop(0, css(root));
+    fill.addColorStop(1, css(deep));
+    draw.beginPath();
+    draw.moveTo(-10 * s, 2 * s);
+    draw.quadraticCurveTo(-10 * s, -4 * s, 0, -4 * s);
+    draw.quadraticCurveTo(10 * s, -4 * s, 10 * s, 2 * s);
+    draw.quadraticCurveTo(6 * s, 26 * s, 0, 40 * s);
+    draw.quadraticCurveTo(-6 * s, 26 * s, -10 * s, 2 * s);
+    draw.fillStyle = fill;
+    draw.fill();
+    draw.strokeStyle = css(deep);
+    draw.lineWidth = 1.6 * s;
+    draw.lineCap = 'round';
+    for (const [y, w] of [
+      [9, 5],
+      [17, 4],
+      [25, 3],
+    ] as const) {
+      draw.beginPath();
+      draw.moveTo(-w * s, y * s);
+      draw.lineTo((w - 2) * s, (y + 1) * s);
+      draw.stroke();
+    }
+    draw.beginPath();
+    draw.ellipse(-4.5 * s, 6 * s, 2 * s, 6 * s, 0, 0, Math.PI * 2);
+    draw.fillStyle = 'rgba(255, 255, 255, 0.4)';
+    draw.fill();
+    draw.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** A round apple with a stem, a leaf and a shine, drawn once on a canvas (as the tray's apples look). */
 function appleTexture(colour: number, stem: number, leaf: number): THREE.Texture {
   const size = 128;
   const canvas = document.createElement('canvas');

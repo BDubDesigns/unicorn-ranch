@@ -37,6 +37,7 @@ import {
   plotWelcomes,
   type GameState,
 } from '../core/state';
+import { readyCount } from '../core/greenhouse';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
 import {
   pickPose,
@@ -67,6 +68,9 @@ import {
   plots,
   school,
   schoolDoor,
+  greenhouse,
+  greenhouseDoor,
+  greenhouseGlass,
   signpost,
   stable,
   weddingArch,
@@ -112,6 +116,8 @@ import {
 } from './scenery';
 import { StableRoom } from './stableRoom';
 import { HomeRoom } from './homeRoom';
+import { GreenhouseRoom, type Screen as RoomScreen } from './greenhouseRoom';
+import { ThoughtBubble, treatTexture } from './thought';
 import { OutfitPictures } from './outfits';
 import { Unicorn } from './unicorn';
 import type { Framing } from './stage';
@@ -211,6 +217,12 @@ export interface Input {
   sow: (seed: string) => void;
   /** At a seed plot: her hand moved from `from` to `to` over its soil (as `dig`'s), pushing dirt. */
   cover: (from: PlotPoint, to: PlotPoint) => void;
+  /** In the greenhouse: a seed let go over an empty spot in a bed. */
+  plantSeed: (bed: number, spot: number) => void;
+  /** In the greenhouse: the can poured on a spot's crop for `seconds`. */
+  waterCrop: (bed: number, spot: number, seconds: number) => void;
+  /** In the greenhouse: a ready carrot tugged all the way up. */
+  harvest: (bed: number, spot: number) => void;
 }
 
 /** A tap is a press that lifts this soon (ms), having moved less than this far (px). */
@@ -360,6 +372,10 @@ export class RanchView {
   readonly #room: StableRoom;
   /** In her house: her room, and her mirror. */
   readonly #homeRoom: HomeRoom;
+  /** Inside the greenhouse (queue 34): its beds, the seed basket, the can, her basket. */
+  readonly #greenhouse: GreenhouseRoom;
+  /** The 🥕 bubble over the greenhouse's roof on the ranch while crops are ready. */
+  readonly #roofBubble: ThoughtBubble;
   /** Pictures of her in each hair style and shirt, for her mirror's buttons. */
   readonly outfits: OutfitPictures;
   /** How long (s) since she last put something on at her mirror (she turns round once). */
@@ -384,7 +400,7 @@ export class RanchView {
   /** The sky-and-ground light, warmer from below while the camera's inside the stable. */
   readonly #hemi: THREE.HemisphereLight;
   /** Whose light and background are drawn: the stable's, the classroom's, her room's or the ranch's (outside). */
-  #litInside: 'stable' | 'school' | 'home' | 'ranch' = 'ranch';
+  #litInside: 'stable' | 'school' | 'home' | 'greenhouse' | 'ranch' = 'ranch';
   /** In class, how far its muzzle is from the apple it's eating (see `muzzleGap`). */
   #muzzleGap: { apple: number; step: string; t: number; m: number } | null = null;
   /** The level-up as last drawn ("index:level"), and how long (s) since its last burst. */
@@ -572,12 +588,31 @@ export class RanchView {
     this.#scene.add(pathStones(data.ranch, materials));
     // The barn's doors and the schoolhouse's, apart from the rest of each so they can swing (a tap
     // on one is its building).
-    const { stable: barn, school: schoolHouse, house: home } = data.ranch.spots;
+    const {
+      stable: barn,
+      school: schoolHouse,
+      house: home,
+      greenhouse: glassHouse,
+    } = data.ranch.spots;
     const leaves = {
       stable: stableDoors(barn),
       school: schoolDoor(schoolHouse),
       house: schoolDoor(home),
+      greenhouse: greenhouseDoor(glassHouse),
     };
+    // The greenhouse's glass: one see-through mesh, mint and faint, so its beds show through.
+    const glass = new THREE.Mesh(
+      greenhouseGlass(glassHouse),
+      new THREE.MeshBasicMaterial({
+        color: materials.colour(glassHouse.colours['wall'] ?? 'glass'),
+        transparent: true,
+        opacity: data.greenhouse.glass,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    glass.renderOrder = 2;
+    this.#spots.find((g) => g.userData['spot'] === 'greenhouse')?.add(glass);
     // The wedding arch's opening is the arch too (a tap through it would land on the grass behind):
     // an unseen pane across it, the arch's own.
     const archSpot = data.ranch.spots.arch;
@@ -655,6 +690,23 @@ export class RanchView {
     this.#homeRoom = new HomeRoom(data.home, materials);
     this.#scene.add(this.#homeRoom.group);
     this.#homeRoom.group.visible = false;
+    this.#greenhouse = new GreenhouseRoom(data, materials);
+    this.#scene.add(this.#greenhouse.group);
+    this.#greenhouse.group.visible = false;
+    // Its bubble shows the first bed's crop (carrots), as the unicorns' show what they want.
+    const shown = data.greenhouse.beds[0]?.crop ?? '';
+    this.#roofBubble = new ThoughtBubble(
+      scene.thought,
+      scene.fit.horizontalDeg,
+      materials,
+      treatTexture(shown, data, materials),
+      treatTexture(shown, data, materials),
+      {
+        back: materials.colour(scene.brush.back),
+        bristles: materials.colour(scene.brush.bristles),
+      },
+    );
+    this.#scene.add(this.#roofBubble.group);
     this.#studio = new PhotoStudio(data, materials);
     this.#photoWall = new PhotoWall(data, materials, this.#studio, this.#homeRoom.group);
     this.outfits = new OutfitPictures(data, materials, renderer);
@@ -696,6 +748,7 @@ export class RanchView {
       ['stable', stable(spots.stable)],
       ['house', house(spots.house)],
       ['school', school(spots.school)],
+      ['greenhouse', greenhouse(spots.greenhouse)],
       ['trough', trough(spots.trough)],
       ['feed', feed(spots.feed)],
       ['tree', appleTree(spots.tree)],
@@ -924,7 +977,9 @@ export class RanchView {
         ? this.#data.school.room.fit
         : this.#atHome
           ? this.#data.home.fit
-          : scene.fit;
+          : this.#inGreenhouse
+            ? this.#data.greenhouse.fit
+            : scene.fit;
     const own = camera.sideways[this.#mode];
     const fit = own?.deg === undefined ? base : { ...base, sidewaysDeg: own.deg };
     const { wide, unit } = screenShape(width, height, scene.page);
@@ -960,6 +1015,9 @@ export class RanchView {
       if (event.button !== 0) return;
       canvas.setPointerCapture(event.pointerId);
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
+      // In the greenhouse: a seed, the can, or a ready carrot's leaves under her finger.
+      if (this.#inGreenhouse)
+        this.#greenhouse.press(event.clientX, event.clientY, this.#roomScreen());
       // In the barn's room, a finger can swipe the stall row (see `#placeInside`).
       this.rowDragStart(event.clientX, event.timeStamp);
       // At a wedding, a finger on the garland picks it up, to drag onto the couple.
@@ -988,6 +1046,9 @@ export class RanchView {
           : null;
     });
     canvas.addEventListener('pointermove', (event) => {
+      if (this.#inGreenhouse) {
+        this.#greenhouse.drag(event.clientX, event.clientY, this.#roomScreen(), this.#roomInput());
+      }
       const finger = this.#finger;
       const turning = this.#turning;
       const wheel = turning ? this.#wheelOnScreen() : null;
@@ -1041,6 +1102,7 @@ export class RanchView {
       this.#aimIn = false;
     };
     canvas.addEventListener('pointercancel', () => {
+      this.#greenhouse.cancel();
       this.rowDragEnd(Infinity);
       this.#garlandDrag = false;
       this.#wedding.hold(null);
@@ -1048,6 +1110,7 @@ export class RanchView {
     });
     canvas.addEventListener('pointerup', (event) => {
       const was = down;
+      if (this.#inGreenhouse) this.#greenhouse.lift(this.#roomScreen(), this.#roomInput());
       const swiped = this.rowDragEnd(event.timeStamp);
       // The garland let go: over the couple (nearer them than where it waits), it's theirs;
       // anywhere else it floats back to wait.
@@ -2073,6 +2136,8 @@ export class RanchView {
    * the stable, one of her unicorns or the mirror (or nothing).
    */
   #hit(clientX: number, clientY: number): Tap | null {
+    // In the greenhouse her finger works what's there (see GreenhouseRoom): no taps.
+    if (this.#inGreenhouse) return null;
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
       ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -2253,7 +2318,74 @@ export class RanchView {
 
   /** Whether the camera's indoors now: in the stable (its room or its mirror), in class, or home. */
   get #indoors(): boolean {
-    return this.#inside || this.#mode === 'school' || this.#atHome;
+    return this.#inside || this.#mode === 'school' || this.#atHome || this.#inGreenhouse;
+  }
+
+  /** Whether the camera's in the greenhouse (queue 34). */
+  get #inGreenhouse(): boolean {
+    return this.#mode === 'greenhouse';
+  }
+
+  /**
+   * The greenhouse's bubble (queue 34): over its roof, the trees' and unicorns' thought bubble with
+   * the crop's picture in it, while any of its crops is ready and she's out on the ranch or the
+   * map. Test hook: <body>'s data-roof-bubble while it shows.
+   */
+  #showRoofBubble(state: GameState, dtS: number): void {
+    const out = this.#mode === 'follow' || this.#mode === 'map';
+    const show = out && readyCount(state, this.#data) > 0;
+    const spot = this.#data.ranch.spots.greenhouse;
+    const top = spot.size[1] + spot.roofHeight + this.#data.greenhouse.bubble.above;
+    const head = new THREE.Vector3(spot.at[0], top, spot.at[1]);
+    this.#roofBubble.update(show ? 'treat' : null, head, this.#camera, 'far', dtS);
+    if (show) document.body.dataset['roofBubble'] = '';
+    else delete document.body.dataset['roofBubble'];
+  }
+
+  /** The camera and the canvas, for the greenhouse to read her finger by. */
+  #roomScreen(): RoomScreen {
+    return { camera: this.#camera, rect: this.canvas.getBoundingClientRect() };
+  }
+
+  /** What the greenhouse hands back, passed on to the rules. */
+  #roomInput(): {
+    plant: Input['plantSeed'];
+    water: Input['waterCrop'];
+    harvest: Input['harvest'];
+  } {
+    const none = (): void => undefined;
+    const input = this.#input;
+    return {
+      plant: input?.plantSeed ?? none,
+      water: input?.waterCrop ?? none,
+      harvest: input?.harvest ?? none,
+    };
+  }
+
+  /** Test hook: what her finger holds in the greenhouse, whether the can pours, a carrot's pull. */
+  get greenhouseHolding(): { holding: string | null; pouring: boolean; pull: number | null } {
+    const room = this.#greenhouse;
+    return { holding: room.holding, pouring: room.pouring, pull: room.pull };
+  }
+
+  /**
+   * Test hooks (the greenhouse): where its things are on the screen (CSS px), while it's in view: the
+   * seed basket, the can, her basket, a bed's spot, a crop's leaves. Null elsewhere.
+   */
+  greenhouseOnScreen(
+    what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'sow' | 'pour',
+    bed = 0,
+    spot = 0,
+  ): [number, number] | null {
+    if (!this.#inGreenhouse) return null;
+    const screen = this.#roomScreen();
+    const room = this.#greenhouse;
+    if (what === 'seeds') return room.seedsOnScreen(screen);
+    if (what === 'can') return room.canOnScreen(screen);
+    if (what === 'basket') return room.basketOnScreen(screen);
+    if (what === 'spot') return room.spotOnScreen(bed, spot, screen);
+    if (what === 'sow' || what === 'pour') return room.fingerFor(what, bed, spot, screen);
+    return room.leavesOnScreen(bed, spot, screen);
   }
 
   /** Whether the camera's in class now (in the schoolhouse, at her desk). */
@@ -2303,7 +2435,9 @@ export class RanchView {
           ? 'data-doors'
           : building === 'house'
             ? 'data-house-door'
-            : 'data-school-door';
+            : building === 'greenhouse'
+              ? 'data-greenhouse-door'
+              : 'data-school-door';
       const body = document.body;
       if (tag === null) body.removeAttribute(name);
       else if (body.getAttribute(name) !== tag) body.setAttribute(name, tag);
@@ -2332,14 +2466,17 @@ export class RanchView {
         ? 'school'
         : this.#atHome
           ? 'home'
-          : 'ranch';
+          : this.#inGreenhouse
+            ? 'greenhouse'
+            : 'ranch';
     if (lit === this.#litInside) return;
     this.#litInside = lit;
     // The room's only drawn while the camera's in it: under the ranch the ground hides it, but
     // the phone would still draw it (and its planks, straw and beam) behind the ground every frame.
     this.#room.group.visible = lit === 'stable';
     this.#homeRoom.group.visible = lit === 'home';
-    const { scene, stable, school, home } = this.#data;
+    this.#greenhouse.group.visible = lit === 'greenhouse';
+    const { scene, stable, school, home, greenhouse } = this.#data;
     const inside =
       lit === 'stable'
         ? { background: stable.colours.background, bounce: stable.colours.bounce }
@@ -2347,7 +2484,9 @@ export class RanchView {
           ? { background: school.room.background, bounce: school.room.bounce }
           : lit === 'home'
             ? { background: home.colours.background, bounce: home.colours.bounce }
-            : null;
+            : lit === 'greenhouse'
+              ? { background: greenhouse.colours.background, bounce: greenhouse.colours.bounce }
+              : null;
     this.#renderer.setClearColor(this.#materials.colour(inside ? inside.background : scene.sky));
     this.#hemi.groundColor.set(inside ? this.#materials.colour(inside.bounce) : scene.hemi.ground);
   }
@@ -2394,9 +2533,17 @@ export class RanchView {
             : 'home'
           : inClass
             ? 'school'
-            : null;
+            : state.greenhouse?.way === 'inside'
+              ? 'greenhouse'
+              : null;
     const doorway = this.#fade.busy || (inside !== null) !== this.#indoors;
-    const through = state.lesson ? 'school' : state.home ? 'house' : 'stable';
+    const through = state.lesson
+      ? 'school'
+      : state.home
+        ? 'house'
+        : state.greenhouse
+          ? 'greenhouse'
+          : 'stable';
     if (!this.#tour) this.#goThroughDoor(inside, through, dtS);
     this.#swingDoors(state);
     if (this.#tour) {
@@ -2427,6 +2574,17 @@ export class RanchView {
     this.#hero.walk(this.#placeHero(state, dtS), dtS);
     this.#placeUnicorns(state, dtS);
     this.#photoWall.show(this.#renderer, state.photos, this.#atHome);
+    if (this.#inGreenhouse) {
+      this.#greenhouse.update(state, dtS, this.#roomScreen(), this.#roomInput());
+    }
+    // Test hooks: <body>'s data-holding (in the greenhouse: "seed", "can", "tug") and data-pouring.
+    const holding = this.#inGreenhouse ? this.#greenhouse.holding : null;
+    const bodyTags = document.body.dataset;
+    if (holding === null) delete bodyTags['holding'];
+    else if (bodyTags['holding'] !== holding) bodyTags['holding'] = holding;
+    if (this.#inGreenhouse && this.#greenhouse.pouring) bodyTags['pouring'] = '';
+    else delete bodyTags['pouring'];
+    this.#showRoofBubble(state, dtS);
     this.#snap(state);
     this.#levels(state, dtS);
     const foal = this.#figure(state.wedding?.foal ?? undefined);
@@ -2487,7 +2645,7 @@ export class RanchView {
     const fence = state.befriending && !this.#carrying;
     this.#hand.group.visible =
       up && this.#mode !== 'tree' && !fence && (!tool || ready || this.#finger !== null);
-    const held = this.#mode === 'care' && state.held.kind === 'apple' ? state.held.apple : null;
+    const held = this.#mode === 'care' && state.held.kind === 'treat' ? state.held.treat : null;
     if (held !== this.#heldApple) this.#hand.jump();
     this.#heldApple = held;
     // (At a seed plot, what's in her hand is the planting's: see #aimPlanting.)
@@ -3782,6 +3940,14 @@ export class RanchView {
       const view = this.#mode === 'homeMirror' ? mirror : upright ? inside.upright : inside;
       this.#homeRoom.point(...view.eye, eye);
       this.#homeRoom.point(...view.look, look);
+    } else if (this.#inGreenhouse) {
+      // In the greenhouse: the bench at the back, the beds before it (held upright, its own view).
+      const { inside } = this.#data.greenhouse.camera;
+      const [width, height] = this.#size;
+      const upright = !screenShape(width, height, this.#data.scene.page).wide;
+      const view = upright ? inside.upright : inside;
+      this.#greenhouse.point(...view.eye, eye);
+      this.#greenhouse.point(...view.look, look);
     } else if (this.#mode === 'wedding') {
       // At the arch: from behind her, a little above, the couple and the owl in front of it.
       this.#weddingShot(state, dtS, eye, look);
@@ -3829,7 +3995,9 @@ export class RanchView {
       Object.assign(this.#lens, lens);
       this.#placed = true;
       document.body.dataset['camera'] = this.#mode;
-      if (this.#inside || this.#atHome) document.body.dataset['room'] = this.#mode;
+      if (this.#inside || this.#atHome || this.#inGreenhouse) {
+        document.body.dataset['room'] = this.#mode;
+      }
     } else if (this.#swoopS < this.#swoopLength) {
       this.#swoopS += dtS;
       const t = Math.min(1, this.#swoopS / this.#swoopLength);
@@ -3849,7 +4017,9 @@ export class RanchView {
       if (t >= 1 && this.#mode === 'tree') document.body.dataset['treeReady'] = '';
       if (t >= 1 && this.#mode === 'plant') document.body.dataset['plantReady'] = '';
       if (t >= 1 && this.#mode === 'intro') document.body.dataset['introReady'] = '';
-      if (t >= 1 && (this.#inside || this.#atHome)) document.body.dataset['room'] = this.#mode;
+      if (t >= 1 && (this.#inside || this.#atHome || this.#inGreenhouse)) {
+        document.body.dataset['room'] = this.#mode;
+      }
     } else {
       const follow = 1 - Math.pow(1 - camera.follow.ease, dtS);
       this.#eye.lerp(eye, follow);

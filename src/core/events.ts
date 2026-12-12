@@ -1,6 +1,7 @@
 import type { Log } from '@qcfailed/kit/logs';
 import type { cameraModes, GameData } from '../data';
 import type { Screen } from '../data/logs';
+import { cropStage } from './greenhouse';
 import { isSum, type LessonState } from './lesson';
 import type { GameState, UnicornState } from './state';
 import { areaAt, type Walker } from './walk';
@@ -39,10 +40,11 @@ function caringFor(state: GameState): { care: Care; unicorn?: string; plot?: num
   return null;
 }
 
-/** Inside: the barn, her house, or the schoolhouse for a lesson. */
-function placeOf(state: GameState): 'stable' | 'home' | 'school' | null {
+/** Inside: the barn, her house, the greenhouse, or the schoolhouse for a lesson. */
+function placeOf(state: GameState): 'stable' | 'home' | 'greenhouse' | 'school' | null {
   if (state.stable) return 'stable';
   if (state.home) return 'home';
+  if (state.greenhouse) return 'greenhouse';
   if (state.lesson) return 'school';
   return null;
 }
@@ -110,13 +112,27 @@ export class EventWatcher {
     if (now && before.held.kind !== after.held.kind) {
       log(
         'care.tool',
-        after.held.kind === 'apple'
-          ? { tool: 'apple', apple: after.held.apple }
+        after.held.kind === 'treat'
+          ? { tool: 'treat', treat: after.held.treat }
           : { tool: after.held.kind },
       );
     }
 
-    // Going in and out: the barn, her house, the schoolhouse.
+    // A treat fed from her hand (to one of hers, or the wild one at the fence): which, to whom.
+    const held = before.held;
+    if (
+      held.kind === 'treat' &&
+      (after.basket[held.treat] ?? 0) < (before.basket[held.treat] ?? 0)
+    ) {
+      const unicorn =
+        after.caring !== null ? after.unicorns[after.caring]?.look : (before.wild?.look ?? null);
+      log('treat.fed', { treat: held.treat, unicorn: unicorn ?? null });
+    }
+
+    // The greenhouse's beds (queue 34): planted, watered, grown a stage, picked.
+    if (after.beds !== before.beds) this.#beds(before, after, log);
+
+    // Going in and out: the barn, her house, the greenhouse, the schoolhouse.
     const from = placeOf(before);
     const to = placeOf(after);
     if (from !== to) {
@@ -186,6 +202,36 @@ export class EventWatcher {
 
     // Her walks: one she gave up on (stalled), and walking through unicorns that held her up.
     this.#walk(before.hero, after.hero, log);
+  }
+
+  #beds(
+    before: GameState,
+    after: GameState,
+    log: (type: string, details: Record<string, unknown>) => void,
+  ): void {
+    for (const [bed, spots] of after.beds.entries()) {
+      for (const [spot, crop] of spots.entries()) {
+        const was = before.beds[bed]?.[spot] ?? null;
+        if (crop === was) continue;
+        const where = { bed, spot };
+        if (crop && !was) log('crop.planted', { crop: crop.crop, ...where });
+        else if (!crop && was) {
+          // Picked (or emptied some other way, as a test hook does): picked if it went in her basket.
+          const picked = (after.basket[was.crop] ?? 0) > (before.basket[was.crop] ?? 0);
+          if (picked) {
+            log('crop.harvested', { crop: was.crop, ...where, basket: after.basket[was.crop] });
+          }
+        } else if (crop && was) {
+          if (was.water <= 0 && crop.water > 0) {
+            log('crop.watered', { crop: crop.crop, ...where, stage: cropStage(crop, this.#data) });
+          }
+          const stage = cropStage(crop, this.#data);
+          if (stage !== cropStage(was, this.#data)) {
+            log('crop.grown', { crop: crop.crop, ...where, stage });
+          }
+        }
+      }
+    }
   }
 
   #walk(
