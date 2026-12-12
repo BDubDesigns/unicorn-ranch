@@ -37,6 +37,9 @@ export const palette = {
   rainbowGreen: 0x9fdf8f,
   rainbowBlue: 0x8cc8f5,
   rainbowPurple: 0xc19af0,
+  // The home-screen icon's sky at its top, deeper than the ranch's so her white unicorn stands out
+  // on a phone's home screen (it fades to the ranch's sky at the bottom).
+  iconSkyTop: 0x8ec9f7,
   // The ranch.
   leaf: 0x8fd694,
   leafDark: 0x6cc08a,

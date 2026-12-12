@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The home-screen icons</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: flex-end;
+        background: #444;
+        font: 14px sans-serif;
+        color: #fff;
+      }
+      figure {
+        margin: 0;
+        text-align: center;
+      }
+      /* A maskable icon as a round launcher cuts it. */
+      .round img {
+        border-radius: 50%;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="./icon.ts"></script>
+  </body>
+</html>

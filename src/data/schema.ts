@@ -3086,6 +3086,52 @@ export const homeSchema = z.object({
   door: doorSchema,
 });
 
+/**
+ * The home-screen app (queue 32, src/data/app.ts): the manifest's words and colours (palette names),
+ * the icons' sizes and look, and the offline cache's rules. `name` may hold `{hero}`, her name.
+ */
+const folder = z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes');
+const iconPx = z.number().int().min(16).max(1024);
+export const appSchema = z.object({
+  name: z.string().min(1),
+  shortName: z.string().min(1).max(15, 'home screens cut a label longer than about 15 letters'),
+  description: z.string().min(1),
+  display: z.enum(['fullscreen', 'standalone', 'minimal-ui', 'browser']),
+  displayOverride: z.array(z.enum(['fullscreen', 'standalone', 'minimal-ui', 'browser'])),
+  orientation: z.enum(['any', 'natural', 'portrait', 'landscape']),
+  themeColour: paletteKey,
+  backgroundColour: paletteKey,
+  icons: z.object({
+    dir: folder,
+    any: z.array(iconPx).min(1),
+    maskable: z.array(iconPx).min(1),
+    apple: iconPx,
+    favicon: iconPx,
+    look: z.object({
+      unicorn: z.string().min(1),
+      /** The sky, top to bottom. */
+      sky: z.tuple([paletteKey, paletteKey]),
+      bands: z.array(paletteKey).min(1),
+      /** Past 0.5, the arc's ends run off the icon's sides. */
+      arcRadius: z.number().positive().max(1),
+      arcDrop: z.number().min(-0.5).max(0.5),
+      bandShare: share,
+      face: share,
+      /** A launcher may cut a maskable icon to a circle 80% of its width across: keep inside it. */
+      maskableFace: z.number().positive().max(0.8),
+      faceDrop: z.number().min(-0.5).max(0.5),
+      shadow: z.object({ colour: paletteKey, opacity: share, blurShare: share }),
+      renderPx: z.number().int().min(256).max(2048),
+    }),
+  }),
+  offline: z.object({
+    networkTimeoutMs: positive,
+    media: z.array(folder),
+    network: z.array(folder).min(1),
+    cachePrefix: folder,
+  }),
+});
+
 /** A band of the spectrum (Hz): [lowest, highest]. */
 const bandSchema = z.tuple([z.number().min(0), positive]);
 
@@ -3221,6 +3267,8 @@ export const gameDataShape = z.object({
   title: titleSchema,
   /** The playtest log, the grown-ups' menu and the ?perf tour (src/data/logs.ts). */
   logs: logsSchema,
+  /** The home-screen app: its manifest, icons and offline cache (src/data/app.ts). */
+  app: appSchema,
 });
 
 /** The data as written in src/data (before validation). */

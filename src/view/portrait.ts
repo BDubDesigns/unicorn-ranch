@@ -87,9 +87,7 @@ export class Portrait {
    * barn (queue 10), which shows it in the room.
    */
   drawTo(renderer: THREE.WebGLRenderer, scene: THREE.Scene, target: THREE.WebGLRenderTarget): void {
-    this.#looking = null;
-    this.#at = null;
-    this.#aim(target.width / target.height, 0);
+    this.settled(target.width / target.height);
     const before = renderer.getRenderTarget();
     renderer.getClearColor(was);
     const alpha = renderer.getClearAlpha();
@@ -99,6 +97,17 @@ export class Portrait {
     renderer.render(scene, this.#camera);
     renderer.setRenderTarget(before);
     renderer.setClearColor(was, alpha);
+  }
+
+  /**
+   * Its camera placed on its face, settled (no easing), for a picture `aspect` wide to tall: the
+   * plates above, and the home-screen icon (tools/icons/).
+   */
+  settled(aspect: number): THREE.PerspectiveCamera {
+    this.#looking = null;
+    this.#at = null;
+    this.#aim(aspect, 0);
+    return this.#camera;
   }
 
   /** Places its camera on its face, eased after it (all the way at once the first time). */
