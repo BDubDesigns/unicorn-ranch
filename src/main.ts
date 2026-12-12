@@ -2275,8 +2275,9 @@ document.addEventListener('visibilitychange', () => {
 
 /**
  * ?perf: each step of the tour from the game it started with (so a step never depends on how the
- * last ended): on the ranch and in the orchard walking somewhere, in her house, in the barn, in a
- * lesson, and at a wedding of her two (Midnight's joined, in the sandbox).
+ * last ended): on the ranch and in the orchard walking somewhere, in her house, in the barn, in the
+ * greenhouse (its beds all ready), in a lesson, and at a wedding of her two (Midnight's joined, in
+ * the sandbox).
  */
 const tourStart = state;
 function tourTo(screen: Screen): void {
@@ -2292,6 +2293,10 @@ function tourTo(screen: Screen): void {
       return;
     case 'stable':
       state = insideStable(put(standPoint('stable', data)));
+      return;
+    case 'greenhouse':
+      // Every spot grown ready: the most it ever draws.
+      state = { ...insideGreenhouse(put(standPoint('greenhouse', data))), beds: readyBeds(data) };
       return;
     case 'school':
       state = startLesson(put(standPoint('school', data)), data);

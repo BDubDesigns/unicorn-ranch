@@ -102,6 +102,7 @@ export const logs = {
       { id: 'orchard', seconds: 15 },
       { id: 'home', seconds: 15 },
       { id: 'stable', seconds: 15 },
+      { id: 'greenhouse', seconds: 15 },
       { id: 'school', seconds: 15 },
       { id: 'wedding', seconds: 15 },
     ],

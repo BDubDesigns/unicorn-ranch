@@ -182,6 +182,18 @@ describe('picking carrots', () => {
     expect(run(picked, 1).intro).toBeNull();
   });
 
+  it('has Dad say the carrots are ready as the first ones ripen', () => {
+    const growing = { ...inside(), beds: [[crop(growS - 0.5, 1), null, null, null, null, null]] };
+    const ripe = { ...growing, beds: growBeds(growing.beds, 1, data) };
+    const said = moments(growing, ripe, data);
+    expect(said.map((m) => m.on)).toContain('cropReady');
+    expect(pickLine(newVoice(), said, ripe.elapsedS, data).line?.id).toBe('carrots-ready');
+    // Not again while some are still ready.
+    expect(moments(ripe, { ...ripe, elapsedS: 1 }, data).map((m) => m.on)).not.toContain(
+      'cropReady',
+    );
+  });
+
   it('logs planting, watering, growing and picking', () => {
     const logged: { type: string; details: Record<string, unknown> }[] = [];
     const watcher = new EventWatcher(

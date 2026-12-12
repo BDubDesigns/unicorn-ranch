@@ -3278,7 +3278,7 @@ export const cropSchema = z.object({
  * `carrot` long), `quick` the share
  * of their times ?quickgrow grows them in, `camera.inside` the view (held upright, its own), `door`
  * its door, and `bubble.above` how far over its ridge the bubble floats on the ranch while a crop's
- * ready.
+ * ready (`size` times a unicorn's following her, `mapSize` on the map).
  */
 export const greenhouseSchema = z.object({
   at: vec3,
@@ -3368,7 +3368,7 @@ export const greenhouseSchema = z.object({
     inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
   }),
   door: doorSchema,
-  bubble: z.object({ above: positive }),
+  bubble: z.object({ above: positive, size: positive, mapSize: positive }),
 });
 
 export const gameDataShape = z.object({

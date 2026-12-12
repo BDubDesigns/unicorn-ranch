@@ -181,6 +181,7 @@ export const greenhouse = {
     },
   },
   // The 🥕 bubble over its roof on the ranch while anything's ready (the trees' and unicorns'
-  // bubble), this far over the ridge.
-  bubble: { above: 0.35 },
+  // bubble), this far over the ridge; bigger than a unicorn's (`size` of it following her, `mapSize`
+  // on the map, twice as far off), so it reads from across the orchard.
+  bubble: { above: 0.35, size: 1.4, mapSize: 2.2 },
 } satisfies GameDataInput['greenhouse'];

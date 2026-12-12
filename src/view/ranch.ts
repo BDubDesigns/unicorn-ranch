@@ -2337,7 +2337,9 @@ export class RanchView {
     const spot = this.#data.ranch.spots.greenhouse;
     const top = spot.size[1] + spot.roofHeight + this.#data.greenhouse.bubble.above;
     const head = new THREE.Vector3(spot.at[0], top, spot.at[1]);
-    this.#roofBubble.update(show ? 'treat' : null, head, this.#camera, 'far', dtS);
+    const { size, mapSize } = this.#data.greenhouse.bubble;
+    const scale = this.#mode === 'map' ? mapSize : size;
+    this.#roofBubble.update(show ? 'treat' : null, head, this.#camera, 'far', dtS, scale);
     if (show) document.body.dataset['roofBubble'] = '';
     else delete document.body.dataset['roofBubble'];
   }

@@ -100,7 +100,8 @@ export class ThoughtBubble {
    * (null), seen from `camera`. `placement` is how: `pinned` petting it (smaller, at a set spot on
    * the screen, as its head is a metre from the camera); `near` in the other close-up views
    * (still over its head in the world, but smaller and lower, so a unicorn standing right there
-   * keeps its bubble on the screen); `far` on the ranch.
+   * keeps its bubble on the screen); `far` on the ranch. `scale` makes it bigger (the
+   * greenhouse's, seen from across the orchard).
    */
   update(
     what: Thought | null,
@@ -108,11 +109,12 @@ export class ThoughtBubble {
     camera: THREE.PerspectiveCamera,
     placement: 'pinned' | 'near' | 'far',
     dtS: number,
+    scale = 1,
   ): void {
     const { popS, staggerS, puffs, bob, hz, followS, cloud, icon, side } = this.#config;
     const close = placement === 'pinned';
     const near = placement === 'near';
-    const size = close ? this.#config.close.size : near ? this.#config.near.size : 1;
+    const size = scale * (close ? this.#config.close.size : near ? this.#config.near.size : 1);
     const above = near ? this.#config.near.above : this.#config.above;
     const start = near ? this.#config.start * size : this.#config.start;
     this.#timeS += dtS;

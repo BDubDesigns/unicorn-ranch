@@ -193,6 +193,27 @@ const views = {
       await settle(page);
     },
   },
+  // Sunnysnap (queue 34) at the fence wanting a carrot, and one of hers on the ranch.
+  'fence-sunnysnap': {
+    at: '/?named&new&test&basket=carrot:3',
+    go: async (page) => {
+      await call(page, 'callWild', 'sunnysnap');
+      await has(page, 'wild');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      await tapAt(page, 'wildOnScreen');
+      await has(page, 'befriending');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  'ranch-sunnysnap': {
+    at: '/?named&new&test&friends=sunnysnap',
+    go: async (page) => {
+      await has(page, 'tabs', 2);
+      await settle(page);
+    },
+  },
   barn: {
     go: async (page) => {
       await call(page, 'atStable');
