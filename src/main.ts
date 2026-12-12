@@ -122,6 +122,7 @@ import {
 } from './core/home';
 import { loadGameData } from './data';
 import { BackGuard } from '@qcfailed/kit/back-guard';
+import { fitText } from './view/fitText';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
@@ -330,9 +331,9 @@ if (seedLink !== null) {
 }
 
 // ?tree=green: a green tree grown in the first bare plot, its apples ripe to pick (to try what the
-// first pick of that colour brings, Cotton Candy, without planting and waiting). ?friends=midnight
-// (or ?friends=midnight,cottonCandy): those wild unicorns already befriended, out on the ranch (the
-// "who goes to rest?" card follows with more than two out). Names that aren't in the data are left
+// first pick of that colour brings, Cotton Candy, without planting and waiting; ?tree=golden brings
+// Honeydrop). ?friends=midnight (or ?friends=midnight,cottonCandy): those wild unicorns already
+// befriended, out on the ranch (the "who goes to rest?" card follows with more than two out). Names that aren't in the data are left
 // out with a warning.
 const treeLink = params.get('tree');
 if (treeLink !== null) {
@@ -371,7 +372,7 @@ if (lessonLink) {
   else console.warn(`?lesson=${lessonLink}: no rung called that`);
 }
 
-// ?named (or ?named=clover, an id in naming.names): her first unicorn already named, with no naming
+// ?named (or ?named=dewdrop, an id in naming.names): her first unicorn already named, with no naming
 // card (the list's first name if that's not in it), for tests and screenshots. A real new game
 // shows the card.
 if (params.has('named')) state = nameAll(state, params.get('named') || null, data);
@@ -645,6 +646,8 @@ function showTabs(): void {
     return button;
   });
   tabs.replaceChildren(...tabButtons);
+  // A long name (Moontwinkle, Snickerdoodle) shrinks to fit its plate rather than being cut off.
+  for (const plate of tabs.querySelectorAll<HTMLElement>('.plate:not([hidden])')) fitText(plate);
   view.showPortraits(tabButtons.map((button) => button.querySelector('.window') ?? button));
   levelsShown = [];
   const shownTabs = tabButtons.filter((button) => !button.hidden).length;

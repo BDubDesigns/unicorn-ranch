@@ -90,7 +90,12 @@ export class Figure {
       materials,
       rainbow,
     );
-    this.trail = new SparkleTrail(data.levels.sparkles, traits.sparkle, materials);
+    this.trail = new SparkleTrail(
+      data.levels.sparkles,
+      traits.sparkle,
+      materials,
+      traits.hoofSparkle,
+    );
     // The apple it loves best, for its bubble while it's wild (as the tray draws apples).
     const favourite = data.apples[traits.favourite];
     if (!favourite) throw new Error(`No apple ${traits.favourite}`);
@@ -158,7 +163,7 @@ export class Figure {
       this.brushed.group,
       this.tufts.group,
       this.rainbow.group,
-      this.trail.mesh,
+      this.trail.group,
     ];
   }
 

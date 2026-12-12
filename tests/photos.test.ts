@@ -38,10 +38,10 @@ function playUntil(s: GameState, until: (s: GameState) => boolean, most = 40): G
   return now;
 }
 
-/** Her first (named Twinkle) and Midnight out, and two stand-ins resting in the barn. */
+/** Her first (named Moontwinkle) and Midnight out, and two stand-ins resting in the barn. */
 function hers(): GameState {
   const s = join(comeToFence(newGame(data), midnight, data), data);
-  const named = s.unicorns.map((u) => (u.look === first ? { ...u, name: 'twinkle' } : u));
+  const named = s.unicorns.map((u) => (u.look === first ? { ...u, name: 'moontwinkle' } : u));
   const resting = [0, 1].map((i) => guestUnicorn(i, [0, 0], 0, data));
   return { ...s, unicorns: named, barn: resting };
 }
@@ -51,12 +51,12 @@ function atArch(s: GameState): GameState {
   return openArch({ ...s, hero: { ...s.hero, at: standPoint('arch', data), goal: null } });
 }
 
-/** A whole wedding of `a` and `b`, the foal named Clover, through the photo. */
+/** A whole wedding of `a` and `b`, the foal named Jellybean, through the photo. */
 function wed(s: GameState, a: string, b: string): GameState {
   let now = pickBride(pickBride(atArch(s), a, data), b, data);
   now = playUntil(now, (x) => x.wedding?.phase === 'garland');
   now = playUntil(placeGarland(now), (x) => x.wedding?.phase === 'naming');
-  now = step(keepName(pickName(now, 'clover', data)), frame, data);
+  now = step(keepName(pickName(now, 'jellybean', data)), frame, data);
   return playUntil(now, (x) => x.wedding === null);
 }
 
@@ -69,9 +69,9 @@ describe('the family photo', () => {
     const foal = s.foals[0]?.look ?? '';
     expect(sittersOf(photo).map((p) => p.look)).toEqual([first, midnight, foal]);
     expect(sittersOf(photo).map((p) => sitterName(p, data))).toEqual([
-      'Twinkle',
+      'Moontwinkle',
       'Midnight',
-      'Clover',
+      'Jellybean',
     ]);
     expect(data.photos.poses.map((p) => p.id)).toContain(photo.pose);
     // The foal as it looked: its own mixed looks.
@@ -94,7 +94,7 @@ describe('the family photo', () => {
     const before = structuredClone(s.photos);
     const after: GameState = {
       ...s,
-      unicorns: s.unicorns.map((u) => ({ ...u, horn: 'rainbow', name: 'pebble' })),
+      unicorns: s.unicorns.map((u) => ({ ...u, horn: 'rainbow', name: 'peppermint' })),
       foals: s.foals.map((f) => ({ ...f, grown: true, ageS: data.foals.growth.grownS })),
     };
     expect(step(after, frame, data).photos).toEqual(before);
@@ -113,9 +113,9 @@ describe('the family photo', () => {
     const photo = wed(hers(), first, midnight).photos[0];
     if (!photo) throw new Error('no photo');
     expect(sittersOf(photo).map((p) => sitterLine(p, data))).toEqual([
-      'name-twinkle',
+      'name-moontwinkle',
       'name-midnight',
-      'name-clover',
+      'name-jellybean',
     ]);
   });
 

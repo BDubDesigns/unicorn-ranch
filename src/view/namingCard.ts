@@ -1,6 +1,7 @@
 import { canKeep, nameChoice } from '../core/naming';
 import type { GameState } from '../core/state';
 import type { GameData } from '../data';
+import { fitText } from './fitText';
 import { cssColour, frameImage } from './frameArt';
 
 /** What the naming card's buttons hand back. */
@@ -99,6 +100,7 @@ export class NamingCard {
       this.#root.classList.remove('play');
       this.#root.getBoundingClientRect();
       this.#root.classList.add('play');
+      this.#fitLabels();
     }
     const picked = naming?.picked ?? null;
     for (const [id, button] of this.#buttons) {
@@ -117,6 +119,14 @@ export class NamingCard {
     else delete tags['naming'];
     if (picked !== null) tags['namePicked'] = picked;
     else delete tags['namePicked'];
+  }
+
+  /** A long name (Snickerdoodle) shrinks to fit inside its button, rather than being cut off. */
+  #fitLabels(): void {
+    for (const button of this.#buttons.values()) {
+      const label = button.querySelector<HTMLElement>('.label');
+      if (label) fitText(label);
+    }
   }
 
   /** The card's frame: the tabs' frame's art, bigger. */

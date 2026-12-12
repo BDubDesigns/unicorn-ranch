@@ -5,37 +5,90 @@ import type { GameDataInput } from './schema';
 // above a grid of names; she taps names to hear Dad say each one, and ✓ keeps the last one she
 // tapped. Foals get the same picker later (M4).
 export const naming = {
-  // A DRAFT for Brandon: Claude's stand-in list from Notion's "Christmas lists (draft for Brandon
-  // to pick)", 12 of its 14 (Buttercup and Pip left out: Buttercup's picture would be Daisy's
-  // flower, Pip's Willow's leaf). Brandon swaps in the family's list before the Dec 13 recording
-  // (Dec 9: "I'll edit the list later and replace most with the list I get from Lara and my mom
-  // and dad and everyone"). Each has a picture (`icon`, so no reading is needed), a colour behind
-  // it (palette), and the line Dad says it with (voice.ts, said `on: 'name'`).
+  // Brandon's 12, in his order (Dec 12: "better names than pebble. Like moontwinkle"; "Those
+  // names are good at least for now"), four to a row. Each has a picture (`icon`, so no reading is
+  // needed), a colour behind it (palette: Claude's picks, so no row or column repeats one next to
+  // it), and the line Dad says it with (voice.ts, said `on: 'name'`). The first is the name tests
+  // and screenshots give her first unicorn (?named).
   names: [
-    { id: 'twinkle', name: 'Twinkle', icon: '⭐', colour: 'rainbowYellow', line: 'name-twinkle' },
+    {
+      id: 'moontwinkle',
+      name: 'Moontwinkle',
+      icon: '🌙',
+      colour: 'rainbowPurple',
+      line: 'name-moontwinkle',
+    },
     {
       id: 'sprinkles',
       name: 'Sprinkles',
-      icon: '🍩',
+      icon: '🧁',
       colour: 'rainbowRed',
       line: 'name-sprinkles',
     },
-    { id: 'clover', name: 'Clover', icon: '🍀', colour: 'rainbowGreen', line: 'name-clover' },
-    { id: 'daisy', name: 'Daisy', icon: '🌼', colour: 'frameRing', line: 'name-daisy' },
-    { id: 'honey', name: 'Honey', icon: '🍯', colour: 'rainbowOrange', line: 'name-honey' },
     {
       id: 'marshmallow',
       name: 'Marshmallow',
-      icon: '☁️',
-      colour: 'rainbowBlue',
+      icon: '🍡',
+      colour: 'rainbowGreen',
       line: 'name-marshmallow',
     },
-    { id: 'biscuit', name: 'Biscuit', icon: '🍪', colour: 'wood', line: 'name-biscuit' },
-    { id: 'juniper', name: 'Juniper', icon: '🫐', colour: 'rainbowPurple', line: 'name-juniper' },
-    { id: 'maple', name: 'Maple', icon: '🍁', colour: 'rainbowOrange', line: 'name-maple' },
-    { id: 'pudding', name: 'Pudding', icon: '🍮', colour: 'rainbowYellow', line: 'name-pudding' },
-    { id: 'willow', name: 'Willow', icon: '🌿', colour: 'rainbowGreen', line: 'name-willow' },
-    { id: 'pebble', name: 'Pebble', icon: '🪨', colour: 'stone', line: 'name-pebble' },
+    {
+      id: 'sugarplum',
+      name: 'Sugarplum',
+      icon: '🍬',
+      colour: 'rainbowBlue',
+      line: 'name-sugarplum',
+    },
+    {
+      id: 'glitterbean',
+      name: 'Glitterbean',
+      icon: '✨',
+      colour: 'rainbowGreen',
+      line: 'name-glitterbean',
+    },
+    {
+      id: 'snowdrop',
+      name: 'Snowdrop',
+      icon: '❄️',
+      colour: 'rainbowPurple',
+      line: 'name-snowdrop',
+    },
+    {
+      id: 'buttercup',
+      name: 'Buttercup',
+      icon: '🌼',
+      colour: 'rainbowBlue',
+      line: 'name-buttercup',
+    },
+    {
+      id: 'bubblegum',
+      name: 'Bubblegum',
+      icon: '🫧',
+      colour: 'rainbowOrange',
+      line: 'name-bubblegum',
+    },
+    {
+      id: 'snickerdoodle',
+      name: 'Snickerdoodle',
+      icon: '🍪',
+      colour: 'rainbowYellow',
+      line: 'name-snickerdoodle',
+    },
+    {
+      id: 'jellybean',
+      name: 'Jellybean',
+      icon: '🫘',
+      colour: 'rainbowBlue',
+      line: 'name-jellybean',
+    },
+    { id: 'dewdrop', name: 'Dewdrop', icon: '💧', colour: 'rainbowRed', line: 'name-dewdrop' },
+    {
+      id: 'peppermint',
+      name: 'Peppermint',
+      icon: '🍭',
+      colour: 'rainbowGreen',
+      line: 'name-peppermint',
+    },
   ],
   // Dad asks as the card comes up (a placeholder for Brandon to rewrite and record).
   ask: 'name-ask',

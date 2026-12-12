@@ -124,7 +124,7 @@ for (const [width, height] of sizes) {
     // their foal; the closest its mesh comes to its parent's, every 0.1 s, and where it walks.
     if (camera === 'play') {
       await runTo(page, 'naming', 0.5);
-      await page.locator('#naming').getByRole('button', { name: 'Daisy' }).click();
+      await page.locator('#naming').getByRole('button', { name: 'Buttercup' }).click();
       await page.clock.runFor(100);
       await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
       await page.clock.runFor(100);

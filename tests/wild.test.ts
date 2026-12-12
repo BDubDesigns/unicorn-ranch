@@ -301,8 +301,8 @@ describe('Cotton Candy', () => {
     const friends = join(comeToFence(newGame(data), 'midnight', data), data);
     expect(pickApple(atTree('red', friends), data).wildDue).toBeNull();
     expect(pickApple(atTree('green', friends), data).wildDue).toBe(cotton);
-    // A golden brings nobody (yet).
-    expect(callToFence(newGame(data), 'golden', data).wildDue).toBeNull();
+    // A golden brings Honeydrop (her own tests are below).
+    expect(callToFence(newGame(data), 'golden', data).wildDue).toBe('honeydrop');
   });
 
   it('arrives introduced once Lara is home, and Dad says her name, not Midnight’s', () => {
@@ -425,10 +425,10 @@ describe('Cotton Candy', () => {
       wild: { ...rawGameData.wild, arrivals: [...rawGameData.wild.arrivals, extra] },
     });
     expect(() => parseGameData(arrivals({ look: 'dragon', brings: 'red', befriend: 3 }))).toThrow(
-      /wild\.arrivals\[2\]\.look/,
+      /wild\.arrivals\[3\]\.look/,
     );
     expect(() => parseGameData(arrivals({ look: 'first', brings: 'plum', befriend: 3 }))).toThrow(
-      /wild\.arrivals\[2\]\.brings/,
+      /wild\.arrivals\[3\]\.brings/,
     );
     expect(() =>
       parseGameData(arrivals({ look: 'midnight', brings: 'golden', befriend: 3 })),
@@ -462,6 +462,96 @@ function two(a: Partial<UnicornState>, b: Partial<UnicornState>, base = newGame(
   const friend: UnicornState = { ...one, look: 'midnight', at: landing(data), ...b };
   return { ...base, unicorns: [{ ...one, ...a }, friend] };
 }
+
+describe('Honeydrop', () => {
+  const honey = 'honeydrop';
+  /** Honeydrop waiting at the fence, Lara up close at the rail, with these apples. */
+  const honeyAtFence = (basket: Record<string, number>, base = newGame(data)): GameState =>
+    walkToFence({ ...comeToFence(base, honey, data), basket });
+
+  it('is one data entry: honey-gold, a cream mane, sparkly gold hooves; goldens bring and befriend her', () => {
+    expect(data.wild.arrivals.find((a) => a.look === honey)).toMatchObject({ brings: 'golden' });
+    expect(befriendOf(honey, data)).toBe(3);
+    const traits = data.herd[honey];
+    expect(traits).toMatchObject({
+      name: 'Honeydrop',
+      favourite: 'golden',
+      mark: { shape: 'drop' },
+    });
+    expect(traits?.mane).toEqual(['honeyCream', 'honeyCreamLight']);
+    // Her hooves sparkle: hers alone, no other unicorn's.
+    expect(traits?.hoofSparkle?.everyS).toBeGreaterThan(0);
+    const sparkly = Object.entries(data.herd).filter(([, t]) => t.hoofSparkle !== undefined);
+    expect(sparkly.map(([look]) => look)).toEqual([honey]);
+    // Dad's lines are hers, by name; she asks for goldens in her own voice.
+    const about = data.voice.lines.filter((l) => l.about === honey).map((l) => l.id);
+    expect(about).toEqual(expect.arrayContaining(['honeydrop-arrives', 'honeydrop-friend']));
+    expect(data.voice.lines.some((l) => l.on === 'wantsApple' && l.likes === 'golden')).toBe(true);
+    expect(data.voice.speech.unicorns[honey]).toBeDefined();
+    expect(data.photos.names[honey]).toBe('name-honeydrop');
+  });
+
+  it('can come in real play: the golden seed is a sticker-book prize she can plant', () => {
+    expect(data.planting.seeds).toContain('golden');
+    expect(data.stickers.prizes).toContainEqual({ kind: 'seed', apple: 'golden' });
+  });
+
+  it('comes with the first golden apple picked, after the others are hers', () => {
+    const golden = pickApple(atTree('golden'), data);
+    expect(golden.wildDue).toBe(honey);
+    expect(golden.basket['golden']).toBe(1);
+    // Midnight and Cotton Candy hers already: a golden still brings her, the others bring nobody.
+    let friends = join(comeToFence(newGame(data), 'midnight', data), data);
+    friends = join(comeToFence(friends, 'cottonCandy', data), data);
+    expect(pickApple(atTree('green', friends), data).wildDue).toBeNull();
+    expect(pickApple(atTree('golden', friends), data).wildDue).toBe(honey);
+  });
+
+  it('arrives introduced once Lara is home, and Dad says her name', () => {
+    let s = sendToGround(
+      { ...pickApple(atTree('golden'), data), picking: false, plot: null },
+      [0, 3],
+      data,
+    );
+    let before = s;
+    for (let t = 0; t < 30 && !s.wild; t += frame) {
+      before = s;
+      s = step(s, frame, data);
+    }
+    expect(s.wild).toMatchObject({ look: honey, fed: 0 });
+    expect(s.intro).toEqual({ look: honey, s: 0 });
+    const said = moments(before, s, data);
+    expect(pickLine(newVoice(), said, s.elapsedS, data).line?.id).toBe('honeydrop-arrives');
+  });
+
+  it('shakes her head at a red or a green: it stays in Lara’s hand', () => {
+    const s = honeyAtFence({ red: 1, green: 1, golden: 1 });
+    for (const apple of ['red', 'green']) {
+      const declined = feed(s, apple);
+      expect(declined.held).toEqual({ kind: 'apple', apple });
+      expect(declined.wild?.fed).toBe(0);
+    }
+  });
+
+  it('three goldens befriend her; she hops in grown, and Dad says she is your friend', () => {
+    let s = honeyAtFence({ golden: 3 });
+    s = run(feed(s, 'golden'), 2);
+    expect(s.wild).toMatchObject({ look: honey, fed: 1 });
+    s = feed(run(feed(s, 'golden'), 2), 'golden');
+    expect(s.wild?.hopS).toBe(-data.wild.hop.waitS);
+    const before = run(s, data.wild.hop.waitS + data.wild.hop.seconds - 0.05);
+    s = run(before, 0.1);
+    expect(s.wild).toBeNull();
+    const friend = s.unicorns.find((u) => u.look === honey);
+    expect(friend?.horn).toBe(data.herd[honey]?.horn);
+    expect(isFoal(s, honey)).toBe(false);
+    const landed = moments(before, s, data);
+    expect(pickLine(newVoice(), landed, s.elapsedS, data).line?.id).toBe('honeydrop-friend');
+    const saved = fromSave(toSave(s), data);
+    if (!('state' in saved)) throw new Error(saved.problem);
+    expect(saved.state.unicorns.map((u) => u.look)).toContain(honey);
+  });
+});
 
 describe('two unicorns', () => {
   it('drink side by side, each at its own spot at the trough', () => {

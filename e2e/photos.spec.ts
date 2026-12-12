@@ -49,13 +49,13 @@ test(
     await tapAt(page, 'photoOnScreen', 0);
     await expect(body).toHaveAttribute('data-photo', '0');
     const names = page.locator('#photo .name');
-    await expect(names).toHaveText(['Twinkle', 'Midnight', 'Sprinkles']);
+    await expect(names).toHaveText(['Moontwinkle', 'Midnight', 'Sprinkles']);
     // Each name said, one after another.
-    await expectSeen(page, 'said', 'name-twinkle', { from: before });
+    await expectSeen(page, 'said', 'name-moontwinkle', { from: before });
     await expectSeen(page, 'said', 'name-midnight', { from: before });
     await expectSeen(page, 'said', 'name-sprinkles', { from: before });
     const said = (await tagSeen(page, 'said')).slice(before);
-    expect(said.indexOf('name-twinkle')).toBeLessThan(said.indexOf('name-midnight'));
+    expect(said.indexOf('name-moontwinkle')).toBeLessThan(said.indexOf('name-midnight'));
     expect(said.indexOf('name-midnight')).toBeLessThan(said.indexOf('name-sprinkles'));
     // A tap on a name says it again; the photo stays open.
     const again = (await tagSeen(page, 'said')).length;
@@ -127,7 +127,7 @@ test(
     await expect(body).toHaveAttribute('data-wedding', 'garland', { timeout: 40_000 });
     await tapAt(page, 'garlandAt');
     await expect(body).toHaveAttribute('data-wedding', 'naming', { timeout: 30_000 });
-    await page.locator('#naming').getByRole('button', { name: 'Clover' }).click();
+    await page.locator('#naming').getByRole('button', { name: 'Jellybean' }).click();
     await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
     // The owl calls them together; the flash; the photo; it slides off; they go home.
     await expectSeen(page, 'said', 'owl-wed-snap');
@@ -141,7 +141,7 @@ test(
     await expect(body).toHaveAttribute('data-room', 'home');
     await expect(body).toHaveAttribute('data-photos-drawn', '1', { timeout: 20_000 });
     await tapAt(page, 'photoOnScreen', 0);
-    await expect(page.locator('#photo .name')).toHaveText(['Twinkle', 'Midnight', 'Clover']);
+    await expect(page.locator('#photo .name')).toHaveText(['Moontwinkle', 'Midnight', 'Jellybean']);
     expect(errors).toEqual([]);
   },
 );
