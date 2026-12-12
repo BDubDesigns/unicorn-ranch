@@ -3,6 +3,7 @@ import { buildLabel } from '@qcfailed/kit/logs';
 import { startLogger } from '@qcfailed/kit/logs/browser';
 import { FrameRecorder } from '@qcfailed/kit/perf';
 import { Voice } from './audio/voice';
+import { startHomeApp } from './offline/register';
 import { EventWatcher, screenOf } from './core/events';
 import { inTrough } from './core/water';
 import { inFrame, sideOf } from './core/care';
@@ -190,6 +191,8 @@ const logger = await startLogger({
   start: { save: saveVersion, link: location.search, sandbox },
   screen: () => screenNow(),
 });
+// The home-screen app (queue 32): how it's being shown is logged, and its offline cache registered.
+startHomeApp(logger, params);
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
 const heartBadge = document.getElementById('hearts');

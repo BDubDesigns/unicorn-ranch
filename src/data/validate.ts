@@ -56,6 +56,30 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     for (const [index, key] of traits.mane.entries()) colour(key, at('mane', index));
     colour(traits.mark.colour, at('mark', 'colour'));
   }
+  // The home-screen app (queue 32): its colours are the palette's, its icon is a unicorn in the
+  // herd, the voice's recordings are cached as media, and no folder is both media and network-only.
+  const { app } = data;
+  colour(app.themeColour, ['app', 'themeColour']);
+  colour(app.backgroundColour, ['app', 'backgroundColour']);
+  for (const [index, key] of app.icons.look.sky.entries()) {
+    colour(key, ['app', 'icons', 'look', 'sky', index]);
+  }
+  colour(app.icons.look.shadow.colour, ['app', 'icons', 'look', 'shadow', 'colour']);
+  for (const [index, key] of app.icons.look.bands.entries()) {
+    colour(key, ['app', 'icons', 'look', 'bands', index]);
+  }
+  known(data.herd, app.icons.look.unicorn, ['app', 'icons', 'look', 'unicorn'], 'unicorn');
+  if (!app.offline.media.includes(data.voice.recordings.dir)) {
+    issue(
+      ['app', 'offline', 'media'],
+      `The voice's folder (${data.voice.recordings.dir}) is media`,
+    );
+  }
+  for (const [index, dir] of app.offline.network.entries()) {
+    if (app.offline.media.includes(dir)) {
+      issue(['app', 'offline', 'network', index], `${dir} is media too`);
+    }
+  }
   // A foal's coat always blends (Brandon, Dec 9: pink + blue = lilac), each part named once, and
   // every range runs low to high.
   const { mixing } = data.foals;
