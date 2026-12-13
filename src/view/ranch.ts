@@ -3,7 +3,7 @@ import { brushThrows, tuftColour, type BrushPart } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { screenShape, verticalFov } from '../core/fit';
 import type { Looks } from '../core/mixing';
-import { archPoint, inWedding } from '../core/wedding';
+import { archPoint, byBuilding, inWedding } from '../core/wedding';
 import { foalSize, sizeStep } from '../core/growing';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
@@ -4157,10 +4157,16 @@ export class RanchView {
 
   /**
    * Test hook: each foal out with the parent it's with, as drawn now: how close their meshes come
-   * (m), and where the foal stands in its parent's frame (m: `side` out from its middle, `ahead`
-   * of it).
+   * (m), where the foal stands in its parent's frame (m: `side` out from its middle, `ahead`
+   * of it), and whether it's up against a building's wall (`byBuilding`, where it may trail).
    */
-  foalGaps(): { look: string; parent: number; side: number; ahead: number }[] {
+  foalGaps(): {
+    look: string;
+    parent: number;
+    side: number;
+    ahead: number;
+    byBuilding: boolean;
+  }[] {
     const state = this.#state;
     if (!state) return [];
     return state.foals.flatMap((record) => {
@@ -4178,6 +4184,7 @@ export class RanchView {
           parent: nearest(meshPoints(foal.model.root), meshPoints(parent.model.root)),
           side: Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading)),
           ahead: dx * Math.sin(heading) + dz * Math.cos(heading),
+          byBuilding: byBuilding([at.x, at.z], this.#data),
         },
       ];
     });

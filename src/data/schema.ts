@@ -201,6 +201,7 @@ export const foalsSchema = z.object({
     behind: z.number().min(0),
     catchUp: positive,
     step: positive,
+    corner: z.object({ near: positive, maxS: positive, buildings: z.array(name).min(1) }),
   }),
   growth: z.object({
     grownS: positive,
