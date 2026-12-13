@@ -1942,6 +1942,11 @@ if (params.has('test')) {
       const trough = data.ranch.spots.trough;
       return view.screenOf(spotPoint(trough, 0, trough.size[2] / 2), trough.size[1] * 0.6);
     },
+    // The manger's front wall, half way up (a guide's "Tap the manger", queue 39).
+    mangerOnScreen: () => {
+      const feed = data.ranch.spots.feed;
+      return view.screenOf(spotPoint(feed, 0, feed.size[2] / 2), feed.size[1] * 0.6);
+    },
     // A full trough, straight away (so a test of drinking needn't fill it first).
     fillTrough: () => {
       state = { ...state, trough: 1 };
