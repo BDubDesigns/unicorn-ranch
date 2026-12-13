@@ -733,6 +733,67 @@ const views = {
       await settle(page, 600);
     },
   },
+  // First-time guides (queue 39): hay's manger, its pile, its rim with a forkful on her fork;
+  // brushing's unicorn and the brush in the tray.
+  'guide-hay': {
+    at: '/?named&new&test&quick&guide=hay',
+    go: async (page) => {
+      await call(page, 'setNeeds', 0, { thirst: 0 });
+      await has(page, 'guide-cue', 'manger');
+      await settle(page, 1200);
+    },
+  },
+  'guide-hay-pile': {
+    at: '/?named&new&test&quick&guide=hay',
+    go: async (page) => {
+      await call(page, 'setNeeds', 0, { thirst: 0 });
+      await has(page, 'guide-cue', 'manger');
+      await tapAt(page, 'mangerOnScreen');
+      await has(page, 'guide-cue', 'pile');
+      await settle(page);
+    },
+  },
+  'guide-hay-drop': {
+    at: '/?named&new&test&quick&guide=hay',
+    go: async (page) => {
+      await call(page, 'setNeeds', 0, { thirst: 0 });
+      await has(page, 'guide-cue', 'manger');
+      await tapAt(page, 'mangerOnScreen');
+      await has(page, 'guide-cue', 'pile');
+      await settle(page);
+      const pile = await call(page, 'forkAt', 1.15, 0);
+      const to = await call(page, 'forkAt', -0.2, 0.9);
+      await page.mouse.move(pile[0], pile[1]);
+      await page.mouse.down();
+      await page.mouse.move(pile[0] + 2, pile[1]);
+      for (let i = 1; i <= 6; i++) {
+        await page.mouse.move(
+          pile[0] + ((to[0] - pile[0]) * i) / 6,
+          pile[1] + ((to[1] - pile[1]) * i) / 6,
+        );
+        await page.waitForTimeout(30);
+      }
+      await settle(page, 500);
+    },
+  },
+  'guide-brush': {
+    at: '/?named&new&test&quick&guide=brush',
+    go: async (page) => {
+      await call(page, 'setNeeds', 0, { thirst: 0 });
+      await has(page, 'guide-cue', 'unicorn');
+      await settle(page, 1200);
+    },
+  },
+  'guide-brush-pick': {
+    at: '/?named&new&test&quick&guide=brush',
+    go: async (page) => {
+      await call(page, 'setNeeds', 0, { thirst: 0 });
+      await has(page, 'guide-cue', 'unicorn');
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'guide-cue', 'brush');
+      await settle(page);
+    },
+  },
   naming: {
     at: '/?new&test&opened',
     go: async (page) => {
