@@ -122,7 +122,7 @@ test('hay, the whole guide: the manger, the pile, the rim, more, praise; taught 
     .poll(() => page.evaluate((k) => localStorage.getItem(k) ?? '', data.save.key), {
       timeout: 15_000,
     })
-    .toContain('"taught":["brush","hay"]');
+    .toMatch(/"taught":\[[^\]]*"hay"/);
   expect(errors).toEqual([]);
 });
 

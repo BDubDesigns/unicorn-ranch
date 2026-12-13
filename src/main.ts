@@ -479,10 +479,11 @@ if (params.has('opening') || !state.opened) {
   logger.log('opening.start', { replay: state.opened });
 }
 // ?guide=hay (or brush): that need's guide is next, its turn come; ?guide=orchard (or another
-// place, queue 40): that place's plays the next time she's there (test and screenshot links).
-const guideLink = guideIds.find((id) => id === params.get('guide'));
-if (guideLink) {
-  const taught = guideIds.filter((id) => id !== guideLink);
+// place, queue 40): that place's plays the next time she's there; ?guide=book,prize: those two
+// (test and screenshot links).
+const guideLinks = (params.get('guide') ?? '').split(',');
+if (guideIds.some((id) => guideLinks.includes(id))) {
+  const taught = guideIds.filter((id) => !guideLinks.includes(id));
   state = { ...state, opened: true, taught, freeS: data.guides.gapS };
 }
 

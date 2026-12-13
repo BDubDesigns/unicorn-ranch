@@ -795,6 +795,128 @@ const views = {
       await settle(page);
     },
   },
+  // The places' first-time guides (queue 40): what glows at each.
+  'guide-orchard': {
+    at: '/?named&new&test&guide=orchard',
+    go: async (page) => {
+      await call(page, 'putHero', 15.6, 1.0);
+      await has(page, 'guide-cue', 'tree');
+      await settle(page, 1200);
+    },
+  },
+  'guide-apples': {
+    at: '/?named&new&test&guide=orchard',
+    go: async (page) => {
+      await call(page, 'atTree');
+      await has(page, 'guide-cue', 'apples');
+      await settle(page, 1500);
+    },
+  },
+  'guide-tree-water': {
+    at: '/?named&new&test&guide=treeWater',
+    go: async (page) => {
+      await call(page, 'setTree', 0, 0);
+      await call(page, 'putHero', 15.6, 1.0);
+      await has(page, 'guide-cue', 'tap');
+      await settle(page, 1200);
+    },
+  },
+  'guide-tree-roots': {
+    at: '/?named&new&test&guide=treeWater',
+    go: async (page) => {
+      await call(page, 'setTree', 0, 0);
+      await call(page, 'atTap');
+      await has(page, 'guide-cue', 'roots');
+      await settle(page, 1200);
+    },
+  },
+  'guide-plant': {
+    at: '/?named&new&test&guide=plant&seed=green',
+    go: async (page) => {
+      await call(page, 'putHero', 15.6, 1.0);
+      await has(page, 'guide-cue', 'plot');
+      await settle(page, 1200);
+    },
+  },
+  'guide-plant-dig': {
+    at: '/?named&new&test&guide=plant&seed=green',
+    go: async (page) => {
+      await call(page, 'atTree');
+      await has(page, 'picking');
+      await page.getByRole('button', { name: 'Done' }).click({ force: true });
+      await has(page, 'camera', 'follow');
+      await settle(page, 1500);
+      await has(page, 'guide-cue', 'plot');
+      await tapAt(page, 'plotAt', 0);
+      await has(page, 'guide-cue', 'shovel');
+      await settle(page);
+    },
+  },
+  'guide-greenhouse': {
+    at: '/?named&new&test&guide=greenhouse',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'guide-cue', 'seeds');
+      await settle(page, 1200);
+    },
+  },
+  'guide-house': {
+    at: '/?named&new&test&guide=house&closet=loose',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'guide-cue', 'mirror');
+      await settle(page, 1200);
+    },
+  },
+  'guide-house-wear': {
+    at: '/?named&new&test&guide=house&closet=loose',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'guide-cue', 'mirror');
+      await tapAt(page, 'mirrorOnScreen');
+      await has(page, 'guide-cue', 'wear');
+      await settle(page);
+    },
+  },
+  'guide-house-door': {
+    at: '/?named&new&test&guide=house&closet=loose',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'guide-cue', 'mirror');
+      await tapAt(page, 'mirrorOnScreen');
+      await has(page, 'guide-cue', 'wear');
+      await page.locator('#mirror-tools .wear[data-wear="hair:loose"]').click();
+      await page.locator('#done').click();
+      await has(page, 'guide-cue', 'door');
+      await settle(page, 600);
+    },
+  },
+  'guide-book': {
+    at: '/?named&new&test&guide=book,prize',
+    go: async (page) => {
+      await page.getByRole('button', { name: 'Map' }).click();
+      await call(page, 'giveStars', 3);
+      await call(page, 'atSchool');
+      await has(page, 'lesson', 'hello');
+      await page.getByRole('button', { name: 'Sticker book' }).click();
+      await has(page, 'guide-cue', 'picks');
+      await settle(page, 1200);
+    },
+  },
+  'guide-prize': {
+    at: '/?named&new&test&guide=book,prize',
+    go: async (page) => {
+      await page.getByRole('button', { name: 'Map' }).click();
+      await call(page, 'giveStars', 3);
+      await call(page, 'atSchool');
+      await has(page, 'lesson', 'hello');
+      await page.getByRole('button', { name: 'Sticker book' }).click();
+      await has(page, 'guide-cue', 'picks');
+      for (let i = 0; i < 3; i++) await call(page, 'stickFirst');
+      await has(page, 'guide-cue', 'take');
+      await settle(page, 600);
+    },
+  },
   naming: {
     at: '/?new&test&opened',
     go: async (page) => {
