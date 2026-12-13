@@ -67,7 +67,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // camera is a view there is.
   for (const [name, crop] of Object.entries(data.crops)) {
     const at = (...path: Path): Path => ['crops', name, ...path];
-    for (const [part, key] of Object.entries(crop.colours)) colour(key, at('colours', part));
+    for (const [part, key] of Object.entries(crop.colours)) {
+      if (key !== undefined) colour(key, at('colours', part));
+    }
     colour(crop.seed, at('seed'));
     for (const [index, stage] of crop.stages.entries()) {
       const before = crop.stages[index - 1];
@@ -77,6 +79,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       }
     }
     if (crop.drinkS > crop.growS) issue(at('drinkS'), 'One watering lasts longer than it grows');
+    // A strawberry bush draws its flowers and its berries' seeds (queue 35).
+    if (crop.model === 'strawberry') {
+      if (!crop.colours.flower) issue(at('colours', 'flower'), 'A strawberry bush flowers');
+      if (!crop.colours.speck) issue(at('colours', 'speck'), 'A strawberry has seeds on it');
+    }
+    // A tugged crop comes up whole, once.
+    if (crop.pick === 'tug' && crop.picks !== 1) issue(at('picks'), 'A tugged crop comes up once');
   }
   const house = data.greenhouse;
   for (const [part, key] of Object.entries(house.colours)) {
@@ -95,9 +104,21 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (bed.at[1] - halfD < benchFront) issue([...at, 'at'], 'The bed runs into the bench');
     if (bed.at[1] - halfD < -depth / 2) issue([...at, 'at'], 'The bed runs through the back wall');
   }
-  for (const x of [house.seeds.x, house.can.x, ...house.pots]) {
+  const onBench = [...house.beds.map((bed) => bed.seeds), house.can.x, ...house.pots];
+  for (const x of onBench) {
     if (Math.abs(x) > house.bench.size[0] / 2) {
       issue(['greenhouse', 'bench'], `Something on the bench at ${String(x)} is off its end`);
+    }
+  }
+  // Beds stand apart (their planks clear of each other's), and seed baskets don't overlap.
+  for (const [i, a] of house.beds.entries()) {
+    for (const b of house.beds.slice(i + 1)) {
+      const apartX = Math.abs(a.at[0] - b.at[0]) - (a.cols * a.apart + b.cols * b.apart) / 2;
+      const apartZ = Math.abs(a.at[1] - b.at[1]) - (a.rows * a.apart + b.rows * b.apart) / 2;
+      if (Math.max(apartX, apartZ) < 0) issue(['greenhouse', 'beds', i, 'at'], 'Two beds overlap');
+      if (Math.abs(a.seeds - b.seeds) < house.seeds.radius * 2) {
+        issue(['greenhouse', 'beds', i, 'seeds'], 'Two seed baskets overlap on the bench');
+      }
     }
   }
 
@@ -831,6 +852,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (line.fed !== undefined) {
       known(treats, line.fed, [...at, 'fed'], 'treat');
       if (line.on !== 'treat') issue([...at, 'fed'], 'Only a treat line is about what she fed');
+    }
+    if (line.crop !== undefined) {
+      known(data.crops, line.crop, [...at, 'crop'], 'crop');
+      if (line.on !== 'cropReady') issue([...at, 'crop'], 'Only a crop-ready line is about a crop');
     }
     if (line.about !== undefined) {
       known(data.herd, line.about, [...at, 'about'], 'unicorn in the herd');

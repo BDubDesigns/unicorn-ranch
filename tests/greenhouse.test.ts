@@ -53,7 +53,7 @@ function inside(): GameState {
 
 /** A carrot planted, grown this long, its water lasting till it's grown this far. */
 function crop(grownS: number, wateredToS: number): CropState {
-  return { crop: 'carrot', grownS, wateredToS };
+  return { crop: 'carrot', grownS, wateredToS, picked: 0 };
 }
 
 /**
@@ -244,7 +244,7 @@ describe('the greenhouse’s beds', () => {
 
 describe('picking carrots', () => {
   it('tugs a ready carrot into her basket, a treat; not one that isn’t ready', () => {
-    const ready = { ...inside(), beds: readyBeds(data) };
+    const ready = { ...inside(), beds: readyBeds(data, 'carrot') };
     expect(readyCount(ready, data)).toBe(ready.beds[0]?.length);
     const picked = harvest(ready, 0, 3, data);
     expect(picked.beds[0]?.[3]).toBeNull();

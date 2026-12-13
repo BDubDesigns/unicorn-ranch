@@ -1922,6 +1922,8 @@ const lineSchema = z.object({
   subject: z.enum(subjects).optional(),
   /** A `treat` line said only when what she fed was this treat ("Crunch! Yum, a carrot!"). */
   fed: z.string().min(1).optional(),
+  /** A `cropReady` line said only when it's this crop that's ready ("The strawberries are ready!"). */
+  crop: z.string().min(1).optional(),
 });
 
 /**
@@ -3253,18 +3255,30 @@ export const titleSchema = z.object({
  * colour) it's thirsty; watered (the can's first drop waters it), it grows for `growS` of play in
  * all, each watering lasting `drinkS` of that (then it's thirsty again, its water drop over it,
  * and waits). Its `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it
- * grows; grown all the way it's ready, picked as `pick` says (carrots are tugged). `colours` are its
- * look's palette names.
+ * grows; grown all the way it's ready, picked as `pick` says (carrots are tugged up by their
+ * leaves, strawberries tapped off the bush: queue 35), `picks` times (a carrot once, a bush's
+ * berries one tap each) before its spot is empty again. `model` is the plush model that draws it,
+ * and `colours` its look's palette names: its `fruit` (a carrot's root, a berry) and a `deep`
+ * shade of it, its `leaf` and a `light` green; a strawberry's `flower` and `speck` (its seeds).
  */
 export const cropSchema = z.object({
-  colours: z.object({ root: paletteKey, deep: paletteKey, leaf: paletteKey, light: paletteKey }),
+  model: z.enum(['carrot', 'strawberry']),
+  colours: z.object({
+    fruit: paletteKey,
+    deep: paletteKey,
+    leaf: paletteKey,
+    light: paletteKey,
+    flower: paletteKey.optional(),
+    speck: paletteKey.optional(),
+  }),
   seed: paletteKey,
   growS: positive,
   drinkS: positive,
   stages: z
     .array(z.object({ id: z.string().regex(/^[a-z]+$/), at: z.number().min(0).lt(1) }))
     .min(1),
-  pick: z.enum(['tug']),
+  pick: z.enum(['tug', 'tap']),
+  picks: z.int().min(1).max(8),
 });
 
 /**
@@ -3276,23 +3290,29 @@ export const cropSchema = z.object({
  * (`floor`) is grass in the `grass` colour, with the ranch path's stepping stones (`ranch.paths`:
  * their size, gap, colour and look) along each of `stones` (from, to: x, z).
  *
- * The potting bench along the back (`bench`: its middle, its top's size) holds the seed basket
- * (`seeds`: x along it; endless seeds) and the watering can (`can.x`). Her basket stands by the
- * beds (`basket`). Each of the `beds` grows one `crop` (a name in the crops), `cols` × `rows`
- * spots `apart` m apart in a raised bed `height` tall round its middle `at`.
+ * The potting bench along the back (`bench`: its middle, its top's size) holds a seed basket for
+ * each bed (endless seeds, `seeds` their size; each bed's at `seeds` along the bench) and the
+ * watering can (`can.x`). Her basket stands by the beds (`basket`). Each of the `beds` grows one
+ * `crop` (a name in the crops), `cols` × `rows` spots `apart` m apart in a raised bed `height`
+ * tall round its middle `at`.
  *
- * Planting: a seed dragged from the basket rides `seed.lift` over the soil, `seed.aboveUp` of the
- * screen above her finger; let go within `seed.reach` of an empty spot, it's planted there.
+ * Planting: a seed dragged from a basket rides `seed.lift` over the soil, `seed.aboveUp` of the
+ * screen above her finger; let go within `seed.reach` of an empty spot of its crop's, it's planted
+ * there.
  * Watering: the can, picked up, rides `can.lift` over the soil (`can.aboveUp` above her finger);
  * over a bed it tips `tipDeg` over `tipS` and pours from its rose onto the crop within `reach`,
  * `drops` drops falling; let go, it's back on the bench over `homeS`. Tugging: a finger within
  * `tug.grabPx` of a ready carrot's leaves pulls it up; pulled `pullShare` of the screen's short
  * side, it's out (rising `rise` m and wobbling `wobbleDeg` till then), and it arcs into her basket
- * over `flyS`. `plant` is how crops look (sizes in m, a stage's share of `ready`, a ready root
- * `carrot` long), `quick` the share
+ * over `flyS`, `arc` m up at the top. Tapping (queue 35): a tap within `tap.grabPx` of a ripe
+ * berry picks it: it swells `popScale` over `popS` with a `burst` of sparkles and a `pop` (a
+ * stand-in chime), then arcs into her basket as a tugged carrot does. `plant` is how crops look
+ * (sizes in m, a stage's share of `ready`, a ready root `carrot` long; `bush`: a strawberry bush's
+ * leaves, flowers and berries), `quick` the share
  * of their times ?quickgrow grows them in, `camera.inside` the view (held upright, its own), `door`
  * its door, and `bubble.above` how far over its ridge the bubble floats on the ranch while a crop's
- * ready (`size` times a unicorn's following her, `mapSize` on the map).
+ * ready (`size` times a unicorn's following her, `mapSize` on the map; with more than one crop
+ * ready, each crop's picture for `turnS` in turn).
  */
 export const greenhouseSchema = z.object({
   at: vec3,
@@ -3333,7 +3353,7 @@ export const greenhouseSchema = z.object({
     stones: z.array(z.object({ from: vec2, to: vec2 })).min(1),
   }),
   bench: z.object({ at: vec2, size: vec3 }),
-  seeds: z.object({ x: z.number(), radius: positive, height: positive }),
+  seeds: z.object({ radius: positive, height: positive }),
   pots: z.array(z.number()),
   basket: z.object({ at: vec2, radius: positive, height: positive, shown: z.int().min(0) }),
   beds: z
@@ -3341,6 +3361,7 @@ export const greenhouseSchema = z.object({
       z.object({
         crop: name,
         at: vec2,
+        seeds: z.number(),
         cols: z.int().min(1).max(6),
         rows: z.int().min(1).max(4),
         apart: positive,
@@ -3384,6 +3405,15 @@ export const greenhouseSchema = z.object({
     rise: positive,
     wobbleDeg: z.number().min(0),
     flyS: positive,
+    arc: z.number().min(0),
+  }),
+  tap: z.object({
+    grabPx: positive,
+    popS: positive,
+    popScale: z.number().min(1),
+    burst: z.int().min(0).max(12),
+    flyS: positive,
+    pop: z.lazy(() => chimeSchema),
   }),
   plant: z.object({
     mound: positive,
@@ -3392,6 +3422,16 @@ export const greenhouseSchema = z.object({
     root: positive,
     sprout: share,
     leaves: share,
+    bush: z.object({
+      size: positive,
+      leaves: z.int().min(3).max(12),
+      leaf: positive,
+      flower: positive,
+      berry: positive,
+      out: positive,
+      hang: z.number().min(0),
+      fanDeg: z.number().min(0).max(360),
+    }),
     popS: positive,
     drop: z.object({ size: positive, above: positive, bob: z.number().min(0) }),
     sparkles: z.object({ count: z.int().min(0).max(24), size: positive, s: positive }),
@@ -3401,7 +3441,7 @@ export const greenhouseSchema = z.object({
     inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
   }),
   door: doorSchema,
-  bubble: z.object({ above: positive, size: positive, mapSize: positive }),
+  bubble: z.object({ above: positive, size: positive, mapSize: positive, turnS: positive }),
 });
 
 export const gameDataShape = z.object({

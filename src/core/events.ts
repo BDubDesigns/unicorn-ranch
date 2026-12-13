@@ -216,12 +216,22 @@ export class EventWatcher {
         const where = { bed, spot };
         if (crop && !was) log('crop.planted', { crop: crop.crop, ...where });
         else if (!crop && was) {
-          // Picked (or emptied some other way, as a test hook does): picked if it went in her basket.
+          // Picked (or emptied some other way, as a test hook does): picked if it went in her basket
+          // (a carrot tugged up, a bush's last berry).
           const picked = (after.basket[was.crop] ?? 0) > (before.basket[was.crop] ?? 0);
           if (picked) {
             log('crop.harvested', { crop: was.crop, ...where, basket: after.basket[was.crop] });
           }
         } else if (crop && was) {
+          // A berry tapped off a bush that has more on it (queue 35).
+          if (crop.picked > was.picked) {
+            log('crop.picked', {
+              crop: crop.crop,
+              ...where,
+              picked: crop.picked,
+              basket: after.basket[crop.crop],
+            });
+          }
           if (cropThirsty(was, this.#data) && !cropThirsty(crop, this.#data)) {
             log('crop.watered', { crop: crop.crop, ...where, stage: cropStage(crop, this.#data) });
           }

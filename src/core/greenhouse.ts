@@ -9,22 +9,25 @@ import { callToFence } from './wild';
  * to its beds. She drags a seed from the basket on the bench to an empty spot in a bed (endless
  * seeds: crops repeat, so planting is quick; trees keep the full dig and cover), waters it with the
  * can, and it grows through its stages (`crops`) while she plays, thirsty again partway; ready,
- * she picks it (carrots are tugged up by their leaves) into her basket, a treat like an apple. The
+ * she picks it into her basket, a treat like an apple: carrots are tugged up by their leaves,
+ * strawberries tapped off the bush a berry at a time (queue 35), till it's picked bare. The
  * first of a treat that brings a wild unicorn calls it to the fence (wild.ts). The beds are saved;
  * being inside never is (a game always starts on the ranch).
  */
 
 /**
- * A crop growing in a bed: which (a name in the crops), how long it's grown (s), and how far it can
+ * A crop growing in a bed: which (a name in the crops), how long it's grown (s), how far it can
  * grow on the water it has (s grown): once `grownS` reaches `wateredToS` it's thirsty and waits.
  * (Kept as a point on its growing, not a level that drains, so a watering lasts exactly `drinkS`
  * however the frames fall: a level drained by `dt / drinkS` a frame runs out a hair early, owing
- * an extra watering for a sliver of growth.)
+ * an extra watering for a sliver of growth.) Ready, `picked` is how many of its `picks` she's
+ * taken (a strawberry bush's berries, one a tap).
  */
 export interface CropState {
   crop: string;
   grownS: number;
   wateredToS: number;
+  picked: number;
 }
 
 /** A bed's spots, in rows from the back (each `cols` long): a crop growing, or empty (null). */
@@ -53,14 +56,19 @@ export function spotIn(bedIndex: number, spot: number, data: GameData): [number,
   ];
 }
 
-/** The spot in any bed nearest a point (in the greenhouse's frame), within `reach` m; or null. */
+/**
+ * The spot in any bed nearest a point (in the greenhouse's frame), within `reach` m; or null. With
+ * `crop`, only in that crop's beds (where a seed of it can go).
+ */
 export function spotNear(
   at: readonly [number, number],
   reach: number,
   data: GameData,
+  crop?: string,
 ): { bed: number; spot: number } | null {
   let best: { bed: number; spot: number; off: number } | null = null;
   for (const [bedIndex, bed] of data.greenhouse.beds.entries()) {
+    if (crop !== undefined && bed.crop !== crop) continue;
     for (let spot = 0; spot < bed.cols * bed.rows; spot++) {
       const p = spotIn(bedIndex, spot, data);
       if (!p) continue;
@@ -158,9 +166,19 @@ export function growBeds(beds: BedState[], dtS: number, data: GameData): BedStat
   return same ? beds : grown;
 }
 
-/** How many crops are ready, in every bed. */
-export function readyCount(state: GameState, data: GameData): number {
-  return state.beds.flat().filter((crop) => crop !== null && isReady(crop, data)).length;
+/** How many crops are ready, in every bed (or of one crop, by its name). */
+export function readyCount(state: GameState, data: GameData, of?: string): number {
+  return state.beds
+    .flat()
+    .filter(
+      (crop) => crop !== null && isReady(crop, data) && (of === undefined || crop.crop === of),
+    ).length;
+}
+
+/** The crops with something ready, in the order of the beds that grow them (for the roof bubble). */
+export function readyCrops(state: GameState, data: GameData): string[] {
+  const names = data.greenhouse.beds.map((bed) => bed.crop);
+  return [...new Set(names)].filter((name) => readyCount(state, data, name) > 0);
 }
 
 /** The crop in a bed's spot, if there is one. */
@@ -184,7 +202,7 @@ export function plantSeed(state: GameState, bed: number, spot: number, data: Gam
     return state;
   }
   if (cropAt(state, bed, spot) !== null) return state;
-  return withCrop(state, bed, spot, { crop, grownS: 0, wateredToS: 0 });
+  return withCrop(state, bed, spot, { crop, grownS: 0, wateredToS: 0, picked: 0 });
 }
 
 /**
@@ -200,15 +218,24 @@ export function waterSpot(state: GameState, bed: number, spot: number, data: Gam
   return withCrop(state, bed, spot, { ...crop, wateredToS });
 }
 
+/** How many picks a ready crop has left on it (a bush's berries; a carrot's one), or 0. */
+export function picksLeft(crop: CropState, data: GameData): number {
+  const look = data.crops[crop.crop];
+  if (!look || !isReady(crop, data)) return 0;
+  return Math.max(0, look.picks - crop.picked);
+}
+
 /**
- * She's picked a ready crop (a carrot tugged up): the spot's empty again and it's in her basket, a
- * treat. The first of a treat that brings a wild unicorn calls it to the fence (see wild.ts). Not
- * ready, or not inside: nothing changes.
+ * She's picked one off a ready crop (a carrot tugged up, a strawberry tapped off its bush): it's in
+ * her basket, a treat, and once the last is picked the spot's empty again. The first of a treat
+ * that brings a wild unicorn calls it to the fence (see wild.ts). Not ready, or not inside: nothing
+ * changes.
  */
 export function harvest(state: GameState, bed: number, spot: number, data: GameData): GameState {
   const crop = cropAt(state, bed, spot);
-  if (!isInGreenhouse(state) || !crop || !isReady(crop, data)) return state;
-  const picked = withCrop(state, bed, spot, null);
+  if (!isInGreenhouse(state) || !crop || picksLeft(crop, data) === 0) return state;
+  const left = picksLeft(crop, data) - 1;
+  const picked = withCrop(state, bed, spot, left > 0 ? { ...crop, picked: crop.picked + 1 } : null);
   const basket = { ...picked.basket, [crop.crop]: (picked.basket[crop.crop] ?? 0) + 1 };
   return callToFence({ ...picked, basket }, crop.crop, data);
 }
@@ -270,16 +297,23 @@ export function quickCrops(data: GameData): GameData {
 }
 
 /**
- * Every spot in every bed planted with its crop and grown ready to pick (the ?carrots try-link, to
- * try tugging and the fence without growing them first).
+ * Every spot in the beds planted with its crop and grown ready to pick (the ?carrots and
+ * ?strawberries try-links, to try picking and the fence without growing them first): every bed, or
+ * only those of one crop (the rest as they were in `beds`).
  */
-export function readyBeds(data: GameData): BedState[] {
-  return data.greenhouse.beds.map((bed) => {
+export function readyBeds(data: GameData, of?: string, beds?: BedState[]): BedState[] {
+  return data.greenhouse.beds.map((bed, index) => {
+    const kept = beds?.[index];
+    if (of !== undefined && bed.crop !== of && kept) return kept;
+    if (of !== undefined && bed.crop !== of) {
+      return Array.from({ length: bed.cols * bed.rows }, () => null);
+    }
     const growS = data.crops[bed.crop]?.growS ?? 0;
     return Array.from({ length: bed.cols * bed.rows }, () => ({
       crop: bed.crop,
       grownS: growS,
       wateredToS: growS,
+      picked: 0,
     }));
   });
 }
