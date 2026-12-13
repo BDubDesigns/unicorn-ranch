@@ -400,9 +400,9 @@ export class PlotView {
     return this.#marker.visible;
   }
 
-  /** The soil glows green while the hose waters it. */
-  glow(on: boolean, dtS: number): void {
-    this.#glow.show(on, dtS);
+  /** The soil glows green while the hose waters it (or, at `strength`, while a guide cues it). */
+  glow(on: boolean, dtS: number, strength = 1): void {
+    this.#glow.show(on, dtS, strength);
   }
 
   get glowing(): boolean {

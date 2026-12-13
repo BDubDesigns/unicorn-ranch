@@ -324,6 +324,11 @@ export class RanchView {
   #cue: ReturnType<typeof openingCue> = null;
   /** What a first-time guide cues now (queue 39), if anything. */
   #guideCue: ReturnType<typeof guideCue> = null;
+  /** The places' guides' rings (queue 40): round the orchard's tap, and at her mirror's feet. */
+  readonly #tapRing: RimGlow;
+  readonly #mirrorRing: RimGlow;
+  /** Time (s) for the guides' pulse (the apples' swell). */
+  #cueS = 0;
   /** The manger's heap and her pitchfork. */
   readonly #hay: HayView;
   /** Whether her fork has a forkful on it, and where its tines are (in the world). */
@@ -671,6 +676,12 @@ export class RanchView {
       materials,
     );
     this.#scene.add(this.#cueRing.group);
+    const guideCues = data.guides.cue;
+    this.#tapRing = new RimGlow(data.scene.glow, guideCues.tap, materials);
+    const [tapX, tapZ] = data.ranch.spots.tap.at;
+    this.#tapRing.group.position.set(tapX, 0, tapZ);
+    this.#scene.add(this.#tapRing.group);
+    this.#mirrorRing = new RimGlow(data.scene.glow, guideCues.mirror, materials);
     this.#hay = new HayView(data, materials);
     this.#scene.add(...this.#hay.objects);
     this.#scene.add(...this.#tree.objects);
@@ -712,6 +723,9 @@ export class RanchView {
     this.#room.group.visible = false;
     this.#homeRoom = new HomeRoom(data.home, materials);
     this.#scene.add(this.#homeRoom.group);
+    const [mirrorX, , mirrorZ] = data.home.mirror.at;
+    this.#mirrorRing.group.position.set(mirrorX, 0, mirrorZ);
+    this.#homeRoom.group.add(this.#mirrorRing.group);
     this.#homeRoom.group.visible = false;
     this.#greenhouse = new GreenhouseRoom(data, materials);
     this.#scene.add(this.#greenhouse.group);
@@ -1907,13 +1921,22 @@ export class RanchView {
     }
     const trough = at !== null && this.#mode === 'water';
     const orchard = at !== null && this.#mode === 'hose';
+    // A place's guide (queue 40) may cue her tree (to go to), its roots (to water), a seed plot or
+    // the tap.
+    const guide = guideCue(state, this.#data);
+    const strength = guide?.strength ?? 1;
+    const treeCued =
+      (guide?.on === 'tree' && this.#mode === 'follow') ||
+      (guide?.on === 'roots' && this.#mode === 'hose');
+    const plotCued = guide?.on === 'plot' ? guide.plot : null;
+    this.#tapRing.show(guide?.on === 'tap', dtS, strength);
     // (On the ranch, the opening's cue may be on it: fill me.)
     const cued = this.#cue?.on === 'trough' && this.#mode === 'follow';
     if (!trough) this.#trough.glow(cued, dtS, this.#cue?.strength);
     if (!orchard) {
-      this.#tree.glow(false, dtS);
+      this.#tree.glow(treeCued, dtS, strength);
       this.#treeGlowing = false;
-      this.#glowPlot(null, dtS);
+      this.#glowPlot(null, dtS, plotCued, strength);
     }
     if (!at) return;
     const { hose } = at;
@@ -1942,21 +1965,29 @@ export class RanchView {
     const onTreeRoots = aimed && onRoots(landed, this.#data);
     if (state.valve > 0 && aimed) this.#input?.waterTree(landed, dtS);
     this.#treeGlowing = onTreeRoots && state.valve > 0 && treeThirsty(state.tree);
-    this.#tree.glow(this.#treeGlowing, dtS);
+    this.#tree.glow(
+      this.#treeGlowing || treeCued,
+      dtS,
+      this.#treeGlowing ? 1 : strength,
+    );
     // A seed plot's soil (or its grown tree's roots) glows while the hose waters it.
     const plot = state.plots.findIndex(
       (p, i) => aimed && state.valve > 0 && plotThirsty(p) && onPlot(landed, i, this.#data),
     );
-    this.#glowPlot(plot < 0 ? null : plot, dtS);
+    this.#glowPlot(plot < 0 ? null : plot, dtS, plotCued, strength);
   }
 
-  /** The seed plot whose soil glows (a planted seed's, or a grown tree's roots), or none. */
-  #glowPlot(index: number | null, dtS: number): void {
+  /**
+   * The seed plot whose soil glows (a planted seed's, or a grown tree's roots), or none; and one a
+   * guide cues (queue 40), at its strength.
+   */
+  #glowPlot(index: number | null, dtS: number, cued: number | null = null, strength = 1): void {
     this.#plotGlowing = index;
     for (const [i, plot] of this.#plots.entries()) {
       const tree = this.#plotTrees[i];
       const grown = this.#state?.plots[i]?.stage === 'tree';
-      plot.glow(i === index && !grown, dtS);
+      const watered = i === index && !grown;
+      plot.glow(watered || i === cued, dtS, watered ? 1 : strength);
       tree?.glow(i === index && grown, dtS);
     }
   }
@@ -2669,6 +2700,7 @@ export class RanchView {
         basket: state.basket[apple] ?? 0,
         picked: here === null ? this.#tapped : null,
         knocked: here === null && this.#knocked,
+        swell: this.#appleSwell(state, dtS),
       },
       dtS,
     );
@@ -3101,6 +3133,24 @@ export class RanchView {
       this.#cueRing.group.position.set(at.x, 0, at.z);
     }
     this.#cueRing.show(figure !== undefined, dtS, this.#cue?.strength ?? guide?.strength);
+    // (A place's guide, queue 40: the ring at her mirror's feet.)
+    this.#mirrorRing.show(guide?.on === 'mirror', dtS, guide?.strength);
+  }
+
+  /**
+   * How much bigger her tree's apples are just now: swelling and back while a guide cues them, as
+   * she stands at the tree (queue 40), none otherwise.
+   */
+  #appleSwell(state: GameState, dtS: number): number {
+    const guide = guideCue(state, this.#data);
+    if (guide?.on !== 'apples' || this.#mode !== 'tree') {
+      this.#cueS = 0;
+      return 0;
+    }
+    this.#cueS += dtS;
+    const { swell, pulseS } = this.#data.guides.cue;
+    const beat = 0.5 - 0.5 * Math.cos((2 * Math.PI * this.#cueS) / pulseS);
+    return swell * beat * guide.strength;
   }
 
   /** Whether her fork has a forkful on it (at the manger), for the guides (queue 39). */

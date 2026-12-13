@@ -236,6 +236,11 @@ const doneButton = document.getElementById('done');
 if (!host || !mapButton || !heartBadge || !doneButton) {
   throw new Error('Missing #app, #map, #hearts or #done');
 }
+// The guides' green cue on a page button is the shared glow's colour (queue 40).
+document.documentElement.style.setProperty(
+  '--guide-glow',
+  `#${(data.palette[data.scene.glow.colour] ?? 0).toString(16).padStart(6, '0')}`,
+);
 /**
  * "Turn me", the fallback for a phone on its side if playing sideways doesn't work out (off in the
  * data; ?turnme switches it on, to try it).
@@ -473,7 +478,8 @@ if (params.has('opening') || !state.opened) {
   state = startOpening(state, data);
   logger.log('opening.start', { replay: state.opened });
 }
-// ?guide=hay (or brush): that need's guide is next, its turn come (a test and screenshot link).
+// ?guide=hay (or brush): that need's guide is next, its turn come; ?guide=orchard (or another
+// place, queue 40): that place's plays the next time she's there (test and screenshot links).
 const guideLink = guideIds.find((id) => id === params.get('guide'));
 if (guideLink) {
   const taught = guideIds.filter((id) => id !== guideLink);
@@ -2437,15 +2443,35 @@ if (state.opening) document.body.dataset['opening'] = state.opening.step;
  * the praise), the tray's brush glowing when it's the thing to tap, and each guide's start and end
  * logged. Test hook: <body>'s data-guide is "need:step:part" while one plays.
  */
+/** A button's green guide cue (the shared `.cued` ring, pulsing at `strength`), on or off. */
+function cueButton(button: HTMLElement | null, on: boolean, strength: number): void {
+  if (!button) return;
+  if (button.classList.contains('cued') !== on) button.classList.toggle('cued', on);
+  if (on) button.style.setProperty('--cue-strength', String(strength));
+}
+
 function showGuide(before: GameState): void {
   for (const id of guideLines(before, state, data)) voice.say(id, state.elapsedS);
   const cue = guideCue(state, data);
-  tray.cue(cue?.on === 'brush' ? 'brush' : null, cue?.strength ?? 1);
+  const strength = cue?.strength ?? 1;
+  const tool = cue?.on === 'brush' || cue?.on === 'shovel' || cue?.on === 'seed' ? cue.on : null;
+  tray.cue(tool, strength);
+  // (The places' on the page, queue 40: the door out, her mirror's choices, the sticker book's.)
+  cueButton(doneButton, cue?.on === 'door', strength);
+  for (const button of document.querySelectorAll<HTMLElement>('#mirror-tools [data-wear]')) {
+    cueButton(button, cue?.on === 'wear', strength);
+  }
+  stickerBook.cue(cue?.on === 'picks' || cue?.on === 'take' ? cue.on : null, strength);
   const was = before.guide;
   const now = state.guide;
   if (!was && now) logger.log('guide.start', { need: now.id, unicorn: now.look });
   if (was && !now) {
-    logger.log('guide.done', { need: was.id, waitedS: Math.round(was.waitS * 10) / 10 });
+    // (Or, a place's left part way: dropped, to start again next time she's there.)
+    const taught = state.taught.includes(was.id);
+    logger.log(taught ? 'guide.done' : 'guide.dropped', {
+      need: was.id,
+      waitedS: Math.round(was.waitS * 10) / 10,
+    });
   }
   const tag = now ? `${now.id}:${now.step}:${now.part}` : undefined;
   if (tag === undefined) delete document.body.dataset['guide'];

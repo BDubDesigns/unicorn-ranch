@@ -1,6 +1,15 @@
-import type { GameData, GuideId } from '../data';
+import { placeIds, type GameData, type GuideId, type NeedId, type PlaceId } from '../data';
 import { isSmooth } from './brush';
 import { waited } from './opening';
+import {
+  placeFrom,
+  placeNow,
+  placePlot,
+  placeStarts,
+  placeStays,
+  type PlaceFrom,
+  type PlacePart,
+} from './placeGuides';
 import { crossing, wants, type GameState } from './state';
 import { areaAt } from './walk';
 
@@ -23,8 +32,12 @@ import { areaAt } from './walk';
  *   her fork: the manger's rim glows); after the first forkful lands, on till it's full.
  * - brush: "ask" (her unicorn glows), up close "pick" (the brush in the tray glows), then "rub".
  * Done (the manger full, the unicorn smooth): Dad's praise, and it's over `praiseS` later.
+ *
+ * The places (queue 40, core/placeGuides.ts) are guides too, run the same way: each starts the
+ * first time she's there, whatever the order, once no other lesson's playing (a need's turn waits
+ * for it; it waits for a need's guide). Its parts and its lines come from `guides.places`.
  */
-export type GuidePart = 'ask' | 'scoop' | 'drop' | 'pick' | 'rub';
+export type GuidePart = 'ask' | 'scoop' | 'drop' | 'pick' | 'rub' | PlacePart;
 
 /** What's been told this guide (each once): a part's line, and hay's "more" (its first forkful). */
 export type GuideTold = GuidePart | 'more';
@@ -46,8 +59,13 @@ export interface Guide {
   nudges: number;
   /** The manger's level as it started (hay's first forkful lands above it). */
   from: number;
-  /** The guided unicorn's tangles as last seen (less is her brushing it). */
-  tangles: number;
+  /**
+   * How far along her doing is, as last seen: the guided unicorn's tangles (less is her brushing
+   * it); a place's part's (more is her doing it: see placeNow).
+   */
+  progress: number;
+  /** Where a place's guide began (null for a need's). */
+  at: PlaceFrom | null;
 }
 
 /** What the view tells the guides each frame: which unicorns are on the screen, and her fork. */
@@ -66,8 +84,13 @@ export function isTaught(state: GameState, id: GuideId): boolean {
   return state.taught.includes(id);
 }
 
+/** Whether a guide's a place's (rather than a need's). */
+export function isPlace(id: GuideId): id is PlaceId {
+  return (placeIds as readonly string[]).includes(id);
+}
+
 /** The next need to teach, in order, or null once they all are. */
-export function nextGuide(state: GameState, data: GameData): GuideId | null {
+export function nextGuide(state: GameState, data: GameData): NeedId | null {
   return data.guides.order.find((id) => !isTaught(state, id)) ?? null;
 }
 
@@ -147,13 +170,37 @@ function start(state: GameState, data: GameData): GameState {
     nudgedS: null,
     nudges: 0,
     from: state.manger,
-    tangles: changed.tangles,
+    progress: changed.tangles,
+    at: null,
   };
   return {
     ...state,
     unicorns: state.unicorns.map((u, i) => (i === index ? changed : u)),
     guide,
   };
+}
+
+/** A place's guide, if one's due now (the first not taught whose time has come). */
+function startPlace(state: GameState, data: GameData): GameState {
+  const id = placeIds.find((p) => !isTaught(state, p) && placeStarts(state, p, data));
+  if (id === undefined) return state;
+  const at = placeFrom(state, id, data);
+  const guide: Guide = {
+    id,
+    look: '',
+    step: 'on',
+    s: 0,
+    part: placeNow(state, id, at, 0, data).part,
+    told: [],
+    waitS: 0,
+    idleS: 0,
+    nudgedS: null,
+    nudges: 0,
+    from: at.from,
+    progress: 0,
+    at,
+  };
+  return { ...state, guide };
 }
 
 /** Over: the need's taught for good, and free play's clock starts for the next. */
@@ -187,7 +234,7 @@ function brushPart(
     return { part: 'ask', waiting: guide.s >= data.guides.brush.sayAfterS && !going };
   }
   if (state.held.kind !== 'brush') return { part: 'pick', waiting: true };
-  const brushing = (state.unicorns[index]?.tangles ?? 0) < guide.tangles;
+  const brushing = (state.unicorns[index]?.tangles ?? 0) < guide.progress;
   return { part: 'rub', waiting: !brushing };
 }
 
@@ -220,11 +267,14 @@ function told(guide: Guide, part: GuidePart, landed: boolean, data: GameData): G
 export function stepGuides(state: GameState, dt: number, data: GameData): GameState {
   const guide = state.guide;
   if (!guide) {
-    if (state.opening || !state.opened || nextGuide(state, data) === null) return state;
+    if (state.opening || !state.opened) return state;
+    const place = startPlace(state, data);
+    if (place.guide || nextGuide(state, data) === null) return place;
     // (Free play's clock: not while she's away inside, up close or a card's up.)
     const freeS = free(state, data) ? state.freeS + dt : state.freeS;
     return start({ ...state, freeS }, data);
   }
+  if (isPlace(guide.id)) return stepPlace(state, guide, guide.id, dt, data);
   const index = indexOf(state, guide);
   // Its unicorn gone (to the barn): over, taught well enough; it won't come round again.
   if (index < 0) return end(state, guide);
@@ -241,15 +291,50 @@ export function stepGuides(state: GameState, dt: number, data: GameData): GameSt
   const moved = part !== g.part;
   const base: Guide = moved ? { ...g, part, idleS: 0, nudgedS: null } : g;
   const next = waited(base, waiting && !moved, dt, data.guides.nudge);
-  const tangles = state.unicorns[index]?.tangles ?? g.tangles;
-  return { ...state, guide: { ...next, told: told(next, part, landed, data), tangles } };
+  const progress = state.unicorns[index]?.tangles ?? g.progress;
+  return { ...state, guide: { ...next, told: told(next, part, landed, data), progress } };
+}
+
+/**
+ * A moment of a place's guide: on as she does what it asks, each part's line told as she gets to
+ * it; done, Dad's praise (if it has one) and over; gone from the place part way, dropped (it'll
+ * start again next time she's there, from wherever she'd got to).
+ */
+function stepPlace(
+  state: GameState,
+  guide: Guide,
+  id: PlaceId,
+  dt: number,
+  data: GameData,
+): GameState {
+  const config = data.guides.places[id];
+  const g: Guide = { ...guide, s: guide.s + dt };
+  if (g.step === 'praise') {
+    return g.s >= data.guides.praiseS ? end(state, g) : { ...state, guide: g };
+  }
+  const at = placePlot(state, g.at ?? placeFrom(state, id, data));
+  const now = placeNow(state, id, at, g.progress, data);
+  if (now.done) {
+    if (config.praise === undefined) return end(state, g);
+    return { ...state, guide: { ...g, at, step: 'praise', s: 0, idleS: 0, nudgedS: null } };
+  }
+  if (!placeStays(state, id, data)) return { ...state, guide: null };
+  const moved = now.part !== g.part;
+  const base: Guide = moved ? { ...g, part: now.part, idleS: 0, nudgedS: null } : g;
+  const next = waited(base, now.waiting && !moved, dt, data.guides.nudge);
+  // Each part's line, once, as she gets to it (the first a moment after she arrives).
+  const lines: Partial<Record<string, unknown>> = config.lines;
+  const say = g.s >= config.sayAfterS && lines[now.part] !== undefined;
+  const told = say && !next.told.includes(now.part) ? [...next.told, now.part] : next.told;
+  return { ...state, guide: { ...next, at, told, progress: now.progress } };
 }
 
 /** Lines for each part of a guide, and its nudge. */
 function linesOf(
   id: GuideId,
   data: GameData,
-): Partial<Record<GuideTold, { say: string; nudge?: string }>> {
+): Partial<Record<GuideTold, { say: string; nudge?: string | undefined }>> {
+  if (isPlace(id)) return data.guides.places[id].lines;
   if (id === 'hay') {
     const l = data.guides.lines.hay;
     return {
@@ -267,6 +352,12 @@ function linesOf(
   };
 }
 
+/** A guide's praise, once it's done (a place's may have none). */
+function praiseOf(id: GuideId, data: GameData): string | undefined {
+  if (isPlace(id)) return data.guides.places[id].praise;
+  return id === 'hay' ? data.guides.lines.hay.praise : data.guides.lines.brush.praise;
+}
+
 /**
  * Dad's lines to say between two frames (ids in voice.lines): each part's as it's told, a nudge
  * for the part she's at, and the praise once it's done.
@@ -282,7 +373,8 @@ export function guideLines(before: GameState, after: GameState, data: GameData):
     if (say) said.push(say);
   }
   if (now.step === 'praise' && was?.step !== 'praise') {
-    said.push(now.id === 'hay' ? data.guides.lines.hay.praise : data.guides.lines.brush.praise);
+    const praise = praiseOf(now.id, data);
+    if (praise) said.push(praise);
   }
   if (was && was.step === 'on' && now.step === 'on' && now.nudges > was.nudges) {
     const nudge = lines[now.part]?.nudge;
@@ -292,18 +384,59 @@ export function guideLines(before: GameState, after: GameState, data: GameData):
 }
 
 /**
- * The green cue for a guide: what glows for her to tap now (the manger, the hay pile, her
- * unicorn, the brush in the tray), and how strongly; null when nothing does.
+ * What a guide's green cue can be on: the manger, the hay pile, her unicorn, a tool in the tray (the
+ * brush, the shovel, her seed); the places' (queue 40): her apple tree, its apples, the tap, the
+ * tree's roots, a seed plot, the greenhouse's seed basket, its can and a ready carrot, her mirror,
+ * its choices, the door out (the 🚪), the sticker book's picks and a prize's ✓.
  */
-export function guideCue(
-  state: GameState,
-  data: GameData,
-): { on: 'manger' | 'pile' | 'unicorn' | 'brush'; look: string; strength: number } | null {
+export type CueOn =
+  | 'manger'
+  | 'pile'
+  | 'unicorn'
+  | 'brush'
+  | 'tree'
+  | 'apples'
+  | 'tap'
+  | 'roots'
+  | 'plot'
+  | 'shovel'
+  | 'seed'
+  | 'seeds'
+  | 'can'
+  | 'carrot'
+  | 'mirror'
+  | 'wear'
+  | 'door'
+  | 'picks'
+  | 'take';
+
+/** A guide's cue: on what (and which unicorn, or seed plot), how strongly. */
+export interface Cue {
+  on: CueOn;
+  look: string;
+  /** The seed plot (`on: 'plot'`), or null. */
+  plot: number | null;
+  strength: number;
+}
+
+/**
+ * The green cue for a guide: what glows for her to tap now, and how strongly; null when nothing
+ * does (or she's on her way to it).
+ */
+export function guideCue(state: GameState, data: GameData): Cue | null {
   const g = state.guide;
-  if (!g || g.step !== 'on') return null;
+  if (!g) return null;
   const { cue } = data.guides;
   const strength = g.nudges > 0 ? cue.nudged : cue.strength;
-  const at = (on: 'manger' | 'pile' | 'unicorn' | 'brush') => ({ on, look: g.look, strength });
+  const at = (on: CueOn): Cue => ({ on, look: g.look, plot: g.at?.plot ?? null, strength });
+  if (isPlace(g.id)) {
+    // (The house's praise names the door out: it glows while he says it.)
+    if (g.step === 'praise') return g.id === 'house' ? at('door') : null;
+    if (!g.told.includes(g.part)) return null;
+    const on = placeCue(state, g);
+    return on && at(on);
+  }
+  if (g.step !== 'on') return null;
   if (g.part === 'ask') {
     if (!g.told.includes('ask')) return null;
     if (g.id === 'hay') return state.hero.goal?.spot === 'feed' ? null : at('manger');
@@ -313,6 +446,48 @@ export function guideCue(
   if (g.part === 'drop') return at('manger');
   if (g.part === 'pick') return at('brush');
   return null;
+}
+
+/** What a place guide's part cues, or null (nothing, or she's on her way to it). */
+function placeCue(state: GameState, g: Guide): CueOn | null {
+  const goal = state.hero.goal;
+  switch (g.part) {
+    case 'tree':
+      return goal?.spot === 'tree' ? null : 'tree';
+    case 'apples':
+      return 'apples';
+    case 'tap':
+      return goal?.spot === 'tap' ? null : 'tap';
+    case 'hose':
+      return 'roots';
+    case 'plot':
+      return goal?.plot !== undefined && goal.plot === g.at?.plot ? null : 'plot';
+    case 'dig':
+      return state.held.kind === 'shovel' ? 'plot' : 'shovel';
+    case 'seed':
+      return 'seed';
+    case 'cover':
+      return 'plot';
+    case 'water':
+      if (state.hosing) return 'plot';
+      return goal?.spot === 'tap' ? null : 'tap';
+    case 'seeds':
+      return 'seeds';
+    case 'can':
+      return 'can';
+    case 'pull':
+      return 'carrot';
+    case 'mirror':
+      return 'mirror';
+    case 'wear':
+      return 'wear';
+    case 'pick':
+      return 'picks';
+    case 'take':
+      return 'take';
+    default:
+      return null;
+  }
 }
 
 /** What the view sees this frame (which unicorns are on the screen, her fork), for the guides. */
