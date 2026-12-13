@@ -587,6 +587,7 @@
         display: none;
       }
       /* The card has the whole screen: the corner buttons step aside while it plays. */
+      body[data-intro] #pause,
       body[data-intro] #map,
       body[data-intro] #done,
       body[data-intro] #hearts,
@@ -780,6 +781,7 @@
       #photo[hidden] {
         display: none;
       }
+      body[data-photo] #pause,
       body[data-photo] #map,
       body[data-photo] #done,
       body[data-photo] #hearts,
@@ -851,6 +853,7 @@
       #snap[hidden] {
         display: none;
       }
+      body[data-snap] #pause,
       body[data-snap] #map,
       body[data-snap] #hearts,
       body[data-wedding='snap'] #tabs {
@@ -900,6 +903,7 @@
       #grown[hidden] {
         display: none;
       }
+      body[data-grown-up] #pause,
       body[data-grown-up] #map,
       body[data-grown-up] #done,
       body[data-grown-up] #hearts,
@@ -1093,6 +1097,7 @@
       #rest[hidden] {
         display: none;
       }
+      body[data-resting] #pause,
       body[data-resting] #map,
       body[data-resting] #done,
       body[data-resting] #hearts,
@@ -1218,6 +1223,7 @@
       #wedding[hidden] {
         display: none;
       }
+      body[data-wedding-card] #pause,
       body[data-wedding-card] #map,
       body[data-wedding-card] #done,
       body[data-wedding-card] #hearts,
@@ -1425,6 +1431,7 @@
         display: none;
       }
       /* The card has the whole screen: the corner buttons step aside while it's up. */
+      body[data-naming] #pause,
       body[data-naming] #map,
       body[data-naming] #done,
       body[data-naming] #hearts {
@@ -1624,10 +1631,12 @@
       }
       #pause[hidden],
       body[data-paused] #pause,
+      body[data-level-up] #pause,
       body[data-title]:not([data-title='going']) #pause {
         display: none;
       }
       /* In class the map, the ✓ and the hearts step aside: the door, top right, is the way out. */
+      body[data-school] #pause,
       body[data-school] #map,
       body[data-school] #done,
       body[data-school] #hearts {

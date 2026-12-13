@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { logsSchema } from './logs';
+import { logsSchema, screens } from './logs';
 
 const positive = z.number().positive();
 const share = z.number().min(0).max(1);
@@ -971,10 +971,18 @@ export const sceneSchema = z.object({
    * where a phone held upright puts it: as far from the middle, by the subject, on any screen.
    */
   /**
-   * Paused (the phone's back gesture or button): the game dimmed behind its ▶ by `dim` (a palette
-   * colour) at `dimShare`.
+   * Paused (the phone's back gesture or the ⏸ button): the game dimmed behind its ▶ by `dim` (a
+   * palette colour) at `dimShare`. The ⏸ button (bottom left) hides on the screens in `hideOn`
+   * (logs.ts's screens: core/events.ts's `screenOf`), where that corner holds the screen's own
+   * buttons; and under every card, while paused, and on the title.
    */
-  pause: z.object({ dim: paletteKey, dimShare: share }),
+  pause: z.object({
+    dim: paletteKey,
+    dimShare: share,
+    hideOn: z.array(z.enum(screens)).refine((list) => new Set(list).size === list.length, {
+      message: 'A screen listed twice',
+    }),
+  }),
   fit: fitShape,
   /**
    * The page's buttons and cards: every size of theirs is in px as drawn for a phone held upright

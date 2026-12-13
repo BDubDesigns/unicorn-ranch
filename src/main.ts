@@ -1697,6 +1697,11 @@ pauseButton.addEventListener('click', () => {
   save();
   showPaused();
 });
+/** The ⏸ button shows bottom left, but not on a screen whose own buttons are there (data). */
+function showPauseButton(): void {
+  const hide = data.scene.pause.hideOn.includes(screenOf(view.mode, state, data));
+  if (pauseButton && pauseButton.hidden !== hide) pauseButton.hidden = hide;
+}
 playButton.addEventListener('click', () => {
   state = resume(state);
   // From inside the tap (Chrome skips an entry added without one): back pauses again.
@@ -1900,6 +1905,8 @@ if (params.has('test')) {
     // Where the unicorn's muzzle is, against the trough and its water.
     noseInTrough: () => view.noseInTrough(state.trough),
     // A full trough, straight away (so a test of drinking needn't fill it first).
+    // The screen she's on (logs.ts's screens), as the ⏸ button's hiding and the log name it.
+    screenName: () => screenOf(view.mode, state, data),
     fillTrough: () => {
       state = { ...state, trough: 1 };
     },
@@ -2400,6 +2407,7 @@ function frame(now: number): void {
   showIntro();
   showHearts();
   showCaring();
+  showPauseButton();
   showLesson();
   wordLesson.update(state.lesson, view.inClass);
   showBookButton();
