@@ -1951,6 +1951,8 @@ if (params.has('test')) {
       return view.screenOf(spotPoint(trough, 0, trough.size[2] / 2), trough.size[1] * 0.6);
     },
     // The manger's front wall, half way up (a guide's "Tap the manger", queue 39).
+    // The buildings' invites (queue 40), and what the view last told them (on the screen, quiet).
+    invites: () => ({ ...state.invites, sees: state.sees, taught: state.taught }),
     // A building's front wall, half way up (an invite's "Tap the school!", queue 40).
     buildingOnScreen: (id: 'school' | 'house' | 'greenhouse') => {
       const building = data.ranch.spots[id];

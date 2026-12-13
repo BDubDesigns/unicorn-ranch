@@ -196,9 +196,14 @@ test("the sticker book: the picks glow; one stuck, Dad's row line; a full row, t
 test("a building she hasn't been in glows and Dad calls her over; tapped, she goes, it stops", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const errors = watchErrors(page);
   await openWith(page, 'schoolVisit');
-  await expect(body(page)).toHaveAttribute('data-invite', 'school', { timeout: 20_000 });
+  // Not on the screen from where she starts: it waits. Over by the yard, it comes.
+  await page.waitForTimeout((data.guides.invites.afterS + 1) * 1000);
+  await expect(body(page)).not.toHaveAttribute('data-invite', /./);
+  await call(page, 'putHero', 3.2, 0.6);
+  await expect(body(page)).toHaveAttribute('data-invite', 'school', { timeout: 10_000 });
   expect(await said(page)).toContain(data.guides.invites.lines.school.say);
   const [x, y] = await steadyOnScreen(page, 'buildingOnScreen', 'school');
   await page.mouse.click(x, y);

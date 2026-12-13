@@ -795,6 +795,23 @@ const views = {
       await settle(page);
     },
   },
+  // The buildings' invites (queue 40): the school glowing round its foot.
+  'invite-school': {
+    at: '/?named&new&test&guide=schoolVisit',
+    go: async (page) => {
+      await call(page, 'putHero', 3.2, 0.6);
+      await has(page, 'invite', 'school');
+      await settle(page, 1500);
+    },
+  },
+  'invite-house': {
+    at: '/?named&new&test&guide=houseVisit',
+    go: async (page) => {
+      await call(page, 'putHero', -3.2, 0.6);
+      await has(page, 'invite', 'house');
+      await settle(page, 1500);
+    },
+  },
   // The places' first-time guides (queue 40): what glows at each.
   'guide-orchard': {
     at: '/?named&new&test&guide=orchard',
