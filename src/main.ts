@@ -1954,7 +1954,7 @@ if (params.has('test')) {
       state = insideGreenhouse(state);
     },
     greenhouseOnScreen: (
-      what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'berry' | 'sow' | 'pour',
+      what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'berry' | 'jar' | 'sow' | 'pour',
       bed = 0,
       spot = 0,
       index = 0,

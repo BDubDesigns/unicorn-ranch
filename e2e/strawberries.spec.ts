@@ -1,4 +1,5 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { greenhouse } from '../src/data/greenhouse';
 import { wild } from '../src/data/wild';
 import { call, feed, goFence, onScreen, said, watchErrors } from './fence';
 import { inside, lift, room, touch, water } from './greenhouse';
@@ -131,6 +132,42 @@ test(
     await tap(cdp, page, await room(page, 'basket'));
     await page.waitForTimeout(200);
     await expect(body).toHaveAttribute('data-treats', 'strawberry:3');
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  'a tap well off a berry still picks it; on a jar, never one off the other jar',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    // Brandon, Dec 13: "you have to tap the correct spot, but a decently oversized hit box".
+    const errors = watchErrors(page);
+    const body = page.locator('body');
+    await inside(page, '/?named&new&test&strawberries');
+    await expect(body).toHaveAttribute('data-beds', '------,rr');
+    const cdp = await page.context().newCDPSession(page);
+    const reach = greenhouse.tap.grabPx;
+    // The back jar's last berry (a pocket's), tapped well out to its side: picked, the back jar's.
+    const [x, y] = await room(page, 'berry', bed, 0, 2);
+    await tap(cdp, page, [x - reach * 0.55, y + reach * 0.2]);
+    await expect(body).toHaveAttribute('data-treats', 'strawberry:1');
+    expect((await cropAt(page, 0))?.picked).toBe(1);
+    expect((await cropAt(page, 1))?.picked).toBe(0);
+    // The front jar picked bare: a tap on its body, just under its lip, picks nothing, though one of
+    // the back jar's berries hangs within reach of it.
+    for (let i = 0; i < 3; i++) {
+      await tap(cdp, page, await room(page, 'berry', bed, 1, 0));
+      await expect(body).toHaveAttribute('data-treats', `strawberry:${String(2 + i)}`);
+    }
+    const onFront = await room(page, 'jar', bed, 1);
+    const near = await Promise.all([0, 1].map((i) => room(page, 'berry', bed, 0, i)));
+    expect(
+      Math.min(...near.map(([bx, by]) => Math.hypot(bx - onFront[0], by - onFront[1]))),
+    ).toBeLessThan(reach);
+    await tap(cdp, page, onFront);
+    await page.waitForTimeout(200);
+    await expect(body).toHaveAttribute('data-treats', 'strawberry:4');
+    expect((await cropAt(page, 0))?.picked).toBe(1);
     expect(errors).toEqual([]);
   },
 );

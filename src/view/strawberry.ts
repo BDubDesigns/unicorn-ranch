@@ -6,10 +6,11 @@ import { Parts } from './parts';
 /**
  * Strawberries in the plush look (queue 35). A ripe berry: a plump red body, broad at its
  * shoulders and rounded to a soft point, cream seeds dotted over it, and a star of green leaves
- * (its calyx) on top. A bush: a low mound of three-lobed leaves on short stalks, each lobe a soft
- * flattened puff, in the crop's two greens; flowering, white five-petalled flowers with yellow
- * middles sit on it. Each merged into one mesh per colour, none a target for taps (the greenhouse
- * finds what's under a finger by where things are on the screen).
+ * (its calyx) on top. A plant (Brandon, Dec 13: the tight rosette looked "like a ring around a
+ * leaf"): a loose clump of a few big leaves, each three rounded, toothed leaflets on its own long
+ * stem, fanning out and flopping over; flowering, white five-petalled flowers with yellow middles
+ * stand up on stalks of their own. Each merged into one mesh per colour, none a target for taps
+ * (the greenhouse finds what's under a finger by where things are on the screen).
  */
 
 /** The seeds round a berry: [height up it (0 tip, 1 top), angle round it], spread evenly. */
@@ -87,73 +88,174 @@ function addCalyx(parts: Parts, radius: number, leaf: string): void {
   ]);
 }
 
+/** Leaves and their lean, droop and rise, by place in a clump (so no two leaves sit the same). */
+const leafLook = [
+  { out: 1, droop: 1, rise: 0.8, turn: 0 },
+  { out: 0.8, droop: 0.65, rise: 1, turn: 0.22 },
+  { out: 0.95, droop: 1.2, rise: 0.7, turn: -0.18 },
+  { out: 0.6, droop: 0.35, rise: 1.15, turn: 0.1 },
+  { out: 0.9, droop: 0.9, rise: 0.85, turn: -0.25 },
+  { out: 0.75, droop: 0.55, rise: 1.05, turn: 0.3 },
+  { out: 1, droop: 1.1, rise: 0.75, turn: -0.05 },
+  { out: 0.7, droop: 0.45, rise: 1.1, turn: 0.15 },
+  { out: 0.85, droop: 0.8, rise: 0.9, turn: -0.3 },
+];
+
 /**
- * A strawberry bush `size` m across at its leaves (a grown one's `bush.size`: `bush.leaves`
- * three-lobed leaves round its middle on short stalks and half as many standing up through it,
- * `bush.leaf` a lobe, all sized with it), its origin on the soil. `leaves` how many (a sprout has
- * two, small), and with `flowers` its white flowers on top. The ripe berries hang off it as models
- * of their own (so each can be picked).
+ * A strawberry plant `size` m across (a grown one's `bush.size`), its origin on the soil at its
+ * crown: `leaves` leaves (`bush.leaves` grown; a sprout two), each three toothed leaflets on its own
+ * stem, all sized with it, spread round it (a top plant) or fanned `fan` radians either side of +z
+ * (a pocket's, facing out of its pocket), leaning out and flopping `bush.droopDeg` over at their
+ * ends. With `flowers`, that many white flowers stand up through it on stalks. The ripe berries
+ * hang off it as models of their own (so each can be picked; see `berryStalk`).
  */
-export function strawberryBush(
+export function strawberryPlant(
   size: number,
   crop: Crop,
   bush: GameData['greenhouse']['plant']['bush'],
   materials: Materials,
-  options: { leaves?: number; flowers?: boolean } = {},
+  options: { leaves?: number; flowers?: number; fan?: number } = {},
 ): THREE.Group {
   const { leaf, light } = crop.colours;
   const flower = crop.colours.flower ?? light;
   const parts = new Parts();
   const count = options.leaves ?? bush.leaves;
-  // Its leaves are sized with it (a sprout's smaller).
+  const fan = options.fan ?? Math.PI;
   const k = size / bush.size;
-  const lobe = bush.leaf * k;
-  const reach = size / 2;
-  const turn = new THREE.Matrix4();
-  // An outer ring of leaves leaning out low, and (a grown bush) an inner ring and a crown standing
-  // up through the middle, so it reads as a full mound and not a wreath.
-  const rings =
-    count <= 2
-      ? [{ n: count, out: 0.25, high: 0.55, tip: 0.5 }]
-      : [
-          { n: count, out: 0.6, high: 0.32, tip: 0.3 },
-          { n: Math.ceil(count / 2), out: 0.18, high: 0.55, tip: 0.75 },
-          { n: 3, out: 0.02, high: 0.66, tip: 0.55 },
-        ];
-  for (const [r, ring] of rings.entries()) {
-    for (let i = 0; i < ring.n; i++) {
-      const around = (i / ring.n) * Math.PI * 2 + 0.3 + r * 0.9;
-      const out = reach * ring.out;
-      const high = size * ring.high;
-      turn.makeRotationY(-around);
-      const stalk = new THREE.CylinderGeometry(lobe * 0.1, lobe * 0.12, high, 5)
-        .translate(0, high / 2, 0)
-        .rotateZ(-Math.atan2(out, high) * 0.9)
-        .applyMatrix4(turn);
-      parts.add(stalk, leaf);
-      // Three lobes at the stalk's end, fanned out, tipped up.
-      for (let l = 0; l < 3; l++) {
-        const fan = (l - 1) * 0.8;
-        const lobeGeometry = new THREE.SphereGeometry(lobe, 8, 6)
-          .scale(0.85, 0.3, 1)
-          .translate(lobe * 0.8, 0, 0)
-          .rotateZ(ring.tip)
-          .rotateY(fan)
-          .translate(out, high, 0)
-          .applyMatrix4(turn);
-        parts.add(lobeGeometry, (i + l + r) % 2 === 0 ? leaf : light);
-      }
-    }
+  const stem = bush.stem * k;
+  const leaflet = bush.leaflet * k;
+  const shape = leafletGeometry(leaflet, bush.teeth);
+  // A little crown on the soil the stems come up out of.
+  parts.add(
+    new THREE.SphereGeometry(stem * 0.16, 8, 5),
+    leaf,
+    [0, stem * 0.06, 0],
+    [0, 0, 0],
+    [1, 0.6, 1],
+  );
+  for (let i = 0; i < count; i++) {
+    const look = leafLook[i % leafLook.length] ?? { out: 1, droop: 1, rise: 1, turn: 0 };
+    // Round it evenly (a whole clump), or across its fan, each a little off its even place.
+    const even =
+      fan >= Math.PI ? (i / count) * Math.PI * 2 + 0.4 : fan * ((2 * (i + 0.5)) / count - 1);
+    const around = even + look.turn * (fan >= Math.PI ? 1 : 0.5);
+    const droop = ((bush.droopDeg * Math.PI) / 180) * look.droop * (count <= 2 ? 0.3 : 1);
+    addLeaf(parts, {
+      around,
+      out: stem * look.out * 0.85,
+      rise: stem * look.rise,
+      droop,
+      shape,
+      leaflet,
+      colour: i % 2 === 0 ? leaf : light,
+      vein: i % 2 === 0 ? light : leaf,
+    });
   }
-  if (options.flowers) {
-    for (let i = 0; i < 3; i++) {
-      const around = (i / 3) * Math.PI * 2 + 1.1;
-      const x = Math.cos(around) * reach * 0.45;
-      const z = Math.sin(around) * reach * 0.45;
-      addFlower(parts, [x, size * 0.62, z], bush.flower * k, flower, crop.colours.speck ?? flower);
-    }
+  shape.dispose();
+  for (let f = 0; f < (options.flowers ?? 0); f++) {
+    // Each on a stalk up through the leaves, toward the front.
+    const around = fan >= Math.PI ? 0.5 + f * 2.3 : fan * 0.6 * (f % 2 === 0 ? -0.5 : 0.5);
+    const top = new THREE.Vector3(
+      Math.sin(around) * stem * 0.35,
+      stem * 0.95,
+      Math.cos(around) * stem * 0.35,
+    );
+    parts.add(berryStalk(new THREE.Vector3(0, stem * 0.06, 0), top, stem * 0.03, 0.3), leaf);
+    addFlower(parts, [top.x, top.y, top.z], bush.flower * k, flower, crop.colours.speck ?? flower);
   }
   return group(parts, materials);
+}
+
+/**
+ * One leaf (`plant` its look): a stem from the crown rising `rise` and leaning `out` m the way
+ * `around` points (radians round from +z, + toward +x), arching over at its end, and three
+ * leaflets fanned there, pitched `droop` down: flopping over.
+ */
+function addLeaf(
+  parts: Parts,
+  leaf: {
+    around: number;
+    out: number;
+    rise: number;
+    droop: number;
+    shape: THREE.BufferGeometry;
+    leaflet: number;
+    colour: string;
+    vein: string;
+  },
+): void {
+  const { around, out, rise, droop, shape, leaflet } = leaf;
+  // Built along +x (out) and up, then turned to face `around`.
+  const facing = new THREE.Matrix4().makeRotationY(around - Math.PI / 2);
+  const tip = new THREE.Vector3(out, rise, 0);
+  const curve = new THREE.CubicBezierCurve3(
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(out * 0.1, rise * 0.8, 0),
+    new THREE.Vector3(out * 0.55, rise * 1.15, 0),
+    tip,
+  );
+  parts.add(new THREE.TubeGeometry(curve, 8, leaflet * 0.06, 4).applyMatrix4(facing), leaf.colour);
+  // Its three leaflets: the middle one straight on, the two beside it turned out and a little
+  // smaller, all pitched down at the stem's end.
+  for (const side of [-1, 0, 1]) {
+    const k = side === 0 ? 1 : 0.86;
+    const place = (g: THREE.BufferGeometry): THREE.BufferGeometry =>
+      g
+        .scale(k, 1, k)
+        .rotateY(side * 0.95)
+        .rotateZ(-droop)
+        .translate(tip.x, tip.y, tip.z)
+        .applyMatrix4(facing);
+    parts.add(place(shape.clone()), leaf.colour);
+    // Its middle vein, a paler line down it.
+    parts.add(
+      place(
+        new THREE.BoxGeometry(leaflet * 0.78, leaflet * 0.02, leaflet * 0.05).translate(
+          leaflet * 0.45,
+          leaflet * 0.07,
+          0,
+        ),
+      ),
+      leaf.vein,
+    );
+  }
+}
+
+/**
+ * A leaflet `length` m long, flat with its tip along +x from its base at the origin: a rounded oval
+ * a little narrower than long, `teeth` soft teeth down each side of its outer two thirds, cupped
+ * up at its edges, and thin (both its faces show, seen from above or flopped over).
+ */
+function leafletGeometry(length: number, teeth: number): THREE.BufferGeometry {
+  const half = length / 2;
+  const wide = length * 0.37;
+  const shape = new THREE.Shape();
+  const points = Math.max(18, teeth * 6 + 8);
+  for (let i = 0; i < points; i++) {
+    const a = (i / points) * Math.PI * 2;
+    // Along its edge from the base (0) round the tip (π) and back; teeth past its inner third.
+    const t = (a - 0.3 * Math.PI) / (1.4 * Math.PI);
+    const saw = teeth > 0 && t > 0 && t < 1 ? (t * (teeth * 2 + 1)) % 1 : 1;
+    const bulge = 1 + 0.08 * (1 - saw);
+    const x = half - half * Math.cos(a) * bulge;
+    const y = wide * Math.sin(a) * bulge;
+    if (i === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: length * 0.05,
+    bevelEnabled: false,
+    curveSegments: 1,
+  }).rotateX(-Math.PI / 2);
+  // Cupped: its sides lifted.
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const across = position.getZ(i) / wide;
+    position.setY(i, position.getY(i) + across * across * length * 0.14);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /** A flower `size` m across: five round white petals round a yellow middle, facing up. */
@@ -184,20 +286,24 @@ function addFlower(
 }
 
 /**
- * Where a bush's ripe berries hang (x, y, z from its middle on the soil: their tops), `count` of
- * them fanned `bush.fanDeg` round its front edge, `bush.out` from its middle.
+ * A thin stalk from `from` to `to` (a flower's, or a berry's to its leafy top), `radius` thick,
+ * arching up `lift` of its length on the way.
  */
-export function berrySpots(
-  count: number,
-  bush: GameData['greenhouse']['plant']['bush'],
-): [number, number, number][] {
-  return Array.from({ length: count }, (_, i) => {
-    // Round the front of the bush (toward the camera), where a finger can reach them all: one
-    // in front and the rest fanned either side.
-    const fan = count === 1 ? 0 : (i / (count - 1) - 0.5) * bush.fanDeg * (Math.PI / 180);
-    const around = Math.PI / 2 + fan;
-    return [Math.cos(around) * bush.out, bush.hang + bush.berry, Math.sin(around) * bush.out];
-  });
+export function berryStalk(
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  radius: number,
+  lift: number,
+): THREE.BufferGeometry {
+  const length = from.distanceTo(to);
+  const up = Math.max(from.y, to.y) + length * lift;
+  const curve = new THREE.CubicBezierCurve3(
+    from.clone(),
+    new THREE.Vector3(from.x + (to.x - from.x) * 0.25, up, from.z + (to.z - from.z) * 0.25),
+    new THREE.Vector3(from.x + (to.x - from.x) * 0.8, up, from.z + (to.z - from.z) * 0.8),
+    to.clone(),
+  );
+  return new THREE.TubeGeometry(curve, 10, radius, 4);
 }
 
 /** The parts merged into a group, none of them a target for taps. */

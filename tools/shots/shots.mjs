@@ -390,23 +390,23 @@ const views = {
       await settle(page, 1200);
     },
   },
-  // The strawberry jars growing at the normal pace, each bush with its ring: a sprout a while
-  // after its watering, and one in flower nearly ripe; carrots growing beside them.
+  // The strawberry jars growing at the normal pace, each with its ring: sprouts in the top and the
+  // pockets a while after its watering, and one in flower nearly ripe; carrots growing beside them.
   'strawberries-growing': {
     at: '/?named&new&test',
     go: async (page) => {
       await call(page, 'atGreenhouse');
       await has(page, 'room', 'greenhouse');
       for (const [spot, seconds] of [
-        [0, 30],
-        [1, 100],
+        [0, 15],
+        [1, 50],
       ]) {
         await call(page, 'plantAt', 1, spot);
         if (seconds > 0) await call(page, 'growCrops', seconds, 1, spot);
       }
       for (const [spot, seconds] of [
-        [1, 20],
-        [4, 80],
+        [1, 10],
+        [4, 40],
       ]) {
         await call(page, 'plantAt', 0, spot);
         await call(page, 'growCrops', seconds, 0, spot);
@@ -425,8 +425,8 @@ const views = {
       await page.waitForTimeout(170);
     },
   },
-  // A bush picked bare stays (Brandon, Dec 12): the back jar's back to its leaves, thirsty (its
-  // water drop over it); the front one's watered again and growing back (its ring), after it was
+  // A jar picked bare stays (Brandon, Dec 12): the back jar's plants back to their leaves, thirsty
+  // (its water drop over it); the front one's watered again and in flower (its ring), after it was
   // picked bare too.
   'strawberries-regrow': {
     at: '/?named&new&test&strawberries',
@@ -441,7 +441,7 @@ const views = {
         }
       }
       await has(page, 'treats', 'strawberry:6');
-      await call(page, 'growCrops', 20, 1, 1);
+      await call(page, 'growCrops', 40, 1, 1);
       await settle(page, 1500);
     },
   },

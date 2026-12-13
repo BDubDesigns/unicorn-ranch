@@ -2393,10 +2393,11 @@ export class RanchView {
 
   /**
    * Test hooks (the greenhouse): where its things are on the screen (CSS px), while it's in view: the
-   * seed basket, the can, her basket, a bed's spot, a crop's leaves. Null elsewhere.
+   * seed basket, the can, her basket, a bed's spot, a crop's leaves, a ripe berry, a strawberry
+   * jar's body. Null elsewhere.
    */
   greenhouseOnScreen(
-    what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'berry' | 'sow' | 'pour',
+    what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'berry' | 'jar' | 'sow' | 'pour',
     bed = 0,
     spot = 0,
     index = 0,
@@ -2406,6 +2407,7 @@ export class RanchView {
     const room = this.#greenhouse;
     if (what === 'seeds') return room.seedsOnScreen(screen, bed);
     if (what === 'berry') return room.berryOnScreen(bed, spot, index, screen);
+    if (what === 'jar') return room.jarOnScreen(bed, spot, screen);
     if (what === 'can') return room.canOnScreen(screen);
     if (what === 'basket') return room.basketOnScreen(screen);
     if (what === 'spot') return room.spotOnScreen(bed, spot, screen);

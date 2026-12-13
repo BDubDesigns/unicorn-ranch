@@ -12,10 +12,10 @@ import {
 import type { GameState } from '../core/state';
 import type { Crop, GameData } from '../data';
 import { box } from './buildings';
-import { cropDrawing, pickedModel, type CropDrawing } from './crop';
+import { cropDrawing, pickedModel, type CropDrawing, type CropMount } from './crop';
 import { berryMiddle } from './strawberry';
 import { RimGlow } from './glow';
-import { addJar } from './jar';
+import { addJar, jarPockets } from './jar';
 import { steppingStones } from './scenery';
 import type { Materials } from './materials';
 import { Parts } from './parts';
@@ -282,7 +282,7 @@ export class GreenhouseRoom {
         for (let spot = 0; spot < bed.cols * bed.rows; spot++) {
           const p = spotIn(bedIndex, spot, data);
           if (!p) continue;
-          addJar(parts, p, bed.height, config.jar, colours.soil);
+          addJar(parts, p, bed.height, config.jar, colours.soil, this.#mirrored(bedIndex, spot));
           this.#spots.push(this.#spotView(bedIndex, spot, p, top, crop));
         }
         continue;
@@ -557,7 +557,7 @@ export class GreenhouseRoom {
     );
     mound.scale.y = 0.55;
     mound.position.copy(at);
-    const drawing = cropDrawing(crop, this.#data, this.#materials);
+    const drawing = cropDrawing(crop, this.#data, this.#materials, this.#mountOf(bed, spot, top));
     const heights = new Map<string, number>();
     for (const [id, stage] of drawing.stages) {
       stage.position.copy(at);
@@ -615,6 +615,33 @@ export class GreenhouseRoom {
       glow,
       timer,
     };
+  }
+
+  /**
+   * Where a strawberry jar's plants grow, from a spot's middle on its soil `top` m up (its lip, and
+   * each pocket: see `jarPockets`); null for a wooden bed.
+   */
+  #mountOf(bed: number, spot: number, top: number): CropMount | null {
+    const b = this.#config.beds[bed];
+    if (b?.look !== 'jar') return null;
+    const { jar } = this.#config;
+    const mirrored = this.#mirrored(bed, spot);
+    return {
+      lip: { out: jar.mouth + jar.lip, up: jar.soil },
+      mirrored,
+      pockets: jarPockets(b.height, jar, mirrored).map(({ at, turn }) => ({
+        at: new THREE.Vector3(at[0], at[1] - top, at[2]),
+        turn,
+        rim: jar.pocket * 0.45,
+      })),
+    };
+  }
+
+  /** Whether a spot's jar is mirrored: every other row from the front (see `jar.mirrorRows`). */
+  #mirrored(bed: number, spot: number): boolean {
+    const b = this.#config.beds[bed];
+    if (b?.look !== 'jar' || !this.#config.jar.mirrorRows) return false;
+    return (b.rows - 1 - Math.floor(spot / b.cols)) % 2 === 1;
   }
 
   /**
@@ -810,6 +837,17 @@ export class GreenhouseRoom {
     return view ? this.#toScreen(view.at, screen) : null;
   }
 
+  /**
+   * Where a spot's strawberry jar's body is on the screen: its middle just under its lip (a test
+   * hook's tap on a jar, nearest the jar behind it); null for a wooden bed's spot.
+   */
+  jarOnScreen(bed: number, spot: number, screen: Screen): [number, number] | null {
+    const view = this.#view(bed, spot);
+    if (!view || this.#config.beds[bed]?.look !== 'jar') return null;
+    const { jar } = this.#config;
+    return this.#toScreen(view.at.clone().setY(view.at.y + jar.soil - jar.lip), screen);
+  }
+
   #view(bed: number, spot: number): SpotView | undefined {
     return this.#spots.find((s) => s.bed === bed && s.spot === spot);
   }
@@ -892,10 +930,17 @@ export class GreenhouseRoom {
     if (!state) return false;
     const near = (p: [number, number] | null): number =>
       p ? Math.hypot(p[0] - x, p[1] - y) : Infinity;
-    // A ripe berry under her finger: the nearest, picked at once.
+    // A ripe berry under her finger, picked at once: the nearest within reach (Brandon, Dec 13:
+    // "you have to tap the correct spot, but a decently oversized hit box"); on a jar, only one of
+    // that jar's, never the other's (the front one where they overlap on the screen).
+    let on: SpotView | null = null;
+    for (const view of this.#spots) {
+      if (view.crop.pick !== 'tap' || !this.#onJar(view, x, y, screen)) continue;
+      if (!on || view.at.z > on.at.z) on = view;
+    }
     let berry: { view: SpotView; index: number; off: number } | null = null;
     for (const view of this.#spots) {
-      if (view.crop.pick !== 'tap' || view.stage !== 'ready') continue;
+      if (view.crop.pick !== 'tap' || view.stage !== 'ready' || (on && view !== on)) continue;
       for (const index of view.drawing.fruit.keys()) {
         if (view.gone.includes(index)) continue;
         const off = near(this.#toScreen(this.#fruitPoint(view, index), screen));
@@ -939,6 +984,26 @@ export class GreenhouseRoom {
       return true;
     }
     return false;
+  }
+
+  /**
+   * Whether a point on the screen is on a spot's strawberry jar's body as drawn: between its lip and
+   * its foot, within its belly's width of the line up its middle (a wooden bed's spots have none).
+   */
+  #onJar(view: SpotView, x: number, y: number, screen: Screen): boolean {
+    if (this.#config.beds[view.bed]?.look !== 'jar') return false;
+    const { jar } = this.#config;
+    const lip = view.at.clone().setY(view.at.y + jar.soil);
+    const [ax, ay] = this.#toScreen(lip, screen);
+    const [bx, by] = this.#toScreen(new THREE.Vector3(view.at.x, 0, view.at.z), screen);
+    const [wx] = this.#toScreen(lip.clone().setX(lip.x + jar.radius), screen);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const along = dx * dx + dy * dy;
+    const t = along > 0 ? ((x - ax) * dx + (y - ay) * dy) / along : -1;
+    // (Above its lip is its plants', and the jar behind's, not its body.)
+    if (t < 0 || t > 1) return false;
+    return Math.hypot(x - (ax + t * dx), y - (ay + t * dy)) <= Math.abs(wx - ax);
   }
 
   /**
@@ -1095,9 +1160,11 @@ export class GreenhouseRoom {
       else view.mound.scale.set(1, 0.55, 1);
       const shown = this.#stageDrawing(view, stage);
       for (const group of view.drawing.stages.values()) group.visible = group === shown;
-      // (A carrot pops up out of the soil as it's ready, so its group stays full size; a bush
-      // pops in, and its berries with it.)
-      if (shown) shown.scale.setScalar(stage === 'ready' && view.crop.pick === 'tug' ? 1 : pop);
+      // (A carrot pops up out of the soil as it's ready, so its group stays full size; each of a
+      // jar's plants pops in where it grows, its berries with it.)
+      if (shown && view.crop.pick === 'tap') {
+        for (const plant of shown.children) plant.scale.setScalar(pop);
+      } else if (shown) shown.scale.setScalar(stage === 'ready' ? 1 : pop);
       for (const [i, fruit] of view.drawing.fruit.entries()) {
         fruit.visible = !view.gone.includes(i);
       }
@@ -1203,7 +1270,10 @@ export class GreenhouseRoom {
         else if (dry) strength = cues.faint;
       } else if (free && stage === 'ready') strength = 1;
       else if (free && dry) strength = cues.faint;
-      view.glow.show(strength > 0, dtS, strength);
+      // (Ripe berries bob in turn as their cue: a glowing ring round the plant read as a wreath,
+      // Brandon, Dec 13: "It looks like a ring around a leaf".)
+      const bobbing = stage === 'ready' && view.crop.pick === 'tap';
+      view.glow.show(strength > 0 && !bobbing, dtS, strength);
       spots.push(strength === 0 ? '-' : strength === 1 ? 'O' : 'o');
     }
     // The seed baskets and the can swell like the wedding's garland, glowing round their feet.

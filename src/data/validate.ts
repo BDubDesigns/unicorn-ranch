@@ -97,6 +97,26 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   const [width, , depth] = house.size;
   const benchFront = house.bench.at[1] + house.bench.size[2] / 2;
+  // A bed's spots (x, z), as core/greenhouse's spotIn places them, and how far its footprint reaches
+  // from its middle each way: a wooden bed's frame, or its jars' bellies.
+  const spotsOf = (bed: (typeof house.beds)[number]): [number, number][] =>
+    Array.from({ length: bed.cols * bed.rows }, (_, i) => {
+      const col = i % bed.cols;
+      const row = Math.floor(i / bed.cols);
+      const x = bed.at[0] + (col - (bed.cols - 1) / 2) * bed.apart;
+      return [
+        x + (row - (bed.rows - 1) / 2) * bed.stagger,
+        bed.at[1] + (row - (bed.rows - 1) / 2) * bed.apart,
+      ];
+    });
+  const bedReach = (bed: (typeof house.beds)[number]): [number, number] =>
+    bed.look === 'jar'
+      ? [
+          ((bed.cols - 1) * bed.apart + (bed.rows - 1) * Math.abs(bed.stagger)) / 2 +
+            house.jar.radius,
+          ((bed.rows - 1) * bed.apart) / 2 + house.jar.radius,
+        ]
+      : [(bed.cols * bed.apart) / 2, (bed.rows * bed.apart) / 2];
   for (const [index, bed] of house.beds.entries()) {
     const at: Path = ['greenhouse', 'beds', index];
     known(data.crops, bed.crop, [...at, 'crop'], 'crop');
@@ -107,11 +127,21 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     if (!bed.planted && bed.seeds === undefined)
       issue([...at, 'seeds'], 'Its seeds go on the bench');
-    if (bed.look === 'jar' && bed.apart < house.jar.radius * 2 + 0.04) {
-      issue([...at, 'apart'], 'Its jars stand closer than they are wide');
+    if (bed.look === 'jar') {
+      const spots = spotsOf(bed);
+      const tight = spots.some(([x, z], i) =>
+        spots.slice(i + 1).some(([u, v]) => Math.hypot(x - u, z - v) < house.jar.radius * 2 + 0.04),
+      );
+      if (tight) issue([...at, 'apart'], 'Its jars stand closer than they are wide');
+      // A berry from the plant in its top and one from each pocket's (Brandon, Dec 13).
+      const crop = data.crops[bed.crop];
+      if (crop?.pick === 'tap' && crop.picks !== house.jar.pockets.length + 1) {
+        issue([...at, 'crop'], 'A jar has a berry from its top and one from each pocket');
+      }
+    } else if (bed.stagger !== 0) {
+      issue([...at, 'stagger'], 'A wooden bed’s rows stand square');
     }
-    const halfW = (bed.cols * bed.apart) / 2;
-    const halfD = (bed.rows * bed.apart) / 2;
+    const [halfW, halfD] = bedReach(bed);
     if (Math.abs(bed.at[0]) + halfW > width / 2 || bed.at[1] + halfD > house.front) {
       issue([...at, 'at'], 'The bed runs through the glass');
     }
@@ -128,8 +158,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // Beds stand apart (their planks clear of each other's), and seed baskets don't overlap.
   for (const [i, a] of house.beds.entries()) {
     for (const b of house.beds.slice(i + 1)) {
-      const apartX = Math.abs(a.at[0] - b.at[0]) - (a.cols * a.apart + b.cols * b.apart) / 2;
-      const apartZ = Math.abs(a.at[1] - b.at[1]) - (a.rows * a.apart + b.rows * b.apart) / 2;
+      const [aW, aD] = bedReach(a);
+      const [bW, bD] = bedReach(b);
+      const apartX = Math.abs(a.at[0] - b.at[0]) - (aW + bW);
+      const apartZ = Math.abs(a.at[1] - b.at[1]) - (aD + bD);
       if (Math.max(apartX, apartZ) < 0) issue(['greenhouse', 'beds', i, 'at'], 'Two beds overlap');
     }
   }

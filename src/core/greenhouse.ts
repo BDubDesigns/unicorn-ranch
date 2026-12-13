@@ -64,8 +64,10 @@ export function spotIn(bedIndex: number, spot: number, data: GameData): [number,
   if (!bed || spot < 0 || spot >= bed.cols * bed.rows) return null;
   const col = spot % bed.cols;
   const row = Math.floor(spot / bed.cols);
+  // (Each row further forward stands `stagger` m further right: strawberry jars, so the front one
+  // hides none of the back one's pockets.)
   return [
-    bed.at[0] + (col - (bed.cols - 1) / 2) * bed.apart,
+    bed.at[0] + (col - (bed.cols - 1) / 2) * bed.apart + (row - (bed.rows - 1) / 2) * bed.stagger,
     bed.at[1] + (row - (bed.rows - 1) / 2) * bed.apart,
   ];
 }
@@ -145,11 +147,17 @@ export function growWatered(crop: CropState, seconds: number, data: GameData): C
   return growCrop(watered, seconds, data);
 }
 
-/** A moment of a crop's life: watered, it grows on to ready; thirsty, or ready, it waits. */
+/**
+ * A moment of a crop's life: watered, it grows on to ready; thirsty, or ready, it waits. From its
+ * watering it's ready `growS` later, wherever it was watered (Brandon, Dec 13: "1 minute grow times
+ * everywhere"): a bush back at its leaves goes through the rest of its stages in the same minute a
+ * seed takes for all of them.
+ */
 export function growCrop(crop: CropState, dtS: number, data: GameData): CropState {
   const look = data.crops[crop.crop];
   if (!look || crop.wateredS === null || crop.grownS >= look.growS) return crop;
-  return { ...crop, grownS: Math.min(look.growS, crop.grownS + dtS) };
+  const pace = (look.growS - crop.wateredS) / look.growS;
+  return { ...crop, grownS: Math.min(look.growS, crop.grownS + dtS * pace) };
 }
 
 /** A moment of play for every bed (time passes only while she plays, wherever she is). */

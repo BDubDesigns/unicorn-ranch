@@ -1,20 +1,21 @@
+import { growS } from './growing';
 import type { GameDataInput } from './schema';
 
 // Crops (queue 34; Brandon, Dec 12: "Yeah those are all good"): treats grown in the greenhouse's
 // beds, as apples are on the trees. Each is a treat too (its name goes in her basket, a unicorn's
 // favourite and what brings a wild one). A new crop is one more entry here and a bed for it below.
-// Times are first guesses for Brandon's feel test ("over a couple of minutes of play").
+// Each grows to ready a minute after its watering, as everything that grows (src/data/growing.ts).
 export const crops = {
   carrot: {
     // Its pictures and its plush look: an orange root, feathery green tops, a pale seed.
     model: 'carrot',
     colours: { fruit: 'carrot', deep: 'carrotDeep', leaf: 'carrotLeaf', light: 'carrotLeafLight' },
     seed: 'carrotSeed',
-    // Two minutes of growing (time passes only while she plays) on one watering (Brandon, Dec 12:
-    // "only require watering once per growth cycle. Lara is gonna get annoyed having to come back
-    // twice to water"; it was twice). The first drop from the can waters it all the way (Brandon,
+    // A minute of growing on one watering (Brandon, Dec 12: "only require watering once per
+    // growth cycle. Lara is gonna get annoyed having to come back twice to water"; Dec 13: "1
+    // minute grow times everywhere"). The first drop from the can waters it all the way (Brandon,
     // Dec 12: "autoswitch to fully water once any water at all hits it").
-    growS: 120,
+    growS,
     // Its stages, as shares of `growS` grown: a sprout soon after its water, then leaves halfway;
     // ready at the end (a stage of its own). Each pops in.
     stages: [
@@ -30,8 +31,8 @@ export const crops = {
   // of three-lobed leaves, white flowers, then plump red berries with cream seeds, tapped off one
   // at a time into her basket; three berries a bush. The bush stays (Brandon, Dec 12: "they just
   // need water not to be replanted the bush stays after growing"): picked bare, it's back to its
-  // leaves, thirsty, and one watering brings flowers, then berries again. From a seed, two minutes
-  // as carrots; again from its leaves, the second half of that (a minute). Guesses for Brandon.
+  // leaves, thirsty, and one watering brings flowers, then berries again: a minute from a seed, and
+  // a minute again from its leaves (a watering grows a crop to ready in `growS`, wherever it was).
   strawberry: {
     model: 'strawberry',
     colours: {
@@ -43,7 +44,7 @@ export const crops = {
       speck: 'strawberrySpeck',
     },
     seed: 'strawberrySeed',
-    growS: 120,
+    growS,
     // A sprout, then the bush's leaves halfway, then flowers; ready, its berries.
     stages: [
       { id: 'sprout', at: 0.08 },
@@ -122,53 +123,65 @@ export const greenhouse = {
   // crops land (as many as she has drawn in it, up to `shown`).
   basket: { at: [0, 0.98], radius: 0.22, height: 0.2, shown: 8 },
   // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart round its middle `at`
-  // (x, z), `height` m tall: a raised wooden bed, or a strawberry jar each. Its seed basket's on the
+  // (x, z), each row further forward `stagger` m further right, `height` m tall: a raised wooden
+  // bed, or a strawberry jar each. Its seed basket's on the
   // bench at `seeds`. The carrots' six spots in a wooden bed on the left; on the right, two raised
   // strawberry jars, a bush in each (Brandon, Dec 12: "keep just the 1 6 spot carrot planter and
   // then on the right ... its just 2 strawberry planters in raised pots"; a bush gives three
   // berries, so six spots of them felt like too many). She plants each jar once, from its seed
-  // basket (`planted: true` instead: a bush in each at a new game, and no basket). Pumpkins later,
-  // one more bed here.
+  // basket (Brandon, Dec 13: "Lara plants it once"; `planted: true` instead: a bush in each at a new
+  // game, and no basket). The jars are big and stand in from the right edge, the back one left of
+  // the front one, so a pocket's berry is a fair target for a small finger at 360 × 640 and neither
+  // jar hides the other's (Dec 13). Pumpkins later, one more bed here.
   beds: [
     {
       crop: 'carrot',
       look: 'bed',
-      at: [-0.42, 0.18],
+      at: [-0.58, 0.18],
       planted: false,
       seeds: -0.62,
       cols: 3,
       rows: 2,
-      apart: 0.42,
+      apart: 0.38,
+      stagger: 0,
       height: 0.3,
     },
     {
       crop: 'strawberry',
       look: 'jar',
-      at: [0.78, 0.15],
+      at: [0.52, 0.14],
       planted: false,
       seeds: 0.42,
       cols: 1,
       rows: 2,
-      apart: 0.62,
-      height: 0.5,
+      apart: 0.72,
+      stagger: 0.26,
+      height: 0.62,
     },
   ],
   // The strawberry jar (queue 35; a real kind of pot, tall terracotta with cupped pockets round
   // its sides, so the bushes read apart from the carrots' wooden bed: Brandon, Dec 12, "some sort
-  // of something to differentiate"): a belly `radius` round, its pockets round the front and sides.
-  // Guesses, checked on screenshots.
+  // of something to differentiate"): a belly `radius` round. Two pockets, a strawberry plant in
+  // each, one up on its left and one low on its right (`deg` round from facing the camera, + to
+  // the right; `up` a share of its height), each turned three-quarters toward the camera (Brandon,
+  // Dec 13: "One on each side and one on top"; "don't put the pockets straight on and parallel with
+  // each other, they can be moved toward the center a bit without being centered"). Guesses,
+  // checked on screenshots.
   jar: {
-    radius: 0.17,
-    foot: 0.12,
-    mouth: 0.125,
-    lip: 0.025,
-    soil: 0.03,
-    pocket: 0.085,
+    radius: 0.23,
+    foot: 0.16,
+    mouth: 0.165,
+    lip: 0.03,
+    soil: 0.035,
+    pocket: 0.12,
     pockets: [
-      { deg: -55, up: 0.42 },
-      { deg: 40, up: 0.58 },
-      { deg: 150, up: 0.46 },
+      { deg: -44, up: 0.66 },
+      { deg: 46, up: 0.36 },
     ],
+    // Every other row of jars from the front mirrored (its pockets up on the right and low on the
+    // left), so the low pocket of the jar behind faces the open side, never hidden by the one in
+    // front.
+    mirrorRows: true,
     colour: 'terracotta',
     deep: 'terracottaDeep',
   },
@@ -215,12 +228,13 @@ export const greenhouse = {
   // comes out once she's pulled `pullShare` of the screen's short side, rising `rise` m and
   // wobbling as it goes. Out, it pops up and arcs into her basket over `flyS`, `arc` m up at the top.
   tug: { grabPx: 64, pullShare: 0.14, rise: 0.14, wobbleDeg: 9, flyS: 0.55, arc: 0.45 },
-  // Tapping a strawberry off its bush (queue 35): a tap within `grabPx` (CSS px) of a ripe berry
-  // picks it, the nearest. It swells `popScale` over `popS` with a `burst` of sparkles and a soft
+  // Tapping a strawberry off its plant (queue 35): a tap picks the nearest ripe berry of the jar
+  // nearest it, within `grabPx` (CSS px: well over a 5-year-old's fingertip; Brandon, Dec 13: "a
+  // decently oversized hit box"), never one from the other jar. It swells `popScale` over `popS` with a `burst` of sparkles and a soft
   // `pop` (a bright little plip, a stand-in made on the spot), then arcs into her basket over
   // `flyS` (the tug's arc). First guesses for Brandon's feel test.
   tap: {
-    grabPx: 48,
+    grabPx: 72,
     popS: 0.12,
     popScale: 1.45,
     burst: 4,
@@ -244,21 +258,27 @@ export const greenhouse = {
     root: 0.075,
     sprout: 0.3,
     leaves: 0.65,
-    // A strawberry bush `size` m across grown: `leaves` three-lobed leaves round it (and half as
-    // many standing up through it), each lobe `leaf` m; white flowers `flower` across; ripe berries
-    // `berry` m long, fanned `fanDeg` round its front `out` m from its middle, `hang` m off the soil
-    // (big and in front, where her finger can get at them), lolling `lollDeg` out so their red
-    // faces show from above.
+    // A strawberry plant (Brandon, Dec 13: the tight rosette looked "like a ring around a leaf ...
+    // Just not realistic looking yet"): a loose clump `size` m across grown, of `leaves` leaves,
+    // each three rounded leaflets `leaflet` m long with `teeth` teeth down each side, on its own
+    // stem `stem` m long, fanning out and flopping `droopDeg` over the jar's lip. White flowers
+    // `flower` across stand up on stalks of their own. Ripe, a berry `berry` m long hangs on a thin
+    // stalk `stalk` m long: the top plant's over the lip `topDeg` round from facing the camera, each
+    // pocket's out of its pocket, lolling `lollDeg` out so its red face shows from above. A pocket's
+    // plant is `pocket` the top one's size.
     bush: {
-      size: 0.24,
+      size: 0.4,
       leaves: 7,
-      leaf: 0.042,
-      flower: 0.06,
-      berry: 0.12,
-      out: 0.13,
-      hang: 0.02,
-      fanDeg: 110,
-      lollDeg: 55,
+      stem: 0.15,
+      leaflet: 0.1,
+      teeth: 5,
+      droopDeg: 40,
+      flower: 0.05,
+      berry: 0.115,
+      stalk: 0.08,
+      topDeg: 18,
+      pocket: 0.66,
+      lollDeg: 40,
     },
     popS: 0.35,
     drop: { size: 0.16, above: 0.2, bob: 0.02 },
@@ -272,9 +292,9 @@ export const greenhouse = {
     // (Sideways a little closer than for two side-by-side beds: the carrot bed, the jars and her
     // basket in front of them; upright as it was, the jars filling its right side.)
     inside: {
-      eye: [0.1, 2.6, 2.65],
-      look: [0.1, 0.22, -0.3],
-      upright: { eye: [0, 2.6, 2.0], look: [0, 0.2, -0.3] },
+      eye: [0.05, 2.78, 2.55],
+      look: [0.05, 0.2, -0.25],
+      upright: { eye: [-0.14, 2.7, 2.2], look: [-0.14, 0.2, -0.3] },
     },
   },
   // Its glass door, as her house's: a light, airy creak, a soft one as it shuts, and a soft bump

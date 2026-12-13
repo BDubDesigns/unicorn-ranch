@@ -15,24 +15,10 @@ export function addJar(
   height: number,
   jar: GameData['greenhouse']['jar'],
   soil: string,
+  mirrored = false,
 ): void {
-  const { radius, foot, mouth, lip, pocket, soil: soilDown } = jar;
-  // Its outline from the foot up, then over the lip and down inside to the soil.
-  const outline: [number, number][] = [
-    [0, 0],
-    [foot, 0],
-    [foot * 1.06, height * 0.06],
-    [radius * 0.92, height * 0.28],
-    [radius, height * 0.48],
-    [radius * 0.94, height * 0.66],
-    [mouth * 1.02, height * 0.84],
-    [mouth * 0.98, height * 0.9],
-    [mouth + lip * 0.7, height * 0.93],
-    [mouth + lip, height - lip * 0.5],
-    [mouth + lip * 0.6, height],
-    [mouth, height - lip * 0.2],
-    [mouth * 0.97, height - soilDown],
-  ];
+  const { mouth, pocket, soil: soilDown } = jar;
+  const outline = jarOutline(height, jar);
   const body = new THREE.LatheGeometry(
     outline.map(([r, y]) => new THREE.Vector2(r, y)),
     24,
@@ -45,7 +31,7 @@ export function addJar(
   ]);
   // Its pockets: a cup standing out of the belly, its open top dark, turned to face out.
   for (const { deg, up } of jar.pockets) {
-    const a = (deg * Math.PI) / 180;
+    const a = ((mirrored ? -deg : deg) * Math.PI) / 180;
     const y = height * up;
     const r = surface(outline, y) + pocket * 0.12;
     const x = at[0] + Math.sin(a) * r;
@@ -79,6 +65,48 @@ export function addJar(
       out(pocket * 0.04, pocket * 0.22),
     );
   }
+}
+
+/**
+ * Where each of a jar's pockets holds its plant (queue 35; Brandon, Dec 13: a strawberry in each
+ * pocket): the middle of its open top, from the jar's foot (x, y, z: y up from the floor, z toward
+ * the camera), and `turn`, the way it faces out (radians round from facing the camera); `mirrored`,
+ * its pockets on the other sides (see `jar.mirrorRows`).
+ */
+export function jarPockets(
+  height: number,
+  jar: GameData['greenhouse']['jar'],
+  mirrored = false,
+): { at: [number, number, number]; turn: number }[] {
+  const outline = jarOutline(height, jar);
+  return jar.pockets.map(({ deg, up }) => {
+    const turn = ((mirrored ? -deg : deg) * Math.PI) / 180;
+    const r = surface(outline, height * up) + jar.pocket * 0.16;
+    return {
+      at: [Math.sin(turn) * r, height * up + jar.pocket * 0.22, Math.cos(turn) * r],
+      turn,
+    };
+  });
+}
+
+/** A jar's outline from its foot up, then over its lip and down inside to its soil (radius, y). */
+function jarOutline(height: number, jar: GameData['greenhouse']['jar']): [number, number][] {
+  const { radius, foot, mouth, lip, soil } = jar;
+  return [
+    [0, 0],
+    [foot, 0],
+    [foot * 1.06, height * 0.06],
+    [radius * 0.92, height * 0.28],
+    [radius, height * 0.48],
+    [radius * 0.94, height * 0.66],
+    [mouth * 1.02, height * 0.84],
+    [mouth * 0.98, height * 0.9],
+    [mouth + lip * 0.7, height * 0.93],
+    [mouth + lip, height - lip * 0.5],
+    [mouth + lip * 0.6, height],
+    [mouth, height - lip * 0.2],
+    [mouth * 0.97, height - soil],
+  ];
 }
 
 /** How far out a turned outline is at height `y` (its radius there). */

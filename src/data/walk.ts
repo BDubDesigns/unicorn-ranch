@@ -1,3 +1,4 @@
+import { growS } from './growing';
 import type { GameDataInput } from './schema';
 
 // Walking round the ranch (speeds and sizes, where the unicorn likes to wander, the camera that
@@ -210,9 +211,9 @@ export const orchard = {
   start: { apples: 3, water: 0 },
   // Four seconds of the hose all the way open on its roots waters it.
   fillPerS: 0.25,
-  // Two and a half minutes of play from watered to ripe (Brandon: 2 to 5, tuned once there's
-  // more to do).
-  growS: 150,
+  // A minute of play from watered to ripe, as everything that grows (src/data/growing.ts; it was
+  // two and a half).
+  growS,
   harvest: 3,
   // A good shake: back and forth across the tree, each way at least an eighth of the screen (a
   // small hand's swipe), at a third of the screen a second or more: anything but a slow drag

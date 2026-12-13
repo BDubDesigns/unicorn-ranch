@@ -3254,7 +3254,8 @@ export const titleSchema = z.object({
  * A crop (queue 34): a treat grown in the greenhouse's beds (its name is a treat, as the apples'
  * are: in her basket, a unicorn's favourite, what brings a wild one). Planted (a seed, `seed` its
  * colour) it's thirsty; watered once (the can's first drop waters it all the way: Brandon, Dec 12,
- * "only require watering once per growth cycle"), it grows to ready over `growS` of play. Its
+ * "only require watering once per growth cycle"), it's ready `growS` of play later (wherever it was
+ * watered: a bush back at its leaves fruits again in `growS` too; one time for all, Dec 13). Its
  * `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it grows; grown all
  * the way it's ready, picked as `pick` says (carrots are tugged up by their leaves, strawberries
  * tapped off the bush: queue 35), `picks` times (a carrot once, a bush's berries one tap each).
@@ -3376,6 +3377,7 @@ export const greenhouseSchema = z.object({
         cols: z.int().min(1).max(6),
         rows: z.int().min(1).max(4),
         apart: positive,
+        stagger: z.number(),
         height: positive,
       }),
     )
@@ -3392,6 +3394,7 @@ export const greenhouseSchema = z.object({
     soil: positive,
     pocket: positive,
     pockets: z.array(z.object({ deg: z.number(), up: share })),
+    mirrorRows: z.boolean(),
     colour: paletteKey,
     deep: paletteKey,
   }),
@@ -3450,13 +3453,16 @@ export const greenhouseSchema = z.object({
     leaves: share,
     bush: z.object({
       size: positive,
-      leaves: z.int().min(3).max(12),
-      leaf: positive,
+      leaves: z.int().min(2).max(9),
+      stem: positive,
+      leaflet: positive,
+      teeth: z.int().min(0).max(12),
+      droopDeg: z.number().min(0).max(80),
       flower: positive,
       berry: positive,
-      out: positive,
-      hang: z.number().min(0),
-      fanDeg: z.number().min(0).max(360),
+      stalk: positive,
+      topDeg: z.number().min(-90).max(90),
+      pocket: share,
       lollDeg: z.number().min(0).max(90),
     }),
     popS: positive,

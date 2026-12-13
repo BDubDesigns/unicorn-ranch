@@ -24,6 +24,7 @@ import { feedTreat, holdTreat } from '../src/core/treats';
 import { moments, newVoice, pickLine } from '../src/core/voice';
 import { arrive, callToFence, comeToFence, feedWild, join } from '../src/core/wild';
 import { loadGameData, parseGameData, rawGameData } from '../src/data';
+import { growS } from '../src/data/growing';
 import { isMarkShape, markOutline } from '../src/view/markShape';
 
 // Strawberries and Berrybelle (queue 35): two strawberry jars beside the carrot bed, the same
@@ -79,6 +80,36 @@ describe('the strawberry jars', () => {
     // Raised: their soil higher than the bed's. On the right, each with its seed basket.
     expect(a && b && b.height > a.height && a.at[0] < b.at[0]).toBe(true);
     expect(a?.seeds).not.toBe(b?.seeds);
+  });
+
+  // Brandon, Dec 13: "the side pockets would have strawberries? One on each side and one on top",
+  // "don't put the pockets straight on and parallel with each other".
+  it('have two pockets, up on one side and low on the other, each turned three-quarters on', () => {
+    const { jar } = data.greenhouse;
+    expect(jar.pockets).toHaveLength(2);
+    const [left, right] = jar.pockets;
+    if (!left || !right) throw new Error('Two pockets expected');
+    // One off each side, neither facing straight on nor side-on, at different heights.
+    expect(Math.sign(left.deg)).toBe(-Math.sign(right.deg));
+    for (const { deg } of jar.pockets) {
+      expect(Math.abs(deg)).toBeGreaterThan(25);
+      expect(Math.abs(deg)).toBeLessThan(65);
+    }
+    expect(Math.abs(left.up - right.up)).toBeGreaterThan(0.15);
+    // A berry from its top plant and one from each pocket's.
+    expect(strawberry.picks).toBe(jar.pockets.length + 1);
+  });
+
+  it('stand one behind and left of the other, bigger than the carrot bed is tall', () => {
+    const back = spotIn(bed, 0, data);
+    const front = spotIn(bed, 1, data);
+    if (!back || !front) throw new Error('Two jars expected');
+    expect(front[1]).toBeGreaterThan(back[1]);
+    expect(front[0]).toBeGreaterThan(back[0]);
+    // Every carrot spot left of both jars.
+    for (let s = 0; s < 6; s++) {
+      expect(spotIn(carrotBed, s, data)?.[0] ?? Infinity).toBeLessThan(back[0]);
+    }
   });
 
   it('start empty, a seed planted once in each (or, as a data flag, a bush in each)', () => {
@@ -179,11 +210,10 @@ describe('tapping strawberries off the bush', () => {
     const bare = run(s, 30);
     expect(bare.beds[bed]?.[0]).toEqual(s.beds[bed]?.[0]);
     expect(plantSeed(bare, bed, 0, data)).toBe(bare);
-    const leavesAt = strawberry.stages.find((st) => st.id === 'leaves')?.at ?? 0;
     const again = waterSpot(bare, bed, 0, data);
     const seen: string[] = [];
     let g = again;
-    for (let t = 0; t < strawberry.growS; t += frame) {
+    for (let t = 0; t < strawberry.growS + frame; t += frame) {
       g = { ...g, beds: growBeds(g.beds, frame, data) };
       const stage = cropStage(
         g.beds[bed]?.[0] ?? { crop: '', grownS: 0, wateredS: null, picked: 0 },
@@ -192,9 +222,9 @@ describe('tapping strawberries off the bush', () => {
       if (seen.at(-1) !== stage) seen.push(stage);
     }
     expect(seen).toEqual(['leaves', 'flowers', 'ready']);
-    // Ready in the rest of a growing from its leaves.
-    const regrowS = strawberry.growS * (1 - leavesAt);
-    const nearly = { ...again, beds: growBeds(again.beds, regrowS - 0.5, data) };
+    // Ready a whole growing after its watering, from its leaves as from a seed (Brandon, Dec 13:
+    // "1 minute grow times everywhere").
+    const nearly = { ...again, beds: growBeds(again.beds, strawberry.growS - 0.5, data) };
     expect(readyCount(nearly, data, 'strawberry')).toBe(1);
     expect(
       readyCount({ ...nearly, beds: growBeds(nearly.beds, 0.6, data) }, data, 'strawberry'),
@@ -358,6 +388,26 @@ describe('Berrybelle', () => {
   });
 });
 
+describe('one grow time', () => {
+  // Brandon, Dec 13: "Prolly good to have 1 minute grow times everywhere for simplicity".
+  it('a minute for every crop, the red tree’s apples and a planted seed to a tree', () => {
+    expect(growS).toBe(60);
+    for (const crop of Object.values(data.crops)) expect(crop.growS).toBe(growS);
+    expect(data.orchard.growS).toBe(growS);
+    expect(data.planting.growS).toBe(growS);
+  });
+
+  it('a minute from a watering to ripe, from a seed or from a bush’s leaves', () => {
+    for (const from of [0, (strawberry.stages.find((s) => s.id === 'leaves')?.at ?? 0) * growS]) {
+      const watered: CropState = { crop: 'strawberry', grownS: from, wateredS: from, picked: 0 };
+      const beds = (seconds: number): GameState['beds'] =>
+        growBeds([[{ ...watered }]], seconds, data);
+      expect(cropStage(beds(growS - 0.5)[0]?.[0] ?? watered, data)).not.toBe('ready');
+      expect(cropStage(beds(growS + 0.01)[0]?.[0] ?? watered, data)).toBe('ready');
+    }
+  });
+});
+
 describe('the data is checked', () => {
   const withCrop = (crop: Record<string, unknown>): unknown => ({
     ...rawGameData,
@@ -400,6 +450,10 @@ describe('the data is checked', () => {
     );
     expect(() => parseGameData(beds({ planted: true, seeds: undefined }, bed))).not.toThrow();
     expect(() => parseGameData(beds({ apart: 0.2 }, bed))).toThrow(/closer than they are wide/);
+    expect(() => parseGameData(beds({ stagger: 0.2 }, carrotBed))).toThrow(/rows stand square/);
+    expect(() => parseGameData(withCrop({ picks: 2 }))).toThrow(
+      /a berry from its top and one from each pocket/,
+    );
     expect(() => parseGameData(withCrop({ regrows: 'roots' }))).toThrow(/No stage "roots"/);
   });
 
