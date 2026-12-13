@@ -1965,11 +1965,7 @@ export class RanchView {
     const onTreeRoots = aimed && onRoots(landed, this.#data);
     if (state.valve > 0 && aimed) this.#input?.waterTree(landed, dtS);
     this.#treeGlowing = onTreeRoots && state.valve > 0 && treeThirsty(state.tree);
-    this.#tree.glow(
-      this.#treeGlowing || treeCued,
-      dtS,
-      this.#treeGlowing ? 1 : strength,
-    );
+    this.#tree.glow(this.#treeGlowing || treeCued, dtS, this.#treeGlowing ? 1 : strength);
     // A seed plot's soil (or its grown tree's roots) glows while the hose waters it.
     const plot = state.plots.findIndex(
       (p, i) => aimed && state.valve > 0 && plotThirsty(p) && onPlot(landed, i, this.#data),

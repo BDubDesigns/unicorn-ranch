@@ -350,7 +350,10 @@ export class Tray {
   cue(kind: 'brush' | 'shovel' | 'seed' | null, strength: number): void {
     const buttons = [
       ...this.#slots.map((slot) => ({ button: slot.button, on: slot.kind === kind })),
-      ...[...this.#seedChips.values()].map((chip) => ({ button: chip.button, on: kind === 'seed' })),
+      ...[...this.#seedChips.values()].map((chip) => ({
+        button: chip.button,
+        on: kind === 'seed',
+      })),
     ];
     for (const { button, on } of buttons) {
       if (button.classList.contains('cued') !== on) button.classList.toggle('cued', on);

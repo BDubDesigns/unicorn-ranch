@@ -191,7 +191,8 @@ export function placeNow(
     case 'plant': {
       const index = at.plot ?? -1;
       const plot = state.plots[index];
-      if (!plot || plot.stage === 'tree' || plot.stage === 'grown') return part('water', false, true);
+      if (!plot || plot.stage === 'tree' || plot.stage === 'grown')
+        return part('water', false, true);
       if (plot.stage === 'planted') {
         return plotThirsty(plot) ? part('water', false) : part('water', false, true);
       }
