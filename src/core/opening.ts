@@ -2,7 +2,7 @@ import type { GameData } from '../data';
 import { nearHer } from './attention';
 import { openNaming, unnamed } from './naming';
 import { isFull, leaveCare, stopUnicorn, type GameState, type UnicornState } from './state';
-import { headingTo, type Point } from './walk';
+import { goToGround, headingTo, type Point } from './walk';
 
 /**
  * The opening, first game only (queue 31; Brandon, Dec 12): she walks in by the gate on the
@@ -21,8 +21,8 @@ import { headingTo, type Point } from './walk';
  * - pet: it glows (the green cue) and Dad asks her to pet it; done once it's full of love.
  * - loved: a moment of Dad's praise (full-of-love's line), then she's back on the ranch.
  * - name: the naming card (skipped if it has a name already: `?opening` on a named save).
- * - care: it's thirsty (its thought bubble, its ask), Dad says to fill the trough, which glows;
- *   done once it's drinking.
+ * - care: it's thirsty (its thought bubble, its ask) and goes to the trough, she walking along with
+ *   it; Dad says to fill the trough, which glows; done once it's drinking.
  * - praise: Dad's praise, a moment, and the opening is over: free play.
  */
 export const openingSteps = [
@@ -315,11 +315,16 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
   }
 }
 
-/** The care job starts: her first unicorn's thirsty (its bubble shows, and it asks). */
+/**
+ * The care job starts: her first unicorn's thirsty (its bubble shows, and it asks), and off it
+ * goes to the trough; she walks along with it, to where the trough's on the screen.
+ */
 function startCare(state: GameState, o: Opening, data: GameData): GameState {
-  const thirst = data.opening.care.thirst;
+  const { thirst, walkTo } = data.opening.care;
   const thirsty = withFirst(state, data, (u) => ({ ...u, thirst: Math.max(u.thirst, thirst) }));
-  return goOn(thirsty, o, 'care');
+  const goal = goToGround(walkTo, data.walk.hero.radius, data, state.hero.at);
+  const hero = goal ? { ...thirsty.hero, goal, stuckS: 0, slide: 0 } : thirsty.hero;
+  return goOn({ ...thirsty, hero }, o, 'care');
 }
 
 /** How far open the gate is (0 shut, 1 all the way): shut but in the opening. */

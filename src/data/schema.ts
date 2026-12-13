@@ -806,7 +806,8 @@ export const ranchSchema = z.object({
  *   welcome), the pet is asked for.
  * - `pet.lovedS`: once it's full of love (Dad's praise is full-of-love's line), this long before
  *   the naming card.
- * - `care`: it's `thirst` thirsty (its bubble shows); Dad says what to do `sayAfterS` later; once
+ * - `care`: it's `thirst` thirsty (its bubble shows) and she walks along with it to `walkTo`
+ *   (where the trough's on the screen); Dad says what to do `sayAfterS` later; once
  *   it's drinking, Dad's praise `praiseAfterS` later, and the opening is over `praiseS` after.
  * - `nudge`: waiting for her, Dad's nudge after `afterS` (and every `againS` after that), the cue
  *   glowing stronger from the first.
@@ -827,6 +828,7 @@ export const openingSchema = z.object({
   pet: z.object({ lovedS: positive }),
   care: z.object({
     thirst: share,
+    walkTo: vec2,
     sayAfterS: z.number().min(0),
     praiseAfterS: z.number().min(0),
     praiseS: positive,

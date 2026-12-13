@@ -20,7 +20,7 @@ import {
 import { Rng } from './core/rng';
 import { mood, needs, type Mood } from './core/mood';
 import { fromSave, saveVersion, toSave } from './core/save';
-import { areaAt, standPoint } from './core/walk';
+import { areaAt, spotPoint, standPoint } from './core/walk';
 import type { Point } from './core/route';
 import { growPlot, growTree } from './core/orchard';
 import {
@@ -101,6 +101,15 @@ import {
   unnamed,
 } from './core/naming';
 import {
+  comingIn,
+  firstIndex,
+  gateSounds,
+  openingBusy,
+  openingLines,
+  quickOpening,
+  startOpening,
+} from './core/opening';
+import {
   chooseAtMirror,
   forwardToMirror,
   insideStable,
@@ -166,9 +175,11 @@ const params = new URLSearchParams(location.search);
 // Null in a test that skips it (?test without ?title).
 const title = titleScreen();
 title?.done('code');
-// Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons
-// and weddings faster.
-const paced = params.has('quick') ? quickWedding(quickLessons(loadGameData())) : loadGameData();
+// Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons,
+// weddings and the opening's waits faster.
+const paced = params.has('quick')
+  ? quickOpening(quickWedding(quickLessons(loadGameData())))
+  : loadGameData();
 // ?grow=40: foals grow up in that many seconds of play (to try growing up, and test it), the same
 // three steps.
 const growLink = Number(params.get('grow'));
@@ -274,8 +285,9 @@ function load(): GameState {
  */
 let saveFailed = false;
 function save(): void {
-  // (Nor behind the title: the game stands still till she presses Play.)
-  if (sandbox || behindTitle()) return;
+  // (Nor behind the title: the game stands still till she presses Play. Nor while she's walking in
+  // by the gate, off the ranch: the opening plays again from the start.)
+  if (sandbox || behindTitle() || comingIn(state)) return;
   try {
     localStorage.setItem(data.save.key, toSave(state));
   } catch (error) {
@@ -450,6 +462,15 @@ if (sandbox) {
   }
 }
 
+// The opening (queue 31): a new game plays it first (after Play), from outside the gate; ?opening
+// plays it again on any save. A test or screenshot link that names her unicorn (?named), skips it
+// (?opened) or is a sandbox counts it as played.
+if (params.has('named') || params.has('opened') || sandbox) state = { ...state, opened: true };
+if (params.has('opening') || !state.opened) {
+  state = startOpening(state, data);
+  logger.log('opening.start', { replay: state.opened });
+}
+
 // Her unicorns (out, and resting in the barn), and the wild ones that may come to the fence (ready
 // for when they do).
 const mine = [...state.unicorns, ...state.barn].map((u) => u.look);
@@ -508,7 +529,17 @@ view.listen({
     // and the orchard she walks the whole way: a tap does nothing till she's there. A tap on the grass between them (it sends her nowhere) does nothing either.
     // Nor while she's naming one (the card's over everything). In the schoolhouse, the big number
     // buttons and the door are what she taps.
-    if (state.intro || state.naming || crossing(state) || state.lesson) return;
+    // (Nor while she's walking in by the gate and being greeted: the opening.)
+    if (state.intro || state.naming || crossing(state) || state.lesson || openingBusy(state)) {
+      return;
+    }
+    // The gate she came in by: shut, a tap rattles it and does nothing (she can't go back out).
+    if (tap.kind === 'gate') {
+      view.rattleGate();
+      voice.sound(data.ranch.gate.sounds.rattle);
+      logger.log('gate.rattle');
+      return;
+    }
     // At a wedding: a tap on the garland (or the couple) puts it over their necks; nothing else.
     if (state.wedding) {
       if (tap.kind === 'garland') state = placeGarland(state);
@@ -900,6 +931,8 @@ document.addEventListener(
   'pointerdown',
   (event) => {
     if (state.naming || state.intro || state.paused || unnamed(state, data) === null) return;
+    // (The opening brings the card up in its turn, after her first pet.)
+    if (state.opening) return;
     // (On the title, a tap's the title's: Play opens the card once she's in.)
     if (title?.up) return;
     state = openNaming(state, data);
@@ -1890,6 +1923,13 @@ if (params.has('test')) {
     wheelAt: () => view.wheelOnScreen(),
     // Where the unicorn's muzzle is, against the trough and its water.
     noseInTrough: () => view.noseInTrough(state.trough),
+    // Where the gate she came in by (queue 31) is on the screen, half way up it; and the trough.
+    gateOnScreen: () => view.screenOf(data.ranch.gate.at, data.ranch.gate.height / 2),
+    // (Its front wall, half way up: the water's middle can be behind a unicorn drinking there.)
+    troughOnScreen: () => {
+      const trough = data.ranch.spots.trough;
+      return view.screenOf(spotPoint(trough, 0, trough.size[2] / 2), trough.size[1] * 0.6);
+    },
     // A full trough, straight away (so a test of drinking needn't fill it first).
     fillTrough: () => {
       state = { ...state, trough: 1 };
@@ -2205,7 +2245,8 @@ if (title) {
   title.onPlay = () => {
     // From inside the tap: back pauses again from here on.
     backGuard.arm();
-    nameAfterPlay = unnamed(state, data) !== null;
+    // (Not in the opening: it brings the card up in its turn.)
+    nameAfterPlay = unnamed(state, data) !== null && !state.opening;
     logger.log('title.play', {
       waitedS: readyAtMs === null ? 0 : Math.round((performance.now() - readyAtMs) / 100) / 10,
       song: document.body.dataset['song'] ?? 'none',
@@ -2346,6 +2387,34 @@ let frames = 0;
 let since = performance.now();
 let fps = 0;
 
+/**
+ * The opening (queue 31), as the rules move it on: Dad's lines as each step comes (and his
+ * nudges), the gate's creaks and bump, her unicorn looking up from its grazing and greeting her (a
+ * happy toss of its head), and each step logged (how long she waited at the last, how many nudges
+ * it took). Test hook: <body>'s data-opening is the step it's at.
+ */
+function showOpening(before: GameState): void {
+  for (const id of openingLines(before, state, data)) voice.say(id, state.elapsedS);
+  for (const sound of gateSounds(before, state, data)) voice.sound(data.ranch.gate.sounds[sound]);
+  const was = before.opening;
+  const now = state.opening;
+  if (was?.step === now?.step) return;
+  if (now?.step === 'look' || now?.step === 'greet') {
+    view.perk(state.unicorns[firstIndex(state, data)]?.look);
+  }
+  if (was) {
+    logger.log('opening.step', {
+      done: was.step,
+      waitedS: Math.round(was.waitS * 10) / 10,
+      nudges: was.nudges,
+      next: now?.step ?? 'free',
+    });
+  }
+  if (now) document.body.dataset['opening'] = now.step;
+  else delete document.body.dataset['opening'];
+}
+if (state.opening) document.body.dataset['opening'] = state.opening.step;
+
 let last = performance.now();
 let ready = false;
 function frame(now: number): void {
@@ -2369,6 +2438,7 @@ function frame(now: number): void {
   const before = state;
   // (Behind "turn me" the game waits where it is, as if paused, and carries on when it's gone.)
   if (!turnMe.shown || !ready) state = step(state, dtS, data);
+  showOpening(before);
   // The barn's and the schoolhouse's doors creak as they swing, and bump as they meet.
   for (const building of buildings) {
     const { sounds } = doorOf(building, data);

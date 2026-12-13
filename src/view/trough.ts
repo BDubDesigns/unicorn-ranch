@@ -70,10 +70,11 @@ export class TroughView {
 
   /**
    * Its rim glows green while she's filling it: the hose in her hand aimed into it, the valve open
-   * and room left. It stops once it's full.
+   * and room left. It stops once it's full. (And on the ranch while the opening cues it, at
+   * `strength` of its full glow.)
    */
-  glow(on: boolean, dtS: number): void {
-    this.#glow.show(on, dtS);
+  glow(on: boolean, dtS: number, strength = 1): void {
+    this.#glow.show(on, dtS, strength);
     this.#glowing = on;
   }
 

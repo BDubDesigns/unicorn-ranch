@@ -360,8 +360,16 @@ const screens: Screen[] = [
     },
   },
   {
+    name: 'the opening, the gate shut behind her and the cue on her unicorn',
+    at: '/?new&test&quick',
+    least: 72,
+    go: async (page) => {
+      await expect(body(page)).toHaveAttribute('data-cue', 'unicorn', { timeout: 20_000 });
+    },
+  },
+  {
     name: 'naming, the names beside the window',
-    at: '/?new&test',
+    at: '/?new&test&opened',
     least: 76,
     go: async (page) => {
       await page.mouse.click(30, 200);

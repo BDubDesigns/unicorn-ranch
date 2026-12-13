@@ -96,6 +96,9 @@ describe('the opening', () => {
     expect(areaAt(to, data)).toBe('ranch');
     const grazing = opening.unicorn.at;
     expect(clearSpot(grazing, data.walk.unicorn.radius, data)).toEqual(grazing);
+    // Where she walks with it for the care job: clear, on the ranch.
+    const walkTo = opening.care.walkTo;
+    expect(clearSpot(walkTo, data.walk.hero.radius, data)).toEqual(walkTo);
   });
 
   it('the gate opens once the camera has landed; she walks in, and it shuts behind her for good', () => {
@@ -163,6 +166,8 @@ describe('the opening', () => {
     const care = run(named, at('care')).state;
     const first = care.unicorns[firstIndex(care, data)];
     expect(first && isThirsty(first, data)).toBe(true);
+    // She walks along with it, to where the trough's on the screen.
+    expect(care.hero.goal?.at).toEqual(opening.care.walkTo);
     // Dad says what to do once it's asked, and the trough glows.
     const asked = run(care, (s) => (s.opening?.s ?? 0) >= opening.care.sayAfterS);
     expect(asked.said).toEqual([opening.lines.care]);

@@ -232,8 +232,8 @@ export const ranch = {
       { from: [0.6, -1.2], to: [1.95, -2.1] },
       // The lane she first came in by (queue 31): from the left, out in the trees and fog, through
       // the gate, to the yard by the trough.
-      { from: [-18.5, 1.6], to: [-11.2, 1.6] },
-      { from: [-11.2, 1.6], to: [-6.0, 2.2] },
+      { from: [-18.5, 1.6], to: [-11.95, 1.6] },
+      { from: [-11.95, 1.6], to: [-6.0, 2.2] },
       // To the orchard: from the yard (where the old feed-bin path began) to the grove, through it
       // along the lane (walk.lane), and inside the orchard past the tap and along the plots.
       { from: [0.9, 3.9], to: [5.3, 2.0] },
@@ -330,7 +330,15 @@ export const ranch = {
     // Down the sides, behind the house and the school.
     { model: 'tree_oak', at: [-9.6, -2.4], yaw: 1.9, scale: 2.6 },
     { model: 'tree_oak', at: [9.6, -2.1], yaw: 2.2, scale: 2.6 },
-    { model: 'tree_fat', at: [-8.7, 3.6], yaw: 0.3, scale: 2.2 },
+    // (Moved from by the left edge, Dec 12: it stood between the camera and where she first comes
+    // in by the gate.)
+    { model: 'tree_fat', at: [-6.6, 5.6], yaw: 0.3, scale: 2.2 },
+    // Out along the lane she first came in by (queue 31), beyond the gate: woods on its far side
+    // (none on the near side, between her and the camera).
+    { model: 'tree_oak', at: [-14.8, -1.2], yaw: 0.7, scale: 2.4 },
+    { model: 'tree_pineRoundA', at: [-17.4, -0.8], yaw: 1.9, scale: 2.4 },
+    { model: 'plant_bushLarge', at: [-13.0, -0.4], yaw: 0.4, scale: 2.2 },
+    { model: 'tree_fat', at: [-16.2, -3.4], yaw: 2.8, scale: 2.6 },
     // Bushes by the buildings.
     { model: 'plant_bushLarge', at: [-3.75, -6.3], yaw: 0, scale: 2.8 },
     { model: 'plant_bush', at: [3.75, -6.45], yaw: 1, scale: 2.8 },
@@ -389,7 +397,7 @@ export const ranch = {
   // it rattles (`rattle`: a shake of `rad` back and forth `hz` times a second, for `s`) and does
   // nothing. Its look and sounds are guesses: stand-ins made on the spot, as the barn doors'.
   gate: {
-    at: [-11.2, 1.6],
+    at: [-11.95, 1.6],
     yaw: 1.571,
     width: 2.0,
     height: 1.05,
@@ -401,16 +409,18 @@ export const ranch = {
     fence: {
       model: 'fence_simple',
       scale: 1.8,
+      // Just outside where she walks (walk.areas.ranch): up past the house's tree, and down to the
+      // field fence's corner.
       lines: [
         [
-          [-11.2, 0.6],
-          [-11.4, -1.6],
-          [-11.0, -3.9],
+          [-11.95, 0.6],
+          [-11.9, -1.6],
+          [-11.4, -3.9],
         ],
         [
-          [-11.2, 2.6],
-          [-11.1, 4.6],
-          [-10.4, 6.2],
+          [-11.95, 2.6],
+          [-11.75, 4.6],
+          [-11.2, 6.2],
         ],
       ],
     },

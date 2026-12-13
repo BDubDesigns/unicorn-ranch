@@ -618,8 +618,45 @@ const views = {
       await settle(page, 700);
     },
   },
-  naming: {
+  // The opening (queue 31): a new game's first minute. Outside the gate as it opens, in with it
+  // shut behind her, her unicorn greeting her, and the green cue on it for her first pet.
+  'opening-gate': {
     at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'gate', 'open');
+    },
+  },
+  'opening-shutting': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'walk');
+      await has(page, 'gate', 'moving');
+      await settle(page, 450);
+    },
+  },
+  'opening-shut': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'look');
+      await has(page, 'gate', 'shut');
+    },
+  },
+  'opening-greet': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'greet');
+      await settle(page, 700);
+    },
+  },
+  'opening-pet': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'cue', 'unicorn');
+      await settle(page, 700);
+    },
+  },
+  naming: {
+    at: '/?new&test&opened',
     go: async (page) => {
       await page.mouse.click(30, 200);
       await has(page, 'naming', 0);

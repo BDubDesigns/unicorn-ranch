@@ -18,28 +18,30 @@ export const opening = {
   // between. She walks at her usual pace (walk.hero.speed).
   walk: {
     points: [
-      [-13.2, 1.6],
-      [-11.2, 1.6],
-      [-7.4, 1.7],
+      [-13.9, 1.6],
+      [-11.95, 1.6],
+      [-10.3, 1.6],
     ],
   },
   // Her first unicorn grazing in the yard as she comes in (it looks up as she stops: a toss of its
   // head, then trots over to stand `attention.near` from her, at `care.come.pace`).
-  unicorn: { at: [-3.2, 4.4], yaw: 1.9 },
+  unicorn: { at: [-5.6, 3.4], yaw: 1.6 },
   // The gate: the camera's flight down (`title.play.flyS`) lands before it starts to open
   // (`waitS`); it opens over `openS`. Once she's `closeAfterM` past it, it swings shut over
   // `closeS`.
-  gate: { waitS: 1.9, openS: 1.0, closeAfterM: 1.3, closeS: 1.1 },
+  gate: { waitS: 1.9, openS: 1.0, closeAfterM: 1.1, closeS: 1.1 },
   // The greeting: it looks up for `lookS` before it trots; Dad's welcome once it's with her, and
   // `holdS` of that before the pet's asked for.
   greet: { lookS: 0.8, holdS: 2.6 },
   // Full of love: Dad's praise (full-of-love's line, as any time), and `lovedS` of it before she's
   // back on the ranch for the naming card.
   pet: { lovedS: 2.4 },
-  // The care job: it's thirsty (its bubble and its ask), and Dad says what to do `sayAfterS` later
+  // The care job: it's thirsty (its bubble and its ask) and heads for the trough, and she walks
+  // along with it to `walkTo` (at the end of the lane's stones, where the trough is on the screen:
+  // from by the gate it's off a phone's edge). Dad says what to do `sayAfterS` after it starts
   // (after it's asked). Done once it's drinking: Dad's praise `praiseAfterS` later (after its
   // slurp), and the opening's over `praiseS` after it's drinking.
-  care: { thirst: 0.7, sayAfterS: 2.5, praiseAfterS: 1.8, praiseS: 5 },
+  care: { thirst: 0.7, walkTo: [-6.2, 2.4], sayAfterS: 2.5, praiseAfterS: 1.8, praiseS: 5 },
   nudge: { afterS: 6, againS: 20 },
   // The green cue: a ring of the shared glow (scene.glow) round the unicorn's feet, or round the
   // trough's rim (its own glow), at `strength` of the glow's full, `nudged` once she's nudged.
