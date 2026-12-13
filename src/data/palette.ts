@@ -68,7 +68,11 @@ export const palette = {
   schoolWall: 0xffc8b4,
   schoolRoof: 0x8cc8f5,
   bell: 0xffe08a,
-  valve: 0xff8f9c,
+  // The valve wheels (the trough's and the orchard tap's): a bubblegum pink from the house roof's
+  // family, so it reads pink, not red, and belongs to the ranch (Brandon, Dec 13; was salmon
+  // 0xff8f9c), with a deeper rose heart for its hub.
+  valve: 0xf48cbc,
+  valveHub: 0xe04f8c,
   hose: 0x9fdf8f,
   // The hose's nozzle and its coupling at the tap: brass, as real ones are.
   brass: 0xe2b85c,

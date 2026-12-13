@@ -170,9 +170,11 @@ describe('the opening', () => {
     // Rubbing it: no nudge while she rubs, the keep-on line after its first heart.
     let s = up.state;
     const said: string[] = [];
+    // (As in the game: her stroke lands between frames, and the lines go from frame to frame.)
     for (let t = 0; t < opening.nudge.afterS * 2 && s.opening?.step === 'pet'; t += frame) {
-      const next = step(stroke(s, frame * 0.2, data), frame, data);
-      said.push(...openingLines(s, next, data));
+      const stroked = stroke(s, frame * 0.2, data);
+      const next = step(stroked, frame, data);
+      said.push(...openingLines(stroked, next, data));
       s = next;
     }
     expect(said).toEqual([opening.lines.keep]);

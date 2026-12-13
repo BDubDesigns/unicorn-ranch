@@ -77,6 +77,7 @@ export const ranch = {
         wood: 'wood',
         water: 'water',
         valve: 'valve',
+        hub: 'valveHub',
         hose: 'hose',
         coupling: 'brass',
         post: 'woodDark',
@@ -143,6 +144,7 @@ export const ranch = {
       size: [0.4, 1.2, 0.4],
       colours: {
         valve: 'valve',
+        hub: 'valveHub',
         hose: 'hose',
         coupling: 'brass',
         post: 'woodDark',

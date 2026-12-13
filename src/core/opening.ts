@@ -70,8 +70,10 @@ export interface Opening {
   /** How many times Dad's nudged her this step. */
   nudges: number;
   /**
-   * How far through the step she is: the pet's "tap" (to go up close) and "rub" (up close), the
-   * care job's "hose" (she's taken it) and "drunk" (her unicorn's had its fill); null at its start.
+   * How far through the step she is: the pet's "tap" (to go up close), "rub" (up close) and
+   * "hearted" (its first heart given), the care job's "hose" (she's taken it) and "drunk" (her
+   * unicorn's had its fill); null at its start. (Dad's lines go by these, set by the rules each
+   * frame: a stroke or a tap lands between frames, so it's never seen as a change within one.)
    */
   part: OpeningPart | null;
   /** Her first unicorn's hearts and stroking as last seen (a change is her petting it). */
@@ -79,7 +81,7 @@ export interface Opening {
 }
 
 /** The parts of a step, as far as she's got (`Opening.part`). */
-export type OpeningPart = 'tap' | 'rub' | 'hose' | 'drunk';
+export type OpeningPart = 'tap' | 'rub' | 'hearted' | 'hose' | 'drunk';
 
 /** What a gate does now: a sound as it starts to open or shut, or meets its post. */
 export type GateSound = 'open' | 'shut' | 'bump';
@@ -338,12 +340,14 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
       return o.s >= opening.greet.holdS ? goOn(here, o, 'pet') : here;
     case 'pet': {
       if (isFull(state, index)) return goOn(here, o, 'loved');
-      // To tap it (to go up close), then up close to rub it: waiting while she isn't rubbing.
-      const part: OpeningPart = state.caring === index ? 'rub' : 'tap';
+      // To tap it (to go up close), then up close to rub it (its first heart, then on to full):
+      // waiting while she isn't rubbing.
+      const up = state.caring === index;
+      const part: OpeningPart = !up ? 'tap' : (first?.given ?? 0) > 0 ? 'hearted' : 'rub';
       const petted = first ? first.hearts + first.strokeS : 0;
       const begun = part !== o.part;
       const now = begun ? { ...o, part, idleS: 0, nudgedS: null } : o;
-      const rubbing = !begun && part === 'rub' && petted !== o.petted;
+      const rubbing = !begun && up && petted !== o.petted;
       return { ...here, opening: { ...waited(now, !rubbing, dt, data), petted } };
     }
     case 'loved': {
@@ -427,16 +431,14 @@ export function openingLines(before: GameState, after: GameState, data: GameData
   if (began && now.step === 'pet') said.push(lines.tap);
   const reached = (part: OpeningPart): boolean => now.part === part && same?.part !== part;
   if (now.step === 'pet' && reached('rub')) said.push(lines.pet);
-  const index = firstIndex(after, data);
-  const hearted = before.unicorns[index]?.given === 0 && (after.unicorns[index]?.given ?? 0) > 0;
-  if (now.step === 'pet' && same !== null && hearted) said.push(lines.keep);
+  if (now.step === 'pet' && reached('hearted')) said.push(lines.keep);
   const crossed = (atS: number): boolean => (same === null || same.s < atS) && now.s >= atS;
   if (now.step === 'praise' && crossed(care.praiseAfterS)) said.push(lines.praise);
   if (now.step === 'care' && crossed(care.sayAfterS)) said.push(lines.care);
   if (now.step === 'care' && reached('hose')) said.push(lines.wheel);
   if (now.step === 'care' && reached('drunk')) said.push(lines.fill);
   if (same !== null && now.nudges > same.nudges) {
-    if (now.step === 'pet') said.push(now.part === 'rub' ? lines.petNudge : lines.tapNudge);
+    if (now.step === 'pet') said.push(now.part === 'tap' ? lines.tapNudge : lines.petNudge);
     if (now.step === 'care') said.push(lines.careNudge);
   }
   return said;
