@@ -269,10 +269,11 @@ export const greenhouse = {
   camera: {
     // From inside the front, a little above: the bench and its seed basket and can at the back, the
     // bed in front of them, her basket by it. Held upright, closer and steeper.
-    // (Higher and further back than for one bed: both beds and her basket in front of them.)
+    // (Sideways a little closer than for two side-by-side beds: the carrot bed, the jars and her
+    // basket in front of them; upright as it was, the jars filling its right side.)
     inside: {
-      eye: [0, 2.65, 2.75],
-      look: [0, 0.3, -0.2],
+      eye: [0.1, 2.6, 2.65],
+      look: [0.1, 0.22, -0.3],
       upright: { eye: [0, 2.6, 2.0], look: [0, 0.2, -0.3] },
     },
   },
