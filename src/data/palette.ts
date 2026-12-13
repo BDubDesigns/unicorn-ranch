@@ -226,13 +226,14 @@ export const palette = {
   carrotLeaf: 0x6fcf6a,
   carrotLeafLight: 0x9fe08a,
   carrotSeed: 0xf3dfb4,
-  // Sunnysnap (queue 34): a soft orange coat, a warm peach mane with leafy-green tips, a sunny mark.
+  // Sunnysnap (queue 34): a soft orange coat, a mane of light and dark leafy greens like a carrot's
+  // top (Brandon, Dec 12), a sunny mark. The dark leaf is deeper and yellower than the cue's green,
+  // the light one paler and brighter than the grass, so neither melts into either.
   sunnyCoat: 0xffc58f,
   sunnyLight: 0xffdcb8,
   sunnyMuzzle: 0xffb27a,
-  sunnyMane: 0xff9f5a,
-  sunnyManeLight: 0xffc184,
-  sunnyLeaf: 0x7fd77a,
+  sunnyLeaf: 0x4f9e3f,
+  sunnyLeafLight: 0xb9ec82,
   sunnySparkle: 0xffb03a,
   // Strawberries (queue 35): a plump red berry, a deeper red, cream-yellow seeds, a soft green bush
   // with a lighter green, white flowers, and a warm yellow seed to plant.

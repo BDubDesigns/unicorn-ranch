@@ -76,16 +76,17 @@ export const herd = {
     mark: { shape: 'drop', colour: 'honeyAmber' },
     favourite: 'golden',
   },
-  // Carrots (queue 34; Brandon, Dec 12): a soft orange coat and a peach mane with leafy-green tips
-  // (a green stripe after each two orange: the mane's stripes run forehead to tail). Her sun mark,
-  // orange sparkles and pearly hooves are Claude's picks for Brandon to judge.
+  // Carrots (queue 34; Brandon, Dec 12): a soft orange coat and a mane of only greens, dark and
+  // light leafy stripes like a carrot's top ("so it actually looks like a carrot"). Her colours run
+  // once from forehead to withers and once down her tail, a band each, so four make stripes. Her
+  // sun mark, orange sparkles and pearly hooves are Claude's picks for Brandon to judge.
   sunnysnap: {
     name: 'Sunnysnap',
     coat: 'sunnyCoat',
     coatLight: 'sunnyLight',
     muzzle: 'sunnyMuzzle',
     hooves: 'pearl',
-    mane: ['sunnyMane', 'sunnyManeLight', 'sunnyLeaf'],
+    mane: ['sunnyLeaf', 'sunnyLeafLight', 'sunnyLeaf', 'sunnyLeafLight'],
     horn: 'classic',
     sparkle: 'sunnySparkle',
     mark: { shape: 'sun', colour: 'sunnySparkle' },
