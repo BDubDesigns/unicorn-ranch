@@ -18,6 +18,12 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 | `want-rainbow-horn.mp3`    | Dad | Do you want to wear the rainbow horn?                 | After a level-up, Dad offers its reward (yes or no)                          |          |
 | `full-of-love.mp3`         | Dad | Your unicorn loves you!                               | A unicorn becomes full of love                                               |          |
 | `name-ask.mp3`             | Dad | What will you call your unicorn?                      | The naming card comes up (the first time the game opens)                     |          |
+| `opening-welcome.mp3`      | Dad | Welcome to your ranch, (name)!                        | The opening, first game only: each step as it comes, or a nudge if she waits |          |
+| `opening-pet.mp3`          | Dad | Give her a pet!                                       | The opening, first game only: each step as it comes, or a nudge if she waits |          |
+| `opening-pet-nudge.mp3`    | Dad | Tap your unicorn, and give her a pet!                 | The opening, first game only: each step as it comes, or a nudge if she waits |          |
+| `opening-care.mp3`         | Dad | She’s thirsty! Let’s fill up her trough.              | The opening, first game only: each step as it comes, or a nudge if she waits |          |
+| `opening-care-nudge.mp3`   | Dad | Tap the trough, and give her a drink!                 | The opening, first game only: each step as it comes, or a nudge if she waits |          |
+| `opening-praise.mp3`       | Dad | Well done! You’re a wonderful rancher, (name)!        | The opening, first game only: each step as it comes, or a nudge if she waits |          |
 | `rest-ask.mp3`             | Dad | Which unicorn would like a rest in the barn? Tap one! | The "who goes to rest?" card comes up (three would be out on the ranch)      |          |
 | `wed-ask.mp3`              | Dad | Who would like to get married? Tap two unicorns!      | She taps the wedding arch: the picker comes up (who will marry?)             |          |
 | `grown-up.mp3`             | Dad | All grown up!                                         | A foal has grown up: the "All grown up!" card comes up                       |          |
@@ -183,10 +189,11 @@ Where a line says (name), leave the name out, with a short pause where it goes: 
 
 ## Names
 
-| File                     | Who                   | Words | When it plays                                                                                                                                                          | Recorded |
-| ------------------------ | --------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `names/owl-lara.mp3`     | John Owliver, the owl | Lara  | Spliced into `owl-hello`, `owl-hello-again`, `owl-hello-ready`, `owl-hello-words`, `owl-hello-read`, `owl-gold-star`, `owl-tap-star`, `owl-goodbye`, `owl-wed-garland` |          |
-| `names/unicorn-lara.mp3` | A unicorn             | Lara  | Spliced into `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`                                                             |          |
+| File                      | Who                   | Words | When it plays                                                                                                                                                          | Recorded |
+| ------------------------- | --------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `names/narrator-lara.mp3` | Dad                   | Lara  | Spliced into `opening-welcome`, `opening-praise`                                                                                                                       |          |
+| `names/owl-lara.mp3`      | John Owliver, the owl | Lara  | Spliced into `owl-hello`, `owl-hello-again`, `owl-hello-ready`, `owl-hello-words`, `owl-hello-read`, `owl-gold-star`, `owl-tap-star`, `owl-goodbye`, `owl-wed-garland` |          |
+| `names/unicorn-lara.mp3`  | A unicorn             | Lara  | Spliced into `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`                                                             |          |
 
 ## Words
 

@@ -1,0 +1,227 @@
+import { describe, expect, it } from 'vitest';
+import { keepName, pickName, unnamed } from '../src/core/naming';
+import {
+  comingIn,
+  firstIndex,
+  gateOpen,
+  gateSounds,
+  openingBusy,
+  openingCue,
+  openingLines,
+  quickOpening,
+  startOpening,
+  type OpeningStep,
+} from '../src/core/opening';
+import { fromSave, toSave } from '../src/core/save';
+import {
+  isThirsty,
+  newGame,
+  pour,
+  sendToSpot,
+  step,
+  stroke,
+  touchUnicorn,
+  turnValve,
+  type GameState,
+} from '../src/core/state';
+import { troughPoint } from '../src/core/water';
+import { areaAt, clearSpot, onGround } from '../src/core/walk';
+import { loadGameData } from '../src/data';
+
+const data = loadGameData();
+const frame = 1 / 60;
+const { opening } = data;
+
+/** Steps on till `until` holds (or `most` seconds pass); every line Dad said on the way. */
+function run(
+  state: GameState,
+  until: (s: GameState) => boolean,
+  most = 60,
+): { state: GameState; said: string[]; sounds: string[]; seconds: number } {
+  let s = state;
+  const said: string[] = [];
+  const sounds: string[] = [];
+  let t = 0;
+  for (; t < most && !until(s); t += frame) {
+    const next = step(s, frame, data);
+    said.push(...openingLines(s, next, data));
+    sounds.push(...gateSounds(s, next, data));
+    s = next;
+  }
+  return { state: s, said, sounds, seconds: t };
+}
+
+const at = (step: OpeningStep) => (s: GameState) => s.opening?.step === step;
+
+/** A new game, its opening started (as after Play). */
+function begun(): GameState {
+  return startOpening(newGame(data), data);
+}
+
+/** On to the pet: she's walked in and been greeted. */
+function toPet(): GameState {
+  return run(begun(), at('pet')).state;
+}
+
+/** She pets her first unicorn till it's full of love (tapped, walked over, stroked). */
+function pet(state: GameState): GameState {
+  const index = firstIndex(state, data);
+  let s = run(touchUnicorn(state, index, data), (x) => x.caring === index, 20).state;
+  for (let i = 0; i < 20 && s.opening?.step === 'pet'; i++)
+    s = step(stroke(s, 1, data), frame, data);
+  return s;
+}
+
+describe('the opening', () => {
+  it('starts her outside the gate, her first unicorn grazing in the yard, not thirsty yet', () => {
+    const s = begun();
+    const [from] = opening.walk.points;
+    expect(s.hero.at).toEqual(from);
+    expect(s.opening?.step).toBe('gate');
+    const first = s.unicorns[firstIndex(s, data)];
+    expect(first?.at).toEqual(opening.unicorn.at);
+    expect(first && isThirsty(first, data)).toBe(false);
+    expect(comingIn(s)).toBe(true);
+    expect(openingBusy(s)).toBe(true);
+  });
+
+  it('her way in starts off the ranch and ends standing clear on it; her unicorn grazes clear', () => {
+    const points = opening.walk.points;
+    const [from] = points;
+    const to = points[points.length - 1];
+    if (!from || !to) throw new Error('A way in');
+    expect(onGround(from, data)).toBe(false);
+    expect(onGround(to, data, data.walk.hero.radius)).toBe(true);
+    expect(clearSpot(to, data.walk.hero.radius, data)).toEqual(to);
+    expect(areaAt(to, data)).toBe('ranch');
+    const grazing = opening.unicorn.at;
+    expect(clearSpot(grazing, data.walk.unicorn.radius, data)).toEqual(grazing);
+  });
+
+  it('the gate opens once the camera has landed; she walks in, and it shuts behind her for good', () => {
+    const start = begun();
+    // Shut till the camera's flight down lands.
+    const landing = run(start, (s) => (s.opening?.s ?? 0) >= data.title.play.flyS).state;
+    expect(gateOpen(landing, data)).toBe(0);
+    const walking = run(start, at('walk'));
+    expect(gateOpen(walking.state, data)).toBe(1);
+    expect(walking.sounds).toEqual(['open']);
+    // She walks in on her own, through it.
+    const inside = run(walking.state, at('look'));
+    const stop = opening.walk.points[opening.walk.points.length - 1];
+    expect(inside.state.hero.at[0]).toBeCloseTo(stop?.[0] ?? 0, 5);
+    expect(inside.state.hero.at[1]).toBeCloseTo(stop?.[1] ?? 0, 5);
+    // Shut (a creak, then a bump as it meets its post), and staying shut.
+    const later = run(inside.state, (s) => gateOpen(s, data) === 0, 5);
+    expect([...inside.sounds, ...later.sounds]).toEqual(['shut', 'bump']);
+    const done = run(later.state, at('pet')).state;
+    expect(gateOpen(done, data)).toBe(0);
+    expect(gateOpen({ ...done, opening: null }, data)).toBe(0);
+  });
+
+  it('her unicorn looks up, trots over to her, and Dad welcomes her; then he asks for a pet', () => {
+    const inside = run(begun(), at('look')).state;
+    const trot = run(inside, at('trot')).state;
+    const first = trot.unicorns[firstIndex(trot, data)];
+    expect(first?.goal).not.toBeNull();
+    expect(first?.pace).toBeGreaterThan(1);
+    const greeted = run(trot, at('pet'));
+    expect(greeted.said).toEqual([opening.lines.welcome, opening.lines.pet]);
+    const near = greeted.state.unicorns[firstIndex(greeted.state, data)];
+    const [x, z] = greeted.state.hero.at;
+    expect(Math.hypot((near?.at[0] ?? 99) - x, (near?.at[1] ?? 99) - z)).toBeLessThanOrEqual(
+      data.attention.far,
+    );
+    expect(openingBusy(greeted.state)).toBe(false);
+  });
+
+  it('waits for her pet: the cue glows on her unicorn, and Dad nudges her (the cue stronger)', () => {
+    const waiting = toPet();
+    expect(openingCue(waiting, data)).toEqual({ on: 'unicorn', strength: opening.cue.strength });
+    const nudged = run(waiting, (s) => (s.opening?.nudges ?? 0) > 0, 30);
+    expect(nudged.seconds).toBeCloseTo(opening.nudge.afterS, 0);
+    expect(nudged.said).toEqual([opening.lines.petNudge]);
+    expect(openingCue(nudged.state, data)?.strength).toBe(opening.cue.nudged);
+    // And again, never for ever.
+    const again = run(nudged.state, (s) => (s.opening?.nudges ?? 0) > 1, 60);
+    expect(again.seconds).toBeCloseTo(opening.nudge.againS, 0);
+    // Her unicorn waits with her all the while, its needs waiting too.
+    const first = again.state.unicorns[firstIndex(again.state, data)];
+    expect(first && isThirsty(first, data)).toBe(false);
+  });
+
+  it('a pet full of love, then the naming card, then her unicorn thirsty for the care job', () => {
+    const loved = pet(toPet());
+    expect(loved.opening?.step).toBe('loved');
+    // Back on the ranch for the naming card.
+    const naming = run(loved, at('name')).state;
+    expect(naming.caring).toBeNull();
+    expect(naming.naming).not.toBeNull();
+    const id = data.naming.names[0]?.id ?? '';
+    const named = keepName(pickName(naming, id, data));
+    expect(unnamed(named, data)).toBeNull();
+    const care = run(named, at('care')).state;
+    const first = care.unicorns[firstIndex(care, data)];
+    expect(first && isThirsty(first, data)).toBe(true);
+    // Dad says what to do once it's asked, and the trough glows.
+    const asked = run(care, (s) => (s.opening?.s ?? 0) >= opening.care.sayAfterS);
+    expect(asked.said).toEqual([opening.lines.care]);
+    expect(openingCue(asked.state, data)?.on).toBe('trough');
+  });
+
+  it('skips the naming card for a unicorn that has its name (?opening on a named save)', () => {
+    const named = { ...newGame(data), opened: true };
+    const id = data.naming.names[0]?.id ?? null;
+    const s = startOpening(
+      { ...named, unicorns: named.unicorns.map((u) => ({ ...u, name: id })) },
+      data,
+    );
+    const loved = pet(run(s, at('pet')).state);
+    const after = run(loved, (x) => x.opening?.step !== 'loved').state;
+    expect(after.opening?.step).toBe('care');
+    expect(after.naming).toBeNull();
+  });
+
+  it('done once it drinks: Dad praises her, and it is over for good', () => {
+    const loved = pet(toPet());
+    const naming = run(loved, at('name')).state;
+    const id = data.naming.names[0]?.id ?? '';
+    const care = run(keepName(pickName(naming, id, data)), at('care')).state;
+    // To the trough, the valve open, the hose's water into it.
+    let s = run(sendToSpot(care, 'trough', data), (x) => x.watering, 20).state;
+    expect(openingCue(s, data)).toBeNull();
+    s = turnValve(s, Math.PI * 2 * data.water.valve.turns, data);
+    const into = troughPoint(0, 0, data);
+    const drinking = run(s, at('praise'), 40);
+    let filled = drinking.state;
+    for (let i = 0; i < 600 && filled.opening?.step === 'care'; i++) {
+      filled = step(pour(filled, into, frame, data), frame, data);
+    }
+    expect(filled.opening?.step).toBe('praise');
+    const end = run(filled, (x) => x.opening === null, 20);
+    expect(end.said).toEqual([opening.lines.praise]);
+    expect(end.state.opened).toBe(true);
+    // Saved and loaded, it's played: no opening again.
+    const loaded = fromSave(toSave(end.state), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.opened).toBe(true);
+    expect(loaded.state.opening).toBeNull();
+  });
+
+  it('a new game has not played it; saved part way, it plays again from the start', () => {
+    expect(newGame(data).opened).toBe(false);
+    const greeted = run(begun(), at('pet')).state;
+    const loaded = fromSave(toSave(greeted), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.opened).toBe(false);
+    expect(loaded.state.opening).toBeNull();
+  });
+
+  it('?quick paces its waits faster, her walk as it is', () => {
+    const quick = quickOpening(data);
+    const share = data.timing.quickLessons;
+    expect(quick.opening.gate.waitS).toBeCloseTo(opening.gate.waitS * share);
+    expect(quick.opening.nudge.afterS).toBeCloseTo(opening.nudge.afterS * share);
+    expect(quick.walk.hero.speed).toBe(data.walk.hero.speed);
+  });
+});

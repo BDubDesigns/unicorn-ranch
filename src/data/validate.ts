@@ -913,6 +913,61 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['naming', 'ask'], `Its line "${naming.ask}" isn't said as the card comes up`);
   colour(naming.card.dim, ['naming', 'card', 'dim']);
   colour(naming.card.ink, ['naming', 'card', 'ink']);
+  // The opening (queue 31): each of Dad's lines there and said on 'opening', and every such line
+  // one of them. She starts outside the ranch and walks in through the gate (it's on her way),
+  // stopping inside, where her unicorn grazes too; the gate waits for the camera's flight to land.
+  const { opening } = data;
+  for (const [key, id] of Object.entries(opening.lines)) {
+    const line = lineCalled(id);
+    if (!line) issue(['opening', 'lines', key], `No voice line called "${id}"`);
+    else if (line.on !== 'opening') {
+      issue(['opening', 'lines', key], `Its line "${id}" isn't said on 'opening'`);
+    }
+  }
+  const openingLines = new Set(Object.values(opening.lines));
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (line.on === 'opening' && !openingLines.has(line.id)) {
+      issue(['voice', 'lines', index, 'id'], `The opening never says "${line.id}"`);
+    }
+  }
+  const yard = data.walk.areas.ranch;
+  const fromYard = (p: readonly [number, number]): number =>
+    Math.hypot(p[0] - yard.at[0], p[1] - yard.at[1]);
+  const way = opening.walk.points;
+  const [start] = way;
+  const stop = way[way.length - 1];
+  if (start && fromYard(start) <= yard.radius) {
+    issue(['opening', 'walk', 'points', 0], 'She starts on the ranch: start her outside the gate');
+  }
+  if (stop && fromYard(stop) > yard.radius - data.walk.hero.radius) {
+    issue(['opening', 'walk', 'points', way.length - 1], 'She stops off the ranch');
+  }
+  if (fromYard(opening.unicorn.at) > yard.radius - data.walk.unicorn.radius) {
+    issue(['opening', 'unicorn', 'at'], 'Her unicorn grazes off the ranch');
+  }
+  const gate = data.ranch.gate;
+  const onWay = way.slice(1).some((b, i) => {
+    const a = way[i];
+    if (!a) return false;
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(
+      0,
+      Math.min(1, ((gate.at[0] - a[0]) * dx + (gate.at[1] - a[1]) * dz) / (dx * dx + dz * dz)),
+    );
+    return Math.hypot(a[0] + dx * t - gate.at[0], a[1] + dz * t - gate.at[1]) < 0.05;
+  });
+  if (!onWay) issue(['opening', 'walk', 'points'], "The gate isn't on her way in");
+  if (opening.gate.waitS < data.title.play.flyS) {
+    issue(['opening', 'gate', 'waitS'], 'The gate opens before the camera lands (title.play.flyS)');
+  }
+  if (opening.cue.nudged < opening.cue.strength) {
+    issue(['opening', 'cue', 'nudged'], 'The cue glows fainter once she is nudged');
+  }
+  colour(gate.colours.wood, ['ranch', 'gate', 'colours', 'wood']);
+  colour(gate.colours.post, ['ranch', 'gate', 'colours', 'post']);
+  if (!data.ranch.nature.models.includes(gate.fence.model)) {
+    issue(['ranch', 'gate', 'fence', 'model'], `No nature model ${gate.fence.model}`);
+  }
   // The "who goes to rest?" card: its colours, and Dad's line as it comes up.
   const { rest } = data;
   colour(rest.card.dim, ['rest', 'card', 'dim']);
