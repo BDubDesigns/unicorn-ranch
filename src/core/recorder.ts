@@ -2,12 +2,14 @@ import type { GameData, Speaker, VoiceLine } from '../data';
 import {
   counted,
   countsOf,
+  everyday,
   fillFile,
   fillsOf,
   filledWords,
   lineFile,
   nameFile,
   namePlace,
+  ownTake,
   splicedOf,
 } from './recordings';
 
@@ -49,7 +51,8 @@ export interface RecorderItem {
 
 /**
  * The voices, in the recording list's order (Dad first): the game's speakers (a unicorn's as her
- * first unicorn), then each wild unicorn with lines of its own.
+ * first unicorn), then each wild unicorn with lines of its own or a voice of its own (cast: it
+ * records every everyday line too, queue 39), then any other cast unicorn.
  */
 export function recorderVoices(data: GameData): RecorderVoice[] {
   const { cast } = data.voice;
@@ -58,8 +61,12 @@ export function recorderVoices(data: GameData): RecorderVoice[] {
     { id: 'owl', speaker: 'owl', label: cast.owl },
     { id: 'unicorn', speaker: 'unicorn', label: data.recorder.firstUnicorn },
   ];
-  for (const { look } of data.wild.arrivals) {
-    if (data.voice.lines.some((line) => voiceOf(line, data) === look)) {
+  const { cast: own } = data.voice.recordings;
+  const looks = [...data.wild.arrivals.map((a) => a.look), ...own];
+  for (const look of looks) {
+    if (voices.some((v) => v.id === look)) continue;
+    const lines = data.voice.lines.some((line) => voiceOf(line, data) === look);
+    if (lines || own.includes(look)) {
       voices.push({ id: look, speaker: 'unicorn', label: data.herd[look]?.name ?? look });
     }
   }
@@ -95,6 +102,34 @@ export function recorderItems(voice: RecorderVoice, data: GameData): RecorderIte
       note: 'Just the name, on its own: it goes into the lines that leave it out',
       when: `Spliced into ${named.map((line) => line.id).join(', ')}`,
     });
+  }
+  // A cast unicorn (queue 39): its own takes of her name and every everyday line, in its voice.
+  if (data.voice.recordings.cast.includes(voice.id)) {
+    if (named.some(everyday)) {
+      items.push({
+        ...base,
+        file: ownTake(nameFile(voice.speaker, data.hero.name, data), voice.id),
+        kind: 'name',
+        say: data.hero.name,
+        pause: null,
+        note: 'Just the name, on its own: it goes into the lines that leave it out',
+        when: `Spliced into ${named
+          .filter(everyday)
+          .map((line) => line.id)
+          .join(', ')}`,
+      });
+    }
+    for (const line of ofSpeaker) {
+      if (!everyday(line) || /^\{(word|sound)\}$/.test(line.words)) continue;
+      items.push({
+        ...base,
+        file: ownTake(lineFile(line, data), voice.id),
+        kind: 'line',
+        ...sayOf(line.words),
+        pause: namePlace(line),
+        when: moments[line.on],
+      });
+    }
   }
   for (const line of data.voice.lines) {
     if (voiceOf(line, data) !== voice.id) continue;

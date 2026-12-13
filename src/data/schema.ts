@@ -1944,7 +1944,9 @@ const askingSchema = z.object({
  * letters and digits), played `nameGapS` (s) apart. A words lesson's line ending in a word or a
  * letter's sound likewise: the word `<words>/<speaker>-<word>.<ext>`, the sound
  * `<sounds>/<speaker>-<letter>.<ext>`. Only the last `keepDecoded` files said stay
- * decoded (ready to play); the rest are kept as their small files.
+ * decoded (ready to play); the rest are kept as their small files. Each unicorn in `cast` (herd
+ * names, not her first) has its own takes of the everyday lines; one without plays her first's,
+ * `pitched` to it (see src/data/voice.ts).
  */
 const recordingsSchema = z.object({
   dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
@@ -1954,6 +1956,13 @@ const recordingsSchema = z.object({
   ext: z.string().regex(/^[a-z0-9]+$/),
   nameGapS: z.number().min(0),
   keepDecoded: z.int().min(1),
+  cast: z.array(name),
+  pitched: z.object({
+    share: z.number().min(0).max(1),
+    min: z.number().min(0.5).max(1),
+    max: z.number().min(1).max(2),
+    foal: z.number().min(0.5).max(2),
+  }),
 });
 
 /**
