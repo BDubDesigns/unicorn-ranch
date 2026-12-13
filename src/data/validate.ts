@@ -5,6 +5,7 @@ import {
   askTriggers,
   cameraModes,
   gameDataShape,
+  gateSwing,
   lessonTriggers,
   lookParts,
   stallPartitions,
@@ -957,6 +958,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     return Math.hypot(a[0] + dx * t - gate.at[0], a[1] + dz * t - gate.at[1]) < 0.05;
   });
   if (!onWay) issue(['opening', 'walk', 'points'], "The gate isn't on her way in");
+  // Her stop is clear of the gate's swing, so it shuts behind her and never through her (Brandon,
+  // Dec 13): beyond its leaf's reach round its hinge, her radius and `clearM` more.
+  const swing = gateSwing(gate);
+  const clear = swing.radius + data.walk.hero.radius + opening.gate.clearM;
+  if (stop && Math.hypot(stop[0] - swing.hinge[0], stop[1] - swing.hinge[1]) < clear) {
+    issue(
+      ['opening', 'walk', 'points', way.length - 1],
+      `She stops within the gate's swing: farther than ${clear.toFixed(2)} m from its hinge`,
+    );
+  }
   if (opening.gate.waitS < data.title.play.flyS) {
     issue(['opening', 'gate', 'waitS'], 'The gate opens before the camera lands (title.play.flyS)');
   }

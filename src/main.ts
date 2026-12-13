@@ -1299,6 +1299,7 @@ function showCaring(): void {
     state.greenhouse?.way,
     bedsTag,
     readyCount(state, data),
+    state.opening?.step,
   ].join(' ');
   if (now === shown) return;
   shown = now;
@@ -1313,8 +1314,10 @@ function showCaring(): void {
     isInside(state) ||
     isHome(state) ||
     isInGreenhouse(state);
+  // The opening's first pet has no ✓: she stays till it's full of love (Brandon, Dec 13).
+  const staying = state.opening?.step === 'pet' || state.opening?.step === 'loved';
   if (doneButton) {
-    doneButton.hidden = !close;
+    doneButton.hidden = !close || (staying && state.caring !== null);
     doneButton.classList.toggle('done', done);
     // In the stable or her house, a door out (at the mirror, ✓ back to the room).
     const door =

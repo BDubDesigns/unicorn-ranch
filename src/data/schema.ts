@@ -798,21 +798,22 @@ export const ranchSchema = z.object({
  * first unicorn greets her; she pets it, names it and does one care job, each step waiting for her
  * (and nudging), Dad saying what to do and praising her.
  * - `walk.points`: where she starts (outside the gate), the points she walks through, and where
- *   she stops inside (at walk.hero.speed). The gate is on her way.
+ *   she stops inside (at walk.hero.speed). The gate is on her way, and her stop clear of its
+ *   swing (`gateSwing`, and `gate.clearM` more).
  * - `unicorn`: where her first unicorn grazes as she comes in, facing `yaw`.
  * - `gate`: it starts to open `waitS` after Play (the camera's flight down lands first), opens
- *   over `openS`, and once she's `closeAfterM` past it, shuts over `closeS`.
+ *   over `openS`, and once she's past it and `clearM` clear of its swing, shuts over `closeS`.
  * - `greet`: her unicorn looks up for `lookS`, then trots over; `holdS` after it's with her (Dad's
  *   welcome), the pet is asked for.
  * - `pet.lovedS`: once it's full of love (Dad's praise is full-of-love's line), this long before
  *   the naming card.
  * - `care`: it's `thirst` thirsty (its bubble shows) and she walks along with it to `walkTo`
  *   (where the trough's on the screen); Dad says what to do `sayAfterS` later; once
- *   it's drinking, Dad's praise `praiseAfterS` later, and the opening is over `praiseS` after.
+ *   the trough's full, Dad's praise `praiseAfterS` later, and the opening is over `praiseS` after.
  * - `nudge`: waiting for her, Dad's nudge after `afterS` (and every `againS` after that), the cue
  *   glowing stronger from the first.
- * - `cue`: the green ring of the shared glow round her unicorn's feet (`radius` m across, `top` m
- *   up), at `strength` of the glow's full, `nudged` once she's been nudged.
+ * - `cue`: the green ring of the shared glow round her unicorn's feet (`radius` m across, `width`
+ *   m thick, `top` m up), at `strength` of the glow's full, `nudged` once she's been nudged.
  * - `lines`: Dad's lines (ids in voice.lines, each said on 'opening').
  */
 export const openingSchema = z.object({
@@ -821,7 +822,7 @@ export const openingSchema = z.object({
   gate: z.object({
     waitS: z.number().min(0),
     openS: positive,
-    closeAfterM: positive,
+    clearM: z.number().min(0),
     closeS: positive,
   }),
   greet: z.object({ lookS: z.number().min(0), holdS: positive }),
@@ -834,13 +835,24 @@ export const openingSchema = z.object({
     praiseS: positive,
   }),
   nudge: z.object({ afterS: positive, againS: positive }),
-  cue: z.object({ radius: positive, top: z.number().min(0), strength: share, nudged: share }),
+  cue: z.object({
+    radius: positive,
+    width: positive,
+    top: z.number().min(0),
+    strength: share,
+    nudged: share,
+  }),
   lines: z.object({
     welcome: name,
+    tap: name,
+    tapNudge: name,
     pet: name,
     petNudge: name,
+    keep: name,
     care: name,
     careNudge: name,
+    wheel: name,
+    fill: name,
     praise: name,
   }),
 });
@@ -3625,4 +3637,20 @@ export function stallPartitions(
   const edges: number[] = [];
   for (let i = 0; i <= count; i++) edges.push(stallX(stalls, i) + stalls.apart / 2);
   return edges;
+}
+
+/**
+ * The gate's swing (queue 31): its hinge on the ground (x, z, m), at the post on its `hinge` side,
+ * and how far round it its leaf reaches (its `width`). Somewhere farther than that from the hinge
+ * is clear of it, however far it swings (the rules shut it once she is: core/opening.ts; the
+ * checks keep her stop there).
+ */
+export function gateSwing(gate: GameData['ranch']['gate']): {
+  hinge: readonly [number, number];
+  radius: number;
+} {
+  const hx = (gate.hinge * gate.width) / 2;
+  const cos = Math.cos(gate.yaw);
+  const sin = Math.sin(gate.yaw);
+  return { hinge: [gate.at[0] + hx * cos, gate.at[1] - hx * sin], radius: gate.width };
 }

@@ -5,9 +5,9 @@ import { expectSeen, tagSeen, watchTag } from './seen';
 /**
  * The opening, first game only (queue 31): she starts outside the gate at the ranch's left edge; it
  * opens, she walks in on her own and it shuts behind her (taps do nothing till she's greeted). Her
- * unicorn trots over, Dad welcomes her and asks for a pet, the green cue on it; once it's full of
- * love the naming card comes up, then one care job (it's thirsty: the trough glows), and Dad's
- * praise. Every step waits for her and nudges her; the shut gate rattles at a tap and stays shut;
+ * unicorn trots over, Dad welcomes her and says to tap it, the green cue on it; up close, to rub it
+ * (no ✓ till it's full of love); then the naming card comes up, then one care job (it's thirsty:
+ * the trough glows; done at a full trough), and Dad's praise. Every step waits for her and nudges her; the shut gate rattles at a tap and stays shut;
  * it never plays again (?opening replays it). One test at the real pace; the rest with ?quick.
  */
 const data = loadGameData();
@@ -57,13 +57,14 @@ async function strokeUntil(page: Page, done: () => Promise<boolean>, most = 600)
   await page.mouse.up();
 }
 
-/** Taps her unicorn (the cue on it) and pets it till it's full of love. */
+/** Taps her unicorn (the cue on it) and pets it till it's full of love (no ✓ to leave by). */
 async function petIt(page: Page): Promise<void> {
   const [x, y] = await onScreen(page, 'unicornOnScreen');
   await page.mouse.click(x, y);
   await expect(body(page)).toHaveAttribute('data-caring', '0', { timeout: 15_000 });
   await expect(body(page)).toHaveAttribute('data-care-ready', '');
   await expect(body(page)).not.toHaveAttribute('data-cue');
+  await expect(page.locator('#done')).toBeHidden();
   // (Full of love, its moment of praise is short with ?quick: the step after it is checked.)
   await strokeUntil(page, async () => (await body(page).getAttribute('data-opening')) !== 'pet');
   await expect(body(page)).not.toHaveAttribute('data-opening', 'pet');
@@ -94,7 +95,7 @@ test('at the real pace: the gate opens, she walks in, it shuts behind her, and h
   expect(gate).toContain('open');
   expect(gate.lastIndexOf('open')).toBeLessThan(gate.lastIndexOf('shut'));
   await expect(body(page)).toHaveAttribute('data-gate', 'shut');
-  expect(await saidInOpening(page)).toEqual([opening.lines.welcome, opening.lines.pet]);
+  expect(await saidInOpening(page)).toEqual([opening.lines.welcome, opening.lines.tap]);
   // No naming card yet: it waits for her first pet.
   await expect(body(page)).not.toHaveAttribute('data-naming');
   expect(errors).toEqual([]);
@@ -154,13 +155,17 @@ test('the whole opening: a pet, her unicorn named, one care job, praise; then ne
     null,
   ]);
   // (Less any nudges: with ?quick they come after a second and a half, and this test's taps take
-  // longer.)
-  const nudges: string[] = [opening.lines.petNudge, opening.lines.careNudge];
+  // longer. The trough filled at once, it hasn't drunk its fill first: no "keep going".)
+  const { lines } = opening;
+  const nudges: string[] = [lines.tapNudge, lines.petNudge, lines.careNudge];
   expect((await saidInOpening(page)).filter((id) => !nudges.includes(id))).toEqual([
-    opening.lines.welcome,
-    opening.lines.pet,
-    opening.lines.care,
-    opening.lines.praise,
+    lines.welcome,
+    lines.tap,
+    lines.pet,
+    lines.keep,
+    lines.care,
+    lines.wheel,
+    lines.praise,
   ]);
   // Saved as played: back again, no opening, the gate shut.
   const key = data.save.key;
@@ -174,13 +179,13 @@ test('the whole opening: a pet, her unicorn named, one care job, praise; then ne
   expect(errors).toEqual([]);
 });
 
-test('waiting for her pet, Dad nudges her and the cue glows stronger', async ({ page }) => {
+test('waiting for her tap, Dad nudges her and the cue glows stronger', async ({ page }) => {
   await page.goto('/?new&test&quick');
   await expect(body(page)).toHaveAttribute('data-cue', 'unicorn', { timeout: 20_000 });
   await expect(body(page)).toHaveAttribute('data-cue-strength', String(opening.cue.nudged), {
     timeout: 10_000,
   });
-  await expect.poll(() => saidInOpening(page)).toContain(opening.lines.petNudge);
+  await expect.poll(() => saidInOpening(page)).toContain(opening.lines.tapNudge);
   await expect(body(page)).toHaveAttribute('data-opening', 'pet');
 });
 

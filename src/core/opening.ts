@@ -1,7 +1,14 @@
-import type { GameData } from '../data';
+import { gateSwing, type GameData } from '../data';
 import { nearHer } from './attention';
 import { openNaming, unnamed } from './naming';
-import { isFull, leaveCare, stopUnicorn, type GameState, type UnicornState } from './state';
+import {
+  isFull,
+  isThirsty,
+  leaveCare,
+  stopUnicorn,
+  type GameState,
+  type UnicornState,
+} from './state';
 import { goToGround, headingTo, type Point } from './walk';
 
 /**
@@ -14,15 +21,19 @@ import { goToGround, headingTo, type Point } from './walk';
  *
  * The steps, in order:
  * - gate: she stands outside it; it swings open (after the camera's flight down lands).
- * - walk: she walks in through it on her own (no taps), and it swings shut behind her.
+ * - walk: she walks in through it on her own (no taps), and once she's clear of its swing it
+ *   swings shut behind her.
  * - look: her unicorn, grazing in the yard, looks up.
  * - trot: it trots over to her.
  * - greet: Dad welcomes her, a moment.
- * - pet: it glows (the green cue) and Dad asks her to pet it; done once it's full of love.
+ * - pet: it glows (the green cue) and Dad tells her to tap it; up close, to rub it, and after its
+ *   first heart to keep on till it sparkles (no ✓: she stays till then). Done once it's full of
+ *   love.
  * - loved: a moment of Dad's praise (full-of-love's line), then she's back on the ranch.
  * - name: the naming card (skipped if it has a name already: `?opening` on a named save).
  * - care: it's thirsty (its thought bubble, its ask) and goes to the trough, she walking along with
- *   it; Dad says to fill the trough, which glows; done once it's drinking.
+ *   it; Dad says to fill the trough, which glows. As she takes the hose he tells her of the valve
+ *   wheel, and once it's drunk its fill, to fill the trough to the top. Done once it's full.
  * - praise: Dad's praise, a moment, and the opening is over: free play.
  */
 export const openingSteps = [
@@ -48,11 +59,27 @@ export interface Opening {
   walkedM: number;
   /** How long (s) since the gate began to shut behind her, or null before it has. */
   shutS: number | null;
-  /** How long (s) she's waited, this step, without doing what it asks (for its nudges). */
+  /** How long (s) she's waited, this step, without doing what it asks (for the log). */
   waitS: number;
+  /**
+   * How long (s) she's waited since she last did what it asks (or this part of it began), and how
+   * long she'd waited at Dad's last nudge since then (null before one): for its nudges.
+   */
+  idleS: number;
+  nudgedS: number | null;
   /** How many times Dad's nudged her this step. */
   nudges: number;
+  /**
+   * How far through the step she is: the pet's "tap" (to go up close) and "rub" (up close), the
+   * care job's "hose" (she's taken it) and "drunk" (her unicorn's had its fill); null at its start.
+   */
+  part: OpeningPart | null;
+  /** Her first unicorn's hearts and stroking as last seen (a change is her petting it). */
+  petted: number;
 }
+
+/** The parts of a step, as far as she's got (`Opening.part`). */
+export type OpeningPart = 'tap' | 'rub' | 'hose' | 'drunk';
 
 /** What a gate does now: a sound as it starts to open or shut, or meets its post. */
 export type GateSound = 'open' | 'shut' | 'bump';
@@ -175,8 +202,10 @@ export function startOpening(state: GameState, data: GameData): GameState {
         }
       : u,
   );
+  // (The trough empty, as in a new game: the care job is to fill it, ?opening or not.)
   return {
     ...state,
+    trough: 0,
     caring: null,
     naming: null,
     watering: false,
@@ -191,13 +220,23 @@ export function startOpening(state: GameState, data: GameData): GameState {
       held: null,
     },
     unicorns,
-    opening: { step: 'gate', s: 0, walkedM: 0, shutS: null, waitS: 0, nudges: 0 },
+    opening: { step: 'gate', s: 0, walkedM: 0, shutS: null, ...fresh },
   };
 }
 
-/** On to the next step of the opening (its clock and nudges start over). */
+/** A step's own clock, waits, nudges and part, at its start. */
+const fresh = {
+  waitS: 0,
+  idleS: 0,
+  nudgedS: null,
+  nudges: 0,
+  part: null,
+  petted: 0,
+} as const satisfies Partial<Opening>;
+
+/** On to the next step of the opening (its clock, nudges and part start over). */
 function goOn(state: GameState, opening: Opening, step: OpeningStep): GameState {
-  return { ...state, opening: { ...opening, step, s: 0, waitS: 0, nudges: 0 } };
+  return { ...state, opening: { ...opening, step, s: 0, ...fresh } };
 }
 
 /** Her first unicorn changed by `change`. */
@@ -211,20 +250,29 @@ function withFirst(
 }
 
 /**
- * Waiting on her: its clock runs while `waiting` (she isn't doing what the step asks), and a nudge
- * is due each time it passes `nudge.afterS`, then every `nudge.againS`.
+ * Waiting on her: its clock runs while `waiting` (she isn't doing what the step asks) and starts
+ * over once she does; a nudge is due once it passes `nudge.afterS`, then every `nudge.againS`.
  */
 function waited(opening: Opening, waiting: boolean, dt: number, data: GameData): Opening {
-  if (!waiting) return opening;
-  const waitS = opening.waitS + dt;
+  if (!waiting) return { ...opening, idleS: 0, nudgedS: null };
+  const idleS = opening.idleS + dt;
   const { afterS, againS } = data.opening.nudge;
-  const due = waitS < afterS ? 0 : 1 + Math.floor((waitS - afterS) / againS);
-  return { ...opening, waitS, nudges: Math.max(opening.nudges, due) };
+  const due = opening.nudgedS === null ? afterS : opening.nudgedS + againS;
+  const nudged = idleS >= due;
+  return {
+    ...opening,
+    waitS: opening.waitS + dt,
+    idleS,
+    nudgedS: nudged ? idleS : opening.nudgedS,
+    nudges: opening.nudges + (nudged ? 1 : 0),
+  };
 }
 
-/** Whether a unicorn's drinking (at the trough, with water in it). */
-function drinking(state: GameState, unicorn: UnicornState | undefined): boolean {
-  return unicorn?.drinking === true && state.trough > 0;
+/** Whether she's clear of the gate's swing at `at` (it can shut without touching her). */
+function clearOfGate(at: Point, data: GameData): boolean {
+  const { hinge, radius } = gateSwing(data.ranch.gate);
+  const clear = radius + data.walk.hero.radius + data.opening.gate.clearM;
+  return Math.hypot(at[0] - hinge[0], at[1] - hinge[1]) >= clear;
 }
 
 /**
@@ -247,12 +295,13 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
     case 'gate':
       return o.s >= opening.gate.waitS + opening.gate.openS ? goOn(here, o, 'walk') : here;
     case 'walk': {
-      // She walks in at her own pace, through the gate; once she's past it, it shuts behind her.
+      // She walks in at her own pace, through the gate; once she's past it and clear of its swing,
+      // it shuts behind her (her stop is clear of it: validate.ts).
       const points = opening.walk.points;
       const total = wayLength(points);
       const walkedM = Math.min(total, o.walkedM + data.walk.hero.speed * dt);
       const pose = alongWay(points, walkedM);
-      const through = walkedM >= Math.min(total, gateAlong(data) + opening.gate.closeAfterM);
+      const through = walkedM >= gateAlong(data) && clearOfGate(pose.at, data);
       const shutS = o.shutS ?? (through ? 0 : null);
       const hero = { ...state.hero, at: pose.at, heading: pose.heading, goal: null };
       const walking = { ...here, hero, opening: { ...o, walkedM, shutS } };
@@ -289,7 +338,13 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
       return o.s >= opening.greet.holdS ? goOn(here, o, 'pet') : here;
     case 'pet': {
       if (isFull(state, index)) return goOn(here, o, 'loved');
-      return { ...here, opening: waited(o, state.caring !== index, dt, data) };
+      // To tap it (to go up close), then up close to rub it: waiting while she isn't rubbing.
+      const part: OpeningPart = state.caring === index ? 'rub' : 'tap';
+      const petted = first ? first.hearts + first.strokeS : 0;
+      const begun = part !== o.part;
+      const now = begun ? { ...o, part, idleS: 0, nudgedS: null } : o;
+      const rubbing = !begun && part === 'rub' && petted !== o.petted;
+      return { ...here, opening: { ...waited(now, !rubbing, dt, data), petted } };
     }
     case 'loved': {
       if (o.s < opening.pet.lovedS) return here;
@@ -304,11 +359,16 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
       return state.naming ? here : openNaming(here, data);
     }
     case 'care': {
-      if (drinking(state, first)) return goOn(here, o, 'praise');
+      if (state.trough >= 1) return goOn(here, o, 'praise');
+      // She's taken the hose; then her unicorn's had its fill (the trough not full yet).
+      let part = o.part;
+      if (part === null && state.watering) part = 'hose';
+      const drunk = first !== undefined && !first.drinking && !isThirsty(first, data);
+      if (part === 'hose' && drunk) part = 'drunk';
       // Waiting while she isn't at the trough or on her way there (once Dad's said what to do).
       const going = state.watering || state.hero.goal?.spot === 'trough';
       const asked = o.s >= opening.care.sayAfterS;
-      return { ...here, opening: waited(o, asked && !going, dt, data) };
+      return { ...here, opening: waited({ ...o, part }, asked && !going, dt, data) };
     }
     case 'praise':
       return o.s >= opening.care.praiseS ? { ...here, opening: null, opened: true } : here;
@@ -350,7 +410,9 @@ export function gateSounds(before: GameState, after: GameState, data: GameData):
 
 /**
  * Dad's lines to say between two frames (ids in voice.lines): as each step that has one comes,
- * as he nudges her, and the care job's once its thirst has been asked for (`care.sayAfterS`).
+ * as he nudges her (the nudge for the part she's at), the pet's as she goes up close and after its
+ * first heart, and the care job's once its thirst has been asked for (`care.sayAfterS`), as she
+ * takes the hose and once it's drunk its fill.
  */
 export function openingLines(before: GameState, after: GameState, data: GameData): string[] {
   const now = after.opening;
@@ -362,12 +424,19 @@ export function openingLines(before: GameState, after: GameState, data: GameData
   const began = same === null;
   const said: string[] = [];
   if (began && now.step === 'greet') said.push(lines.welcome);
-  if (began && now.step === 'pet') said.push(lines.pet);
+  if (began && now.step === 'pet') said.push(lines.tap);
+  const reached = (part: OpeningPart): boolean => now.part === part && same?.part !== part;
+  if (now.step === 'pet' && reached('rub')) said.push(lines.pet);
+  const index = firstIndex(after, data);
+  const hearted = before.unicorns[index]?.given === 0 && (after.unicorns[index]?.given ?? 0) > 0;
+  if (now.step === 'pet' && same !== null && hearted) said.push(lines.keep);
   const crossed = (atS: number): boolean => (same === null || same.s < atS) && now.s >= atS;
   if (now.step === 'praise' && crossed(care.praiseAfterS)) said.push(lines.praise);
   if (now.step === 'care' && crossed(care.sayAfterS)) said.push(lines.care);
+  if (now.step === 'care' && reached('hose')) said.push(lines.wheel);
+  if (now.step === 'care' && reached('drunk')) said.push(lines.fill);
   if (same !== null && now.nudges > same.nudges) {
-    if (now.step === 'pet') said.push(lines.petNudge);
+    if (now.step === 'pet') said.push(now.part === 'rub' ? lines.petNudge : lines.tapNudge);
     if (now.step === 'care') said.push(lines.careNudge);
   }
   return said;

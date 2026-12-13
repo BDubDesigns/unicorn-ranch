@@ -7,29 +7,35 @@ import type { GameDataInput } from './schema';
 // came."). After Play the camera lands on her outside the gate (ranch.gate), on the lane in from
 // the left. The gate swings open, she walks through on her own and it shuts behind her for good.
 // Her first unicorn, grazing in the yard, looks up, trots over and greets her, and Dad welcomes
-// her. It glows with the shared green cue and Dad asks her to pet it; once it's full of love, Dad
-// praises her and the naming card comes up. Then one care job through its thought bubble (it's
-// thirsty: the trough glows), and Dad's praise. No text anywhere: Dad's voice and the green cue.
+// her. It glows with the shared green cue and Dad tells her to tap it; up close he tells her to rub
+// it, and after its first heart to keep on till it sparkles (no ✓ till then: Brandon, Dec 13). Once
+// it's full of love, Dad praises her and the naming card comes up. Then one care job through its
+// thought bubble (it's thirsty: the trough glows): the valve wheel's told of as she takes the hose,
+// and the job's done at a full trough, not once it's drunk (Brandon, Dec 13). Then Dad's praise. No
+// text anywhere: Dad's voice and the green cue.
 // Every step waits for her, never forever: a nudge from Dad after `nudge.afterS`, the cue glowing
 // stronger from then, and the nudge again every `nudge.againS`. Positions and timings are Claude's
 // guesses, to tune from Brandon's feel test.
 export const opening = {
   // Where she starts (on the lane, outside the gate) and walks to, through it, and the points
-  // between. She walks at her usual pace (walk.hero.speed).
+  // between. She walks at her usual pace (walk.hero.speed). Her stop is clear of the gate's swing
+  // (validate.ts; Brandon, Dec 13: it shut through her): on into the yard and up, away from its
+  // hinge, so the gate stays on a phone's screen beside her.
   walk: {
     points: [
       [-13.9, 1.6],
       [-11.95, 1.6],
-      [-10.3, 1.6],
+      [-10.9, 1.2],
+      [-10.4, 0.3],
     ],
   },
   // Her first unicorn grazing in the yard as she comes in (it looks up as she stops: a toss of its
   // head, then trots over to stand `attention.near` from her, at `care.come.pace`).
   unicorn: { at: [-5.6, 3.4], yaw: 1.6 },
   // The gate: the camera's flight down (`title.play.flyS`) lands before it starts to open
-  // (`waitS`); it opens over `openS`. Once she's `closeAfterM` past it, it swings shut over
-  // `closeS`.
-  gate: { waitS: 1.9, openS: 1.0, closeAfterM: 1.1, closeS: 1.1 },
+  // (`waitS`); it opens over `openS`. Once she's clear of its swing (its leaf, `ranch.gate.width`
+  // long, round its hinge, and her own radius) by `clearM`, it swings shut over `closeS`.
+  gate: { waitS: 1.9, openS: 1.0, clearM: 0.3, closeS: 1.1 },
   // The greeting: it looks up for `lookS` before it trots; Dad's welcome once it's with her, and
   // `holdS` of that before the pet's asked for.
   greet: { lookS: 0.8, holdS: 2.6 },
@@ -39,20 +45,28 @@ export const opening = {
   // The care job: it's thirsty (its bubble and its ask) and heads for the trough, and she walks
   // along with it to `walkTo` (at the end of the lane's stones, where the trough is on the screen:
   // from by the gate it's off a phone's edge). Dad says what to do `sayAfterS` after it starts
-  // (after it's asked). Done once it's drinking: Dad's praise `praiseAfterS` later (after its
-  // slurp), and the opening's over `praiseS` after it's drinking.
+  // (after it's asked). Done once the trough's full: Dad's praise `praiseAfterS` later, and the
+  // opening's over `praiseS` after it's full.
   care: { thirst: 0.7, walkTo: [-6.2, 2.4], sayAfterS: 2.5, praiseAfterS: 1.8, praiseS: 5 },
   nudge: { afterS: 6, againS: 20 },
-  // The green cue: a ring of the shared glow (scene.glow) round the unicorn's feet, or round the
-  // trough's rim (its own glow), at `strength` of the glow's full, `nudged` once she's nudged.
-  cue: { radius: 0.95, top: 0.03, strength: 0.6, nudged: 1 },
-  // Dad's lines (voice.ts, said on 'opening').
+  // The green cue: a ring of the shared glow (scene.glow) `width` thick round the unicorn's feet,
+  // or round the trough's rim (its own glow), at `strength` of the glow's full, `nudged` once she's
+  // nudged. Big and bold (Brandon, Dec 13: easier to see; half off the screen's edge is fine).
+  cue: { radius: 1.5, width: 0.16, top: 0.03, strength: 0.8, nudged: 1 },
+  // Dad's lines (voice.ts, said on 'opening'): the pet's tap (and its nudge), up close the rub (and
+  // its nudge), after its first heart to keep on; the care job's, as she takes the hose the valve
+  // wheel, once it's drunk its fill (the trough not full yet) to fill it to the top, and praise.
   lines: {
     welcome: 'opening-welcome',
+    tap: 'opening-tap',
+    tapNudge: 'opening-tap-nudge',
     pet: 'opening-pet',
     petNudge: 'opening-pet-nudge',
+    keep: 'opening-keep',
     care: 'opening-care',
     careNudge: 'opening-care-nudge',
+    wheel: 'opening-wheel',
+    fill: 'opening-fill',
     praise: 'opening-praise',
   },
 } satisfies GameDataInput['opening'];

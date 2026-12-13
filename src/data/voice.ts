@@ -513,7 +513,8 @@ export const voice = {
     },
     // The opening, first game only (queue 31, opening.ts): Dad welcomes her and walks her through
     // her first pet and her first care job, one step at a time, nudging if she waits (Claude's
-    // placeholder words, for Brandon to rewrite and record; the welcome is his, Dec 12). Her pet's
+    // placeholder words, for Brandon to rewrite and record; the welcome is his, Dec 12, and the pet's
+    // and the water's are his, Dec 13; the wheel is pink, so his "red wheel" waits on his call). Her pet's
     // praise is full-of-love's line, as any time.
     {
       id: 'opening-welcome',
@@ -522,11 +523,38 @@ export const voice = {
       on: 'opening',
       cooldownS: 0,
     },
-    { id: 'opening-pet', who: 'narrator', words: 'Give her a pet!', on: 'opening', cooldownS: 0 },
+    {
+      id: 'opening-tap',
+      who: 'narrator',
+      words: 'Tap your unicorn to say hello!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-tap-nudge',
+      who: 'narrator',
+      words: 'Tap your unicorn!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-pet',
+      who: 'narrator',
+      words: 'Now give her a pet! Rub her gently.',
+      on: 'opening',
+      cooldownS: 0,
+    },
     {
       id: 'opening-pet-nudge',
       who: 'narrator',
-      words: 'Tap your unicorn, and give her a pet!',
+      words: 'Rub her to give her a pet!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-keep',
+      who: 'narrator',
+      words: 'Keep petting her until she sparkles!',
       on: 'opening',
       cooldownS: 0,
     },
@@ -541,6 +569,20 @@ export const voice = {
       id: 'opening-care-nudge',
       who: 'narrator',
       words: 'Tap the trough, and give her a drink!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-wheel',
+      who: 'narrator',
+      words: 'Spin the pink wheel to make the water go faster, or slower!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-fill',
+      who: 'narrator',
+      words: 'Keep going! Fill it all the way to the top, so she can drink whenever she’s thirsty.',
       on: 'opening',
       cooldownS: 0,
     },

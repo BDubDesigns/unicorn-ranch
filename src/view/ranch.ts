@@ -662,7 +662,11 @@ export class RanchView {
     this.#trough = new TroughView(data, materials);
     this.#scene.add(this.#gate.group);
     const { cue } = data.opening;
-    this.#cueRing = new RimGlow(data.scene.glow, { radius: cue.radius, top: cue.top }, materials);
+    this.#cueRing = new RimGlow(
+      { ...data.scene.glow, width: cue.width },
+      { radius: cue.radius, top: cue.top },
+      materials,
+    );
     this.#scene.add(this.#cueRing.group);
     this.#hay = new HayView(data, materials);
     this.#scene.add(...this.#hay.objects);

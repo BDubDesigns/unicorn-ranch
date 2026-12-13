@@ -13,6 +13,7 @@ import {
   type OpeningStep,
 } from '../src/core/opening';
 import { fromSave, toSave } from '../src/core/save';
+import { gateSwing } from '../src/data';
 import {
   isThirsty,
   newGame,
@@ -114,6 +115,13 @@ describe('the opening', () => {
     const stop = opening.walk.points[opening.walk.points.length - 1];
     expect(inside.state.hero.at[0]).toBeCloseTo(stop?.[0] ?? 0, 5);
     expect(inside.state.hero.at[1]).toBeCloseTo(stop?.[1] ?? 0, 5);
+    // It starts to shut only once she's clear of its swing (Brandon, Dec 13: it shut through her).
+    const shutting = run(walking.state, (s) => s.opening?.shutS != null).state;
+    const { hinge, radius } = gateSwing(data.ranch.gate);
+    const [hx, hz] = shutting.hero.at;
+    expect(Math.hypot(hx - hinge[0], hz - hinge[1])).toBeGreaterThanOrEqual(
+      radius + data.walk.hero.radius + opening.gate.clearM,
+    );
     // Shut (a creak, then a bump as it meets its post), and staying shut.
     const later = run(inside.state, (s) => gateOpen(s, data) === 0, 5);
     expect([...inside.sounds, ...later.sounds]).toEqual(['shut', 'bump']);
@@ -122,14 +130,14 @@ describe('the opening', () => {
     expect(gateOpen({ ...done, opening: null }, data)).toBe(0);
   });
 
-  it('her unicorn looks up, trots over to her, and Dad welcomes her; then he asks for a pet', () => {
+  it('her unicorn looks up, trots over to her, and Dad welcomes her; then he says to tap it', () => {
     const inside = run(begun(), at('look')).state;
     const trot = run(inside, at('trot')).state;
     const first = trot.unicorns[firstIndex(trot, data)];
     expect(first?.goal).not.toBeNull();
     expect(first?.pace).toBeGreaterThan(1);
     const greeted = run(trot, at('pet'));
-    expect(greeted.said).toEqual([opening.lines.welcome, opening.lines.pet]);
+    expect(greeted.said).toEqual([opening.lines.welcome, opening.lines.tap]);
     const near = greeted.state.unicorns[firstIndex(greeted.state, data)];
     const [x, z] = greeted.state.hero.at;
     expect(Math.hypot((near?.at[0] ?? 99) - x, (near?.at[1] ?? 99) - z)).toBeLessThanOrEqual(
@@ -138,12 +146,12 @@ describe('the opening', () => {
     expect(openingBusy(greeted.state)).toBe(false);
   });
 
-  it('waits for her pet: the cue glows on her unicorn, and Dad nudges her (the cue stronger)', () => {
+  it('waits for her tap: the cue glows on her unicorn, and Dad nudges her (the cue stronger)', () => {
     const waiting = toPet();
     expect(openingCue(waiting, data)).toEqual({ on: 'unicorn', strength: opening.cue.strength });
     const nudged = run(waiting, (s) => (s.opening?.nudges ?? 0) > 0, 30);
     expect(nudged.seconds).toBeCloseTo(opening.nudge.afterS, 0);
-    expect(nudged.said).toEqual([opening.lines.petNudge]);
+    expect(nudged.said).toEqual([opening.lines.tapNudge]);
     expect(openingCue(nudged.state, data)?.strength).toBe(opening.cue.nudged);
     // And again, never for ever.
     const again = run(nudged.state, (s) => (s.opening?.nudges ?? 0) > 1, 60);
@@ -151,6 +159,29 @@ describe('the opening', () => {
     // Her unicorn waits with her all the while, its needs waiting too.
     const first = again.state.unicorns[firstIndex(again.state, data)];
     expect(first && isThirsty(first, data)).toBe(false);
+  });
+
+  it('up close, Dad says to rub it, to keep on after its first heart, and nudges her if she stops', () => {
+    const waiting = toPet();
+    const index = firstIndex(waiting, data);
+    const up = run(touchUnicorn(waiting, index, data), (x) => x.caring === index, 20);
+    expect(up.said).toEqual([opening.lines.pet]);
+    expect(openingCue(up.state, data)).toBeNull();
+    // Rubbing it: no nudge while she rubs, the keep-on line after its first heart.
+    let s = up.state;
+    const said: string[] = [];
+    for (let t = 0; t < opening.nudge.afterS * 2 && s.opening?.step === 'pet'; t += frame) {
+      const next = step(stroke(s, frame * 0.2, data), frame, data);
+      said.push(...openingLines(s, next, data));
+      s = next;
+    }
+    expect(said).toEqual([opening.lines.keep]);
+    expect(s.opening?.step).toBe('pet');
+    // She stops: a nudge to rub it, after the same wait.
+    const stopped = run(s, (x) => (x.opening?.nudges ?? 0) > 0, 30);
+    expect(stopped.seconds).toBeCloseTo(opening.nudge.afterS, 0);
+    expect(stopped.said).toEqual([opening.lines.petNudge]);
+    expect(stopped.state.caring).toBe(index);
   });
 
   it('a pet full of love, then the naming card, then her unicorn thirsty for the care job', () => {
@@ -187,21 +218,31 @@ describe('the opening', () => {
     expect(after.naming).toBeNull();
   });
 
-  it('done once it drinks: Dad praises her, and it is over for good', () => {
+  it('done once the trough is full: the wheel, then fill it to the top, then praise; over for good', () => {
     const loved = pet(toPet());
     const naming = run(loved, at('name')).state;
     const id = data.naming.names[0]?.id ?? '';
     const care = run(keepName(pickName(naming, id, data)), at('care')).state;
-    // To the trough, the valve open, the hose's water into it.
-    let s = run(sendToSpot(care, 'trough', data), (x) => x.watering, 20).state;
+    // To the trough (Dad tells her of the wheel as she takes the hose), the valve open, the
+    // hose's water into it.
+    const there = run(sendToSpot(care, 'trough', data), (x) => x.watering, 20);
+    expect(there.said).toContain(opening.lines.wheel);
+    let s = there.state;
     expect(openingCue(s, data)).toBeNull();
     s = turnValve(s, Math.PI * 2 * data.water.valve.turns, data);
     const into = troughPoint(0, 0, data);
-    const drinking = run(s, at('praise'), 40);
-    let filled = drinking.state;
-    for (let i = 0; i < 600 && filled.opening?.step === 'care'; i++) {
-      filled = step(pour(filled, into, frame, data), frame, data);
+    // A little at a time, so it drinks its fill before the trough's full: Dad says to fill it up.
+    const said: string[] = [];
+    let filled = s;
+    for (let i = 0; i < 6000 && filled.opening?.step === 'care'; i++) {
+      const poured = i % 4 === 0 ? pour(filled, into, frame, data) : filled;
+      const next = step(poured, frame, data);
+      said.push(...openingLines(filled, next, data));
+      // Not done while it drinks, nor once it's had its fill: only at a full trough.
+      if (next.opening?.step === 'praise') expect(next.trough).toBeGreaterThan(0.9);
+      filled = next;
     }
+    expect(said).toContain(opening.lines.fill);
     expect(filled.opening?.step).toBe('praise');
     const end = run(filled, (x) => x.opening === null, 20);
     expect(end.said).toEqual([opening.lines.praise]);

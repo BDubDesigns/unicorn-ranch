@@ -330,9 +330,9 @@ export const ranch = {
     // Down the sides, behind the house and the school.
     { model: 'tree_oak', at: [-9.6, -2.4], yaw: 1.9, scale: 2.6 },
     { model: 'tree_oak', at: [9.6, -2.1], yaw: 2.2, scale: 2.6 },
-    // (Moved from by the left edge, Dec 12: it stood between the camera and where she first comes
-    // in by the gate.)
-    { model: 'tree_fat', at: [-6.6, 5.6], yaw: 0.3, scale: 2.2 },
+    // (The tree_fat that stood by the left edge is gone, Dec 13: it stood between the camera and
+    // where she first comes in by the gate, and Brandon: "kill the tree just remove it. I'm worried
+    // it's gonna end up in the way of the arrival of new friends".)
     // Out along the lane she first came in by (queue 31), beyond the gate: woods on its far side
     // (none on the near side, between her and the camera).
     { model: 'tree_oak', at: [-14.8, -1.2], yaw: 0.7, scale: 2.4 },
