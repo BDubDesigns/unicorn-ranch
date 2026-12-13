@@ -94,16 +94,17 @@ export const herd = {
     favourite: 'carrot',
   },
   // Strawberries (queue 35; Brandon, Dec 12): she reads as a strawberry at a glance, as Sunnysnap
-  // reads as a carrot: a strawberry-red coat and a mane of light and dark leaf greens (its stripes
-  // in turn). Claude's picks for Brandon to judge: a cream strawberry for her mark, pearly hooves,
-  // and sparkles the yellow of a strawberry's seeds (no coat speckles: that would be a new trait).
+  // reads as a carrot: a strawberry-red coat and a mane and tail of only greens, dark and light
+  // stripes like a strawberry's leafy top (four bands, as Sunnysnap's). Claude's picks for Brandon
+  // to judge: a cream strawberry for her mark, pearly hooves, and sparkles the yellow of a
+  // strawberry's seeds (no coat speckles: that would be a new trait).
   berrybelle: {
     name: 'Berrybelle',
     coat: 'berryCoat',
     coatLight: 'berryLight',
     muzzle: 'berryMuzzle',
     hooves: 'pearl',
-    mane: ['berryMane', 'berryManeDeep'],
+    mane: ['berryLeaf', 'berryLeafLight', 'berryLeaf', 'berryLeafLight'],
     horn: 'classic',
     sparkle: 'berrySparkle',
     mark: { shape: 'berry', colour: 'berryCream' },
