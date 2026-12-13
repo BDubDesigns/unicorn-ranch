@@ -1688,6 +1688,15 @@ const backGuard = new BackGuard(() => {
   save();
   showPaused();
 });
+// The pause button, bottom left (Brandon, Dec 13): the same pause as the back gesture.
+const pauseButton = document.getElementById('pause');
+if (!pauseButton) throw new Error('Missing #pause');
+pauseButton.addEventListener('click', () => {
+  if (behindTitle() || state.paused) return;
+  state = pause(state);
+  save();
+  showPaused();
+});
 playButton.addEventListener('click', () => {
   state = resume(state);
   // From inside the tap (Chrome skips an entry added without one): back pauses again.
