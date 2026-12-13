@@ -312,14 +312,35 @@ export class GreenhouseRoom {
       }
     }
 
-    // Her basket on the floor by the beds, with the carrots she's picked in it.
+    // Her basket on the floor by the beds, with what she's picked in it: open at the top (turned
+    // like a pot: up its outside, over the rim and down its inside to a floor `floor` of the way
+    // up), so what's in it shows from above. (It was a solid drum, its lid hiding all but specks.)
     const basket = config.basket;
     const [kx, kz] = basket.at;
+    const inside = basket.radius - basket.wall;
+    const floorY = basket.height * basket.floor;
+    const outline: [number, number][] = [
+      [0, 0],
+      [basket.radius * 0.8, 0],
+      [basket.radius, basket.height],
+      [inside, basket.height],
+      [inside * 0.92, floorY],
+      [0, floorY],
+    ];
     parts.add(
-      new THREE.CylinderGeometry(basket.radius, basket.radius * 0.8, basket.height, 16),
+      new THREE.LatheGeometry(
+        outline.map(([r, y]) => new THREE.Vector2(r, y)),
+        20,
+      ),
       colours.basket,
-      [kx, basket.height / 2, kz],
+      [kx, 0, kz],
     );
+    // Its inside floor a shade darker, so the treats stand out on it.
+    parts.add(new THREE.CircleGeometry(inside * 0.92, 20).rotateX(-Math.PI / 2), colours.weave, [
+      kx,
+      floorY + 0.002,
+      kz,
+    ]);
     parts.add(
       new THREE.TorusGeometry(basket.radius, 0.025, 6, 20),
       colours.weave,
@@ -334,16 +355,17 @@ export class GreenhouseRoom {
     this.#basketAt = new THREE.Vector3(kx, basket.height, kz);
     for (let i = 0; i < basket.shown; i++) {
       const a = i * 2.3;
-      const r = basket.radius * 0.5 * Math.sqrt((i + 0.5) / basket.shown);
+      const r = inside * 0.78 * Math.sqrt((i + 0.5) / basket.shown);
       const slot = new Map<string, THREE.Group>();
       for (const [name, crop] of Object.entries(data.crops)) {
         const model = pickedModel(crop, config.plant.carrot * 0.8, materials);
+        // (Lying on its floor, every other one a little higher, heaped.)
         model.position.set(
           kx + Math.cos(a) * r,
-          basket.height - 0.02 + (i % 2) * 0.02,
+          floorY + 0.03 + (i % 2) * 0.025,
           kz + Math.sin(a) * r,
         );
-        model.rotation.set(crop.model === 'carrot' ? 1.1 : 0.4, a, 0.3);
+        model.rotation.set(crop.model === 'carrot' ? 1.1 : 1.35, a, 0.3);
         model.visible = false;
         slot.set(name, model);
         this.group.add(model);

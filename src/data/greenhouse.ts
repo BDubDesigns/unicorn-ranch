@@ -120,8 +120,10 @@ export const greenhouse = {
   // A couple of pots of flowers along the bench between them, for the look.
   pots: [-0.15, 0.1],
   // Her basket (the apple basket, holding treats), on the floor in front of the beds: where picked
-  // crops land (as many as she has drawn in it, up to `shown`).
-  basket: { at: [0, 0.98], radius: 0.22, height: 0.2, shown: 8 },
+  // crops land (as many as she has drawn in it, up to `shown`). Open at the top, its sides `wall`
+  // thick, what's in it resting on its inside floor `floor` of the way up (Brandon, Dec 13: it had
+  // "a brown circle that covers whatever is in it", a solid lid at its rim).
+  basket: { at: [0, 0.98], radius: 0.22, height: 0.2, wall: 0.025, floor: 0.45, shown: 8 },
   // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart round its middle `at`
   // (x, z), each row further forward `stagger` m further right, `height` m tall: a raised wooden
   // bed, or a strawberry jar each. Its seed basket's on the

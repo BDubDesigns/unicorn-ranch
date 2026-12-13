@@ -3365,7 +3365,14 @@ export const greenhouseSchema = z.object({
   bench: z.object({ at: vec2, size: vec3 }),
   seeds: z.object({ radius: positive, height: positive }),
   pots: z.array(z.number()),
-  basket: z.object({ at: vec2, radius: positive, height: positive, shown: z.int().min(0) }),
+  basket: z.object({
+    at: vec2,
+    radius: positive,
+    height: positive,
+    wall: positive,
+    floor: share,
+    shown: z.int().min(0),
+  }),
   beds: z
     .array(
       z.object({
