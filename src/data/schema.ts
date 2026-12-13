@@ -1976,6 +1976,32 @@ export const voiceSchema = z.object({
   lines: z.array(lineSchema).min(1),
 });
 
+/**
+ * The voice recorder (a tool: npm run voice:record): its local page on `port`; raw takes in `raw`
+ * (from the main checkout's root), `takes` a line; who records a unicorn's lines (`firstUnicorn`,
+ * the name of her first unicorn's voice); the level that's clipping (`clip`, of full scale), a take
+ * too quiet (its loudest under `quietDb`), and the meter's floor (`floorDb`); and how a picked take is made the shipped file (`pick`: trimmed of
+ * silence under `trimDb` but `keepS`, evened to `lufs` with peaks under `peakDb`, encoded at `kbps`
+ * and `sampleRate`).
+ */
+export const recorderSchema = z.object({
+  port: z.int().min(1024).max(65535),
+  raw: z.string().min(1),
+  takes: z.int().min(1).max(5),
+  firstUnicorn: z.string().trim().min(1),
+  clip: z.number().gt(0).max(1),
+  quietDb: z.number().max(-6),
+  floorDb: z.number().max(-20),
+  pick: z.object({
+    trimDb: z.number().max(-20),
+    keepS: z.number().min(0).max(1),
+    lufs: z.number().min(-30).max(-10),
+    peakDb: z.number().max(0),
+    kbps: z.int().min(32).max(320),
+    sampleRate: z.int().min(8000).max(48000),
+  }),
+});
+
 /** The kinds of story sum: adding (more apples come) and taking away (her unicorn eats some). */
 export const sumKinds = ['add', 'take'] as const;
 export type SumKind = (typeof sumKinds)[number];
@@ -3454,6 +3480,8 @@ export const gameDataShape = z.object({
   logs: logsSchema,
   /** The home-screen app: its manifest, icons and offline cache (src/data/app.ts). */
   app: appSchema,
+  /** The voice recorder tool (src/data/recorder.ts): never part of the game itself. */
+  recorder: recorderSchema,
 });
 
 /** The data as written in src/data (before validation). */

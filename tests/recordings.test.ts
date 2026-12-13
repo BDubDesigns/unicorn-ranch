@@ -106,7 +106,8 @@ describe('the recording list', () => {
     const spliced = words.list.length + Object.keys(words.sounds).length;
     expect(rows).toHaveLength(takes + named.size + spliced);
     const headings = list.split('\n').filter((row) => row.startsWith('## '));
-    expect(headings[0]).toBe(`## ${data.voice.cast.narrator}`);
+    // (How to record first, then Dad's lines.)
+    expect(headings.slice(0, 2)).toEqual(['## How to record', `## ${data.voice.cast.narrator}`]);
     expect(headings.slice(-3)).toEqual(['## Names', '## Words', '## Letter sounds']);
     expect(list).toContain(
       `| \`good-job.mp3\` | Dad | Good job! | ${data.voice.moments.jobDone} | ✓ |`,
