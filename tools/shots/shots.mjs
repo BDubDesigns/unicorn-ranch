@@ -766,6 +766,7 @@ const views = {
       await page.mouse.move(pile[0], pile[1]);
       await page.mouse.down();
       await page.mouse.move(pile[0] + 2, pile[1]);
+      await has(page, 'load');
       for (let i = 1; i <= 6; i++) {
         await page.mouse.move(
           pile[0] + ((to[0] - pile[0]) * i) / 6,
