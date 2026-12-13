@@ -103,7 +103,8 @@ export function obstacles(data: GameData): Obstacle[] {
   let list = cache.get(data);
   if (list) return list;
   const { spots } = data.ranch;
-  type Boxed = 'stable' | 'house' | 'school' | 'trough' | 'tree' | 'tap' | 'sign' | 'arch';
+  type Boxed =
+    'stable' | 'house' | 'school' | 'trough' | 'tree' | 'tap' | 'sign' | 'arch' | 'greenhouse';
   const box = (spot: Boxed, extra = 0): Obstacle => {
     const s = spots[spot];
     return { spot, at: s.at, yaw: s.yaw, half: [s.size[0] / 2 + extra, s.size[2] / 2] };
@@ -133,6 +134,8 @@ export function obstacles(data: GameData): Obstacle[] {
     box('tap'),
     box('sign'),
     box('arch'),
+    // (The greenhouse too: she walked through its glass to its door, Brandon's Dec 12 playtest.)
+    box('greenhouse'),
     // The seed plots: what grows in them stands where the red tree's trunk does, as big a box.
     ...data.ranch.plots.at
       .filter(([x, z]) => Math.hypot(x - spots.tree.at[0], z - spots.tree.at[1]) >= 1e-6)
