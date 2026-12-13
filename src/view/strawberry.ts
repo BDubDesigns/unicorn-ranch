@@ -18,6 +18,9 @@ const seeds: [number, number][] = Array.from({ length: 14 }, (_, i) => [
   i * 2.4,
 ]);
 
+/** How far below its leafy top a berry's middle is, as a share of its length. */
+export const berryMiddle = 0.42 * 0.8;
+
 /**
  * A ripe strawberry `length` m from its leafy top (the group's origin) to its tip, which hangs
  * down. Its colours are the crop's (`fruit`, `deep`, `speck`, `leaf`).
@@ -71,15 +74,15 @@ function addCalyx(parts: Parts, radius: number, leaf: string): void {
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     parts.add(
-      new THREE.ConeGeometry(radius * 0.22, radius * 0.75, 5),
+      new THREE.ConeGeometry(radius * 0.15, radius * 0.55, 5),
       leaf,
-      [Math.cos(a) * radius * 0.32, 0, Math.sin(a) * radius * 0.32],
-      [0, -a, Math.PI / 2 - 0.35],
+      [Math.cos(a) * radius * 0.24, -radius * 0.05, Math.sin(a) * radius * 0.24],
+      [0, -a, Math.PI / 2 - 0.25],
     );
   }
-  parts.add(new THREE.CylinderGeometry(radius * 0.07, radius * 0.09, radius * 0.5, 5), leaf, [
+  parts.add(new THREE.CylinderGeometry(radius * 0.07, radius * 0.09, radius * 0.45, 5), leaf, [
     0,
-    radius * 0.2,
+    radius * 0.15,
     0,
   ]);
 }

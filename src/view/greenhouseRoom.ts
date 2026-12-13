@@ -13,6 +13,7 @@ import type { GameState } from '../core/state';
 import type { Crop, GameData } from '../data';
 import { box } from './buildings';
 import { cropDrawing, pickedModel, type CropDrawing } from './crop';
+import { berryMiddle } from './strawberry';
 import { RimGlow } from './glow';
 import { steppingStones } from './scenery';
 import type { Materials } from './materials';
@@ -803,14 +804,17 @@ export class GreenhouseRoom {
     return which === undefined ? null : this.#toScreen(this.#fruitPoint(view, which), screen);
   }
 
-  /** The middle of a spot's `index`th fruit, in the room's frame (a berry hangs below its top). */
+  /**
+   * The middle of a spot's `index`th fruit, in the room's frame: a berry's body, below its leafy
+   * top and lolling out from the bush, as it's drawn now.
+   */
   #fruitPoint(view: SpotView, index: number): THREE.Vector3 {
-    const at = view.drawing.fruitAt[index] ?? new THREE.Vector3();
-    const down = view.crop.pick === 'tap' ? this.#config.plant.bush.berry * 0.45 : 0;
-    return view.at
-      .clone()
-      .add(at)
-      .add(new THREE.Vector3(0, -down, 0));
+    const fruit = view.drawing.fruit[index];
+    if (!fruit) return view.at.clone();
+    if (view.crop.pick !== 'tap') return view.at.clone().add(fruit.position);
+    fruit.updateWorldMatrix(true, false);
+    const middle = new THREE.Vector3(0, -berryMiddle * this.#config.plant.bush.berry, 0);
+    return fruit.localToWorld(middle).sub(this.group.position);
   }
 
   /** What her finger's holding now (for the tests): a seed, the can, a carrot, or nothing. */
@@ -890,11 +894,13 @@ export class GreenhouseRoom {
    */
   #tapOff(view: SpotView, index: number, input: GreenhouseInput): void {
     view.gone.push(index);
-    const from = this.#fruitPoint(view, index);
     const fruit = view.drawing.fruit[index];
-    this.#launch(view.crop, from, fruit);
+    // (Its flyer takes its place exactly: the berry's own origin, at its leafy top, turned as it.)
+    const top = fruit ? fruit.getWorldPosition(new THREE.Vector3()).sub(this.group.position) : null;
+    this.#launch(view.crop, top ?? this.#fruitPoint(view, index), fruit);
     const { tap } = this.#config;
-    if (tap.burst > 0) this.#sparkles.burst(from.clone().add(this.group.position), tap.burst);
+    const middle = this.#fruitPoint(view, index).add(this.group.position);
+    if (tap.burst > 0) this.#sparkles.burst(middle, tap.burst);
     input.harvest(view.bed, view.spot);
   }
 

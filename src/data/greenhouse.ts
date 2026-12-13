@@ -211,7 +211,8 @@ export const greenhouse = {
     // A strawberry bush `size` m across grown: `leaves` three-lobed leaves round it (and half as
     // many standing up through it), each lobe `leaf` m; white flowers `flower` across; ripe berries
     // `berry` m long, fanned `fanDeg` round its front `out` m from its middle, `hang` m off the soil
-    // (big and in front, where her finger can get at them).
+    // (big and in front, where her finger can get at them), lolling `lollDeg` out so their red
+    // faces show from above.
     bush: {
       size: 0.24,
       leaves: 7,
@@ -221,6 +222,7 @@ export const greenhouse = {
       out: 0.13,
       hang: 0.02,
       fanDeg: 110,
+      lollDeg: 55,
     },
     popS: 0.35,
     drop: { size: 0.16, above: 0.2, bob: 0.02 },

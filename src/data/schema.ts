@@ -3431,6 +3431,7 @@ export const greenhouseSchema = z.object({
       out: positive,
       hang: z.number().min(0),
       fanDeg: z.number().min(0).max(360),
+      lollDeg: z.number().min(0).max(90),
     }),
     popS: positive,
     drop: z.object({ size: positive, above: positive, bob: z.number().min(0) }),

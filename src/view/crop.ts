@@ -47,10 +47,12 @@ export function cropDrawing(crop: Crop, data: GameData, materials: Materials): C
     stages.set('flowers', strawberryBush(bush.size, crop, bush, materials, { flowers: true }));
     const ready = strawberryBush(bush.size, crop, bush, materials);
     const fruitAt = berrySpots(crop.picks, bush).map(([x, y, z]) => new THREE.Vector3(x, y, z));
-    const fruit = fruitAt.map((at, i) => {
+    const fruit = fruitAt.map((at) => {
       const berry = strawberryModel(bush.berry, crop, materials);
       berry.position.copy(at);
-      berry.rotation.set(0.2, i * 1.7, (i - (crop.picks - 1) / 2) * 0.35);
+      // Lolling out from the bush, its tip toward the camera, so its red face shows from above.
+      berry.rotation.order = 'YXZ';
+      berry.rotation.set(-bush.lollDeg * (Math.PI / 180), Math.atan2(-at.x, at.z), 0);
       ready.add(berry);
       return berry;
     });
