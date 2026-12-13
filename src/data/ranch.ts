@@ -330,17 +330,19 @@ export const ranch = {
     { model: 'tree_default', at: [-9.9, -12.9], yaw: 0.7, scale: 3 },
     { model: 'tree_pineRoundA', at: [9.6, -12.6], yaw: 1.4, scale: 2.8 },
     // Down the sides, behind the house and the school.
-    { model: 'tree_oak', at: [-9.6, -2.4], yaw: 1.9, scale: 2.6 },
+    // (Its twin on the left, at (-9.6, -2.4), is gone, Dec 13: it stood over the top of every
+    // shot of the opening, a big faded canopy. Brandon: nothing in the opening see-through.)
     { model: 'tree_oak', at: [9.6, -2.1], yaw: 2.2, scale: 2.6 },
     // (The tree_fat that stood by the left edge is gone, Dec 13: it stood between the camera and
     // where she first comes in by the gate, and Brandon: "kill the tree just remove it. I'm worried
     // it's gonna end up in the way of the arrival of new friends".)
-    // Out along the lane she first came in by (queue 31), beyond the gate: woods on its far side
-    // (none on the near side, between her and the camera).
-    { model: 'tree_oak', at: [-14.8, -1.2], yaw: 0.7, scale: 2.4 },
-    { model: 'tree_pineRoundA', at: [-17.4, -0.8], yaw: 1.9, scale: 2.4 },
+    // Out along the lane she first came in by (queue 31), beyond the gate: woods on its far side,
+    // well back (Dec 13: nearer, at the top of the opening's shots, their canopies looked faded;
+    // nothing in the opening see-through), and none on the near side, between her and the camera.
+    { model: 'tree_oak', at: [-19.0, -11.6], yaw: 0.7, scale: 2.4 },
+    { model: 'tree_pineRoundA', at: [-19.2, -4.2], yaw: 1.9, scale: 2.4 },
     { model: 'plant_bushLarge', at: [-13.0, -0.4], yaw: 0.4, scale: 2.2 },
-    { model: 'tree_fat', at: [-16.2, -3.4], yaw: 2.8, scale: 2.6 },
+    { model: 'tree_fat', at: [-20.0, -8.6], yaw: 2.8, scale: 2.6 },
     // Bushes by the buildings.
     { model: 'plant_bushLarge', at: [-3.75, -6.3], yaw: 0, scale: 2.8 },
     { model: 'plant_bush', at: [3.75, -6.45], yaw: 1, scale: 2.8 },

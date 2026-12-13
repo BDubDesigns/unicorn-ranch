@@ -32,6 +32,25 @@ async function onScreen(page: Page, hook: string): Promise<[number, number]> {
   );
 }
 
+/**
+ * A hook's point once it holds still (the camera settled: two reads 250 ms apart within a pixel),
+ * so a tap lands where the thing is now, not where it was as the camera eased in. Under load the
+ * camera eases for longer, and a point read once goes stale.
+ */
+async function steadyOnScreen(page: Page, hook: string): Promise<[number, number]> {
+  let at = await onScreen(page, hook);
+  await expect
+    .poll(async () => {
+      await page.waitForTimeout(250);
+      const now = await onScreen(page, hook);
+      const still = Math.hypot(now[0] - at[0], now[1] - at[1]) <= 1;
+      at = now;
+      return still;
+    })
+    .toBe(true);
+  return at;
+}
+
 /** Dad's opening lines said so far, in order (the ?test hook lists every line said). */
 async function saidInOpening(page: Page): Promise<string[]> {
   const said = await page.evaluate(() =>
@@ -196,10 +215,12 @@ test('the gate behind her rattles at a tap, stays shut, and sends her nowhere', 
   await page.goto('/?new&test&quick');
   await expect(body(page)).toHaveAttribute('data-cue', 'unicorn', { timeout: 20_000 });
   const from = (await tagSeen(page, 'gate')).length;
-  const [x, y] = await onScreen(page, 'gateOnScreen');
+  // (Each tap aimed where the gate is now, once the camera's settled.)
+  const [x, y] = await steadyOnScreen(page, 'gateOnScreen');
   await page.mouse.click(x, y);
   await expect(body(page)).toHaveAttribute('data-rattles', '1');
-  await page.mouse.click(x, y);
+  const [x2, y2] = await steadyOnScreen(page, 'gateOnScreen');
+  await page.mouse.click(x2, y2);
   await expect(body(page)).toHaveAttribute('data-rattles', '2');
   await expect(body(page)).not.toHaveAttribute('data-goal');
   await expect(body(page)).toHaveAttribute('data-gate', 'shut');
