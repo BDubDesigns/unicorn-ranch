@@ -10,6 +10,7 @@ import {
 } from '../src/core/greenhouse';
 import { guideCue, guideLines, lessonRunning, needBuilds, seeing } from '../src/core/guides';
 import { insideHome, lookInMirror, stepOutOfHome, wearAtHome } from '../src/core/home';
+import { inviteCue, inviteLines } from '../src/core/invites';
 import { treeThirsty } from '../src/core/orchard';
 import {
   chooseSticker,
@@ -33,7 +34,7 @@ import {
   type GameState,
 } from '../src/core/state';
 import { standPoint } from '../src/core/walk';
-import { guideIds, loadGameData, type GuideId, type PlaceId } from '../src/data';
+import { guideIds, loadGameData, type GuideId, type InviteId, type PlaceId } from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 60;
@@ -127,7 +128,7 @@ describe('first-time guides: the places', () => {
     const looks = unicorns.map((u) => u.look);
     const hayNext = seeing(
       { ...game, unicorns, taught: game.taught.filter((id) => id !== 'hay'), freeS: guides.gapS },
-      { looks, forked: false },
+      { looks, forked: false, spots: [], quiet: true },
     );
     const hay = run(hayNext, (s) => s.guide !== null, 2).state;
     expect(hay.guide?.id).toBe('hay');
@@ -300,5 +301,86 @@ describe('first-time guides: the places', () => {
     expect(guideCue(take.state, data)?.on).toBe('take');
     const kept = then(take.state, closePrize(take.state));
     expect(kept.state.taught).toContain('prize');
+  });
+});
+
+describe("the buildings' invites", () => {
+  const { invites } = guides;
+
+  /** A first game past its opening with every lesson taught but no building visited. */
+  function unvisited(spots: InviteId[] = ['school', 'house', 'greenhouse']): GameState {
+    const game = newGame(data);
+    const taught = guideIds.filter((id) => !id.endsWith('Visit'));
+    const hero = { ...game.hero, at: standPoint('trough', data), goal: null };
+    return seeing(
+      { ...game, hero, taught, opened: true },
+      { looks: [], forked: false, spots, quiet: true },
+    );
+  }
+
+  /** Steps on, the invites' lines said on the way. */
+  function wait(state: GameState, until: (s: GameState) => boolean, most = 120) {
+    let s = state;
+    const said: string[] = [];
+    let t = 0;
+    for (; t < most && !until(s); t += frame) {
+      const next = step(s, frame, data);
+      said.push(...inviteLines(s, next, data));
+      s = next;
+    }
+    return { state: s, said, seconds: t };
+  }
+
+  it('the school glows and Dad calls her over; ignored, again a minute later with the nudge', () => {
+    const first = wait(unvisited(), (s) => s.invites.on !== null);
+    expect(first.seconds).toBeCloseTo(invites.afterS, 0);
+    expect(inviteCue(first.state)).toBe('school');
+    expect(first.said).toEqual([invites.lines.school.say]);
+    const off = wait(first.state, (s) => s.invites.on === null);
+    expect(off.seconds).toBeCloseTo(invites.showS, 0);
+    const again = wait(off.state, (s) => s.invites.on !== null);
+    expect(again.seconds + off.seconds).toBeCloseTo(invites.againS, 0);
+    expect(again.said).toEqual([invites.lines.school.nudge]);
+  });
+
+  it('not while a lesson plays, she is busy, it is off the screen or someone is talking', () => {
+    const lesson = run(firstGame('orchard', 'tap'), (s) => s.guide !== null, 1).state;
+    const during = { ...lesson, taught: lesson.taught.filter((id) => !id.endsWith('Visit')) };
+    const seen = seeing(during, { ...during.sees, spots: ['school'], quiet: true });
+    expect(
+      wait(seen, (s) => s.invites.on !== null, invites.afterS + 2).state.invites.on,
+    ).toBeNull();
+    const offScreen = unvisited([]);
+    expect(
+      wait(offScreen, (s) => s.invites.on !== null, invites.afterS + 2).state.invites.on,
+    ).toBeNull();
+    const talking = seeing(unvisited(), { ...unvisited().sees, quiet: false });
+    expect(
+      wait(talking, (s) => s.invites.on !== null, invites.afterS + 2).state.invites.on,
+    ).toBeNull();
+    // Her house on the screen and not the school: the school's turn still (one at a time).
+    const house = unvisited(['house']);
+    expect(
+      wait(house, (s) => s.invites.on !== null, invites.afterS + 2).state.invites.on,
+    ).toBeNull();
+  });
+
+  it("not a lesson: her unicorns' needs carry on while a building glows", () => {
+    const on = wait(unvisited(), (s) => s.invites.on !== null).state;
+    expect(lessonRunning(on)).toBe(false);
+    const thirst = on.unicorns[0]?.thirst ?? 0;
+    expect(wait(on, () => false, 3).state.unicorns[0]?.thirst).toBeGreaterThan(thirst);
+  });
+
+  it('on her way, it goes off; once she has been in, the next building takes its turn', () => {
+    const on = wait(unvisited(), (s) => s.invites.on !== null).state;
+    const going = step(sendToSpot(on, 'school', data), frame, data);
+    expect(going.invites.on).toBeNull();
+    const inClass = step(startLesson(going, data), frame, data);
+    expect(inClass.taught).toContain('schoolVisit');
+    const out = { ...inClass, lesson: null, hero: { ...inClass.hero, goal: null } };
+    const next = wait(out, (s) => s.invites.on !== null);
+    expect(inviteCue(next.state)).toBe('house');
+    expect(next.said).toEqual([invites.lines.house.say]);
   });
 });

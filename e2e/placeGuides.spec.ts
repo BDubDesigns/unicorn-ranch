@@ -192,3 +192,18 @@ test("the sticker book: the picks glow; one stuck, Dad's row line; a full row, t
   await expect(body(page)).not.toHaveAttribute('data-guide', /./, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+test("a building she hasn't been in glows and Dad calls her over; tapped, she goes, it stops", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await openWith(page, 'schoolVisit');
+  await expect(body(page)).toHaveAttribute('data-invite', 'school', { timeout: 20_000 });
+  expect(await said(page)).toContain(data.guides.invites.lines.school.say);
+  const [x, y] = await steadyOnScreen(page, 'buildingOnScreen', 'school');
+  await page.mouse.click(x, y);
+  await expect(body(page)).not.toHaveAttribute('data-invite', /./, { timeout: 10_000 });
+  await expect(body(page)).toHaveAttribute('data-lesson', /./, { timeout: 20_000 });
+  await expect.poll(() => savedTaught(page), { timeout: 15_000 }).toContain('"schoolVisit"');
+  expect(errors).toEqual([]);
+});

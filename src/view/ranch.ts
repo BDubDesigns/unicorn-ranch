@@ -52,11 +52,13 @@ import { areaAt, headingTo, spotPoint, type Point } from '../core/walk';
 import { leadStep, noLead, type Lead } from '../core/lead';
 import { railPoint, wildPose } from '../core/wild';
 import {
+  inviteIds,
   spotNames,
   stallX,
   type cameraModes,
   type Area,
   type GameData,
+  type InviteId,
   type Joints,
   type Pose,
   type SpotName,
@@ -108,6 +110,7 @@ import { TroughView } from './trough';
 import { GateView } from './gate';
 import { RimGlow } from './glow';
 import { guideCue, lessonRunning } from '../core/guides';
+import { inviteCue } from '../core/invites';
 import { firstIndex, gateOpen, openingCue } from '../core/opening';
 import {
   fence,
@@ -326,6 +329,8 @@ export class RanchView {
   #guideCue: ReturnType<typeof guideCue> = null;
   /** The places' guides' rings (queue 40): round the orchard's tap, and at her mirror's feet. */
   readonly #tapRing: RimGlow;
+  /** The buildings' invites' glows (queue 40), round each one's foot. */
+  readonly #inviteGlows = new Map<InviteId, RimGlow>();
   readonly #mirrorRing: RimGlow;
   /** Time (s) for the guides' pulse (the apples' swell). */
   #cueS = 0;
@@ -682,6 +687,20 @@ export class RanchView {
     this.#tapRing.group.position.set(tapX, 0, tapZ);
     this.#scene.add(this.#tapRing.group);
     this.#mirrorRing = new RimGlow(data.scene.glow, guideCues.mirror, materials);
+    const { margin, top } = data.guides.invites;
+    for (const id of inviteIds) {
+      const building = data.ranch.spots[id];
+      const [width, , depth] = building.size;
+      const glow = new RimGlow(
+        data.scene.glow,
+        { length: width + margin * 2, width: depth + margin * 2, top },
+        materials,
+      );
+      glow.group.position.set(building.at[0], 0, building.at[1]);
+      glow.group.rotation.y = building.yaw;
+      this.#inviteGlows.set(id, glow);
+      this.#scene.add(glow.group);
+    }
     this.#hay = new HayView(data, materials);
     this.#scene.add(...this.#hay.objects);
     this.#scene.add(...this.#tree.objects);
@@ -3129,8 +3148,12 @@ export class RanchView {
       this.#cueRing.group.position.set(at.x, 0, at.z);
     }
     this.#cueRing.show(figure !== undefined, dtS, this.#cue?.strength ?? guide?.strength);
-    // (A place's guide, queue 40: the ring at her mirror's feet.)
+    // (A place's guide, queue 40: the ring at her mirror's feet. A building's invite: round it.)
     this.#mirrorRing.show(guide?.on === 'mirror', dtS, guide?.strength);
+    const invite = inviteCue(state);
+    for (const [id, glow] of this.#inviteGlows) {
+      glow.show(invite === id && this.#mode === 'follow', dtS);
+    }
   }
 
   /**
@@ -4000,6 +4023,16 @@ export class RanchView {
    * The unicorns on the screen (her own, and a wild one at the fence), by name in the herd: their
    * middles in the camera's view, in front of it (so the voice knows who she'd hear).
    */
+  /** The buildings that invite her (queue 40) on the screen now: their middles in view. */
+  buildingsOnScreen(): InviteId[] {
+    if (this.#mode !== 'follow') return [];
+    return inviteIds.filter((id) => {
+      const { at, size } = this.#data.ranch.spots[id];
+      const p = new THREE.Vector3(at[0], size[1] / 2, at[1]).project(this.#camera);
+      return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && Math.abs(p.z) <= 1;
+    });
+  }
+
   onScreen(state: GameState): Set<string> {
     const seen = new Set<string>();
     const all = state.wild ? [...state.unicorns, state.wild] : state.unicorns;

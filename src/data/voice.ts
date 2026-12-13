@@ -696,10 +696,52 @@ export const voice = {
       on: 'guide',
       cooldownS: 0,
     },
+    // The buildings' invites (queue 40, `guides.invites`): Claude's drafts, Dec 13.
+    {
+      id: 'guide-school',
+      who: 'narrator',
+      words: 'That’s the school! Tap it, and learn with John Owliver.',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    {
+      id: 'guide-school-nudge',
+      who: 'narrator',
+      words: 'Tap the school!',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    {
+      id: 'guide-house',
+      who: 'narrator',
+      words: 'That’s your house! Tap it to go inside.',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    {
+      id: 'guide-house-nudge',
+      who: 'narrator',
+      words: 'Tap your house!',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    {
+      id: 'guide-greenhouse',
+      who: 'narrator',
+      words: 'That’s the greenhouse! Tap it to go inside.',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    {
+      id: 'guide-greenhouse-nudge',
+      who: 'narrator',
+      words: 'Tap the greenhouse!',
+      on: 'guide',
+      cooldownS: 0,
+    },
     // First-time guides for the places (queue 40, src/data/guides.ts `places`): Claude's drafts,
-    // Dec 13, on the recording script for Brandon to rewrite. (The three "That's the …! Tap it"
-    // lines and their nudges were cut: places teach themselves once she's in. The strawberry's
-    // waits for the strawberries, queue 35.)
+    // Dec 13, on the recording script for Brandon to rewrite. (The strawberry's waits for the
+    // strawberries, queue 35.)
     {
       id: 'guide-orchard',
       who: 'narrator',

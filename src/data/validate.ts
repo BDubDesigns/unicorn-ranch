@@ -1006,6 +1006,19 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     if (guide.praise !== undefined) guideLine([...at, 'praise'], guide.praise);
   }
+  for (const [building, line] of Object.entries(guides.invites.lines)) {
+    const at = ['guides', 'invites', 'lines', building];
+    guideLine([...at, 'say'], line.say);
+    if (line.nudge !== undefined) guideLine([...at, 'nudge'], line.nudge);
+  }
+  // Each building once in the invites' order; a reminder comes after it's stopped glowing.
+  const { invites } = guides;
+  if (new Set(invites.order).size !== invites.order.length) {
+    issue(['guides', 'invites', 'order'], 'A building is in the order twice');
+  }
+  if (invites.againS <= invites.showS) {
+    issue(['guides', 'invites', 'againS'], 'Comes again before it has stopped glowing (showS)');
+  }
   // A prize's line waits for its box to open.
   const { feel } = data.stickers;
   if (guides.places.prize.sayAfterS < feel.prizeAfterS + feel.openS) {

@@ -1,4 +1,11 @@
-import { placeIds, type GameData, type GuideId, type NeedId, type PlaceId } from '../data';
+import {
+  placeIds,
+  type GameData,
+  type GuideId,
+  type InviteId,
+  type NeedId,
+  type PlaceId,
+} from '../data';
 import { isSmooth } from './brush';
 import { waited } from './opening';
 import {
@@ -68,10 +75,16 @@ export interface Guide {
   at: PlaceFrom | null;
 }
 
-/** What the view tells the guides each frame: which unicorns are on the screen, and her fork. */
+/**
+ * What the view tells the guides each frame: which unicorns are on the screen, her fork; and for
+ * the buildings' invites (core/invites.ts), which buildings are on the screen and whether nothing's
+ * being said just now.
+ */
 export interface Sees {
   looks: readonly string[];
   forked: boolean;
+  spots: readonly InviteId[];
+  quiet: boolean;
 }
 
 /** Whether a lesson's playing: the opening, or a guide. One at a time; the rest waits. */
@@ -110,7 +123,12 @@ export function needBuilds(
 
 /** Whether she's free to be taught: walking round the ranch, nothing else up or going on. */
 function free(state: GameState, data: GameData): boolean {
-  const busy =
+  return !busy(state) && areaAt(state.hero.at, data) === 'ranch' && !crossing(state);
+}
+
+/** Whether she's busy: up close, at a chore, inside somewhere, or a card's up. */
+export function busy(state: GameState): boolean {
+  return (
     state.caring !== null ||
     state.befriending ||
     state.watering ||
@@ -126,8 +144,8 @@ function free(state: GameState, data: GameData): boolean {
     state.naming !== null ||
     state.wedding !== null ||
     state.levelUp !== null ||
-    state.paused;
-  return !busy && areaAt(state.hero.at, data) === 'ranch' && !crossing(state);
+    state.paused
+  );
 }
 
 /** The guide's unicorn's index among those out, or -1 if it isn't (gone to the barn, say). */
@@ -492,11 +510,24 @@ function placeCue(state: GameState, g: Guide): CueOn | null {
 
 /** What the view sees this frame (which unicorns are on the screen, her fork), for the guides. */
 export function seeing(state: GameState, sees: Sees): GameState {
+  const was = state.sees;
   const same =
-    state.sees.forked === sees.forked &&
-    state.sees.looks.length === sees.looks.length &&
-    state.sees.looks.every((look, i) => look === sees.looks[i]);
-  return same ? state : { ...state, sees: { looks: [...sees.looks], forked: sees.forked } };
+    was.forked === sees.forked &&
+    was.quiet === sees.quiet &&
+    was.looks.length === sees.looks.length &&
+    was.looks.every((look, i) => look === sees.looks[i]) &&
+    was.spots.length === sees.spots.length &&
+    was.spots.every((spot, i) => spot === sees.spots[i]);
+  if (same) return state;
+  return {
+    ...state,
+    sees: {
+      looks: [...sees.looks],
+      forked: sees.forked,
+      spots: [...sees.spots],
+      quiet: sees.quiet,
+    },
+  };
 }
 
 /** ?quick: the guides' waits paced at `timing.quickLessons` of their length (a test hook). */

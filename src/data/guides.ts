@@ -37,6 +37,26 @@ export const guides = {
     tap: { radius: 0.55, top: 0.03 },
     mirror: { radius: 0.5, top: 0.02 },
   },
+  // The buildings' invites (Brandon, Dec 13: "I like it calling her over if she hasn't visited
+  // yet … If she ignores it it needs to remind her in like a minute again"). Till she's been
+  // inside each, the school, her house and the greenhouse take turns (`order`) calling her over:
+  // when she's free (no lesson playing, nothing else said just now) with the building on the
+  // screen, `afterS` into free play, it glows round its foot for `showS` and Dad says its line
+  // (`say`); ignored, it comes again `againS` after, with the shorter `nudge`. Not a lesson: her
+  // unicorns' needs carry on. The greenhouse is always open (nothing locks it).
+  invites: {
+    order: ['school', 'house', 'greenhouse'],
+    afterS: 8,
+    againS: 60,
+    showS: 8,
+    margin: 0.25,
+    top: 0.03,
+    lines: {
+      school: { say: 'guide-school', nudge: 'guide-school-nudge' },
+      house: { say: 'guide-house', nudge: 'guide-house-nudge' },
+      greenhouse: { say: 'guide-greenhouse', nudge: 'guide-greenhouse-nudge' },
+    },
+  },
   // The places' guides (queue 40; Brandon, Dec 13: "Yeah go for it"): each starts the first time
   // she's there (or its first comes up), whatever the order, once no other lesson's playing. Each
   // part's line is said once, as she gets to it (`say`), with a nudge if she waits there (`nudge`;

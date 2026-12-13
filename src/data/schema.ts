@@ -878,8 +878,19 @@ export const placeIds = [
 ] as const;
 export type PlaceId = (typeof placeIds)[number];
 
-/** Every first-time guide: the needs', then the places'. */
-export const guideIds = [...needIds, ...placeIds] as const;
+/**
+ * The buildings that invite her over till she's been in (Brandon, Dec 13: "I like it calling her
+ * over if she hasn't visited yet"), in the order they take turns.
+ */
+export const inviteIds = ['school', 'house', 'greenhouse'] as const;
+export type InviteId = (typeof inviteIds)[number];
+
+/** What `taught` keeps for an invite: she's been in that building (so it stops inviting her). */
+export const visitIds = ['schoolVisit', 'houseVisit', 'greenhouseVisit'] as const;
+export type VisitId = (typeof visitIds)[number];
+
+/** Every first-time guide: the needs', the places' and the buildings' invites. */
+export const guideIds = [...needIds, ...placeIds, ...visitIds] as const;
 export type GuideId = (typeof guideIds)[number];
 
 /** A place guide's line for one of its parts, and the nudge if she waits there (none: no nudge). */
@@ -927,6 +938,20 @@ export const guidesSchema = z.object({
     tap: z.object({ radius: positive, top: z.number().min(0) }),
     // The ring on her room's floor at her mirror's feet.
     mirror: z.object({ radius: positive, top: z.number().min(0) }),
+  }),
+  // The buildings' invites (queue 40): each glows and Dad calls her over till she's been in.
+  invites: z.object({
+    order: z.array(z.enum(inviteIds)).min(1),
+    // Free play before the first invite (after a lesson, or a building's turn coming).
+    afterS: z.number().min(0),
+    // Ignored, it comes again this long after it was shown.
+    againS: positive,
+    // How long a building glows for, once it's invited her.
+    showS: positive,
+    // The glow round the building's foot: this far out from its walls (m), this high.
+    margin: z.number().min(0),
+    top: z.number().min(0),
+    lines: z.object({ school: placeLine, house: placeLine, greenhouse: placeLine }),
   }),
   // The places' guides (queue 40): each part's line, said once as she gets to it.
   places: z.object({
