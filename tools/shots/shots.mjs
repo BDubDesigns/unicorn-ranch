@@ -229,11 +229,17 @@ const views = {
       await settle(page);
     },
   },
+  // Stood side-on just ahead of her, where the camera looks, so her green mane and tail show.
   'ranch-sunnysnap': {
     at: '/?named&new&test&friends=sunnysnap',
     go: async (page) => {
       await has(page, 'tabs', 2);
-      await settle(page);
+      await page.evaluate(() => {
+        const [x, z] = window.lead();
+        window.standUnicorn(0, x + 1.8, z - 1.2, Math.PI / 2);
+        window.standUnicorn(1, x - 1.2, z + 1.6, Math.PI / 2);
+      });
+      await settle(page, 1500);
     },
   },
   barn: {
