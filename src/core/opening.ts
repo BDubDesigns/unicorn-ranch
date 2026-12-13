@@ -251,22 +251,34 @@ function withFirst(
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === index ? change(u) : u)) };
 }
 
+/** A lesson's wait on her (the opening's steps, a guide's): its clocks and nudges. */
+export interface Waiting {
+  waitS: number;
+  idleS: number;
+  nudgedS: number | null;
+  nudges: number;
+}
+
 /**
  * Waiting on her: its clock runs while `waiting` (she isn't doing what the step asks) and starts
  * over once she does; a nudge is due once it passes `nudge.afterS`, then every `nudge.againS`.
  */
-function waited(opening: Opening, waiting: boolean, dt: number, data: GameData): Opening {
-  if (!waiting) return { ...opening, idleS: 0, nudgedS: null };
-  const idleS = opening.idleS + dt;
-  const { afterS, againS } = data.opening.nudge;
-  const due = opening.nudgedS === null ? afterS : opening.nudgedS + againS;
+export function waited<T extends Waiting>(
+  o: T,
+  waiting: boolean,
+  dt: number,
+  nudge: { afterS: number; againS: number },
+): T {
+  if (!waiting) return { ...o, idleS: 0, nudgedS: null };
+  const idleS = o.idleS + dt;
+  const due = o.nudgedS === null ? nudge.afterS : o.nudgedS + nudge.againS;
   const nudged = idleS >= due;
   return {
-    ...opening,
-    waitS: opening.waitS + dt,
+    ...o,
+    waitS: o.waitS + dt,
     idleS,
-    nudgedS: nudged ? idleS : opening.nudgedS,
-    nudges: opening.nudges + (nudged ? 1 : 0),
+    nudgedS: nudged ? idleS : o.nudgedS,
+    nudges: o.nudges + (nudged ? 1 : 0),
   };
 }
 
@@ -348,7 +360,7 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
       const begun = part !== o.part;
       const now = begun ? { ...o, part, idleS: 0, nudgedS: null } : o;
       const rubbing = !begun && up && petted !== o.petted;
-      return { ...here, opening: { ...waited(now, !rubbing, dt, data), petted } };
+      return { ...here, opening: { ...waited(now, !rubbing, dt, opening.nudge), petted } };
     }
     case 'loved': {
       if (o.s < opening.pet.lovedS) return here;
@@ -372,7 +384,7 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
       // Waiting while she isn't at the trough or on her way there (once Dad's said what to do).
       const going = state.watering || state.hero.goal?.spot === 'trough';
       const asked = o.s >= opening.care.sayAfterS;
-      return { ...here, opening: waited({ ...o, part }, asked && !going, dt, data) };
+      return { ...here, opening: waited({ ...o, part }, asked && !going, dt, opening.nudge) };
     }
     case 'praise':
       return o.s >= opening.care.praiseS ? { ...here, opening: null, opened: true } : here;

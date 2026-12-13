@@ -1,10 +1,11 @@
-import type { GameData, SpotName } from '../data';
+import { guideIds, type GameData, type GuideId, type SpotName } from '../data';
 import { nearHer, withHer } from './attention';
 import { isMessy, isSmooth, tangle } from './brush';
 import { besideSpot, bodyOf, careReach, comeOut, freeSpot, neckOf, type Pose } from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import type { Naming } from './naming';
+import { needBuilds, stepGuides, type Guide, type Sees } from './guides';
 import { openingHolds, stepOpening, type Opening } from './opening';
 import { stepLevels, type LevelUp } from './levels';
 import {
@@ -239,6 +240,15 @@ export interface GameState {
   opening: Opening | null;
   /** Whether she's played the opening through (a new game hasn't: it plays first). */
   opened: boolean;
+  /**
+   * The needs a first-time guide has taught her (guides.ts; a first game starts with none, any
+   * other with them all), the guide under way (never saved), free play's clock toward the next
+   * need's turn (s; never saved), and what the view sees for the guides this frame.
+   */
+  taught: GuideId[];
+  guide: Guide | null;
+  freeS: number;
+  sees: Sees;
   /** Whether she's inside the stable (and who's at its mirror, and whether she's at it), or null. */
   stable: StableState | null;
   /** Whether she's in her house (in her room, or at its mirror), or null. Never saved. */
@@ -357,6 +367,11 @@ export function newGame(data: GameData): GameState {
     naming: null,
     opening: null,
     opened: false,
+    // (A first game's guides start untaught: main.ts, as the opening starts.)
+    taught: [...guideIds],
+    guide: null,
+    freeS: 0,
+    sees: { looks: [], forked: false },
     stable: null,
     home: null,
     greenhouse: null,
@@ -412,7 +427,7 @@ export function resume(state: GameState): GameState {
 export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (state.paused) return state;
   const dt = Math.min(Math.max(dtS, 0), data.timing.maxStepS);
-  return stepOpening(stepRules(state, dt, data), dt, data);
+  return stepGuides(stepOpening(stepRules(state, dt, data), dt, data), dt, data);
 }
 
 /** A frame of the rules (`dt` clamped already), all but the opening's. */
@@ -480,14 +495,22 @@ function stepRules(state: GameState, dt: number, data: GameData): GameState {
   const unicorns = moved.map((unicorn, index) => {
     // (Held by the opening, its needs wait too: one step at a time, its thirst for the care job.)
     if (!grown(unicorn) || openingHolds(state, index, data)) return unicorn;
-    const drank = drink(unicorn, trough, dt, data);
+    // (One lesson at a time: while one runs, and till a need's taught, it doesn't build. Drinking
+    // and eating go on.)
+    const drank =
+      unicorn.drinking || needBuilds(state, 'thirst')
+        ? drink(unicorn, trough, dt, data)
+        : { unicorn, trough };
     trough = drank.trough;
-    const ate = eat(drank.unicorn, manger, dt, data);
+    const ate =
+      drank.unicorn.eating || needBuilds(state, 'hunger')
+        ? eat(drank.unicorn, manger, dt, data)
+        : { unicorn: drank.unicorn, manger };
     manger = ate.manger;
     const beside = state.caring === index;
-    const content = beside || isFull(state, index);
+    const content = beside || isFull(state, index) || !needBuilds(state, 'loneliness');
     const missed = content ? ate.unicorn : miss(ate.unicorn, dt, data);
-    return beside ? missed : tangle(missed, dt, data);
+    return beside || !needBuilds(state, 'tangles') ? missed : tangle(missed, dt, data);
   });
   // The wild one at the fence steps closer, or hops over and joins; its introduction plays on. A
   // unicorn whose hearts have reached its next level goes up (or the level-up playing plays on).

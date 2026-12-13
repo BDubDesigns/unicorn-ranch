@@ -103,6 +103,8 @@ const weddingLines = rawGameData.voice.lines.filter(
 const wildLines = rawGameData.voice.lines.filter((l) => l.about !== undefined);
 // Dad's lines through the opening (queue 31: each step names its own).
 const openingLines = rawGameData.voice.lines.filter((l) => l.on === 'opening');
+// The first-time guides' (queue 39).
+const guideLines = rawGameData.voice.lines.filter((l) => l.on === 'guide');
 
 /**
  * The data with these voice lines, then the asking, offering, lesson, naming, rest, wild
@@ -119,6 +121,7 @@ function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
     ...weddingLines,
     ...wildLines,
     ...openingLines,
+    ...guideLines,
   ];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
@@ -242,6 +245,7 @@ describe('which line a moment says', () => {
             !weddingLines.includes(l) &&
             !wildLines.includes(l) &&
             !openingLines.includes(l) &&
+            !guideLines.includes(l) &&
             l.on !== 'offer',
         )
         .reverse(),

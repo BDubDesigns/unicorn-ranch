@@ -107,6 +107,7 @@ import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { GateView } from './gate';
 import { RimGlow } from './glow';
+import { guideCue, lessonRunning } from '../core/guides';
 import { firstIndex, gateOpen, openingCue } from '../core/opening';
 import {
   fence,
@@ -321,6 +322,8 @@ export class RanchView {
   readonly #cueRing: RimGlow;
   /** What the opening cues now (her unicorn, the trough), if anything. */
   #cue: ReturnType<typeof openingCue> = null;
+  /** What a first-time guide cues now (queue 39), if anything. */
+  #guideCue: ReturnType<typeof guideCue> = null;
   /** The manger's heap and her pitchfork. */
   readonly #hay: HayView;
   /** Whether her fork has a forkful on it, and where its tines are (in the world). */
@@ -1673,8 +1676,20 @@ export class RanchView {
   #haying(dtS: number): void {
     const landed = this.#hay.update(dtS, this.#camera);
     for (const { at } of landed) this.#input?.toss([at.x, at.z]);
-    if (this.#mode !== 'hay') {
+    // The guides' cue (queue 39): the manger to tap (walking round) or drop a forkful in, the pile
+    // to scoop from.
+    const guide = this.#state ? guideCue(this.#state, this.#data) : null;
+    const inHay = this.#mode === 'hay';
+    const out = this.#mode === 'follow';
+    const hayCue =
+      guide?.on === 'manger' && (inHay || out)
+        ? ('manger' as const)
+        : guide?.on === 'pile' && inHay
+          ? ('pile' as const)
+          : null;
+    if (!inHay) {
       this.#hay.putAway();
+      this.#hay.cue(hayCue, guide?.strength ?? 1, dtS);
       return;
     }
     const holding = this.#finger !== null;
@@ -1685,6 +1700,7 @@ export class RanchView {
       // No glow once it's full: another forkful can't go in (the shadow still shows where it'd land).
       this.#hay.aim(from, ground, into ? to : null, into && this.#state.manger < 1, dtS);
     } else this.#hay.aim(null, 0, null, false, dtS);
+    this.#hay.cue(hayCue, guide?.strength ?? 1, dtS);
     const tags = document.body.dataset;
     const where = this.#hay.inHand ? 'hand' : 'pile';
     if (tags['fork'] !== where) tags['fork'] = where;
@@ -2356,11 +2372,12 @@ export class RanchView {
   /**
    * The greenhouse's bubble (queue 34): over its roof, the trees' and unicorns' thought bubble with
    * the crop's picture in it, while any of its crops is ready and she's out on the ranch or the
-   * map. Test hook: <body>'s data-roof-bubble while it shows.
+   * map, and no lesson's playing (one thing at a time). Test hook: <body>'s data-roof-bubble while
+   * it shows.
    */
   #showRoofBubble(state: GameState, dtS: number): void {
     const out = this.#mode === 'follow' || this.#mode === 'map';
-    const show = out && readyCount(state, this.#data) > 0;
+    const show = out && !lessonRunning(state) && readyCount(state, this.#data) > 0;
     const spot = this.#data.ranch.spots.greenhouse;
     const top = spot.size[1] + spot.roofHeight + this.#data.greenhouse.bubble.above;
     const head = new THREE.Vector3(spot.at[0], top, spot.at[1]);
@@ -2737,6 +2754,16 @@ export class RanchView {
       const strength = String(this.#cue?.strength);
       if (tags['cueStrength'] !== strength) tags['cueStrength'] = strength;
     }
+    // Test hooks: <body>'s data-guide-cue is what a guide cues (queue 39), with its strength.
+    const guideOn = this.#guideCue === null ? undefined : this.#guideCue.on;
+    if (guideOn === undefined) {
+      delete tags['guideCue'];
+      delete tags['guideCueStrength'];
+    } else {
+      if (tags['guideCue'] !== guideOn) tags['guideCue'] = guideOn;
+      const strength = String(this.#guideCue?.strength);
+      if (tags['guideCueStrength'] !== strength) tags['guideCueStrength'] = strength;
+    }
     // Test hook: <body>'s data-sway is there while the apple tree sways (she's shaking it).
     const swaying = this.#picked.swaying;
     if (swaying && tags['sway'] === undefined) tags['sway'] = '';
@@ -3059,14 +3086,26 @@ export class RanchView {
   #showOpening(state: GameState, dtS: number): void {
     this.#gate.show(gateOpen(state, this.#data), dtS);
     this.#cue = openingCue(state, this.#data);
-    const ring = this.#cue?.on === 'unicorn' && this.#mode === 'follow';
-    const first = state.unicorns[firstIndex(state, this.#data)];
-    const figure = ring ? this.#figure(first?.look) : undefined;
+    // (Or a guide's: the unicorn it's about, to tap up close. Queue 39.)
+    const guide = guideCue(state, this.#data);
+    this.#guideCue = guide;
+    const ring =
+      (this.#cue?.on === 'unicorn' || guide?.on === 'unicorn') && this.#mode === 'follow';
+    const look =
+      this.#cue?.on === 'unicorn'
+        ? state.unicorns[firstIndex(state, this.#data)]?.look
+        : guide?.look;
+    const figure = ring ? this.#figure(look) : undefined;
     if (figure) {
       const at = figure.model.root.position;
       this.#cueRing.group.position.set(at.x, 0, at.z);
     }
-    this.#cueRing.show(figure !== undefined, dtS, this.#cue?.strength);
+    this.#cueRing.show(figure !== undefined, dtS, this.#cue?.strength ?? guide?.strength);
+  }
+
+  /** Whether her fork has a forkful on it (at the manger), for the guides (queue 39). */
+  get forked(): boolean {
+    return this.#mode === 'hay' && this.#loaded;
   }
 
   /** One of her unicorns perks up (a name tapped for it): a happy toss of its head. Looks only. */

@@ -59,6 +59,8 @@ export class HayView {
   /** Half the shadow's size (m), round. */
   readonly #shadowHalf: number;
   readonly #glow: RimGlow;
+  /** The guides' green cue round the hay pile (queue 39: "scoop some up"). */
+  readonly #pileGlow: RimGlow;
   #glowing = false;
 
   constructor(data: GameData, materials: Materials) {
@@ -167,6 +169,26 @@ export class HayView {
       materials,
     );
     this.group.add(this.#glow.group);
+    // The cue round the pile's foot: a ring of the shared glow, a little wider than the pile.
+    const { pile } = data.ranch.spots.feed;
+    this.#pileGlow = new RimGlow(
+      data.scene.glow,
+      { radius: pile.radius + 0.1, top: 0.02 },
+      materials,
+    );
+    this.#pileGlow.group.position.set(pile.at, 0, 0);
+    this.group.add(this.#pileGlow.group);
+  }
+
+  /**
+   * The guides' green cue (queue 39): the manger's rim (to tap it, or to drop a forkful in) or the
+   * hay pile (to scoop) glowing at `strength`, or neither (the rim's own glow as she aims is left
+   * as `aim` set it). Called after `aim`, each frame.
+   */
+  cue(on: 'manger' | 'pile' | null, strength: number, dtS: number): void {
+    if (on === 'manger') this.#glow.show(true, dtS, strength);
+    else if (!this.#glowing) this.#glow.show(false, dtS);
+    this.#pileGlow.show(on === 'pile', dtS, strength);
   }
 
   /**

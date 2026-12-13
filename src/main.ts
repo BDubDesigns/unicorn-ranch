@@ -100,6 +100,7 @@ import {
   pickName,
   unnamed,
 } from './core/naming';
+import { guideCue, guideLines, quickGuides, seeing } from './core/guides';
 import {
   comingIn,
   firstIndex,
@@ -143,7 +144,7 @@ import {
   stepOutOfGreenhouse,
   waterSpot,
 } from './core/greenhouse';
-import { loadGameData } from './data';
+import { guideIds, loadGameData } from './data';
 import { BackGuard } from '@qcfailed/kit/back-guard';
 import { fitText } from './view/fitText';
 import { cssColour, frameImage } from './view/frameArt';
@@ -178,7 +179,7 @@ title?.done('code');
 // Bad data throws here, at startup, with every problem listed. ?quick (a test hook) paces lessons,
 // weddings and the opening's waits faster.
 const paced = params.has('quick')
-  ? quickOpening(quickWedding(quickLessons(loadGameData())))
+  ? quickGuides(quickOpening(quickWedding(quickLessons(loadGameData()))))
   : loadGameData();
 // ?grow=40: foals grow up in that many seconds of play (to try growing up, and test it), the same
 // three steps.
@@ -467,8 +468,16 @@ if (sandbox) {
 // (?opened) or is a sandbox counts it as played.
 if (params.has('named') || params.has('opened') || sandbox) state = { ...state, opened: true };
 if (params.has('opening') || !state.opened) {
+  // A first game: the needs after it are taught the first time each comes up (queue 39).
+  if (!state.opened) state = { ...state, taught: [] };
   state = startOpening(state, data);
   logger.log('opening.start', { replay: state.opened });
+}
+// ?guide=hay (or brush): that need's guide is next, its turn come (a test and screenshot link).
+const guideLink = guideIds.find((id) => id === params.get('guide'));
+if (guideLink) {
+  const taught = guideIds.filter((id) => id !== guideLink);
+  state = { ...state, opened: true, taught, freeS: data.guides.gapS };
 }
 
 // Her unicorns (out, and resting in the barn), and the wild ones that may come to the fence (ready
@@ -2418,6 +2427,26 @@ function showOpening(before: GameState): void {
 }
 if (state.opening) document.body.dataset['opening'] = state.opening.step;
 
+/**
+ * First-time guides (queue 39), as the rules move them on: Dad's lines (each step's, his nudges,
+ * the praise), the tray's brush glowing when it's the thing to tap, and each guide's start and end
+ * logged. Test hook: <body>'s data-guide is "need:step:part" while one plays.
+ */
+function showGuide(before: GameState): void {
+  for (const id of guideLines(before, state, data)) voice.say(id, state.elapsedS);
+  const cue = guideCue(state, data);
+  tray.cue(cue?.on === 'brush' ? 'brush' : null, cue?.strength ?? 1);
+  const was = before.guide;
+  const now = state.guide;
+  if (!was && now) logger.log('guide.start', { need: now.id, unicorn: now.look });
+  if (was && !now) {
+    logger.log('guide.done', { need: was.id, waitedS: Math.round(was.waitS * 10) / 10 });
+  }
+  const tag = now ? `${now.id}:${now.step}:${now.part}` : undefined;
+  if (tag === undefined) delete document.body.dataset['guide'];
+  else if (document.body.dataset['guide'] !== tag) document.body.dataset['guide'] = tag;
+}
+
 let last = performance.now();
 let ready = false;
 function frame(now: number): void {
@@ -2438,10 +2467,13 @@ function frame(now: number): void {
   }
   openNamingAfterPlay();
   const going = state.hero.goal;
+  // What the guides need from the view (queue 39): her unicorns on the screen, and her fork.
+  state = seeing(state, { looks: [...view.onScreen(state)], forked: view.forked });
   const before = state;
   // (Behind "turn me" the game waits where it is, as if paused, and carries on when it's gone.)
   if (!turnMe.shown || !ready) state = step(state, dtS, data);
   showOpening(before);
+  showGuide(before);
   // The barn's and the schoolhouse's doors creak as they swing, and bump as they meet.
   for (const building of buildings) {
     const { sounds } = doorOf(building, data);

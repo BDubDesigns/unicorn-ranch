@@ -857,6 +857,53 @@ export const openingSchema = z.object({
   }),
 });
 
+/** The needs a first-time guide teaches (queue 39), in the order they can come (`guides.order`). */
+export const guideIds = ['hay', 'brush'] as const;
+export type GuideId = (typeof guideIds)[number];
+
+/**
+ * First-time guides (queue 39, src/data/guides.ts): each need after the opening's taught the first
+ * time it comes up, one lesson at a time.
+ * - `order`: the needs, in the order they come (each once).
+ * - `gapS`: free play after a lesson before the next need comes up.
+ * - `hay.hunger`, `brush.tangles`: how hungry or tangled the guided unicorn becomes as its guide
+ *   starts (past wanting); `sayAfterS`: how long before Dad's first line.
+ * - `praiseS`: from done (Dad's praise) to the guide's end.
+ * - `nudge`: Dad's nudge after `afterS` waiting, then every `againS`.
+ * - `cue`: the green cue's strength, and once nudged.
+ * - `lines`: Dad's lines for each step and its nudge (ids in voice.lines).
+ */
+export const guidesSchema = z.object({
+  order: z.array(z.enum(guideIds)).min(1),
+  gapS: z.number().min(0),
+  hay: z.object({ hunger: share, sayAfterS: z.number().min(0) }),
+  brush: z.object({ tangles: share, sayAfterS: z.number().min(0) }),
+  praiseS: positive,
+  nudge: z.object({ afterS: positive, againS: positive }),
+  cue: z.object({ strength: share, nudged: share }),
+  lines: z.object({
+    hay: z.object({
+      ask: name,
+      askNudge: name,
+      scoop: name,
+      scoopNudge: name,
+      drop: name,
+      dropNudge: name,
+      more: name,
+      praise: name,
+    }),
+    brush: z.object({
+      ask: name,
+      askNudge: name,
+      pick: name,
+      pickNudge: name,
+      rub: name,
+      rubNudge: name,
+      praise: name,
+    }),
+  }),
+});
+
 /**
  * The unicorn: Quaternius's CC0 white horse, given a horn, the palette and plush proportions. All
  * lengths here are shares of something the model measures (its height, its head), so they fit any
@@ -1914,6 +1961,7 @@ export const voiceTriggers = [
   'messy',
   'wantsApple',
   'opening',
+  'guide',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
 
@@ -3544,6 +3592,7 @@ export const gameDataShape = z.object({
   school: schoolSchema,
   naming: namingSchema,
   opening: openingSchema,
+  guides: guidesSchema,
   stickers: stickersSchema,
   save: saveSchema,
   camera: cameraSchema,
