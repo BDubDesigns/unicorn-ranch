@@ -171,6 +171,7 @@ export const greenhouse = {
     stepS: 0.7,
     sounds: {
       open: {
+        sample: 'glassOpen',
         wave: 'triangle',
         hz: 330,
         bend: 1.25,
@@ -183,6 +184,7 @@ export const greenhouse = {
         volume: 0.14,
       },
       shut: {
+        sample: 'glassShut',
         wave: 'triangle',
         hz: 290,
         bend: 0.8,
@@ -195,6 +197,7 @@ export const greenhouse = {
         volume: 0.09,
       },
       bump: {
+        sample: 'glassBump',
         wave: 'sine',
         hz: 120,
         bend: 0.7,

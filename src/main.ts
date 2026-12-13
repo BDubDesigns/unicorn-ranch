@@ -110,7 +110,7 @@ import {
   touchMirror,
   wearAtMirror,
 } from './core/stable';
-import { besideBarn, chooseRest, closeRestCard, sendOutside } from './core/barn';
+import { besideBarn, chooseRest, closeRestCard, isFoal, sendOutside } from './core/barn';
 import { guestLook, guestsToCome, guestUnicorn, mostGuests, withGuests } from './core/guests';
 import {
   grantCloset,
@@ -502,6 +502,24 @@ window.addEventListener('resize', () => {
  * water. Test hook: <body>'s data-goal says what she
  * was sent to.
  */
+/**
+ * Her moments' own sounds (queue 37, src/data/sounds.ts), each only when it did something (a tap on
+ * a bare tree picks nothing, and sounds like nothing). A stroke (brushing, digging, pushing the dirt
+ * back) makes its sound every `sounds.strokeM` m of finger, not every frame.
+ */
+const effects = voice.sounds;
+const soundOf = data.sounds.on;
+let stroked = 0;
+const strokeSound = (name: string, metres: number): void => {
+  stroked += metres;
+  if (stroked < data.sounds.strokeM) return;
+  stroked %= data.sounds.strokeM;
+  effects.play(name);
+};
+const changed = (before: typeof state, name: string): void => {
+  if (state !== before) effects.play(name);
+};
+
 view.listen({
   tap: (tap: Tap) => {
     // A wild unicorn's introduction: taps do nothing till it's over. Crossing between the ranch
@@ -549,19 +567,28 @@ view.listen({
   },
   pour: (at, seconds: number) => {
     state = pour(state, at, seconds, data);
+    effects.hold(data.sounds.loops.hose, true);
   },
   toss: (at) => {
+    const before = state;
     state = tossHay(state, at, data);
+    changed(before, soundOf.toss);
   },
   waterTree: (at, seconds: number) => {
     state = waterTree(state, at, seconds, data);
+    effects.hold(data.sounds.loops.hose, true);
   },
   pick: () => {
+    const before = state;
     state = pickApple(state, data);
+    changed(before, soundOf.pick);
   },
   // A good shake knocks one ripe apple loose, into her basket as a tap would pick it.
   shake: () => {
+    const before = state;
     state = pickApple(state, data);
+    effects.play(soundOf.shake);
+    changed(before, soundOf.pick);
   },
   // An apple let go at a mouth: the unicorn she's caring for, or the wild one at the fence.
   feed: () => {
@@ -570,28 +597,41 @@ view.listen({
   // Her brush went this far over the unicorn she's caring for.
   brush: (metres: number) => {
     state = brush(state, metres, data);
+    strokeSound(soundOf.brush, metres);
   },
   // At a seed plot: the shovel's blade through the soil, a seed let go over the hole, her hand
   // pushing the dug dirt back in.
   dig: (from, to) => {
+    const before = state;
     state = digPlot(state, from, to, data);
+    if (state !== before) strokeSound(soundOf.dig, Math.hypot(to.x - from.x, to.z - from.z));
   },
   sow: (seed: string) => {
+    const before = state;
     state = sowSeed(state, seed, data);
+    changed(before, soundOf.sow);
   },
   cover: (from, to) => {
+    const before = state;
     state = coverPlot(state, from, to, data);
+    if (state !== before) strokeSound(soundOf.cover, Math.hypot(to.x - from.x, to.z - from.z));
   },
   // In the greenhouse: a seed let go over an empty spot, the can pouring on a crop, a carrot
   // tugged all the way up (into her basket).
   plantSeed: (bed, spot) => {
+    const before = state;
     state = plantSeed(state, bed, spot, data);
+    changed(before, soundOf.plantSeed);
   },
   waterCrop: (bed, spot) => {
+    const before = state;
     state = waterSpot(state, bed, spot, data);
+    changed(before, soundOf.waterCrop);
   },
   harvest: (bed, spot) => {
+    const before = state;
     state = harvest(state, bed, spot, data);
+    changed(before, soundOf.harvest);
   },
 });
 
@@ -1944,6 +1984,8 @@ if (params.has('test')) {
     ) => view.greenhouseOnScreen(what, bed, spot),
     // What her finger's holding in the greenhouse, whether the can's pouring, how far up a carrot.
     greenhouseHolding: () => view.greenhouseHolding,
+    // Whether a recorded sound (by its name in `sounds.samples`) is loaded and ready to play.
+    soundReady: (name: string) => voice.sounds.ready(name),
     // The crop in a bed's spot (its name, how long it's grown, how far its water lasts), or null.
     cropAt: (bed: number, spot: number) => state.beds[bed]?.[spot] ?? null,
     // A seed planted in a bed's spot, as a drag from the basket would (inside the greenhouse).
@@ -2348,6 +2390,28 @@ let fps = 0;
 
 let last = performance.now();
 let ready = false;
+/**
+ * The sounds of the moment (queue 37): the can's pour while it pours; hooves out on the ranch (not
+ * heard from indoors, or while paused); the ranch's music, everywhere but class (the owl's lessons
+ * need her ears), ducking while anyone speaks. Test hooks: <body>'s data-music is on or off, and
+ * data-sound the last sound played (by its name in `sounds.samples`).
+ */
+function showSounds(): void {
+  if (view.greenhouseHolding.pouring) effects.hold(data.sounds.loops.pour);
+  const outdoors = !isInside(state) && !isHome(state) && !isInGreenhouse(state) && !view.inClass;
+  if (outdoors && !state.paused) {
+    const herd = state.unicorns.map((u) => ({
+      look: u.look,
+      at: u.at,
+      foal: isFoal(state, u.look),
+    }));
+    effects.walk(herd, state.hero.at);
+  }
+  effects.update(!view.inClass, voice.speaking !== null);
+  document.body.dataset['music'] = effects.music ? 'on' : 'off';
+  document.body.dataset['sound'] = effects.last ?? '';
+}
+
 function frame(now: number): void {
   const frameMs = now - last;
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
@@ -2407,6 +2471,7 @@ function frame(now: number): void {
   }
   // The owl's beak goes while one of his lines can be heard.
   view.owlSpeaking = voice.speaking === 'owl';
+  showSounds();
   // (Paused, the view only draws the frame again, as it was.)
   // (And behind "turn me", as paused: drawn as it was.)
   // (Not the very first frame, which places the camera.)

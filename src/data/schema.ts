@@ -2002,6 +2002,58 @@ export const recorderSchema = z.object({
   }),
 });
 
+/** The moments of hers that make a sound of their own (see `sounds.on`). */
+export const soundMoments = [
+  'pick',
+  'shake',
+  'toss',
+  'brush',
+  'dig',
+  'sow',
+  'cover',
+  'plantSeed',
+  'waterCrop',
+  'harvest',
+] as const;
+
+/**
+ * The game's recorded sounds (src/data/sounds.ts): each in `samples` (its `files`, in
+ * public/<dir>/<file>.<ext>, played in turn; at `volume`; its pitch nudged by up to `vary` a
+ * time), all under `master`. What plays at each of her moments (`on`), a stroke's every `strokeM`
+ * m (brushing, digging, pushing dirt back); the hose's and the can's water while they run (`loops`, fading `fadeS`, off once
+ * `holdS` passes with none); hooves (`hooves`); and the ranch's `music`.
+ */
+export const soundsSchema = z.object({
+  dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
+  ext: z.string().regex(/^[a-z0-9]+$/),
+  master: share,
+  samples: z.record(
+    z.string().regex(/^[a-zA-Z]+$/),
+    z.object({
+      files: z.array(z.string().regex(/^[a-z0-9-]+$/)).min(1),
+      volume: share,
+      vary: z.number().min(0).max(0.5),
+    }),
+  ),
+  on: z.record(z.enum(soundMoments), z.string().min(1)),
+  strokeM: positive,
+  loops: z.object({
+    hose: z.string().min(1),
+    pour: z.string().min(1),
+    start: z.string().min(1),
+    fadeS: positive,
+    holdS: positive,
+  }),
+  hooves: z.object({ sample: z.string().min(1), strideM: positive, nearM: positive, foal: share }),
+  music: z.object({
+    file: z.string().regex(/^[a-z0-9-]+$/),
+    volume: share,
+    fadeS: positive,
+    duck: share,
+    duckS: positive,
+  }),
+});
+
 /** The kinds of story sum: adding (more apples come) and taking away (her unicorn eats some). */
 export const sumKinds = ['add', 'take'] as const;
 export type SumKind = (typeof sumKinds)[number];
@@ -2010,9 +2062,11 @@ export type SumKind = (typeof sumKinds)[number];
  * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
  * times that, its pitch wobbling `wobble` (a share of it) `wobbleHz` times a second, through a
  * low-pass filter at `filterHz` with resonance `q`; swelling in over `attackS` and dying away by
- * `lengthS`, at `volume`.
+ * `lengthS`, at `volume`. With a `sample` (a name in `sounds.samples`), that recorded sound plays
+ * instead, and this one only if it can't (not loaded yet, or failed).
  */
 export const creakSchema = z.object({
+  sample: z.string().min(1).optional(),
   wave: z.enum(['sine', 'triangle', 'sawtooth', 'square']),
   hz: positive,
   bend: positive,
@@ -2076,9 +2130,11 @@ const mathsSchema = z.object({
 /**
  * A synthesized sound, a short run of notes (a placeholder till a recording): each of `notes` (Hz)
  * `noteS` after the last, in a `wave`, swelling in over `attackS` and ringing away over `ringS`,
- * its pitch bending by `bend` (times) over the note; all at `volume`.
+ * its pitch bending by `bend` (times) over the note; all at `volume`. With a `sample` (a name in
+ * `sounds.samples`), that recorded sound plays instead, and this one only if it can't.
  */
 export const chimeSchema = z.object({
+  sample: z.string().min(1).optional(),
   wave: z.enum(['sine', 'triangle']),
   notes: z.array(positive).min(1),
   noteS: positive,
@@ -2091,9 +2147,11 @@ export const chimeSchema = z.object({
 /**
  * A synthesized rasp or pat (a placeholder till a recording): a burst of noise `seconds` long,
  * swelling in over `attackS`, through a filter that sweeps from `from` to `to` (Hz) with
- * sharpness `q`; at `volume`.
+ * sharpness `q`; at `volume`. With a `sample` (a name in `sounds.samples`), that recorded sound
+ * plays instead, and this one only if it can't.
  */
 export const noiseSchema = z.object({
+  sample: z.string().min(1).optional(),
   seconds: positive,
   attackS: positive,
   from: positive,
@@ -3480,6 +3538,8 @@ export const gameDataShape = z.object({
   logs: logsSchema,
   /** The home-screen app: its manifest, icons and offline cache (src/data/app.ts). */
   app: appSchema,
+  /** The game's recorded sounds and the ranch's music (src/data/sounds.ts). */
+  sounds: soundsSchema,
   /** The voice recorder tool (src/data/recorder.ts): never part of the game itself. */
   recorder: recorderSchema,
 });
