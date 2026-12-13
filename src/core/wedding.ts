@@ -569,6 +569,19 @@ function roundTo(
 }
 
 /**
+ * Whether a foal here is up against the wall of a building (within `follow.corner.near` m of one
+ * of `corner.buildings`), where the wall can cut it off from its side as its parent walks along it,
+ * so it falls in behind its parent to get round (Brandon, Dec 13: "Let it trail"), for at most
+ * `corner.maxS` s. Its walk home is held to that: anywhere else, never at its parent's heel.
+ */
+export function byBuilding(at: Point, data: GameData): boolean {
+  const { near, buildings } = data.foals.follow.corner;
+  return obstacles(data).some(
+    (o) => o.spot !== null && buildings.includes(o.spot) && pushOut(o, at, near) !== null,
+  );
+}
+
+/**
  * Whether a foal this wide has room here: clear of everything in the way and its parent's body,
  * its middle on the ground (as a walk keeps it: right to the lane's edge).
  */

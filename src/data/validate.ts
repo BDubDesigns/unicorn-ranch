@@ -7,6 +7,7 @@ import {
   gameDataShape,
   lessonTriggers,
   lookParts,
+  spotNames,
   stallPartitions,
   stallX,
   type GameData,
@@ -1052,6 +1053,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.foals.follow.tight > data.foals.follow.side) {
     issue(['foals', 'follow', 'tight'], 'Closer in than `side`, where there’s no room for that');
   }
+  data.foals.follow.corner.buildings.forEach((spot, i) => {
+    if (!(spotNames as readonly string[]).includes(spot)) {
+      issue(['foals', 'follow', 'corner', 'buildings', i], `No spot "${spot}" on the ranch`);
+    }
+  });
 
   // Growing up: three sizes from the smallest, each bigger, a sensible switch, and Dad's line.
   const { foals } = data;
