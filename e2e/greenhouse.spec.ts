@@ -59,29 +59,29 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'holding');
     await inside(page, '/?named&new&test');
-    await expect(body).toHaveAttribute('data-beds', '------,------');
+    await expect(body).toHaveAttribute('data-beds', '------,--');
     // What to touch: the seed baskets (every spot's empty), nothing glowing in the beds yet.
     await expect(body).toHaveAttribute('data-cues', 'seeds');
-    await expect(body).toHaveAttribute('data-spot-glow', '------------');
+    await expect(body).toHaveAttribute('data-spot-glow', '--------');
     const cdp = await page.context().newCDPSession(page);
     await touch(cdp, page, await room(page, 'seeds'), await room(page, 'sow', 0, 4), {
       hold: true,
     });
     await expect(body).toHaveAttribute('data-holding', 'seed');
     // Carrying it: every empty spot in the carrot bed glows, the one it'll go in full (the
-    // strawberry bed's don't: a carrot seed goes in carrots); the baskets have done their job.
-    await expect(body).toHaveAttribute('data-spot-glow', 'ooooOo------');
+    // strawberry jars don't: a carrot seed goes in carrots); the baskets have done their job.
+    await expect(body).toHaveAttribute('data-spot-glow', 'ooooOo--');
     await expect(body).toHaveAttribute('data-cues', '');
     await lift(cdp);
     // Planted where she let go (the front row's left), thirsty (a capital: its drop over it).
-    await expect(body).toHaveAttribute('data-beds', '----S-,------');
+    await expect(body).toHaveAttribute('data-beds', '----S-,--');
     // Now the can glows too, and the thirsty spot.
     await expect(body).toHaveAttribute('data-cues', 'seeds can');
-    await expect(body).toHaveAttribute('data-spot-glow', '----o-------');
+    await expect(body).toHaveAttribute('data-spot-glow', '----o---');
     // Let go off the beds, a seed goes nowhere.
     await touch(cdp, page, await room(page, 'seeds'), await room(page, 'can'));
     await expect(body).not.toHaveAttribute('data-holding');
-    await expect(body).toHaveAttribute('data-beds', '----S-,------');
+    await expect(body).toHaveAttribute('data-beds', '----S-,--');
     expect(errors).toEqual([]);
   },
 );
@@ -95,23 +95,24 @@ test(
     await watchTag(page, 'holding');
     await inside(page, '/?named&new&test');
     await call(page, 'plantAt', 0, 1);
-    await expect(body).toHaveAttribute('data-beds', '-S----,------');
+    await expect(body).toHaveAttribute('data-beds', '-S----,--');
     await expect(body).toHaveAttribute('data-cues', 'seeds can');
     const cdp = await page.context().newCDPSession(page);
     await water(cdp, page, 1);
     await expectSeen(page, 'holding', 'can');
     // Its first drop watered it all the way: no longer thirsty, the can's cue gone.
-    await expect(body).toHaveAttribute('data-beds', '-s----,------');
+    await expect(body).toHaveAttribute('data-beds', '-s----,--');
     await expect(body).toHaveAttribute('data-cues', 'seeds');
-    await expect(body).toHaveAttribute('data-spot-glow', '------------');
+    await expect(body).toHaveAttribute('data-spot-glow', '--------');
     expect(errors).toEqual([]);
   },
 );
 
 test(
-  'watered, a crop grows a stage at a time, thirsty again partway, till it’s ready',
+  'watered once, a crop grows a stage at a time to ready, never thirsty again on the way',
   { tag: '@sideways' },
   async ({ page }) => {
+    // (Brandon, Dec 12: "only require watering once per growth cycle"; it was twice.)
     const errors = watchErrors(page);
     const body = page.locator('body');
     await watchTag(page, 'beds');
@@ -121,21 +122,18 @@ test(
     await call(page, 'plantAt', 0, 0);
     const cdp = await page.context().newCDPSession(page);
     await water(cdp, page, 0);
-    await expectSeen(page, 'beds', 'p-----,------');
-    // Watered, its ring counts down (tenths left); thirsty, it's gone and the drop shows.
-    await expectSeen(page, 'spot-timer', '9-----------');
-    await expectSeen(page, 'spot-timer', '0-----------');
-    // A watering lasts half its growing: thirsty again with its leaves out, it waits.
-    await expect(body).toHaveAttribute('data-beds', 'L-----,------', { timeout: 20_000 });
-    await expect(body).toHaveAttribute('data-spot-timer', '------------');
-    await water(cdp, page, 0);
-    await expect(body).toHaveAttribute('data-beds', 'r-----,------', { timeout: 20_000 });
+    await expectSeen(page, 'beds', 'p-----,--');
+    // Watered, its ring counts down to ready (tenths left), right through its leaves.
+    await expectSeen(page, 'spot-timer', '9-------');
+    await expectSeen(page, 'spot-timer', '4-------');
+    await expect(body).toHaveAttribute('data-beds', 'r-----,--', { timeout: 20_000 });
     await expect(body).toHaveAttribute('data-ready', '1');
-    // Its stages came in order: thirsty again the moment its leaves came (its watering lasts
-    // exactly to them), then watered, then ready.
+    await expect(body).toHaveAttribute('data-spot-timer', '--------');
+    // Its stages came in order, and it was never thirsty once watered (no capital after it).
     const seen = (await tagSeen(page, 'beds')).map((b) => b?.[0]);
-    const order = ['S', 's', 'p', 'L', 'l', 'r'].map((s) => seen.indexOf(s));
+    const order = ['S', 's', 'p', 'l', 'r'].map((st) => seen.indexOf(st));
     expect(order.every((at, i) => at >= 0 && (i === 0 || at > (order[i - 1] ?? 0)))).toBe(true);
+    expect(seen.slice(seen.indexOf('s')).some((st) => st && st === st.toUpperCase())).toBe(false);
     expect(errors).toEqual([]);
   },
 );
@@ -175,10 +173,10 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'holding');
     await inside(page, '/?named&new&test&carrots');
-    await expect(body).toHaveAttribute('data-beds', 'rrrrrr,------');
+    await expect(body).toHaveAttribute('data-beds', 'rrrrrr,--');
     // Every ready carrot glows and hops: tug me.
     await expect(body).toHaveAttribute('data-cues', 'seeds tug');
-    await expect(body).toHaveAttribute('data-spot-glow', 'OOOOOO------');
+    await expect(body).toHaveAttribute('data-spot-glow', 'OOOOOO--');
     const cdp = await page.context().newCDPSession(page);
     const viewport = page.viewportSize() ?? { width: 360, height: 640 };
     const short = Math.min(viewport.width, viewport.height);
@@ -187,10 +185,10 @@ test(
     await touch(cdp, page, [x, y], [x, y - short * 0.04], { moves: 4 });
     await expectSeen(page, 'holding', 'tug');
     await expect(body).not.toHaveAttribute('data-holding');
-    await expect(body).toHaveAttribute('data-beds', 'rrrrrr,------');
+    await expect(body).toHaveAttribute('data-beds', 'rrrrrr,--');
     // Pulled all the way up: out it pops, into her basket.
     await touch(cdp, page, [x, y], [x, y - short * 0.3], { moves: 14 });
-    await expect(body).toHaveAttribute('data-beds', 'rr-rrr,------');
+    await expect(body).toHaveAttribute('data-beds', 'rr-rrr,--');
     await expect(body).toHaveAttribute('data-treats', 'carrot:1');
     expect(errors).toEqual([]);
   },

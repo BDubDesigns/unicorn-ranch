@@ -4,17 +4,17 @@ import { call, feed, goFence, onScreen, said, watchErrors } from './fence';
 import { inside, lift, room, touch, water } from './greenhouse';
 import { expectSeen, watchTag } from './seen';
 
-// Strawberries and Berrybelle (queue 35): a strawberry seed dragged from its own basket to the
-// strawberry bed, watered, the bush growing through its stages to ripe berries (?quickgrow), a tap
-// picking a berry off into her basket, the 🍓 bubble over the roof, and Berrybelle at the fence for
-// strawberries. Each step is its own short test, run upright and (tagged @sideways) on a phone on
+// Strawberries and Berrybelle (queue 35): a strawberry seed dragged from its own basket to a
+// strawberry jar, watered once, the bush growing through its stages to ripe berries (?quickgrow), a
+// tap picking a berry off into her basket, the bush back to its leaves and fruiting again on
+// another watering, the 🍓 bubble over the roof, and Berrybelle at the fence for strawberries. Each step is its own short test, run upright and (tagged @sideways) on a phone on
 // its side. Fingers are CDP touches at a finger's pace (AGENTS.md).
 
 // Its longest tests (a walk to the fence, an introduction, a bush's whole growing) take about 20 s
 // drawn in software: room for twice a slow CI runner's time.
 test.describe.configure({ timeout: 90_000 });
 
-/** The strawberry bed (its index among the beds: carrots first). */
+/** The strawberry jars (their index among the beds: carrots first). */
 const bed = 1;
 /** How many strawberries befriend Berrybelle. */
 const befriend = wild.arrivals.find((a) => a.look === 'berrybelle')?.befriend ?? 0;
@@ -40,7 +40,7 @@ async function cropAt(page: Page, spot: number): Promise<{ picked: number } | nu
 }
 
 test(
-  'the strawberry seed basket glows; its seed goes in the strawberry bed, never the carrots',
+  'the strawberry seed basket glows; its seed goes in a strawberry jar, never the carrots',
   { tag: '@sideways' },
   async ({ page }) => {
     const errors = watchErrors(page);
@@ -49,25 +49,28 @@ test(
     await inside(page, '/?named&new&test');
     await expect(body).toHaveAttribute('data-cues', 'seeds');
     const cdp = await page.context().newCDPSession(page);
-    await touch(cdp, page, await room(page, 'seeds', bed), await room(page, 'sow', bed, 2), {
+    await touch(cdp, page, await room(page, 'seeds', bed), await room(page, 'sow', bed, 1), {
       hold: true,
     });
     await expect(body).toHaveAttribute('data-holding', 'seed');
-    // Carrying a strawberry seed: the strawberry bed's spots glow (the one it'll go in full), the
-    // carrots' don't.
-    await expect(body).toHaveAttribute('data-spot-glow', '------ooOooo');
+    // Carrying a strawberry seed: the jars glow (the one it'll go in full), the carrots' don't.
+    await expect(body).toHaveAttribute('data-spot-glow', '------oO');
     await lift(cdp);
-    await expect(body).toHaveAttribute('data-beds', '------,--S---');
+    await expect(body).toHaveAttribute('data-beds', '------,-S');
     // Over a carrot spot, a strawberry seed goes nowhere.
     await touch(cdp, page, await room(page, 'seeds', bed), await room(page, 'sow', 0, 1));
     await expect(body).not.toHaveAttribute('data-holding');
-    await expect(body).toHaveAttribute('data-beds', '------,--S---');
+    await expect(body).toHaveAttribute('data-beds', '------,-S');
+    // Both jars planted, its seeds go: a bush is planted once (Brandon, Dec 12).
+    await call(page, 'plantAt', bed, 0);
+    await expect(body).toHaveAttribute('data-beds', '------,SS');
+    await expect.poll(() => call(page, 'greenhouseOnScreen', 'seeds', bed)).toBeFalsy();
     expect(errors).toEqual([]);
   },
 );
 
 test(
-  'watered, a bush grows a sprout, then leaves (thirsty again), then flowers, then ripe berries',
+  'watered once, a bush grows a sprout, then leaves, then flowers, then ripe berries',
   { tag: '@sideways' },
   async ({ page }) => {
     const errors = watchErrors(page);
@@ -75,16 +78,15 @@ test(
     await watchTag(page, 'beds');
     await inside(page, '/?named&new&test&quickgrow');
     await call(page, 'plantAt', bed, 0);
-    await expect(body).toHaveAttribute('data-beds', '------,S-----');
+    await expect(body).toHaveAttribute('data-beds', '------,S-');
     const cdp = await page.context().newCDPSession(page);
     await water(cdp, page, 0, bed);
-    await expectSeen(page, 'beds', '------,p-----');
-    await expect(body).toHaveAttribute('data-beds', '------,L-----', { timeout: 20_000 });
-    await water(cdp, page, 0, bed);
-    await expectSeen(page, 'beds', '------,f-----');
-    await expect(body).toHaveAttribute('data-beds', '------,r-----', { timeout: 20_000 });
+    await expectSeen(page, 'beds', '------,p-');
+    await expectSeen(page, 'beds', '------,l-');
+    await expectSeen(page, 'beds', '------,f-');
+    await expect(body).toHaveAttribute('data-beds', '------,r-', { timeout: 20_000 });
     await expect(body).toHaveAttribute('data-ready', '1');
-    // Ripe: its berries are there to tap, and the spot glows (tap me).
+    // Ripe: its berries are there to tap, and the jar glows (tap me).
     await expect(body).toHaveAttribute('data-cues', 'seeds tap');
     await room(page, 'berry', bed, 0, 2);
     expect(errors).toEqual([]);
@@ -92,19 +94,19 @@ test(
 );
 
 test(
-  'a tap picks a berry off a ripe bush, popping into her basket; its last leaves the spot bare',
+  'a tap picks a berry off a ripe bush, popping into her basket; picked bare, the bush stays',
   { tag: '@sideways' },
   async ({ page }) => {
     const errors = watchErrors(page);
     const body = page.locator('body');
     await inside(page, '/?named&new&test&strawberries');
-    await expect(body).toHaveAttribute('data-beds', '------,rrrrrr');
+    await expect(body).toHaveAttribute('data-beds', '------,rr');
     await expect(body).toHaveAttribute('data-cues', 'seeds tap');
-    await expect(body).toHaveAttribute('data-spot-glow', '------OOOOOO');
+    await expect(body).toHaveAttribute('data-spot-glow', '------OO');
     const cdp = await page.context().newCDPSession(page);
-    await tap(cdp, page, await room(page, 'berry', bed, 4, 1));
+    await tap(cdp, page, await room(page, 'berry', bed, 1, 1));
     await expect(body).toHaveAttribute('data-treats', 'strawberry:1');
-    expect((await cropAt(page, 4))?.picked).toBe(1);
+    expect((await cropAt(page, 1))?.picked).toBe(1);
     // It flies to her basket and lands.
     await expect
       .poll(() =>
@@ -116,16 +118,42 @@ test(
         ),
       )
       .toBe(false);
-    // Two more taps (the berries still on it) and the bush is picked bare.
-    await tap(cdp, page, await room(page, 'berry', bed, 4, 0));
+    // Two more taps (the berries still on it) and the bush is picked bare: back to its leaves,
+    // thirsty (a capital), still in its jar; the can's cue shows.
+    await tap(cdp, page, await room(page, 'berry', bed, 1, 0));
     await expect(body).toHaveAttribute('data-treats', 'strawberry:2');
-    await tap(cdp, page, await room(page, 'berry', bed, 4, 0));
+    await tap(cdp, page, await room(page, 'berry', bed, 1, 0));
     await expect(body).toHaveAttribute('data-treats', 'strawberry:3');
-    await expect(body).toHaveAttribute('data-beds', '------,rrrr-r');
+    await expect(body).toHaveAttribute('data-beds', '------,rL');
+    expect((await cropAt(page, 1))?.picked).toBe(0);
+    await expect(body).toHaveAttribute('data-cues', 'seeds can tap');
     // A tap with no berry near it (on her basket) picks nothing.
     await tap(cdp, page, await room(page, 'basket'));
     await page.waitForTimeout(200);
     await expect(body).toHaveAttribute('data-treats', 'strawberry:3');
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  'a bush picked bare fruits again on one watering: flowers, then ripe berries, no replanting',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    const body = page.locator('body');
+    await watchTag(page, 'beds');
+    await inside(page, '/?named&new&test&quickgrow&strawberries');
+    const cdp = await page.context().newCDPSession(page);
+    for (let picked = 1; picked <= 3; picked++) {
+      await tap(cdp, page, await room(page, 'berry', bed, 0, 0));
+      await expect(body).toHaveAttribute('data-treats', `strawberry:${String(picked)}`);
+    }
+    await expect(body).toHaveAttribute('data-beds', '------,Lr');
+    await water(cdp, page, 0, bed);
+    await expectSeen(page, 'beds', '------,lr');
+    await expectSeen(page, 'beds', '------,fr');
+    await expect(body).toHaveAttribute('data-beds', '------,rr', { timeout: 20_000 });
+    await room(page, 'berry', bed, 0, 2);
     expect(errors).toEqual([]);
   },
 );

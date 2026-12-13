@@ -920,16 +920,18 @@ export class GreenhouseRoom {
       this.#holding = { kind: 'tug', bed: best.bed, spot: best.spot, fromY: y, pull: 0 };
       return true;
     }
-    if (near(this.canOnScreen(screen)) <= reach) {
-      this.#holding = { kind: 'can', x, y };
-      this.#canBack = null;
-      return true;
-    }
+    // The can or a seed basket on the bench, whichever's nearest her finger.
+    const canOff = near(this.canOnScreen(screen));
     let basket: { crop: string; off: number } | null = null;
     for (const seeds of this.#seedBaskets) {
       if (!seeds.group.visible) continue;
       const off = near(this.#toScreen(seeds.top, screen));
       if (off <= reach && (!basket || off < basket.off)) basket = { crop: seeds.crop, off };
+    }
+    if (canOff <= reach && (!basket || canOff <= basket.off)) {
+      this.#holding = { kind: 'can', x, y };
+      this.#canBack = null;
+      return true;
     }
     if (basket) {
       this.#holding = { kind: 'seed', crop: basket.crop, x, y };
