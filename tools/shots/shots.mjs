@@ -459,11 +459,17 @@ const views = {
       await settle(page, 700);
     },
   },
+  // (Stood side-on by Lara, as Sunnysnap is, so her coat and mane show.)
   'ranch-berrybelle': {
     at: '/?named&new&test&friends=berrybelle',
     go: async (page) => {
       await has(page, 'tabs', 2);
-      await settle(page);
+      await page.evaluate(() => {
+        const [x, z] = window.lead();
+        window.standUnicorn(0, x + 1.8, z - 1.2, Math.PI / 2);
+        window.standUnicorn(1, x - 1.2, z + 1.6, Math.PI / 2);
+      });
+      await settle(page, 1500);
     },
   },
   'greenhouse-outside': {
