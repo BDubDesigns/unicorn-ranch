@@ -105,6 +105,22 @@ const views = {
       await settle(page);
     },
   },
+  // A strawberry in her hand at her unicorn's mouth (queue 35), from the treats row.
+  'care-strawberry': {
+    at: '/?named&new&test&basket=strawberry:2,carrot:1',
+    go: async (page) => {
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await button(page, 'Apples').click();
+      await settle(page, 400);
+      const chip = await page.locator('[data-apple="strawberry"]').boundingBox();
+      if (!chip) throw new Error('No strawberry chip');
+      await page.mouse.move(chip.x + chip.width / 2, chip.y + chip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(chip.x + chip.width / 2, chip.y - 120, { steps: 8 });
+      await settle(page, 500);
+    },
+  },
   'care-thought': {
     go: async (page) => {
       await call(page, 'setNeeds', 0, { thirst: 1 });
