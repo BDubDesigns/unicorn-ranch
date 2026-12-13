@@ -78,7 +78,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         issue(at('stages', index, 'id'), `"${stage.id}" is a stage of its own already`);
       }
     }
-    if (crop.drinkS > crop.growS) issue(at('drinkS'), 'One watering lasts longer than it grows');
+    // A crop that stays goes back to one of its stages.
+    if (crop.regrows !== undefined && !crop.stages.some((stage) => stage.id === crop.regrows)) {
+      issue(at('regrows'), `No stage "${crop.regrows}" to grow back from`);
+    }
     // A strawberry bush draws its flowers and its berries' seeds (queue 35).
     if (crop.model === 'strawberry') {
       if (!crop.colours.flower) issue(at('colours', 'flower'), 'A strawberry bush flowers');
@@ -96,6 +99,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, bed] of house.beds.entries()) {
     const at: Path = ['greenhouse', 'beds', index];
     known(data.crops, bed.crop, [...at, 'crop'], 'crop');
+    // Planted at a new game, its crop stays (or the spot would empty with no seeds to replant it);
+    // planted by her, its seeds wait on the bench.
+    if (bed.planted && data.crops[bed.crop]?.regrows === undefined) {
+      issue([...at, 'planted'], 'A bed that comes planted grows a crop that stays');
+    }
+    if (!bed.planted && bed.seeds === undefined)
+      issue([...at, 'seeds'], 'Its seeds go on the bench');
+    if (bed.look === 'jar' && bed.apart < house.jar.radius * 2 + 0.04) {
+      issue([...at, 'apart'], 'Its jars stand closer than they are wide');
+    }
     const halfW = (bed.cols * bed.apart) / 2;
     const halfD = (bed.rows * bed.apart) / 2;
     if (Math.abs(bed.at[0]) + halfW > width / 2 || bed.at[1] + halfD > house.front) {
@@ -104,7 +117,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (bed.at[1] - halfD < benchFront) issue([...at, 'at'], 'The bed runs into the bench');
     if (bed.at[1] - halfD < -depth / 2) issue([...at, 'at'], 'The bed runs through the back wall');
   }
-  const onBench = [...house.beds.map((bed) => bed.seeds), house.can.x, ...house.pots];
+  const baskets = house.beds.flatMap((bed) => (bed.seeds === undefined ? [] : [bed.seeds]));
+  const onBench = [...baskets, house.can.x, ...house.pots];
   for (const x of onBench) {
     if (Math.abs(x) > house.bench.size[0] / 2) {
       issue(['greenhouse', 'bench'], `Something on the bench at ${String(x)} is off its end`);
@@ -116,11 +130,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       const apartX = Math.abs(a.at[0] - b.at[0]) - (a.cols * a.apart + b.cols * b.apart) / 2;
       const apartZ = Math.abs(a.at[1] - b.at[1]) - (a.rows * a.apart + b.rows * b.apart) / 2;
       if (Math.max(apartX, apartZ) < 0) issue(['greenhouse', 'beds', i, 'at'], 'Two beds overlap');
-      if (Math.abs(a.seeds - b.seeds) < house.seeds.radius * 2) {
-        issue(['greenhouse', 'beds', i, 'seeds'], 'Two seed baskets overlap on the bench');
-      }
     }
   }
+  for (const [i, x] of baskets.entries()) {
+    if (baskets.slice(i + 1).some((y) => Math.abs(x - y) < house.seeds.radius * 2)) {
+      issue(['greenhouse', 'seeds'], 'Two seed baskets overlap on the bench');
+    }
+  }
+  colour(house.jar.colour, ['greenhouse', 'jar', 'colour']);
+  colour(house.jar.deep, ['greenhouse', 'jar', 'deep']);
 
   // The home-screen app (queue 32): its colours are the palette's, its icon is a unicorn in the
   // herd, the voice's recordings are cached as media, and no folder is both media and network-only.

@@ -3252,12 +3252,14 @@ export const titleSchema = z.object({
 /**
  * A crop (queue 34): a treat grown in the greenhouse's beds (its name is a treat, as the apples'
  * are: in her basket, a unicorn's favourite, what brings a wild one). Planted (a seed, `seed` its
- * colour) it's thirsty; watered (the can's first drop waters it), it grows for `growS` of play in
- * all, each watering lasting `drinkS` of that (then it's thirsty again, its water drop over it,
- * and waits). Its `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it
- * grows; grown all the way it's ready, picked as `pick` says (carrots are tugged up by their
- * leaves, strawberries tapped off the bush: queue 35), `picks` times (a carrot once, a bush's
- * berries one tap each) before its spot is empty again. `model` is the plush model that draws it,
+ * colour) it's thirsty; watered once (the can's first drop waters it all the way: Brandon, Dec 12,
+ * "only require watering once per growth cycle"), it grows to ready over `growS` of play. Its
+ * `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it grows; grown all
+ * the way it's ready, picked as `pick` says (carrots are tugged up by their leaves, strawberries
+ * tapped off the bush: queue 35), `picks` times (a carrot once, a bush's berries one tap each).
+ * Then its spot's empty again; or, with `regrows` (a stage's id: a strawberry bush stays, Brandon,
+ * Dec 12), it goes back to that stage, thirsty, and a watering grows it on to ready again.
+ * `model` is the plush model that draws it,
  * and `colours` its look's palette names: its `fruit` (a carrot's root, a berry) and a `deep`
  * shade of it, its `leaf` and a `light` green; a strawberry's `flower` and `speck` (its seeds).
  */
@@ -3273,12 +3275,15 @@ export const cropSchema = z.object({
   }),
   seed: paletteKey,
   growS: positive,
-  drinkS: positive,
   stages: z
     .array(z.object({ id: z.string().regex(/^[a-z]+$/), at: z.number().min(0).lt(1) }))
     .min(1),
   pick: z.enum(['tug', 'tap']),
   picks: z.int().min(1).max(8),
+  regrows: z
+    .string()
+    .regex(/^[a-z]+$/)
+    .optional(),
 });
 
 /**
@@ -3293,8 +3298,11 @@ export const cropSchema = z.object({
  * The potting bench along the back (`bench`: its middle, its top's size) holds a seed basket for
  * each bed (endless seeds, `seeds` their size; each bed's at `seeds` along the bench) and the
  * watering can (`can.x`). Her basket stands by the beds (`basket`). Each of the `beds` grows one
- * `crop` (a name in the crops), `cols` × `rows` spots `apart` m apart in a raised bed `height`
- * tall round its middle `at`.
+ * `crop` (a name in the crops), `cols` × `rows` spots `apart` m apart round its middle `at`: in a
+ * raised wooden bed `height` tall (`look: 'bed'`), or each in a raised terracotta strawberry jar
+ * that tall (`look: 'jar'`, queue 35: `jar` its shape). A `planted` bed has its crop in every spot
+ * at a new game (at its `regrows` stage, thirsty) and no seed basket; otherwise she plants it from
+ * its basket at `seeds` along the bench.
  *
  * Planting: a seed dragged from a basket rides `seed.lift` over the soil, `seed.aboveUp` of the
  * screen above her finger; let go within `seed.reach` of an empty spot of its crop's, it's planted
@@ -3360,8 +3368,10 @@ export const greenhouseSchema = z.object({
     .array(
       z.object({
         crop: name,
+        look: z.enum(['bed', 'jar']),
         at: vec2,
-        seeds: z.number(),
+        planted: z.boolean(),
+        seeds: z.number().optional(),
         cols: z.int().min(1).max(6),
         rows: z.int().min(1).max(4),
         apart: positive,
@@ -3369,6 +3379,21 @@ export const greenhouseSchema = z.object({
       }),
     )
     .min(1),
+  // A strawberry jar (queue 35): a tall terracotta pot `radius` round its belly (`foot` and
+  // `mouth` round its foot and mouth, its lip `lip` thick, its soil `soil` below it), with `pockets` cupped pockets
+  // `pocket` across round its sides (their heights shares of its height), in `colour` and a
+  // `deep` shade inside its pockets and mouth.
+  jar: z.object({
+    radius: positive,
+    foot: positive,
+    mouth: positive,
+    lip: positive,
+    soil: positive,
+    pocket: positive,
+    pockets: z.array(z.object({ deg: z.number(), up: share })),
+    colour: paletteKey,
+    deep: paletteKey,
+  }),
   can: z.object({
     x: z.number(),
     size: positive,

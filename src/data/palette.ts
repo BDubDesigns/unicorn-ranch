@@ -244,6 +244,9 @@ export const palette = {
   strawberryLeafLight: 0x98de80,
   strawberryFlower: 0xfffbf4,
   strawberrySeed: 0xf2cf6b,
+  // The strawberry jars (queue 35): warm terracotta, a deeper shade in their pockets and mouth.
+  terracotta: 0xe8916a,
+  terracottaDeep: 0xb9603f,
   // Berrybelle (queue 35): a strawberry at a glance (as Sunnysnap is a carrot): a strawberry-red
   // coat, a pinker red underneath and a deeper muzzle, a mane of only greens, dark and light like a
   // strawberry's leafy top (a cooler, bluer green than Sunnysnap's carrot tops), a cream

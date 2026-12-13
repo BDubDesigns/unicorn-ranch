@@ -362,8 +362,7 @@ const views = {
     },
   },
   // Growing at the normal pace (so the rings hold still for the shot): a thirsty seed, one just
-  // watered (its ring nearly full), one nearly due (nearly empty), and leaves on their last
-  // watering (half).
+  // watered (its ring nearly full), one halfway (half), and leaves three quarters there.
   'greenhouse-growing': {
     at: '/?named&new&test',
     go: async (page) => {
@@ -381,7 +380,8 @@ const views = {
       await settle(page, 1200);
     },
   },
-  // Strawberries (queue 35): both beds ready (carrots and strawberries), two berries in her basket.
+  // Strawberries (queue 35): the carrot bed and both strawberry jars ready, two berries in her
+  // basket.
   strawberries: {
     at: '/?named&new&test&carrots&strawberries&basket=strawberry:2',
     go: async (page) => {
@@ -390,21 +390,16 @@ const views = {
       await settle(page, 1200);
     },
   },
-  // The strawberry bed growing at the normal pace, each bush at a stage with its ring: a thirsty
-  // seed, a sprout just watered, one nearly due, leaves on their last watering, flowers, and one
-  // ripe; carrots growing beside them.
+  // The strawberry jars growing at the normal pace, each bush with its ring: a sprout a while
+  // after its watering, and one in flower nearly ripe; carrots growing beside them.
   'strawberries-growing': {
     at: '/?named&new&test',
     go: async (page) => {
       await call(page, 'atGreenhouse');
       await has(page, 'room', 'greenhouse');
       for (const [spot, seconds] of [
-        [0, 0],
-        [1, 6],
-        [2, 54],
-        [3, 75],
-        [4, 100],
-        [5, 120],
+        [0, 30],
+        [1, 100],
       ]) {
         await call(page, 'plantAt', 1, spot);
         if (seconds > 0) await call(page, 'growCrops', seconds, 1, spot);
@@ -426,8 +421,28 @@ const views = {
       await call(page, 'atGreenhouse');
       await has(page, 'room', 'greenhouse');
       await settle(page, 1200);
-      await tapAt(page, 'greenhouseOnScreen', 'berry', 1, 4, 0);
+      await tapAt(page, 'greenhouseOnScreen', 'berry', 1, 1, 0);
       await page.waitForTimeout(170);
+    },
+  },
+  // A bush picked bare stays (Brandon, Dec 12): the back jar's back to its leaves, thirsty (its
+  // water drop over it); the front one's watered again and growing back (its ring), after it was
+  // picked bare too.
+  'strawberries-regrow': {
+    at: '/?named&new&test&strawberries',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 800);
+      for (const spot of [0, 1]) {
+        for (let picked = 0; picked < 3; picked++) {
+          await tapAt(page, 'greenhouseOnScreen', 'berry', 1, spot, 0);
+          await page.waitForTimeout(250);
+        }
+      }
+      await has(page, 'treats', 'strawberry:6');
+      await call(page, 'growCrops', 20, 1, 1);
+      await settle(page, 1500);
     },
   },
   // Berrybelle (queue 35) at the fence wanting a strawberry, her reveal card, and one of hers.

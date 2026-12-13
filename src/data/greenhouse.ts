@@ -10,14 +10,13 @@ export const crops = {
     model: 'carrot',
     colours: { fruit: 'carrot', deep: 'carrotDeep', leaf: 'carrotLeaf', light: 'carrotLeafLight' },
     seed: 'carrotSeed',
-    // Two minutes of growing (time passes only while she plays), watered twice: one watering
-    // lasts a minute of it, so it's thirsty again halfway (with its water drop over it). The first
-    // drop from the can waters it all the way (Brandon, Dec 12: "autoswitch to fully water once
-    // any water at all hits it").
+    // Two minutes of growing (time passes only while she plays) on one watering (Brandon, Dec 12:
+    // "only require watering once per growth cycle. Lara is gonna get annoyed having to come back
+    // twice to water"; it was twice). The first drop from the can waters it all the way (Brandon,
+    // Dec 12: "autoswitch to fully water once any water at all hits it").
     growS: 120,
-    drinkS: 60,
-    // Its stages, as shares of `growS` grown: a sprout soon after its first water, then leaves
-    // halfway; ready at the end (a stage of its own). Each pops in.
+    // Its stages, as shares of `growS` grown: a sprout soon after its water, then leaves halfway;
+    // ready at the end (a stage of its own). Each pops in.
     stages: [
       { id: 'sprout', at: 0.08 },
       { id: 'leaves', at: 0.5 },
@@ -29,9 +28,10 @@ export const crops = {
   },
   // Strawberries (queue 35; Brandon, Dec 12: "So yeah strawberries it is after all"): a low bush
   // of three-lobed leaves, white flowers, then plump red berries with cream seeds, tapped off one
-  // at a time into her basket. The same pace as carrots (two minutes, watered twice, thirsty again
-  // as its leaves come), so the beds keep time together; three berries a bush. First guesses for
-  // Brandon's feel test.
+  // at a time into her basket; three berries a bush. The bush stays (Brandon, Dec 12: "they just
+  // need water not to be replanted the bush stays after growing"): picked bare, it's back to its
+  // leaves, thirsty, and one watering brings flowers, then berries again. From a seed, two minutes
+  // as carrots; again from its leaves, the second half of that (a minute). Guesses for Brandon.
   strawberry: {
     model: 'strawberry',
     colours: {
@@ -44,8 +44,7 @@ export const crops = {
     },
     seed: 'strawberrySeed',
     growS: 120,
-    drinkS: 60,
-    // A sprout, then the bush's leaves halfway (thirsty again), then flowers; ready, its berries.
+    // A sprout, then the bush's leaves halfway, then flowers; ready, its berries.
     stages: [
       { id: 'sprout', at: 0.08 },
       { id: 'leaves', at: 0.5 },
@@ -53,6 +52,7 @@ export const crops = {
     ],
     pick: 'tap',
     picks: 3,
+    regrows: 'leaves',
   },
 } satisfies GameDataInput['crops'];
 
@@ -102,7 +102,7 @@ export const greenhouse = {
   glass: 0.38,
   // Underfoot, grass as the ranch's (Brandon, Dec 12: "grass with stone for the floor yes"), with
   // the ranch path's cream stepping stones from the door: up to her basket in front of the beds,
-  // and round the left bed's end to the bench by the seed baskets.
+  // and round the bed's left end to the bench by the seed baskets.
   floor: {
     grass: 'ground',
     stones: [
@@ -112,30 +112,66 @@ export const greenhouse = {
     ],
   },
   // The potting bench along the back wall: its middle `at` (x, z), its top `size` (width, height,
-  // depth); each bed's seed basket (`seeds` its size) and the watering can wait on it (x along it).
+  // depth); each bed's seed basket (`seeds` its size), each behind its bed, and the watering can
+  // wait on it (x along it).
   bench: { at: [0, -1.1], size: [2.6, 0.74, 0.55] },
   seeds: { radius: 0.2, height: 0.16 },
   // A couple of pots of flowers along the bench between them, for the look.
-  pots: [0.02, 0.32],
+  pots: [-0.15, 0.1],
   // Her basket (the apple basket, holding treats), on the floor in front of the beds: where picked
   // crops land (as many as she has drawn in it, up to `shown`).
   basket: { at: [0, 0.98], radius: 0.22, height: 0.2, shown: 8 },
-  // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart, in a raised wooden bed
-  // `height` m tall round them (its middle `at`: x, z), its seed basket on the bench at `seeds`.
-  // Carrots on the left, strawberries on the right (queue 35), each two across and three deep so
-  // both fit an upright phone side by side; pumpkins later, one more bed here.
+  // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart round its middle `at`
+  // (x, z), `height` m tall: a raised wooden bed, or a strawberry jar each. Its seed basket's on the
+  // bench at `seeds`. The carrots' six spots in a wooden bed on the left; on the right, two raised
+  // strawberry jars, a bush in each (Brandon, Dec 12: "keep just the 1 6 spot carrot planter and
+  // then on the right ... its just 2 strawberry planters in raised pots"; a bush gives three
+  // berries, so six spots of them felt like too many). She plants each jar once, from its seed
+  // basket (`planted: true` instead: a bush in each at a new game, and no basket). Pumpkins later,
+  // one more bed here.
   beds: [
-    { crop: 'carrot', at: [-0.52, 0.12], seeds: -0.95, cols: 2, rows: 3, apart: 0.4, height: 0.3 },
     {
-      crop: 'strawberry',
-      at: [0.52, 0.12],
-      seeds: -0.45,
-      cols: 2,
-      rows: 3,
-      apart: 0.4,
+      crop: 'carrot',
+      look: 'bed',
+      at: [-0.42, 0.18],
+      planted: false,
+      seeds: -0.62,
+      cols: 3,
+      rows: 2,
+      apart: 0.42,
       height: 0.3,
     },
+    {
+      crop: 'strawberry',
+      look: 'jar',
+      at: [0.78, 0.15],
+      planted: false,
+      seeds: 0.42,
+      cols: 1,
+      rows: 2,
+      apart: 0.62,
+      height: 0.5,
+    },
   ],
+  // The strawberry jar (queue 35; a real kind of pot, tall terracotta with cupped pockets round
+  // its sides, so the bushes read apart from the carrots' wooden bed: Brandon, Dec 12, "some sort
+  // of something to differentiate"): a belly `radius` round, its pockets round the front and sides.
+  // Guesses, checked on screenshots.
+  jar: {
+    radius: 0.17,
+    foot: 0.12,
+    mouth: 0.125,
+    lip: 0.025,
+    soil: 0.03,
+    pocket: 0.085,
+    pockets: [
+      { deg: -55, up: 0.42 },
+      { deg: 40, up: 0.58 },
+      { deg: 150, up: 0.46 },
+    ],
+    colour: 'terracotta',
+    deep: 'terracottaDeep',
+  },
   // The watering can (a pastel can with a rose on its spout): `size` across its body, waiting on
   // the bench at `x`. Picked up, it rides `lift` m over the soil under her finger (aimed `aboveUp`
   // of the screen above it, so her finger never hides the pour); over a bed it tips `tipDeg` over
