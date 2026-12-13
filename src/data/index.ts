@@ -3,6 +3,7 @@
 
 import { app } from './app';
 import { foals } from './foals';
+import { crops, greenhouse } from './greenhouse';
 import { hero } from './hero';
 import { home } from './home';
 import { apples, frames, herd, marks } from './herd';
@@ -40,6 +41,8 @@ export const rawGameData: GameDataInput = {
   photos,
   marks,
   apples,
+  crops,
+  greenhouse,
   frames,
   levels,
   stable,

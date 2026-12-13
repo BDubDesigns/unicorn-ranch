@@ -1,4 +1,5 @@
 import type { GameState } from '../core/state';
+import { treatNames } from '../core/treats';
 import type { GameData } from '../data';
 import { shovelIcon } from './shovel';
 
@@ -161,10 +162,27 @@ export class Tray {
     this.#row = document.createElement('div');
     this.#row.className = 'row';
     const { stem, leaf } = data.scene.treat;
-    for (const [name, look] of Object.entries(data.apples)) {
-      const chip = button('chip', `${name} apple`);
+    // Every treat: the apples by colour, then the crops (a carrot), each its own picture.
+    const pictures = [
+      ...Object.entries(data.apples).map(([name, look]) => ({
+        name,
+        label: `${name} apple`,
+        picture: appleIcon(css(look.colour), css(stem), css(leaf)),
+      })),
+      ...Object.entries(data.crops).map(([name, crop]) => ({
+        name,
+        label: name,
+        picture: carrotIcon(
+          css(crop.colours.root),
+          css(crop.colours.leaf),
+          css(crop.colours.light),
+        ),
+      })),
+    ];
+    for (const { name, label, picture } of pictures) {
+      const chip = button('chip', label);
       chip.dataset['apple'] = name;
-      chip.innerHTML = appleIcon(css(look.colour), css(stem), css(leaf));
+      chip.innerHTML = picture;
       const count = document.createElement('span');
       count.className = 'count';
       chip.append(count);
@@ -277,11 +295,11 @@ export class Tray {
       ? this.#data.planting.seeds.map((name) => state.seeds[name] ?? 0)
       : digging
         ? []
-        : Object.keys(this.#data.apples).map((name) => state.basket[name] ?? 0);
+        : treatNames(this.#data).map((name) => state.basket[name] ?? 0);
     const held = sowing
       ? (this.#liftedSeed ?? 'seed')
-      : state.held.kind === 'apple'
-        ? state.held.apple
+      : state.held.kind === 'treat'
+        ? state.held.treat
         : state.held.kind;
     const now = [caring, state.befriending, sowing, digging, held, this.#open, ...counts].join(' ');
     if (now === this.#shown) return;
@@ -400,6 +418,11 @@ export function brushIcon(back: string, bristles: string): string {
 /** A round apple with a stem, a leaf and a shine. */
 function appleIcon(colour: string, stem: string, leaf: string): string {
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="30" y="8" width="4" height="12" rx="2" fill="${stem}" transform="rotate(12 32 14)"/><ellipse cx="42" cy="13" rx="9" ry="4.5" transform="rotate(-25 42 13)" fill="${leaf}"/><circle cx="24" cy="38" r="18" fill="${colour}"/><circle cx="40" cy="38" r="18" fill="${colour}"/><ellipse cx="22" cy="30" rx="5" ry="7" transform="rotate(25 22 30)" fill="#fff" opacity="0.45"/></svg>`;
+}
+
+/** A carrot, its point down and to the left, with three leaves out of its top (queue 34). */
+function carrotIcon(root: string, leaf: string, light: string): string {
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="36" cy="13" rx="4.5" ry="11" transform="rotate(-28 40 22)" fill="${leaf}"/><ellipse cx="40" cy="11" rx="4.5" ry="11" fill="${light}"/><ellipse cx="44" cy="13" rx="4.5" ry="11" transform="rotate(28 40 22)" fill="${leaf}"/><path d="M30 22 Q40 16 48 26 Q34 46 14 58 Q22 38 30 22 Z" fill="${root}"/><path d="M33 31 l5 2 M27 39 l5 2 M22 47 l4 2" stroke="#0003" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="33" cy="27" rx="2.5" ry="5" transform="rotate(35 33 27)" fill="#fff" opacity="0.4"/></svg>`;
 }
 
 /** A woven basket: wider at its rim, with a handle and a weave. */

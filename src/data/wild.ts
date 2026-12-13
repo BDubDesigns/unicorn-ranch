@@ -14,6 +14,9 @@ export const wild = {
     { look: 'cottonCandy', brings: 'green', befriend: 3 },
     // A honey-gold coat, a cream mane, sparkly gold hooves (Brandon, Dec 12), with golden apples.
     { look: 'honeydrop', brings: 'golden', befriend: 3 },
+    // A soft orange with leafy-green tips (queue 34; Brandon, Dec 12), with her first carrot from
+    // the greenhouse: `brings` is any treat, an apple's colour or a crop.
+    { look: 'sunnysnap', brings: 'carrot', befriend: 3 },
   ],
   fence: {
     // Left of the yard's middle as she faces the field (m along the fence from its middle).

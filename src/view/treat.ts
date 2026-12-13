@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { GameData } from '../data';
+import { carrotModel } from './carrot';
 import { RimGlow } from './glow';
 import type { Materials } from './materials';
 
 /**
- * An apple in her hand in the care view: a round plush apple of its colour with a stem and a leaf,
- * held where the view puts it. Over the unicorn's mouth, a ring glows round its muzzle, as big as
+ * A treat in her hand in the care view: a round plush apple of its colour with a stem and a leaf,
+ * or a carrot (queue 34: any crop), held where the view puts it. Over the unicorn's mouth, a ring glows round its muzzle, as big as
  * the rules' reach for it (a yes, never a no). Fed, it goes the last of the way into its mouth and
  * is gone.
  */
@@ -20,6 +21,10 @@ export class TreatView {
   /** A gulp: the apple from where she let go to the mouth, and how far through (s). */
   #gulp: { from: THREE.Vector3; to: THREE.Vector3; s: number } | null = null;
   readonly #gulped: THREE.Mesh;
+  /** A carrot for each crop (by name), in her hand and being eaten. */
+  readonly #crops = new Map<string, { held: THREE.Group; gulped: THREE.Group }>();
+  /** What's being eaten: the apple, or a crop's carrot. */
+  #eating: THREE.Object3D;
 
   constructor(data: GameData, materials: Materials) {
     this.#data = data;
@@ -52,6 +57,20 @@ export class TreatView {
     };
     this.#apple = make();
     this.#gulped = make();
+    this.#eating = this.#gulped;
+    // A carrot the length of an apple and a half, its leaves up (held as she'd hold one).
+    for (const [name, crop] of Object.entries(data.crops)) {
+      const held = carrotModel(apple * 1.5, crop, materials, apple * 1.2);
+      const gulped = carrotModel(apple * 1.5, crop, materials, apple * 1.2);
+      for (const carrot of [held, gulped]) {
+        carrot.visible = false;
+        carrot.traverse((o) => {
+          o.userData['portrait'] = false;
+        });
+        this.group.add(carrot);
+      }
+      this.#crops.set(name, { held, gulped });
+    }
     this.#glow = new RimGlow(data.scene.glow, { radius: data.treats.mouth, top: 0 }, materials);
     this.group.add(this.#apple, this.#gulped, this.#glow.group);
   }
@@ -71,12 +90,15 @@ export class TreatView {
    * or none (null).
    */
   hold(apple: string | null, at: THREE.Vector3, camera: THREE.Camera): void {
-    this.#show(this.#apple, apple);
+    const crop = apple === null ? undefined : this.#crops.get(apple);
+    this.#show(this.#apple, crop ? null : apple);
     this.#showing = apple;
-    this.#apple.visible = apple !== null;
+    this.#apple.visible = apple !== null && !crop;
+    for (const [name, carrot] of this.#crops) carrot.held.visible = name === apple;
     if (apple === null) return;
-    this.#apple.position.copy(at);
-    this.#apple.quaternion.copy(camera.quaternion);
+    const held = crop ? crop.held : this.#apple;
+    held.position.copy(at);
+    held.quaternion.copy(camera.quaternion);
   }
 
   /**
@@ -95,10 +117,13 @@ export class TreatView {
 
   /** It eats the apple in her hand: from where she let go (`from`) into its mouth (`to`). */
   gulp(apple: string, from: THREE.Vector3, to: THREE.Vector3): void {
-    this.#show(this.#gulped, apple);
-    this.#gulped.visible = true;
-    this.#gulped.position.copy(from);
-    this.#gulped.scale.set(1, 0.92, 1);
+    const crop = this.#crops.get(apple);
+    this.#eating.visible = false;
+    this.#eating = crop ? crop.gulped : this.#gulped;
+    if (!crop) this.#show(this.#gulped, apple);
+    this.#eating.visible = true;
+    this.#eating.position.copy(from);
+    this.#eating.scale.set(1, crop ? 1 : 0.92, 1);
     this.#gulp = { from: from.clone(), to: to.clone(), s: 0 };
   }
 
@@ -108,12 +133,13 @@ export class TreatView {
     if (!gulp) return;
     gulp.s += dtS;
     const t = Math.min(1, gulp.s / this.#data.scene.treat.gulpS);
-    this.#gulped.position.lerpVectors(gulp.from, gulp.to, t * (2 - t));
+    const eating = this.#eating;
+    eating.position.lerpVectors(gulp.from, gulp.to, t * (2 - t));
     const size = 1 - t * t;
-    this.#gulped.scale.set(size, size * 0.92, size);
-    this.#gulped.quaternion.copy(camera.quaternion);
+    eating.scale.set(size, size * (eating === this.#gulped ? 0.92 : 1), size);
+    eating.quaternion.copy(camera.quaternion);
     if (t >= 1) {
-      this.#gulped.visible = false;
+      eating.visible = false;
       this.#gulp = null;
     }
   }

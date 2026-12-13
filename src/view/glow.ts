@@ -14,6 +14,7 @@ export class RimGlow {
   readonly #config: GameData['scene']['glow'];
   /** Its bands: along the box's length (x) first, then across it (z), alternating. */
   readonly #bands: THREE.Mesh[] = [];
+  readonly #material: THREE.MeshBasicMaterial;
   #onS = 0;
   /** Whether it's a ring (round a tree's foot) rather than a box's rim. */
   #ring = false;
@@ -29,12 +30,12 @@ export class RimGlow {
   ) {
     this.#config = config;
     const band = config.width;
-    const material = new THREE.MeshBasicMaterial({
+    const material = (this.#material = new THREE.MeshBasicMaterial({
       color: materials.colour(config.colour),
       transparent: true,
       opacity: config.opacity,
       depthWrite: false,
-    });
+    }));
     const y = box.top + band / 2;
     if ('radius' in box) {
       // A flat ring: it pulses thicker and thinner by its height and its tube (see show).
@@ -70,9 +71,13 @@ export class RimGlow {
     this.group.visible = false;
   }
 
-  /** Shows it (pulsing from when it came on) or not. */
-  show(on: boolean, dtS: number): void {
+  /**
+   * Shows it (pulsing from when it came on) or not; `strength` of its full glow (fainter for a
+   * place she could choose, full for the one it'll go: the greenhouse's spots).
+   */
+  show(on: boolean, dtS: number, strength = 1): void {
     this.group.visible = on;
+    this.#material.opacity = this.#config.opacity * strength;
     this.#onS = on ? this.#onS + dtS : 0;
     const pulse = 1 + 0.45 * Math.sin(this.#onS * Math.PI * 2 * this.#config.hz);
     // Thicker and thinner, never longer: each band's length runs along x or along z.

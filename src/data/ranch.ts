@@ -166,6 +166,29 @@ export const ranch = {
         arrow: 'heart',
       },
     },
+    // The greenhouse (queue 34; Brandon, Dec 12: crops grow "in a greenhouse in the orchard's open
+    // space"), on the lawn's left corner below the sign (just inside the fence), its glass door
+    // facing the arch and the camera: white posts and mint glass panes over a low pink base, a
+    // glass roof. Its spot and look are guesses.
+    greenhouse: {
+      at: [16.55, 2.95],
+      yaw: 0.9,
+      size: [1.5, 1.3, 1.25],
+      roofHeight: 0.65,
+      colours: {
+        wall: 'glass',
+        roof: 'glass',
+        trim: 'glassFrame',
+        base: 'greenhouseBase',
+        door: 'glassFrame',
+        doorway: 'carrotLeaf',
+        knob: 'brass',
+        bed: 'wood',
+        leaf: 'carrotLeaf',
+        bench: 'bench',
+      },
+      doorway: { size: [0.62, 1.06], depth: 0.6 },
+    },
     // The wedding arch (queue 24, Brandon's garden idea: "at the orchard's edge by the plots"),
     // on the lawn below the path, facing the way she comes in: white posts with a round top,
     // twined with flowers. A tap walks her to stand in front of it (`wedding.places.hero`), and the
@@ -341,19 +364,13 @@ export const ranch = {
     { model: 'mushroom_red', at: [17.6, -3.6], yaw: 1.2, scale: 2 },
     { model: 'flower_yellowA', at: [15.4, 3.0], yaw: 0.3, scale: 2 },
     { model: 'flower_redA', at: [13.5, 2.9], yaw: 1.7, scale: 2 },
-    { model: 'flower_purpleA', at: [23.6, -0.2], yaw: 2.4, scale: 2 },
     // The orchard's lawn, below and right of the plots (Dec 8 playtest: it was a big empty lawn),
     // clear of the plots, the path, the tap and the sign: an old stump, a log, a rock, mushrooms,
     // tufts of long grass and patches of flowers.
-    { model: 'stump_round', at: [16.2, 3.6], yaw: 0.4, scale: 2.2 },
     { model: 'log', at: [23.2, 3.9], yaw: 1.3, scale: 2.0 },
     { model: 'stone_largeA', at: [22.4, 2.5], yaw: 0.8, scale: 1.3 },
-    { model: 'mushroom_redGroup', at: [17.2, 2.2], yaw: 0.9, scale: 2.2 },
+    // (The greenhouse stands where an old stump, mushrooms and a tuft of grass were.)
     { model: 'mushroom_redGroup', at: [23.6, 2.6], yaw: 2.3, scale: 2 },
-    { model: 'grass_large', at: [23.3, 1.1], yaw: 0.2, scale: 2.2 },
-    { model: 'grass_large', at: [23.9, -0.9], yaw: 1.6, scale: 2.2 },
-    { model: 'grass_large', at: [15.7, 4.2], yaw: 2.8, scale: 2 },
-    { model: 'plant_bush', at: [24.1, 0.9], yaw: 0.7, scale: 2.2 },
     { model: 'flower_purpleB', at: [18.2, 1.3], yaw: 0.5, scale: 2.2 },
     { model: 'flower_yellowB', at: [21.4, 1.3], yaw: 2.0, scale: 2.2 },
     { model: 'flower_purpleB', at: [21.9, 0.9], yaw: 1.4, scale: 2.2 },

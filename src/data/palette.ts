@@ -208,4 +208,31 @@ export const palette = {
   roomQuilt: 0xff9ec4,
   roomRug: 0xb9e1f6,
   roomDoor: 0xe8c6a0,
+  // The greenhouse (queue 34): white-framed glass with a faint mint tint, a terracotta-and-cream
+  // tiled floor, a honey potting bench, a pastel teal watering can, and the carrot bed's soil.
+  glass: 0xd8f3ee,
+  glassShine: 0xf4fffc,
+  glassFrame: 0xfdfbf6,
+  greenhouseBase: 0xe9b49a,
+  greenhouseSky: 0xbfe8f2,
+  greenhouseBounce: 0xf5e7cf,
+  bench: 0xe2b07e,
+  canBody: 0x7fd1c9,
+  canDeep: 0x5bb7b0,
+  pot: 0xe0866a,
+  // Carrots: a plush orange root, feathery green tops, and a pale seed.
+  carrot: 0xff9a3c,
+  carrotDeep: 0xf07f2a,
+  carrotLeaf: 0x6fcf6a,
+  carrotLeafLight: 0x9fe08a,
+  carrotSeed: 0xf3dfb4,
+  // Sunnysnap (queue 34): a soft orange coat, a mane of light and dark leafy greens like a carrot's
+  // top (Brandon, Dec 12), a sunny mark. The dark leaf is deeper and yellower than the cue's green,
+  // the light one paler and brighter than the grass, so neither melts into either.
+  sunnyCoat: 0xffc58f,
+  sunnyLight: 0xffdcb8,
+  sunnyMuzzle: 0xffb27a,
+  sunnyLeaf: 0x4f9e3f,
+  sunnyLeafLight: 0xb9ec82,
+  sunnySparkle: 0xffb03a,
 } satisfies GameDataInput['palette'];

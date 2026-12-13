@@ -28,10 +28,10 @@ export function mood(state: GameState, index: number, data: GameData): Mood {
  * What a unicorn's thought bubble can show: each need it wants met, as a picture (water when it's
  * thirsty, hay when it's hungry, Lara, as she looks now, when it wants her attention, and the brush
  * when it's messy), and for
- * a wild one at the fence the apple it loves best (its favourite's colour), so she knows what to
- * bring. (Zzz when tired comes with that need.)
+ * a wild one at the fence the treat it loves best (an apple of its favourite's colour, a carrot),
+ * so she knows what to bring. (Zzz when tired comes with that need.)
  */
-export type Thought = Need | 'apple';
+export type Thought = Need | 'treat';
 
 /**
  * The needs its thought bubble takes turns showing, most urgent first. Not one it's meeting right
@@ -54,11 +54,11 @@ export function thoughts(state: GameState, index: number, data: GameData): Thoug
 
 /**
  * What the wild one at the fence thinks of (Brandon's Dec 8 playtest: she shows what she wants):
- * its favourite apple, while it waits to be befriended (not once it's hopping over, nor while it's
+ * its favourite treat, while it waits to be befriended (not once it's hopping over, nor while it's
  * being introduced).
  */
 export function wildThoughts(state: GameState): Thought[] {
-  return state.wild && state.wild.hopS === null && !state.intro ? ['apple'] : [];
+  return state.wild && state.wild.hopS === null && !state.intro ? ['treat'] : [];
 }
 
 /**

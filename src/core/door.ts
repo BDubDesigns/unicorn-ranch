@@ -14,13 +14,14 @@ import { headingTo, spotPoint, standPoint, type Point } from './walk';
  */
 
 /** The buildings she can go into by their doors. */
-export const buildings = ['stable', 'school', 'house'] as const;
+export const buildings = ['stable', 'school', 'house', 'greenhouse'] as const;
 export type Building = (typeof buildings)[number];
 
 /** A building's door, in the data. */
 export function doorOf(building: Building, data: GameData): Door {
   if (building === 'stable') return data.stable.door;
   if (building === 'house') return data.home.door;
+  if (building === 'greenhouse') return data.greenhouse.door;
   return data.school.door;
 }
 

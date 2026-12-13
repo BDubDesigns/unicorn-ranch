@@ -7,7 +7,7 @@ import { areaAt, headingTo, type Point } from './walk';
 
 /**
  * A wild unicorn at the fence (Brandon, Dec 7, 8 and 9): each of `wild.arrivals` comes the first
- * time she picks an apple that brings it (one at a time) and waits in the field by its rail, facing
+ * time she picks a treat that brings it (an apple's colour, a carrot: queue 34) (one at a time) and waits in the field by its rail, facing
  * the yard. She feeds it by hand over the rail, in the care
  * view: its favourite apple brings it a step closer; any other it shakes its head at
  * (the apple stays in her hand). With its `befriend`th favourite it hops the fence and joins her
@@ -103,13 +103,14 @@ export interface Intro {
 }
 
 /**
- * She's picked an apple of this colour (in the orchard): the first wild unicorn it brings that
- * would come (see `canCome`) is due at the fence, to arrive, introduced, the next time she's on the
- * ranch. One that can't come yet (someone's at the fence) comes with a later one, once it can.
+ * She's picked a treat (an apple of this colour in the orchard, a carrot in the greenhouse): the
+ * first wild unicorn it brings that would come (see `canCome`) is due at the fence, to arrive,
+ * introduced, the next time she's on the ranch. One that can't come yet (someone's at the fence)
+ * comes with a later one, once it can.
  */
-export function callToFence(state: GameState, apple: string, data: GameData): GameState {
+export function callToFence(state: GameState, treat: string, data: GameData): GameState {
   if (state.wildDue !== null) return state;
-  const due = data.wild.arrivals.find((a) => a.brings === apple && canCome(state, a.look, data));
+  const due = data.wild.arrivals.find((a) => a.brings === treat && canCome(state, a.look, data));
   return due ? { ...state, wildDue: due.look } : state;
 }
 
@@ -126,7 +127,8 @@ export function arrivesNow(state: GameState, data: GameData): boolean {
     state.haying ||
     state.picking ||
     state.stable !== null ||
-    state.home !== null;
+    state.home !== null ||
+    state.greenhouse !== null;
   const home = areaAt(state.hero.at, data) === 'ranch' && state.hero.goal?.cross !== true;
   return state.wildDue !== null && home && !busy;
 }
@@ -175,10 +177,10 @@ export function comeToFence(state: GameState, look: string, data: GameData): Gam
  */
 export function feedWild(state: GameState, data: GameData): GameState {
   const wild = state.wild;
-  if (!state.befriending || !wild || wild.hopS !== null || state.held.kind !== 'apple') {
+  if (!state.befriending || !wild || wild.hopS !== null || state.held.kind !== 'treat') {
     return state;
   }
-  const { apple } = state.held;
+  const { treat: apple } = state.held;
   const have = state.basket[apple] ?? 0;
   if (have <= 0) return { ...state, held: bareHand };
   // Not one at a time here (Brandon: three reds in a row still befriend her).

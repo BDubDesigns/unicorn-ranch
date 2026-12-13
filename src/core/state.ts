@@ -47,6 +47,15 @@ import {
 import { enterStable, stepStable, stopStable, type StableState } from './stable';
 import type { FamilyPhoto } from './photos';
 import { enterHome, stepHome, stopHome, type HomeState } from './home';
+import {
+  enterGreenhouse,
+  growBeds,
+  newBeds,
+  stepGreenhouse,
+  stopGreenhouse,
+  type BedState,
+  type GreenhouseVisit,
+} from './greenhouse';
 import { barePlot, cover, dig, sow } from './farm';
 import type { PlotPoint } from '@qcfailed/kit/dig';
 import {
@@ -229,6 +238,10 @@ export interface GameState {
   stable: StableState | null;
   /** Whether she's in her house (in her room, or at its mirror), or null. Never saved. */
   home: HomeState | null;
+  /** Whether she's in the greenhouse (going in, inside, going out), or null. Never saved. */
+  greenhouse: GreenhouseVisit | null;
+  /** The greenhouse's beds (queue 34): each spot's crop growing, or empty. */
+  beds: BedState[];
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** A lesson in the schoolhouse she's in (through its door, with her unicorn), or null. */
@@ -243,7 +256,7 @@ export interface GameState {
   book: Book | null;
   /** What she's unlocked to wear: her first hair and shirt, and sticker book prizes. */
   closet: Closet;
-  /** What's in her hand in the care view (from the tool tray): her bare hand, or an apple. */
+  /** What's in her hand in the care view (from the tool tray): her bare hand, or a treat. */
   held: Held;
   /** Whether she's at the trough in the water view. */
   watering: boolean;
@@ -271,7 +284,10 @@ export interface GameState {
    * apple tree.
    */
   plot: number | null;
-  /** The apples she's picked and not yet given, by colour (names in the apples). */
+  /**
+   * The treats she's picked and not yet given: apples by colour, and crops (names in the apples
+   * or the crops).
+   */
   basket: Record<string, number>;
   /**
    * How far the valve she's at (the trough's, or the orchard's tap) is open (0 to 1); it's closed
@@ -336,6 +352,8 @@ export function newGame(data: GameData): GameState {
     naming: null,
     stable: null,
     home: null,
+    greenhouse: null,
+    beds: newBeds(data),
     befriending: false,
     lesson: null,
     school: newSchool(data),
@@ -478,6 +496,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
                   manger,
                   tree: growTree(state.tree, dt, data),
                   plots: state.plots.map((plot) => growPlot(plot, dt, data)),
+                  beds: growBeds(state.beds, dt, data),
                   rng: rng.state,
                 },
                 dt,
@@ -510,6 +529,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (state.stable) return stepStable(next, dt, data);
   // Going in or out of her house: her door swings and she steps through it.
   if (state.home) return stepHome(next, dt, data);
+  // Going in or out of the greenhouse: its glass door swings and she steps through it.
+  if (state.greenhouse) return stepGreenhouse(next, dt, data);
   if (going?.spot === 'school' && !hero.goal) {
     // At the schoolhouse door: in she goes, with her unicorn, for a lesson.
     return startLesson(next, data);
@@ -529,6 +550,10 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (going?.spot === 'house' && !hero.goal) {
     // At her front door: it swings open and she goes in.
     return enterHome(next);
+  }
+  if (going?.spot === 'greenhouse' && !hero.goal) {
+    // At the greenhouse's glass door: it swings open and she goes in.
+    return enterGreenhouse(next);
   }
   if (going?.spot === 'arch' && !hero.goal) {
     // At the wedding arch: the picker comes up (who will marry?).
@@ -1431,13 +1456,17 @@ export function touchWild(state: GameState, data: GameData): GameState {
 
 /**
  * Back to walking round from whatever she's doing up close (caring, befriending, watering,
- * hosing, haying, picking or planting), or from inside the stable or her house.
+ * hosing, haying, picking or planting), or from inside the stable, her house or the greenhouse.
  */
 export function leave(state: GameState, data: GameData): GameState {
-  return stopHome(
-    stopStable(
-      stopPlanting(
-        stopBefriending(stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data)))))),
+  return stopGreenhouse(
+    stopHome(
+      stopStable(
+        stopPlanting(
+          stopBefriending(
+            stopPicking(stopHaying(stopHosing(stopWatering(leaveCare(state, data))))),
+          ),
+        ),
       ),
     ),
   );
@@ -1572,12 +1601,13 @@ function withLesson(state: GameState, dt: number, data: GameData): GameState {
 }
 
 /**
- * Her way through a building's door now (see door.ts): the stable's, her house's, or the
- * schoolhouse's in a lesson.
+ * Her way through a building's door now (see door.ts): the stable's, her house's, the
+ * greenhouse's, or the schoolhouse's in a lesson.
  */
 export function passageOf(state: GameState, building: Building): Passage | null {
   if (building === 'stable') return state.stable;
   if (building === 'house') return state.home;
+  if (building === 'greenhouse') return state.greenhouse;
   return lessonPassage(state.lesson);
 }
 

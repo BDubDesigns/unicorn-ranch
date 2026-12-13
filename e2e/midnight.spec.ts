@@ -50,7 +50,7 @@ test(
     await expect(page.getByRole('button', { name: 'Map' })).toBeVisible();
     await expect(body).toHaveAttribute('data-camera', 'follow');
     await expect(body).toHaveAttribute('data-wild', '0');
-    await expect(body).toHaveAttribute('data-wild-thought', 'apple');
+    await expect(body).toHaveAttribute('data-wild-thought', 'treat');
     // Not one of hers yet: no tab of her own.
     await expect(body).toHaveAttribute('data-tabs', '1');
     expect(errors).toEqual([]);

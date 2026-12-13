@@ -234,6 +234,15 @@ const screens: Screen[] = [
     },
   },
   {
+    name: 'the greenhouse, its 🚪 clear of the bench, the beds and her basket',
+    at: '/?named&new&test&carrots',
+    least: 72,
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await expect(body(page)).toHaveAttribute('data-room', 'greenhouse', { timeout: 20_000 });
+    },
+  },
+  {
     name: "the owl's numbers",
     at: '/?named&new&test&quick',
     least: 72,

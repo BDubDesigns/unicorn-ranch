@@ -3,12 +3,12 @@ import { petSpots } from '../src/core/care';
 import { fromSave, toSave } from '../src/core/save';
 import { leaveCare, newGame, startCare, step, type GameState } from '../src/core/state';
 import {
-  applesInBasket,
+  treatsInBasket,
   atMouth,
   declines,
-  feedApple,
+  feedTreat,
   fillBasket,
-  holdApple,
+  holdTreat,
   holdHand,
   justHadTreat,
   loves,
@@ -45,22 +45,22 @@ describe('the tool tray', () => {
   });
 
   it('puts an apple from her basket in her hand, and her hand back', () => {
-    const holding = holdApple(caring({ [favourite]: 2 }), favourite);
-    expect(holding.held).toEqual({ kind: 'apple', apple: favourite });
+    const holding = holdTreat(caring({ [favourite]: 2 }), favourite);
+    expect(holding.held).toEqual({ kind: 'treat', treat: favourite });
     // Holding it doesn't use it up.
     expect(holding.basket[favourite]).toBe(2);
     expect(holdHand(holding).held).toEqual({ kind: 'hand' });
   });
 
   it("won't hold an apple she hasn't got, nor one away from the care view", () => {
-    expect(holdApple(caring({ [favourite]: 0 }), favourite).held).toEqual({ kind: 'hand' });
-    expect(holdApple(caring({}), other).held).toEqual({ kind: 'hand' });
+    expect(holdTreat(caring({ [favourite]: 0 }), favourite).held).toEqual({ kind: 'hand' });
+    expect(holdTreat(caring({}), other).held).toEqual({ kind: 'hand' });
     const away = { ...newGame(data), basket: { [favourite]: 1 } };
-    expect(holdApple(away, favourite).held).toEqual({ kind: 'hand' });
+    expect(holdTreat(away, favourite).held).toEqual({ kind: 'hand' });
   });
 
   it('puts the apple back when she leaves the care view, and never saves it in her hand', () => {
-    const holding = holdApple(caring({ [favourite]: 1 }), favourite);
+    const holding = holdTreat(caring({ [favourite]: 1 }), favourite);
     expect(leaveCare(holding, data).held).toEqual({ kind: 'hand' });
     const loaded = fromSave(toSave(holding), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
@@ -73,13 +73,13 @@ describe('feeding an apple by hand', () => {
   it('uses it up: one fewer in her basket for each apple fed, and her hand empty again', () => {
     let s = caring({ [favourite]: 3 });
     for (let left = 2; left >= 0; left--) {
-      s = feedApple(holdApple(later(s), favourite), data);
+      s = feedTreat(holdTreat(later(s), favourite), data);
       expect(s.basket[favourite]).toBe(left);
       expect(s.held).toEqual({ kind: 'hand' });
     }
-    expect(applesInBasket(s)).toBe(0);
+    expect(treatsInBasket(s)).toBe(0);
     // None left: nothing to hold, nothing to feed.
-    expect(feedApple(holdApple(s, favourite), data)).toBe(holdApple(s, favourite));
+    expect(feedTreat(holdTreat(s, favourite), data)).toBe(holdTreat(s, favourite));
   });
 
   it('gives its favourite three hearts, any other apple one', () => {
@@ -87,8 +87,8 @@ describe('feeding an apple by hand', () => {
     const s = caring({ [favourite]: 1, [other]: 1 });
     expect(loves(first(s).look, favourite, data)).toBe(true);
     expect(loves(first(s).look, other, data)).toBe(false);
-    expect(first(feedApple(holdApple(s, favourite), data)).hearts).toBe(3);
-    expect(first(feedApple(holdApple(s, other), data)).hearts).toBe(1);
+    expect(first(feedTreat(holdTreat(s, favourite), data)).hearts).toBe(3);
+    expect(first(feedTreat(holdTreat(s, other), data)).hearts).toBe(1);
     expect(treatHearts(first(s).look, other, data)).toBe(data.treats.hearts.other);
   });
 
@@ -98,23 +98,23 @@ describe('feeding an apple by hand', () => {
       ...s,
       unicorns: s.unicorns.map((u) => ({ ...u, fullUntilS: s.elapsedS + 60 })),
     };
-    expect(first(feedApple(holdApple(full, favourite), data)).hearts).toBe(3);
+    expect(first(feedTreat(holdTreat(full, favourite), data)).hearts).toBe(3);
   });
 
   it('fills a little of its belly per apple, never past full', () => {
     const s = caring({ [favourite]: 1 });
     const hungry = { ...s, unicorns: s.unicorns.map((u) => ({ ...u, hunger: 0.8 })) };
-    const fed = feedApple(holdApple(hungry, favourite), data);
+    const fed = feedTreat(holdTreat(hungry, favourite), data);
     expect(first(fed).hunger).toBeCloseTo(0.8 - data.treats.food, 9);
     const full = { ...s, unicorns: s.unicorns.map((u) => ({ ...u, hunger: 0.02 })) };
-    expect(first(feedApple(holdApple(full, favourite), data)).hunger).toBe(0);
+    expect(first(feedTreat(holdTreat(full, favourite), data)).hunger).toBe(0);
   });
 
   it("can't fill its belly with a whole harvest: hay is what fills it", () => {
     const harvest = data.orchard.harvest;
     let s = caring({ [favourite]: harvest });
     s = { ...s, unicorns: s.unicorns.map((u) => ({ ...u, hunger: 1 })) };
-    for (let i = 0; i < harvest; i++) s = feedApple(holdApple(later(s), favourite), data);
+    for (let i = 0; i < harvest; i++) s = feedTreat(holdTreat(later(s), favourite), data);
     expect(s.basket[favourite]).toBe(0);
     expect(first(s).hunger).toBeGreaterThan(0.5);
     // And the data can't be set so that it could.
@@ -124,56 +124,56 @@ describe('feeding an apple by hand', () => {
 
   it('does nothing with a bare hand, or away from the care view', () => {
     const s = caring({ [favourite]: 1 });
-    expect(feedApple(s, data)).toBe(s);
-    const holding = holdApple(s, favourite);
+    expect(feedTreat(s, data)).toBe(s);
+    const holding = holdTreat(s, favourite);
     const away = { ...holding, caring: null };
-    expect(feedApple(away, data)).toBe(away);
+    expect(feedTreat(away, data)).toBe(away);
   });
 
   it('keeps feeding apart from time: a step later, its hearts are still there', () => {
-    const fed = feedApple(holdApple(caring({ [favourite]: 1 }), favourite), data);
+    const fed = feedTreat(holdTreat(caring({ [favourite]: 1 }), favourite), data);
     expect(first(step(fed, 1 / 60, data)).hearts).toBe(3);
   });
 });
 
 describe('one treat at a time', () => {
   it('politely declines another for a while: the apple stays in her hand, no hearts', () => {
-    const one = feedApple(holdApple(caring({ [favourite]: 2 }), favourite), data);
+    const one = feedTreat(holdTreat(caring({ [favourite]: 2 }), favourite), data);
     expect(justHadTreat(one, 0)).toBe(true);
-    const offered = holdApple(one, favourite);
+    const offered = holdTreat(one, favourite);
     expect(declines(offered)).toBe(true);
-    const declined = feedApple(offered, data);
+    const declined = feedTreat(offered, data);
     expect(declined).toBe(offered);
-    expect(declined.held).toEqual({ kind: 'apple', apple: favourite });
+    expect(declined.held).toEqual({ kind: 'treat', treat: favourite });
     expect(declined.basket[favourite]).toBe(1);
     expect(first(declined).hearts).toBe(3);
   });
 
   it('takes one again once `treats.cooldownS` of play has gone by, not a moment before', () => {
     expect(data.treats.cooldownS).toBe(120);
-    const one = feedApple(holdApple(caring({ [favourite]: 2 }), favourite), data);
+    const one = feedTreat(holdTreat(caring({ [favourite]: 2 }), favourite), data);
     const soon = { ...one, elapsedS: one.elapsedS + data.treats.cooldownS - 0.1 };
-    expect(declines(holdApple(soon, favourite))).toBe(true);
+    expect(declines(holdTreat(soon, favourite))).toBe(true);
     let s = one;
     for (let t = 0; t < data.treats.cooldownS; t += 1 / 30) s = step(s, 1 / 30, data);
     s = { ...s, elapsedS: one.elapsedS + data.treats.cooldownS };
-    const again = feedApple(holdApple(s, favourite), data);
+    const again = feedTreat(holdTreat(s, favourite), data);
     expect(first(again).hearts).toBe(6);
     expect(again.basket[favourite]).toBe(0);
   });
 
   it('is per unicorn: another one still takes an apple', () => {
-    const one = feedApple(holdApple(caring({ [favourite]: 2 }), favourite), data);
+    const one = feedTreat(holdTreat(caring({ [favourite]: 2 }), favourite), data);
     const twin = first(one);
     const two = { ...one, unicorns: [twin, { ...twin, treatUntilS: 0, hearts: 0 }], caring: 1 };
     expect(justHadTreat(two, 1)).toBe(false);
-    const fed = feedApple(holdApple(two, favourite), data);
+    const fed = feedTreat(holdTreat(two, favourite), data);
     expect(fed.unicorns[1]?.hearts).toBe(3);
     expect(fed.basket[favourite]).toBe(0);
   });
 
   it('remembers it through a save', () => {
-    const one = feedApple(holdApple(caring({ [favourite]: 2 }), favourite), data);
+    const one = feedTreat(holdTreat(caring({ [favourite]: 2 }), favourite), data);
     const loaded = fromSave(toSave(one), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
     expect(first(loaded.state).treatUntilS).toBe(first(one).treatUntilS);

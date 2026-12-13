@@ -5,11 +5,11 @@ import type { GameState } from './state';
 
 /**
  * What's in her hand up close, from the tool tray: just her hand (to pet), the brush (to brush
- * it), an apple from her basket (a name in the apples), or at a seed plot the shovel (to dig).
- * More tools are more kinds here.
+ * it), a treat from her basket (an apple's colour or a crop: a name in the apples or the crops), or
+ * at a seed plot the shovel (to dig). More tools are more kinds here.
  */
 export type Held =
-  { kind: 'hand' } | { kind: 'brush' } | { kind: 'apple'; apple: string } | { kind: 'shovel' };
+  { kind: 'hand' } | { kind: 'brush' } | { kind: 'treat'; treat: string } | { kind: 'shovel' };
 
 /** Her bare hand: what she holds whenever she isn't holding anything else. */
 export const bareHand: Held = { kind: 'hand' };
@@ -18,14 +18,27 @@ export const bareHand: Held = { kind: 'hand' };
 export type Point3 = readonly [number, number, number];
 
 /**
- * She takes an apple of this colour from her basket into her hand, caring for a unicorn (or at the
- * fence, feeding the wild one). Not one she hasn't got (or away from the care view): nothing
- * changes.
+ * Every treat there is, in the order the tray shows them: the apples' colours, then the crops
+ * (queue 34). A new crop is a new treat with nothing more.
  */
-export function holdApple(state: GameState, apple: string): GameState {
+export function treatNames(data: GameData): string[] {
+  return [...Object.keys(data.apples), ...Object.keys(data.crops)];
+}
+
+/** Whether a name is a treat: an apple's colour or a crop. */
+export function isTreat(name: string, data: GameData): boolean {
+  return name in data.apples || name in data.crops;
+}
+
+/**
+ * She takes a treat (an apple of a colour, a carrot) from her basket into her hand, caring for a
+ * unicorn (or at the fence, feeding the wild one). Not one she hasn't got (or away from the care
+ * view): nothing changes.
+ */
+export function holdTreat(state: GameState, treat: string): GameState {
   const close = state.caring !== null || state.befriending;
-  if (!close || (state.basket[apple] ?? 0) <= 0) return state;
-  return { ...state, held: { kind: 'apple', apple } };
+  if (!close || (state.basket[treat] ?? 0) <= 0) return state;
+  return { ...state, held: { kind: 'treat', treat } };
 }
 
 /** She puts down whatever she holds: her bare hand again, to pet. */
@@ -33,7 +46,7 @@ export function holdHand(state: GameState): GameState {
   return state.held.kind === 'hand' ? state : { ...state, held: bareHand };
 }
 
-/** Whether a unicorn that looks like this (a name in the herd) loves this apple best. */
+/** Whether a unicorn that looks like this (a name in the herd) loves this treat best. */
 export function loves(
   look: string,
   apple: string,
@@ -43,7 +56,7 @@ export function loves(
   return looks?.favourite === apple;
 }
 
-/** How many hearts an apple gives a unicorn that looks like this: its favourite, the most. */
+/** How many hearts a treat gives a unicorn that looks like this: its favourite, the most. */
 export function treatHearts(
   look: string,
   apple: string,
@@ -78,7 +91,7 @@ export function justHadTreat(state: GameState, index: number): boolean {
  * treat). The view asks, to show a polite shake of its head rather than a gulp.
  */
 export function declines(state: GameState): boolean {
-  return state.caring !== null && state.held.kind === 'apple' && justHadTreat(state, state.caring);
+  return state.caring !== null && state.held.kind === 'treat' && justHadTreat(state, state.caring);
 }
 
 /**
@@ -88,12 +101,12 @@ export function declines(state: GameState): boolean {
  * one, it declines: the apple stays in her hand, not used up, and no hearts. Nothing in her hand,
  * or nobody to feed: nothing changes. (Full of love or not: an apple she gives always counts.)
  */
-export function feedApple(state: GameState, data: GameData): GameState {
+export function feedTreat(state: GameState, data: GameData): GameState {
   const index = state.caring;
   const unicorn = index === null ? undefined : state.unicorns[index];
-  if (index === null || !unicorn || state.held.kind !== 'apple') return state;
+  if (index === null || !unicorn || state.held.kind !== 'treat') return state;
   if (declines(state)) return state;
-  const { apple } = state.held;
+  const { treat: apple } = state.held;
   const have = state.basket[apple] ?? 0;
   if (have <= 0) return { ...state, held: bareHand };
   const fed = {
@@ -111,14 +124,15 @@ export function feedApple(state: GameState, data: GameData): GameState {
   };
 }
 
-/** How many apples she has, of every colour. */
-export function applesInBasket(state: GameState): number {
+/** How many treats she has in her basket, of every kind (apples, carrots). */
+export function treatsInBasket(state: GameState): number {
   return Object.values(state.basket).reduce((sum, n) => sum + n, 0);
 }
 
 /**
- * Apples into her basket, by colour (the ?basket= link, for trying apples she can't grow yet).
- * Names that aren't apples in the data are left out, and listed in `unknown`.
+ * Treats into her basket, by name (the ?basket= link, for trying apples she can't grow yet, or
+ * carrots: red:3,carrot:2). Names that aren't treats in the data are left out, and listed in
+ * `unknown`.
  */
 export function fillBasket(
   state: GameState,
@@ -128,7 +142,7 @@ export function fillBasket(
   const unknown: string[] = [];
   const basket = { ...state.basket };
   for (const [apple, count] of Object.entries(apples)) {
-    if (!(apple in data.apples)) unknown.push(apple);
+    if (!isTreat(apple, data)) unknown.push(apple);
     else basket[apple] = Math.max(0, Math.floor(count));
   }
   return { state: { ...state, basket }, unknown };

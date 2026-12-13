@@ -13,7 +13,8 @@ import { crossing, isFull, jobDone, type GameState, type UnicornState } from './
 import { offering } from './levels';
 import { lessonMoments } from './lesson';
 import { filledWords, type Fill } from './recordings';
-import { applesInBasket } from './treats';
+import { readyCount } from './greenhouse';
+import { treatsInBasket } from './treats';
 import { areaAt, type Point } from './walk';
 
 /**
@@ -48,6 +49,8 @@ export interface Moment {
   on: VoiceTrigger;
   by: string | null;
   line?: string;
+  /** A treat moment's treat: what she fed (an apple's colour, a carrot). */
+  fed?: string;
   subject?: Subject;
   fill?: Fill;
 }
@@ -58,7 +61,7 @@ const askFor: Record<Thought, AskTrigger> = {
   hay: 'hungry',
   attention: 'lonely',
   brush: 'messy',
-  apple: 'wantsApple',
+  treat: 'wantsApple',
 };
 
 /** Whether a moment is a unicorn asking for something. */
@@ -117,16 +120,26 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   const add = (on: VoiceTrigger, by: string | null = null, line?: string): void => {
     if (!found.has(on)) found.set(on, line === undefined ? { on, by } : { on, by, line });
   };
+  // A treat fed: which (the one she was holding).
+  const addFed = (by: string | null, was: GameState): void => {
+    if (found.has('treat')) return;
+    const fed = was.held.kind === 'treat' ? was.held.treat : undefined;
+    found.set('treat', fed === undefined ? { on: 'treat', by } : { on: 'treat', by, fed });
+  };
   const index = after.caring;
   if (index !== null && before.caring === index) {
     const unicorn = after.unicorns[index];
     const was = before.unicorns[index]?.hearts ?? 0;
-    const fed = applesInBasket(after) < applesInBasket(before);
-    if (fed) add('treat', unicorn?.look);
+    const fed = treatsInBasket(after) < treatsInBasket(before);
+    if (fed) addFed(unicorn?.look ?? null, before);
     else if ((unicorn?.hearts ?? 0) > was) add('petHeart', unicorn?.look);
   }
   const fedWild = before.befriending && after.befriending;
-  if (fedWild && applesInBasket(after) < applesInBasket(before)) add('treat', after.wild?.look);
+  if (fedWild && treatsInBasket(after) < treatsInBasket(before)) {
+    addFed(after.wild?.look ?? null, before);
+  }
+  // Crops in the greenhouse are ready (none were): its bubble pops up over the roof.
+  if (readyCount(after, data) > 0 && readyCount(before, data) === 0) add('cropReady');
   // The wild one at the fence is one of hers now (not just one more out, from the barn).
   const friend = before.wild?.look;
   if (friend !== undefined && !after.wild && after.unicorns.some((u) => u.look === friend)) {
@@ -227,6 +240,7 @@ function suits(line: VoiceLine, moment: Moment, data: GameData): boolean {
   if (line.subject !== undefined && line.subject !== moment.subject) return false;
   const { by } = moment;
   if (line.about !== undefined && line.about !== by) return false;
+  if (line.fed !== undefined && line.fed !== moment.fed) return false;
   return line.likes === undefined || (by !== null && data.herd[by]?.favourite === line.likes);
 }
 

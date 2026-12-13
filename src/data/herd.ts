@@ -76,18 +76,36 @@ export const herd = {
     mark: { shape: 'drop', colour: 'honeyAmber' },
     favourite: 'golden',
   },
+  // Carrots (queue 34; Brandon, Dec 12): a soft orange coat and a mane of only greens, dark and
+  // light leafy stripes like a carrot's top ("so it actually looks like a carrot"). Her colours run
+  // once from forehead to withers and once down her tail, a band each, so four make stripes. Her
+  // sun mark, orange sparkles and pearly hooves are Claude's picks for Brandon to judge.
+  sunnysnap: {
+    name: 'Sunnysnap',
+    coat: 'sunnyCoat',
+    coatLight: 'sunnyLight',
+    muzzle: 'sunnyMuzzle',
+    hooves: 'pearl',
+    mane: ['sunnyLeaf', 'sunnyLeafLight', 'sunnyLeaf', 'sunnyLeafLight'],
+    horn: 'classic',
+    sparkle: 'sunnySparkle',
+    mark: { shape: 'sun', colour: 'sunnySparkle' },
+    // A carrot (a crop: favourites are any treat, an apple's colour or a crop).
+    favourite: 'carrot',
+  },
 } satisfies GameDataInput['herd'];
 
 // The marks a unicorn can have on its flank (drawn from M2's Midnight PR), and that her shirts can
 // have sewn on the front (the sticker book's prizes): one drawing serves both. No unicorn wears the
 // snowflake yet; it's drawn for the snowflake sweater and ready for Snowball (Christmas lists).
-// Cotton Candy wears the flower, Honeydrop the drop of honey.
+// Cotton Candy wears the flower, Honeydrop the drop of honey, Sunnysnap the sun.
 export const marks = [
   'heart',
   'star',
   'snowflake',
   'flower',
   'drop',
+  'sun',
 ] satisfies GameDataInput['marks'];
 
 // The apples the tree grows: every unicorn loves one colour best.
