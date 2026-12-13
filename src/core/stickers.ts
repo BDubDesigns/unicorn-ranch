@@ -47,7 +47,20 @@ export interface Book {
 
 /** Her first closet: what she starts in. */
 export function newCloset(data: GameData): Closet {
-  return { hair: [data.hero.hair], shirts: [data.hero.shirt] };
+  const { starters } = data.wardrobe;
+  return { hair: [...starters.hair], shirts: [...starters.shirts] };
+}
+
+/**
+ * A saved closet with any starter it lacks put in (after what she has, in the starters' order): a
+ * game begun before a starter was added has it too.
+ */
+export function withStarters(closet: Closet, data: GameData): Closet {
+  const { starters } = data.wardrobe;
+  return {
+    hair: [...closet.hair, ...starters.hair.filter((h) => !closet.hair.includes(h))],
+    shirts: [...closet.shirts, ...starters.shirts.filter((s) => !closet.shirts.includes(s))],
+  };
 }
 
 /** How many stars she has that aren't stickers yet. */

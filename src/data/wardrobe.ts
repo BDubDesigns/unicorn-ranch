@@ -49,6 +49,19 @@ export const wardrobe = {
       tie: 0.044,
       swing: { amount: 0.03, hz: 0.75 },
     },
+    // A ponytail (a starter: Brandon, Dec 13, "a second basic hair style unlocked"): tied high on
+    // the back of her head with a pink tie, springing up and back before it falls, so it shows over
+    // her head from the front and as a tail from behind; swinging as she walks.
+    ponytail: {
+      kind: 'ponytail',
+      at: [0, 0.2, -0.17],
+      puffs: [0.074, 0.084, 0.084, 0.078, 0.066, 0.05],
+      step: 0.062,
+      out: 2.05,
+      curl: 0.42,
+      tie: 0.036,
+      swing: { amount: 0.1, hz: 0.7 },
+    },
     // One long braid down her back (row 8), to the middle of her back, tied with a pink tie.
     braid: {
       kind: 'braid',
@@ -65,6 +78,12 @@ export const wardrobe = {
   },
   shirts: {
     rainbow: { colour: 'shirt', patch: 'rainbow' },
+    // Two starters (Brandon, Dec 13: "a second and maybe third basic t shirt. Maybe one is just a
+    // pink color or something and one says Lara on the front"): a plain bubblegum-pink tee (bolder
+    // than the hearts prize's pale pink), and a mint one with her name on the front (the hero's
+    // name, from hero.ts, so the generic game's shows its own).
+    pink: { colour: 'shirtBubblegum', patch: 'none' },
+    name: { colour: 'shirtMint', patch: { text: 'name', colour: 'patchRose' } },
     sunny: { colour: 'shirtSunny', patch: 'rainbow' },
     // The sticker book's shirts (rows 5, 7 and 9), each with a mark sewn on the front: the same
     // drawings the unicorns wear on their flanks.
@@ -72,4 +91,7 @@ export const wardrobe = {
     stars: { colour: 'shirtLilac', patch: { mark: 'star', colour: 'patchGold' } },
     snowflake: { colour: 'shirtIce', patch: { mark: 'snowflake', colour: 'patchSnow' } },
   },
+  // What's in her closet at a new game (and in every saved one), so she can change at her mirror
+  // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
+  starters: { hair: ['pigtails', 'ponytail'], shirts: ['rainbow', 'pink', 'name'] },
 } satisfies GameDataInput['wardrobe'];

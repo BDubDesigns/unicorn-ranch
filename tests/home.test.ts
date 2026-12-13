@@ -20,7 +20,7 @@ import {
 } from '../src/core/state';
 import { standPoint } from '../src/core/walk';
 import { arrivesNow } from '../src/core/wild';
-import { loadGameData, type GameData } from '../src/data';
+import { loadGameData, parseGameData, rawGameData, type GameData } from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 30;
@@ -38,12 +38,17 @@ function walkIn(until: 'in' | 'inside'): GameState {
   return s;
 }
 
+const { starters } = data.wardrobe;
+
 describe('her closet at the mirror', () => {
-  it('offers only what she has earned: her first hair and shirt to start', () => {
-    expect(offered(newGame(data).closet, data)).toEqual({
-      hair: [data.hero.hair],
-      shirts: [data.hero.shirt],
-    });
+  it('offers only what she has: her starters to begin with, her own first', () => {
+    // (Brandon, Dec 13: "so she can actually change between outfits if she walks in the house at
+    // the beginning of the game".)
+    expect(offered(newGame(data).closet, data)).toEqual(data.wardrobe.starters);
+    expect(data.wardrobe.starters.hair[0]).toBe(data.hero.hair);
+    expect(data.wardrobe.starters.shirts[0]).toBe(data.hero.shirt);
+    expect(data.wardrobe.starters.hair.length).toBeGreaterThanOrEqual(2);
+    expect(data.wardrobe.starters.shirts.length).toBeGreaterThanOrEqual(3);
   });
 
   it('offers each prize the sticker book gives, in the order she got them, once each', () => {
@@ -51,8 +56,8 @@ describe('her closet at the mirror', () => {
     closet = award(closet, { kind: 'shirt', shirt: 'sunny' });
     closet = award(closet, { kind: 'hair', hair: 'loose' });
     expect(offered(closet, data)).toEqual({
-      hair: [data.hero.hair, 'loose'],
-      shirts: [data.hero.shirt, 'sunny'],
+      hair: [...starters.hair, 'loose'],
+      shirts: [...starters.shirts, 'sunny'],
     });
     // A doubled name (an old save) shows once; a name the wardrobe hasn't got, not at all.
     const odd = { hair: ['loose', 'loose', 'mohawk'], shirts: [data.hero.shirt] };
@@ -72,8 +77,8 @@ describe('her closet at the mirror', () => {
     };
     const closet = grantCloset(newGame(more).closet, ['bob', 'dots'], more).closet;
     expect(offered(closet, more)).toEqual({
-      hair: [data.hero.hair, 'bob'],
-      shirts: [data.hero.shirt, 'dots'],
+      hair: [...starters.hair, 'bob'],
+      shirts: [...starters.shirts, 'dots'],
     });
   });
 
@@ -84,7 +89,10 @@ describe('her closet at the mirror', () => {
       ['loose', 'shirt:sunny', 'cape', 'hair:sunny'],
       data,
     );
-    expect(closet).toEqual({ hair: [data.hero.hair, 'loose'], shirts: [data.hero.shirt, 'sunny'] });
+    expect(closet).toEqual({
+      hair: [...starters.hair, 'loose'],
+      shirts: [...starters.shirts, 'sunny'],
+    });
     expect(unknown).toEqual(['cape', 'hair:sunny']);
     // Granting what she has already changes nothing.
     expect(grantCloset(closet, ['loose'], data).closet).toEqual(closet);
@@ -168,6 +176,17 @@ describe('her house', () => {
     expect(loaded.state.home).toBeNull();
   });
 
+  it('gives a game saved before a starter was added that starter too, as it loads', () => {
+    const s = newGame(data);
+    const old = { ...s, closet: { hair: [data.hero.hair], shirts: [data.hero.shirt, 'sunny'] } };
+    const loaded = fromSave(toSave(old), data);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.closet).toEqual({
+      hair: [...starters.hair],
+      shirts: [data.hero.shirt, 'sunny', ...starters.shirts.slice(1)],
+    });
+  });
+
   it('saved in her room (she is in the doorway), loads back out at her door', () => {
     const s = walkIn('inside');
     expect(s.home?.way).toBe('inside');
@@ -188,5 +207,35 @@ describe('her house', () => {
     let out = stepOutOfHome(due);
     for (let i = 0; i < 30 * 5 && out.home; i++) out = step(out, frame, data);
     expect(arrivesNow({ ...out, wildDue: 'midnight' }, data)).toBe(true);
+  });
+});
+
+describe('her starters', () => {
+  // A plain pink tee, one with her name on, and a ponytail: never sticker prizes (Brandon, Dec 13).
+  it('are a ponytail, a plain pink tee and one with her name printed on', () => {
+    expect(starters.hair).toContain('ponytail');
+    expect(data.wardrobe.shirts['pink']?.patch).toBe('none');
+    expect(data.wardrobe.shirts['name']?.patch).toMatchObject({ text: 'name' });
+    const prizes = data.stickers.prizes.map((p) =>
+      p.kind === 'hair' ? p.hair : p.kind === 'shirt' ? p.shirt : '',
+    );
+    for (const item of [...starters.hair, ...starters.shirts]) expect(prizes).not.toContain(item);
+  });
+
+  it('fail loudly as a sticker prize, a missing one, or without her own', () => {
+    const withStarters = (change: Record<string, unknown>): unknown => ({
+      ...rawGameData,
+      wardrobe: {
+        ...rawGameData.wardrobe,
+        starters: { ...rawGameData.wardrobe.starters, ...change },
+      },
+    });
+    expect(() => parseGameData(withStarters({ hair: ['pigtails', 'loose'] }))).toThrow(
+      /"loose" is a sticker prize, not a starter/,
+    );
+    expect(() => parseGameData(withStarters({ shirts: ['rainbow', 'cape'] }))).toThrow(/cape/);
+    expect(() => parseGameData(withStarters({ hair: ['ponytail'] }))).toThrow(
+      /Her own \(pigtails\) is one of her starters/,
+    );
   });
 });
