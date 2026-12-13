@@ -19,14 +19,14 @@ import type { GameDataInput } from './schema';
 export const opening = {
   // Where she starts (on the lane, outside the gate) and walks to, through it, and the points
   // between. She walks at her usual pace (walk.hero.speed). Her stop is clear of the gate's swing
-  // (validate.ts; Brandon, Dec 13: it shut through her): on into the yard and up, away from its
-  // hinge, so the gate stays on a phone's screen beside her.
+  // (validate.ts; Brandon, Dec 13: it shut through her): through it, then up the yard away from its
+  // hinge rather than on to the right, so the gate stays on an upright phone's screen beside her.
   walk: {
     points: [
       [-13.9, 1.6],
       [-11.95, 1.6],
-      [-10.9, 1.2],
-      [-10.4, 0.3],
+      [-11.35, 1.0],
+      [-11.0, 0.1],
     ],
   },
   // Her first unicorn grazing in the yard as she comes in (it looks up as she stops: a toss of its

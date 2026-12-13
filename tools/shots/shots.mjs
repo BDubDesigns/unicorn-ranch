@@ -699,7 +699,7 @@ const views = {
       await has(page, 'cue', 'unicorn');
       await tapAt(page, 'unicornOnScreen');
       await has(page, 'care-ready');
-      await strokeTill(page, () => false, 90);
+      await strokeTill(page, () => false, 30);
       await settle(page, 300);
     },
   },
