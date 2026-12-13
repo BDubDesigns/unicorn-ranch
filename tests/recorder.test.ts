@@ -64,8 +64,29 @@ describe('a voice’s list', () => {
       say: data.hero.name,
     });
     expect(items.filter((item) => item.kind === 'name')).toHaveLength(1);
-    // A wild unicorn's lines never ask for the name: its file is her first unicorn's.
-    expect(recorderItems(voice('midnight'), data).some((item) => item.kind === 'name')).toBe(false);
+    // An uncast wild unicorn's lines never ask for the name; a cast one (Midnight, queue 39)
+    // records its own take of it, first.
+    expect(recorderItems(voice('cottonCandy'), data).some((item) => item.kind === 'name')).toBe(
+      false,
+    );
+    expect(recorderItems(voice('midnight'), data)[0]).toMatchObject({
+      kind: 'name',
+      file: `names/unicorn-${data.hero.name.toLowerCase()}.midnight.mp3`,
+    });
+  });
+
+  it('gives each cast unicorn its own take of every everyday line, an uncast one only its own', () => {
+    // (Queue 39; Brandon, Dec 13: each unicorn says its everyday lines in its own voice.)
+    const everydayFiles = recorderItems(voice('unicorn'), data)
+      .filter((item) => item.kind === 'line')
+      .map((item) => item.file);
+    const midnight = recorderItems(voice('midnight'), data).map((item) => item.file);
+    for (const file of everydayFiles)
+      expect(midnight).toContain(file.replace('.mp3', '.midnight.mp3'));
+    expect(midnight).toContain('wants-red.mp3');
+    expect(
+      recorderItems(voice('cottonCandy'), data).every((i) => !i.file.includes('.cotton')),
+    ).toBe(true);
   });
 
   it('shows the words to say without the name, and where to pause for it', () => {

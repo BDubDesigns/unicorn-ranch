@@ -8,15 +8,19 @@ import { VoicePlayer, type Sound } from '../src/audio/voice';
 import {
   counted,
   countsOf,
+  everyday,
   lineFile,
   nameFile,
   namePlace,
+  ownTake,
+  pitchedRate,
+  recordingFor,
   recordingList,
   recordingOf,
   strayFiles,
   wantedFiles,
 } from '../src/core/recordings';
-import { loadGameData, type VoiceLine } from '../src/data';
+import { loadGameData, parseGameData, rawGameData, type VoiceLine } from '../src/data';
 import { filesIn } from '../vite.config';
 
 const data = loadGameData();
@@ -104,7 +108,10 @@ describe('the recording list', () => {
     );
     const { words } = data.school;
     const spliced = words.list.length + Object.keys(words.sounds).length;
-    expect(rows).toHaveLength(takes + named.size + spliced);
+    // Each cast unicorn (queue 39): its own take of every everyday line, and of her name.
+    const everydayLines = data.voice.lines.filter(everyday).length;
+    const cast = data.voice.recordings.cast.length * (everydayLines + 1);
+    expect(rows).toHaveLength(takes + named.size + spliced + cast);
     const headings = list.split('\n').filter((row) => row.startsWith('## '));
     // (How to record first, then Dad's lines.)
     expect(headings.slice(0, 2)).toEqual(['## How to record', `## ${data.voice.cast.narrator}`]);
@@ -158,6 +165,7 @@ const noSpeech = (): Speech =>
 /** A stand-in AudioContext: what it decodes and when each recording starts. */
 function fakeContext() {
   const started: { file: string; atS: number }[] = [];
+  const rates: number[] = [];
   const stopped: string[] = [];
   let decodes = 0;
   let notes = 0;
@@ -189,8 +197,12 @@ function fakeContext() {
     createBufferSource: () => {
       const source = {
         buffer: null as { file: string } | null,
+        playbackRate: { value: 1 },
         connect: () => source,
-        start: (atS: number) => started.push({ file: source.buffer?.file ?? '', atS }),
+        start: (atS: number) => {
+          started.push({ file: source.buffer?.file ?? '', atS });
+          rates.push(source.playbackRate.value);
+        },
         stop: () => stopped.push(source.buffer?.file ?? ''),
       };
       return source;
@@ -199,6 +211,7 @@ function fakeContext() {
   return {
     context: context as unknown as AudioContext,
     started,
+    rates,
     stopped,
     decodes: () => decodes,
     notes: () => notes,
@@ -339,5 +352,101 @@ describe('playing a recorded line', () => {
     audio.voices.play(lineCalled(ids[0] ?? ''));
     await settle();
     expect(audio.decodes()).toBe(ids.length + 1);
+  });
+});
+
+describe('each unicorn in its own voice (queue 39)', () => {
+  // Brandon, Dec 13: "Yeah go for it": each unicorn says its everyday lines in its own voice.
+  const thirsty = lineCalled('thirsty');
+  const wantsRed = data.voice.lines.find((l) => l.likes === 'red');
+  if (!wantsRed) throw new Error('No line asking for a red apple');
+  const shared = new Set(['thirsty.mp3', name]);
+  const midnight = { look: 'midnight', foal: false };
+
+  it('names its own takes after the shared ones', () => {
+    expect(ownTake('thirsty.mp3', 'midnight')).toBe('thirsty.midnight.mp3');
+    expect(ownTake(name, 'midnight')).toBe(name.replace('.mp3', '.midnight.mp3'));
+    expect(ownTake('thirsty.mp3', 'cottonCandy')).toBe('thirsty.cotton-candy.mp3');
+  });
+
+  it('plays its own takes when it has them all, else her first unicorn’s pitched to it', () => {
+    const own = new Set([...shared, 'thirsty.midnight.mp3', ownTake(name, 'midnight')]);
+    expect(recordingFor(thirsty, own, data, undefined, midnight)).toEqual({
+      files: [ownTake(name, 'midnight'), 'thirsty.midnight.mp3'],
+      rate: 1,
+    });
+    // Its line but not its name yet: all or nothing, so the shared takes, pitched.
+    const half = new Set([...shared, 'thirsty.midnight.mp3']);
+    const pitched = recordingFor(thirsty, half, data, undefined, midnight);
+    expect(pitched?.files).toEqual([name, 'thirsty.mp3']);
+    expect(pitched?.rate).toBe(pitchedRate('midnight', false, data));
+    // Her first unicorn's own are the shared ones, as they are; none recorded, the stand-in.
+    expect(
+      recordingFor(thirsty, shared, data, undefined, { look: 'first', foal: false })?.rate,
+    ).toBe(1);
+    expect(recordingFor(thirsty, new Set(), data, undefined, midnight)).toBeNull();
+  });
+
+  it('never pitches a wild unicorn’s own line asking for its treat', () => {
+    const files = new Set([lineFile(wantsRed, data)]);
+    expect(recordingFor(wantsRed, files, data, undefined, midnight)?.rate).toBe(1);
+  });
+
+  it('pitches the shared takes to each unicorn’s voice, a foal’s its own, within the limits', () => {
+    const { pitched } = data.voice.recordings;
+    // Midnight's voice is lower than her first's, Cotton Candy's higher.
+    expect(pitchedRate('midnight', false, data)).toBeLessThan(1);
+    expect(pitchedRate('cottonCandy', false, data)).toBeGreaterThan(1);
+    expect(pitchedRate('first', false, data)).toBe(1);
+    expect(pitchedRate('midnight', true, data)).toBe(pitched.foal);
+    for (const look of Object.keys(data.herd)) {
+      const rate = pitchedRate(look, false, data);
+      expect(rate).toBeGreaterThanOrEqual(pitched.min);
+      expect(rate).toBeLessThanOrEqual(pitched.max);
+    }
+  });
+
+  it('plays a foal’s line pitched up, and a cast unicorn’s own take as it is', async () => {
+    const audio = await player([...shared, 'thirsty.midnight.mp3', ownTake(name, 'midnight')]);
+    audio.voices.foalOf = (look) => look === 'foal1';
+    audio.voices.play(thirsty, 'midnight');
+    await settle();
+    expect(audio.started.map((s) => s.file)).toEqual([
+      ownTake(name, 'midnight'),
+      'thirsty.midnight.mp3',
+    ]);
+    expect(audio.rates).toEqual([1, 1]);
+    audio.voices.play(thirsty, 'foal1');
+    await settle();
+    expect(audio.started.slice(2).map((s) => s.file)).toEqual([name, 'thirsty.mp3']);
+    expect(audio.rates.slice(2)).toEqual([
+      data.voice.recordings.pitched.foal,
+      data.voice.recordings.pitched.foal,
+    ]);
+  });
+
+  it('wants each cast unicorn’s own takes, and its section and names in the recording list', () => {
+    const wanted = wantedFiles(data);
+    for (const look of data.voice.recordings.cast) {
+      expect(wanted.has(ownTake('thirsty.mp3', look))).toBe(true);
+      expect(wanted.has(ownTake(name, look))).toBe(true);
+      expect(wanted.has(ownTake(lineFile(wantsRed, data), look))).toBe(false);
+    }
+    const list = recordingList(data, new Set());
+    expect(list).toContain('## Midnight (her own voice)');
+    expect(list).toContain('| `thirsty.midnight.mp3` | Midnight |');
+    expect(list).toContain(`| \`${ownTake(name, 'midnight')}\` | Midnight |`);
+  });
+
+  it('fails loudly on a cast voice that is her first unicorn, or no unicorn at all', () => {
+    const recordings = (cast: string[]): unknown => ({
+      ...rawGameData,
+      voice: {
+        ...rawGameData.voice,
+        recordings: { ...rawGameData.voice.recordings, cast },
+      },
+    });
+    expect(() => parseGameData(recordings(['first']))).toThrow(/shared ones/);
+    expect(() => parseGameData(recordings(['dragon']))).toThrow(/dragon/);
   });
 });
