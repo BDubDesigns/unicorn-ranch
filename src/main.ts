@@ -309,6 +309,20 @@ if (params.has('tangled')) {
   const { messy } = data.brush.tangles;
   state = { ...state, unicorns: state.unicorns.map((u) => ({ ...u, tangles: messy })) };
 }
+/** She's at the trough, in the water view, its valve shut (the ?trough link and the test hook). */
+function atTrough(s: GameState): GameState {
+  const there = { ...leave(s, data), watering: true, valve: 0 };
+  return { ...there, hero: { ...there.hero, at: standPoint('trough', data), goal: null } };
+}
+// ?trough: straight to the trough, nearly empty, her unicorns not thirsty (to hear the hose's water
+// on the grass, into the trough as it fills, and full, without walking there or a unicorn drinking).
+if (params.has('trough')) {
+  state = atTrough({
+    ...state,
+    trough: 0.05,
+    unicorns: state.unicorns.map((u) => ({ ...u, thirst: 0 })),
+  });
+}
 // ?closet=loose,sunny puts those hair styles and shirts in her closet, as the sticker book's rows
 // would (to try her mirror at home without filling rows first); write hair:name or shirt:name if a
 // name is both. Names that aren't in the wardrobe are left out with a warning.
@@ -1992,8 +2006,7 @@ if (params.has('test')) {
     },
     // Straight to the trough, in the water view (so a test of the valve needn't walk there).
     atTrough: () => {
-      state = { ...leave(state, data), watering: true, valve: 0 };
-      state = { ...state, hero: { ...state.hero, at: standPoint('trough', data), goal: null } };
+      state = atTrough(state);
     },
     // Straight to the manger, in the hay view (so a test of forking needn't walk there).
     atManger: () => {

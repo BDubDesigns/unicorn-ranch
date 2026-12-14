@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sounds } from '../src/data/sounds';
-import { goWater, hook, turnWheel } from './trough';
+import { hook, turnWheel } from './trough';
 
 // The sound pass (queue 37): after her first tap the game's recorded sounds load (every one, none
 // failing), the ranch's music comes on, and a moment of hers plays its own sound (an apple picked).
@@ -70,17 +70,13 @@ test('the hose sounds of what it lands on: the grass, the trough filling (rising
   // Brandon, Dec 13: "It should sound like water hitting water when it's filling the trough ...
   // And then when full it sounds different maybe deeper".
   const errors = watchErrors(page);
-  await goWater(page);
+  // The link Brandon tries it from: straight to the trough, nearly empty, no unicorn thirsty.
+  await page.goto('/?named&test&trough');
   const body = page.locator('body');
-  // Not thirsty (a unicorn drinking would keep a full trough from staying full), a fifth full.
-  await page.evaluate(() => {
-    const w = window as unknown as {
-      setNeeds: (i: number, n: { thirst: number }) => void;
-      setTrough: (level: number) => void;
-    };
-    w.setNeeds(0, { thirst: 0 });
-    w.setTrough(0.2);
-  });
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expect(body).toHaveAttribute('data-water-ready', '');
+  await expect(body).toHaveAttribute('data-valve', '0');
+  expect(Number(await body.getAttribute('data-trough'))).toBeLessThan(10);
   // Her first touch opens the valve (and starts the sounds loading). Put down, it runs on the grass.
   await turnWheel(page, -1, 60, async () => (await body.getAttribute('data-valve')) === '100');
   const { hose } = sounds.loops;
