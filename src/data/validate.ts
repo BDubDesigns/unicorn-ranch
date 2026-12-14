@@ -38,6 +38,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (crop in data.apples) issue(['crops', crop], `"${crop}" is an apple and a crop`);
   }
 
+  // Each cast unicorn voice is a unicorn in the herd, never her first (hers are the shared takes).
+  data.voice.recordings.cast.forEach((look, i) => {
+    const at: Path = ['voice', 'recordings', 'cast', i];
+    known(data.herd, look, at, 'unicorn');
+    if (look === data.unicorn.start) issue(at, 'Her first unicorn’s takes are the shared ones');
+  });
+
   // What she and the unicorns start wearing must be in the wardrobe.
   const { wardrobe } = data;
   known(wardrobe.hair, data.hero.hair, ['hero', 'hair'], 'hairstyle');

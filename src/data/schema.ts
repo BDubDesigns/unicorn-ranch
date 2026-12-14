@@ -1946,7 +1946,9 @@ const askingSchema = z.object({
  * letters and digits), played `nameGapS` (s) apart. A words lesson's line ending in a word or a
  * letter's sound likewise: the word `<words>/<speaker>-<word>.<ext>`, the sound
  * `<sounds>/<speaker>-<letter>.<ext>`. Only the last `keepDecoded` files said stay
- * decoded (ready to play); the rest are kept as their small files.
+ * decoded (ready to play); the rest are kept as their small files. Each unicorn in `cast` (herd
+ * names, not her first) has its own takes of the everyday lines; one without plays her first's,
+ * `pitched` to it (see src/data/voice.ts).
  */
 const recordingsSchema = z.object({
   dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
@@ -1956,6 +1958,13 @@ const recordingsSchema = z.object({
   ext: z.string().regex(/^[a-z0-9]+$/),
   nameGapS: z.number().min(0),
   keepDecoded: z.int().min(1),
+  cast: z.array(name),
+  pitched: z.object({
+    share: z.number().min(0).max(1),
+    min: z.number().min(0.5).max(1),
+    max: z.number().min(1).max(2),
+    foal: z.number().min(0.5).max(2),
+  }),
 });
 
 /**
@@ -1976,6 +1985,32 @@ export const voiceSchema = z.object({
   speech: speechSchema,
   asking: askingSchema,
   lines: z.array(lineSchema).min(1),
+});
+
+/**
+ * The voice recorder (a tool: npm run voice:record): its local page on `port`; raw takes in `raw`
+ * (from the main checkout's root), `takes` a line; who records a unicorn's lines (`firstUnicorn`,
+ * the name of her first unicorn's voice); the level that's clipping (`clip`, of full scale), a take
+ * too quiet (its loudest under `quietDb`), and the meter's floor (`floorDb`); and how a picked take is made the shipped file (`pick`: trimmed of
+ * silence under `trimDb` but `keepS`, evened to `lufs` with peaks under `peakDb`, encoded at `kbps`
+ * and `sampleRate`).
+ */
+export const recorderSchema = z.object({
+  port: z.int().min(1024).max(65535),
+  raw: z.string().min(1),
+  takes: z.int().min(1).max(5),
+  firstUnicorn: z.string().trim().min(1),
+  clip: z.number().gt(0).max(1),
+  quietDb: z.number().max(-6),
+  floorDb: z.number().max(-20),
+  pick: z.object({
+    trimDb: z.number().max(-20),
+    keepS: z.number().min(0).max(1),
+    lufs: z.number().min(-30).max(-10),
+    peakDb: z.number().max(0),
+    kbps: z.int().min(32).max(320),
+    sampleRate: z.int().min(8000).max(48000),
+  }),
 });
 
 /** The kinds of story sum: adding (more apples come) and taking away (her unicorn eats some). */
@@ -3533,6 +3568,8 @@ export const gameDataShape = z.object({
   logs: logsSchema,
   /** The home-screen app: its manifest, icons and offline cache (src/data/app.ts). */
   app: appSchema,
+  /** The voice recorder tool (src/data/recorder.ts): never part of the game itself. */
+  recorder: recorderSchema,
 });
 
 /** The data as written in src/data (before validation). */

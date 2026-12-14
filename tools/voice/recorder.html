@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voice recorder · Unicorn Ranch</title>
+    <!-- The voice recorder (queue 36): npm run voice:record. Never part of the game's build. -->
+    <style>
+      :root {
+        --ink: #3a2346;
+        --soft: #7d6a86;
+        --card: #fff;
+        --back: #f6eefb;
+        --go: #e5487a;
+        --ok: #3aa776;
+        --warn: #d8402f;
+        font-family: system-ui, sans-serif;
+        color: var(--ink);
+        background: var(--back);
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 16px;
+      }
+      button {
+        font: inherit;
+        border: 0;
+        border-radius: 12px;
+        padding: 10px 18px;
+        background: #e9dcf2;
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(0.96);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .voices {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 14px;
+      }
+      .voice {
+        background: var(--card);
+        border-radius: 16px;
+        padding: 16px;
+        display: grid;
+        gap: 10px;
+      }
+      .voice strong {
+        font-size: 20px;
+      }
+      .voice .row {
+        display: flex;
+        gap: 8px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .bar .grow {
+        flex: 1;
+      }
+      .progress {
+        color: var(--soft);
+      }
+      .card {
+        background: var(--card);
+        border-radius: 20px;
+        padding: 28px 32px;
+        display: grid;
+        gap: 12px;
+      }
+      .say {
+        font-size: clamp(32px, 5vw, 56px);
+        font-weight: 700;
+        line-height: 1.15;
+      }
+      .pause {
+        display: inline-block;
+        font-size: 0.45em;
+        vertical-align: middle;
+        background: #fde6ef;
+        color: var(--go);
+        border-radius: 999px;
+        padding: 4px 12px;
+        margin: 0 8px;
+      }
+      .note {
+        font-size: 22px;
+        font-style: italic;
+        color: var(--soft);
+      }
+      .when,
+      .file {
+        color: var(--soft);
+      }
+      .file {
+        font-family: ui-monospace, monospace;
+        font-size: 14px;
+      }
+      .takes {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 18px;
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #e9dcf2;
+      }
+      .dot.done {
+        background: var(--ok);
+      }
+      .meter {
+        position: relative;
+        height: 22px;
+        border-radius: 11px;
+        background: #efe6f5;
+        overflow: hidden;
+      }
+      .meter .level {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: linear-gradient(90deg, #7fd3a7, #f5c451 80%, var(--warn));
+      }
+      .meter .hold {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 3px;
+        background: var(--ink);
+      }
+      .loud {
+        color: #fff;
+        background: var(--warn);
+        border-radius: 12px;
+        padding: 10px 16px;
+        font-weight: 700;
+      }
+      .controls {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .big {
+        font-size: 24px;
+        font-weight: 700;
+        padding: 22px 40px;
+        border-radius: 999px;
+        background: var(--go);
+        color: #fff;
+        min-width: 260px;
+      }
+      .big.recording {
+        background: var(--warn);
+        animation: pulse 1s ease-in-out infinite;
+      }
+      .big.next {
+        background: var(--ok);
+      }
+      @keyframes pulse {
+        50% {
+          filter: brightness(1.15);
+        }
+      }
+      .hint {
+        color: var(--soft);
+        font-size: 14px;
+      }
+      .error {
+        color: var(--warn);
+        font-weight: 700;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--card);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      td {
+        padding: 10px 12px;
+        border-top: 1px solid #f0e6f6;
+        vertical-align: middle;
+      }
+      td.words {
+        font-size: 18px;
+      }
+      td .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .shipped {
+        color: var(--ok);
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app"></main>
+    <script type="module" src="/src/recorder/main.ts"></script>
+  </body>
+</html>
