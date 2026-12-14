@@ -1,7 +1,16 @@
 import type { GameData, SpotName } from '../data';
 import { nearHer, withHer } from './attention';
 import { isMessy, isSmooth, tangle } from './brush';
-import { besideSpot, bodyOf, careReach, comeOut, freeSpot, neckOf, type Pose } from './care';
+import {
+  besideSpot,
+  bodyOf,
+  careBeats,
+  careReach,
+  comeOut,
+  freeSpot,
+  neckOf,
+  type Pose,
+} from './care';
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import type { Naming } from './naming';
@@ -162,10 +171,10 @@ export interface UnicornState extends Walker {
   /** How tangled its mane and coat are (0 to 1): brushing smooths them. */
   tangles: number;
   /**
-   * How much of its bar she's brushed since its last heart from brushing (0 to `brush.heartEvery`):
+   * How long (s) she's brushed it toward its next heart from brushing (as `strokeS` is petting's):
    * it carries over from visit to visit, but isn't saved (so the save's shape doesn't change).
    */
-  combed: number;
+  brushS: number;
 }
 
 /**
@@ -860,22 +869,21 @@ export function stroke(state: GameState, seconds: number, data: GameData): GameS
   if (index === null || !unicorn || isFull(state, index)) return state;
   const { pet } = data.care;
   let { hearts, given, loneliness } = unicorn;
-  let strokeS = unicorn.strokeS + Math.max(0, seconds);
+  const timed = careBeats(unicorn.strokeS, seconds, pet.fill - given, data);
+  let strokeS = timed.carriedS;
   let fullUntilS = unicorn.fullUntilS;
-  while (strokeS >= pet.everyS) {
-    strokeS -= pet.everyS;
+  for (let beat = 0; beat < timed.beats; beat++) {
     hearts += pet.hearts;
     // Each heart fills an equal share of the attention it's missing, so it's had all it wants the
     // moment it's full of love (its bar on the card and the ✓ agree).
     loneliness -= loneliness / (pet.fill - given);
     given += 1;
-    if (given >= pet.fill) {
-      fullUntilS = state.elapsedS + pet.fullS;
-      given = 0;
-      strokeS = 0;
-      loneliness = 0;
-      break;
-    }
+  }
+  if (given >= pet.fill) {
+    fullUntilS = state.elapsedS + pet.fullS;
+    given = 0;
+    strokeS = 0;
+    loneliness = 0;
   }
   const stroked = { ...unicorn, hearts, given, strokeS, fullUntilS, loneliness };
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === index ? stroked : u)) };

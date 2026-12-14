@@ -11,10 +11,12 @@ import {
   startBefriending,
   startCare,
   step,
+  stroke,
   wants,
   type GameState,
   type UnicornState,
 } from '../src/core/state';
+import { Rng } from '../src/core/rng';
 import { holdHand } from '../src/core/treats';
 import { asks, newVoice } from '../src/core/voice';
 import { comeToFence, join } from '../src/core/wild';
@@ -23,6 +25,10 @@ import { GameDataError, loadGameData, parseGameData, rawGameData } from '../src/
 const data = loadGameData();
 const frame = 1 / 60;
 const { messy, perS } = data.brush.tangles;
+const { pet } = data.care;
+// How much of its bar a second of brushing smooths: petting's timer (from when it asks, smooth in
+// `fill` beats of `everyS`).
+const smoothPerS = messy / (pet.fill * pet.everyS);
 
 function run(state: GameState, seconds: number): GameState {
   let s = state;
@@ -49,10 +55,10 @@ function brushing(change: Partial<UnicornState> = {}): GameState {
   return holdBrush(startCare({ ...s, hero: { ...s.hero, at } }, 0, data));
 }
 
-/** Brushes it a little at a time (in one spot: anywhere counts), till it's smooth. */
+/** Brushes it a frame at a time (anywhere on it counts) for 10 s: till it's smooth. */
 function brushAll(s: GameState): GameState {
   let after = s;
-  for (let i = 0; i < 100; i++) after = brush(after, data.brush.fullM / 40, data);
+  for (let i = 0; i < 600; i++) after = brush(after, frame, data);
   return after;
 }
 
@@ -132,8 +138,8 @@ describe('the brush', () => {
   it('smooths its bar wherever she brushes: brushing one spot over and over fills it', () => {
     expect(rawGameData.brush).not.toHaveProperty('zones');
     const s = brushing({ tangles: 1 });
-    // A quarter of `fullM` smooths a quarter of the bar.
-    const some = brush(s, data.brush.fullM / 4, data);
+    // A second smooths a quarter of the bar.
+    const some = brush(s, 0.25 / smoothPerS, data);
     expect(unicorn(some).tangles).toBeCloseTo(0.75);
     // The same spot again and again (the side of its body, say): all the way to smooth.
     const done = brushAll(some);
@@ -143,15 +149,48 @@ describe('the brush', () => {
     expect(brush(done, 1, data)).toBe(done);
   });
 
-  it('takes about 6 s of steady brushing from empty, 4.5 s from when it asks', () => {
-    // Her brush's pace over the coat at a steady finger-pace stroke, measured in the e2e test on
-    // the side of its body, drawn on a GPU (Brandon, Dec 9: "about 6 seconds from empty"): metres
-    // a second.
-    const measuredMps = 0.788;
-    const fromEmpty = data.brush.fullM / measuredMps;
-    expect(fromEmpty).toBeGreaterThan(5.5);
-    expect(fromEmpty).toBeLessThan(6.5);
-    expect(messy * fromEmpty).toBeCloseTo(4.5, 0);
+  it('keeps petting’s timer: from when it asks, smooth just as petting fills it with love', () => {
+    // Brandon, Dec 13: "It should use whatever petting uses, that's a good timer".
+    expect(messy / smoothPerS).toBeCloseTo(pet.fill * pet.everyS);
+    // A frame at a time, brushing it and petting a lonely one: done on the same frame, a heart a beat.
+    let brushed = brushing({ tangles: messy });
+    let petted = holdHand(brushing({ loneliness: 1 }));
+    const atBeats: number[] = [];
+    const from = unicorn(brushed).hearts;
+    let frames = 0;
+    while (!isSmooth(unicorn(brushed)) && frames < 1000) {
+      brushed = brush(brushed, frame, data);
+      petted = stroke(petted, frame, data);
+      frames++;
+      if (unicorn(brushed).hearts - from > atBeats.length) atBeats.push(frames);
+    }
+    expect(unicorn(petted).loneliness).toBe(0);
+    expect(unicorn(brushed).hearts).toBe(unicorn(petted).hearts);
+    expect(frames * frame).toBeCloseTo(pet.fill * pet.everyS, 1);
+    expect(atBeats.map((f) => Math.round(f * frame * 10) / 10)).toEqual([1, 2, 3]);
+  });
+
+  it('can’t be brushed faster by a jittery or jumpy stroke: only the time counts', () => {
+    // Brandon, Dec 13: "it only lets you brush for half a second and then it sparkles". However her
+    // hand moves (racing, or jumping between its coat and mane), what's handed to the rules is the
+    // time she brushed. Frames of every length, a slow phone's and a 120 Hz one's, mixed up: the same
+    // time brushes the same, and nothing short of petting's time brushes it smooth.
+    const rng = new Rng(7);
+    const fullS = pet.fill * pet.everyS;
+    let s = brushing({ tangles: messy });
+    let t = 0;
+    while (t < fullS - 0.35) {
+      const dtS = Math.min(1 / 120 + rng.next() * 0.3, fullS - 0.35 - t);
+      s = brush(s, dtS, data);
+      t += dtS;
+    }
+    expect(isSmooth(unicorn(s))).toBe(false);
+    expect(unicorn(s).tangles).toBeCloseTo(messy - t * smoothPerS);
+    expect(unicorn(s).hearts).toBe(unicorn(brushing()).hearts + 2);
+    // The rest of the time, in one long frame: smooth, the third heart.
+    s = brush(s, 0.35, data);
+    expect(isSmooth(unicorn(s))).toBe(true);
+    expect(unicorn(s).hearts).toBe(unicorn(brushing()).hearts + 3);
   });
 
   it('without the brush in her hand, brushing does nothing', () => {
@@ -178,12 +217,13 @@ describe('the brush', () => {
   });
 
   it('gives its hearts as the bar fills, a heart a quarter, not all at the end', () => {
-    expect(data.brush.heartEvery).toBe(0.25);
+    // A heart a beat of brushing, as petting's, and a beat brushes a quarter of the bar.
+    expect(smoothPerS * pet.everyS).toBe(0.25);
     // From empty, a fifth of the bar at a time: a heart once 40% is done.
     let s = brushing({ tangles: 1 });
     const seen: number[] = [];
     for (let i = 0; i < 5; i++) {
-      s = brush(s, data.brush.fullM / 5, data);
+      s = brush(s, 0.2 / smoothPerS, data);
       seen.push(unicorn(s).hearts);
     }
     expect(seen).toEqual([0, 1, 2, 3, 4]);
@@ -239,13 +279,13 @@ describe('the brush', () => {
     const later = withUnicorn({ ...unicorn(first), tangles: 0.15, thirst: 0 }, first);
     const second = brushAll(holdBrush(startCare(leave(later, data), 0, data)));
     expect(unicorn(second).hearts).toBe(1);
-    expect(unicorn(second).combed).toBeCloseTo(0.05);
+    expect(unicorn(second).brushS).toBeCloseTo(0.05 / smoothPerS);
   });
 
   it('carries what she brushed toward its next heart from visit to visit', () => {
-    const some = brush(brushing({ tangles: 1 }), data.brush.fullM / 10, data);
+    const some = brush(brushing({ tangles: 1 }), 0.4, data);
     const back = startCare(leave(some, data), 0, data);
-    expect(unicorn(back).combed).toBeCloseTo(0.1);
+    expect(unicorn(back).brushS).toBeCloseTo(0.4);
     // It stays as smooth as she left it.
     expect(unicorn(back).tangles).toBeCloseTo(unicorn(some).tangles);
   });
@@ -253,15 +293,15 @@ describe('the brush', () => {
 
 describe('the save', () => {
   it('keeps how tangled it is, not what she brushed toward its next heart', () => {
-    const s = brush(brushing({ tangles: 0.9 }), data.brush.fullM / 10, data);
+    const s = brush(brushing({ tangles: 0.9 }), 0.4, data);
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
     expect(unicorn(loaded.state).tangles).toBeCloseTo(unicorn(s).tangles);
     // What she's brushed toward its next heart is in memory only: the save's shape is unchanged.
-    expect(unicorn(s).combed).toBeGreaterThan(0);
-    expect(unicorn(loaded.state).combed).toBe(0);
+    expect(unicorn(s).brushS).toBeGreaterThan(0);
+    expect(unicorn(loaded.state).brushS).toBe(0);
     const saved = JSON.parse(toSave(s)) as { state: { unicorns: Record<string, unknown>[] } };
-    expect(saved.state.unicorns[0]).not.toHaveProperty('combed');
+    expect(saved.state.unicorns[0]).not.toHaveProperty('brushS');
     const first = saved.state.unicorns[0];
     if (first) first['tangles'] = 2;
     expect(fromSave(JSON.stringify(saved), data)).toHaveProperty('problem');
@@ -274,9 +314,16 @@ describe('the save', () => {
 });
 
 describe('the data', () => {
-  it('fails loudly when brushing it as it asks would give no hearts', () => {
-    const bad = { ...rawGameData, brush: { ...rawGameData.brush, heartEvery: 0.9 } };
+  it('fails loudly on a unicorn that never wants brushing (nothing to brush when it asks)', () => {
+    const tangles = { ...rawGameData.brush.tangles, messy: 0 };
+    const bad = { ...rawGameData, brush: { ...rawGameData.brush, tangles } };
     expect(() => parseGameData(bad)).toThrow(GameDataError);
-    expect(() => parseGameData(bad)).toThrow(/brush\.heartEvery/);
+    expect(() => parseGameData(bad)).toThrow(/brush\.tangles\.messy/);
+  });
+
+  it('keeps no distance numbers: brushing is timed by petting’s', () => {
+    for (const gone of ['fullM', 'jumpM', 'heartEvery']) {
+      expect(rawGameData.brush).not.toHaveProperty(gone);
+    }
   });
 });

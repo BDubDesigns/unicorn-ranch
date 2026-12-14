@@ -814,10 +814,6 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.treats.hearts.other > data.treats.hearts.favourite) {
     issue(['treats', 'hearts', 'other'], 'Its favourite apple gives the most hearts');
   }
-  // Brushing it when it asks always gives a heart or more.
-  if (data.brush.heartEvery > data.brush.tangles.messy) {
-    issue(['brush', 'heartEvery'], 'Brushing it when it asks would give no hearts');
-  }
   colour(data.scene.brush.back, ['scene', 'brush', 'back']);
   colour(data.scene.brush.bristles, ['scene', 'brush', 'bristles']);
   // The tree's apples: a band above and below its middle to grow in, and room between them.

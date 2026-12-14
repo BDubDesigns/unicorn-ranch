@@ -572,9 +572,9 @@ view.listen({
   feed: () => {
     state = state.befriending ? feedWild(state, data) : feedTreat(state, data);
   },
-  // Her brush went this far over the unicorn she's caring for.
-  brush: (metres: number) => {
-    state = brush(state, metres, data);
+  // Her brush moved on the unicorn she's caring for, for this long.
+  brush: (seconds: number) => {
+    state = brush(state, seconds, data);
   },
   // At a seed plot: the shovel's blade through the soil, a seed let go over the hole, her hand
   // pushing the dug dirt back in.
