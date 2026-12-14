@@ -1883,18 +1883,13 @@ export const attentionSchema = z.object({
  * Tangles build `tangles.perS` a second (not while she's with it), and at `tangles.messy` it wants
  * brushing: its bubble and card show it and it asks, but it never droops, walks anywhere or follows
  * her for it. In the care view, with the brush, she brushes it anywhere on it; what she sees is
- * what counts, so only strokes on the unicorn as drawn. Her brush travelling `fullM` over it
- * smooths its whole bar of tangles (less, a share of it). One frame's brushing counts at most
- * `jumpM` (her hand can jump, from its neck to the mane behind it, say). Hearts come as its bar
- * fills, as petting's do: one for every `heartEvery` (a share of the bar) she brushes; once it's
- * full, none.
+ * what counts, so only strokes on the unicorn as drawn. It's timed as petting is (`care.pet`,
+ * Brandon, Dec 13): a heart every `pet.everyS` her brush moves on it, and from `tangles.messy` to
+ * smooth in `pet.fill` of them; once it's smooth, none.
  */
 export const brushSchema = z.object({
   start: z.object({ tangles: share }),
-  tangles: z.object({ perS: positive, messy: share }),
-  fullM: positive,
-  jumpM: positive,
-  heartEvery: positive.max(1),
+  tangles: z.object({ perS: positive, messy: positive.max(1) }),
 });
 
 export const waterSchema = z.object({
@@ -2275,6 +2270,7 @@ export const soundsSchema = z.object({
   ),
   on: z.record(z.enum(soundMoments), z.string().min(1)),
   strokeM: positive,
+  brushEveryS: positive,
   loops: z.object({
     hose: z.string().min(1),
     pour: z.string().min(1),

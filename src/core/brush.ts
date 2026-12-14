@@ -1,5 +1,6 @@
 import type { Colour, Looks } from './mixing';
 import type { GameData } from '../data';
+import { careBeats } from './care';
 import type { GameState, UnicornState } from './state';
 
 /**
@@ -65,32 +66,33 @@ export function holdBrush(state: GameState): GameState {
 }
 
 /**
- * She brushes the unicorn she's caring for: her brush travelled `metres` over it, anywhere on it
- * as drawn (Brandon, Dec 9: one bar that fills wherever she brushes, not hidden parts each to fill).
- * Each `brush.fullM` of brushing smooths away its whole bar of tangles, so this smooths
- * `metres / fullM` of it, down to none. Like petting (Brandon, Dec 9), hearts come while its bar
- * fills: one for every `brush.heartEvery` of it she brushes, so brushing it from when it asks to
- * full gives three. What she's brushed toward its next heart carries over (in memory only: see
- * `combed`), so hearts follow the brushing she's actually done; a unicorn with no tangles left
- * gives none. Without the brush in her hand, nothing changes.
+ * She brushes the unicorn she's caring for, her brush moving on it for `seconds`, anywhere on it as
+ * drawn (Brandon, Dec 9: one bar that fills wherever she brushes). It keeps petting's timer
+ * (Brandon, Dec 13: "It should use whatever petting uses, that's a good timer"): time, not how far
+ * the brush went, so a jumpy or frantic stroke brushes no faster than a gentle one. Every
+ * `care.pet.everyS` of it gives `care.pet.hearts`, as petting does, and brushing it from when it
+ * asks (`brush.tangles.messy`) to smooth takes `care.pet.fill` of those, as petting it full of love
+ * does. Less tangled, it's smooth sooner, with fewer hearts (barely tangled, none yet: hearts for
+ * brushing it needed). What she's brushed toward its next heart carries over (in memory only: see
+ * `brushS`); smooth, it gives none. Without the brush in her hand, nothing changes.
  */
-export function brush(state: GameState, metres: number, data: GameData): GameState {
+export function brush(state: GameState, seconds: number, data: GameData): GameState {
   const index = state.caring;
   const unicorn = index === null ? undefined : state.unicorns[index];
   if (index === null || !unicorn || state.held.kind !== 'brush') return state;
-  if (metres <= 0 || isSmooth(unicorn)) return state;
-  // Its share of the bar, all that's left at most (a hair of rounding counts as the last of it).
-  const wanted = metres / data.brush.fullM;
-  const away = wanted >= unicorn.tangles - 1e-9 ? unicorn.tangles : wanted;
-  // Toward its next heart: a heart for each `heartEvery` of it (a hair of rounding allowed).
-  const { heartEvery } = data.brush;
-  const toward = unicorn.combed + away;
-  const hearts = Math.floor(toward / heartEvery + 1e-9);
+  if (seconds <= 0 || isSmooth(unicorn)) return state;
+  const { pet } = data.care;
+  // How much of its bar a second of brushing smooths: from when it asks, smooth in petting's time.
+  const smoothPerS = data.brush.tangles.messy / (pet.fill * pet.everyS);
+  // The time it still needs (a hair of rounding counts as the last of it).
+  const leftS = unicorn.tangles / smoothPerS;
+  const smooth = seconds >= leftS - 1e-9;
+  const { beats, carriedS } = careBeats(unicorn.brushS, smooth ? leftS : seconds, Infinity, data);
   const after: UnicornState = {
     ...unicorn,
-    tangles: away === unicorn.tangles ? 0 : unicorn.tangles - away,
-    combed: Math.max(0, toward - hearts * heartEvery),
-    hearts: unicorn.hearts + hearts,
+    tangles: smooth ? 0 : unicorn.tangles - seconds * smoothPerS,
+    brushS: carriedS,
+    hearts: unicorn.hearts + beats * pet.hearts,
   };
   return { ...state, unicorns: state.unicorns.map((u, i) => (i === index ? after : u)) };
 }

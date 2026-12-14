@@ -40,6 +40,6 @@ export function newUnicorn(
     loneliness: needs.loneliness,
     treatUntilS: 0,
     tangles: needs.tangles,
-    combed: 0,
+    brushS: 0,
   };
 }

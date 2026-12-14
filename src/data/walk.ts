@@ -237,26 +237,20 @@ export const attention = {
 } satisfies GameDataInput['attention'];
 
 export const brush = {
-  // A new game starts it a little tangled, so brushing it gives a heart straight away (it's past
-  // `heartEvery`), and it first asks about five minutes in, after thirst, hunger and loneliness.
+  // A new game starts it a little tangled, so brushing it gives a heart straight away (it needs
+  // more than a second of brushing), and it first asks about five minutes in, after thirst, hunger
+  // and loneliness.
   start: { tangles: 0.45 },
   // Brandon, Dec 8: three times as slow as hunger and loneliness (1/300 a second), and it asks only
   // once it's down to 25% left: about eleven minutes after a full brush.
+  //
+  // How long brushing takes is petting's timer, `care.pet` (Brandon, Dec 13: "it only lets you
+  // brush for half a second and then it sparkles no matter how low I get it. It should use whatever
+  // petting uses, that's a good timer"): a heart every `everyS` her brush is moving on it, and from
+  // when it asks to smooth in `fill` of them, as petting it full of love (3 s, 3 hearts; from
+  // empty, 4 s). It was how far the brush went (4.7 m), and a quick child's rub, or her hand's
+  // point jumping between coat and mane, went that far in well under a second.
   tangles: { perS: 1 / 900, messy: 0.75 },
-  // How far her brush travels over it, anywhere on it, to smooth its whole bar (Brandon, Dec 9: with
-  // five hidden zones each to fill, brushing the side of its body took about 18 s, "Yes please" to
-  // one bar). Brandon: "about 6 seconds from empty". A steady finger-pace stroke (the e2e test's
-  // circles, a move every 30 ms) brushes about 0.79 m a second over its coat, measured drawn on a
-  // GPU: so 4.7 m, about 6 s from empty and 4.5 s from when it asks.
-  fullM: 4.7,
-  // One frame's brushing counts at most this: her hand can jump (from its neck to the mane behind
-  // it, say), and that's not 25 cm of stroke. Capped, not dropped: on a slow phone a quick stroke
-  // really can go this far in a frame.
-  jumpM: 0.25,
-  // A heart for every quarter of its bar she brushes, while it fills (Brandon, Dec 9: brushing
-  // follows petting's rule, "hearts while the bar fills, sparkles once it's full"). Brushed from
-  // when it asks (25% left) to full, that's three, as before (Dec 8: "brushing to full gives 3").
-  heartEvery: 0.25,
 } satisfies GameDataInput['brush'];
 
 export const save = {

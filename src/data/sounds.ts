@@ -42,9 +42,9 @@ export const sounds = {
     hoof: { files: ['hoof-1', 'hoof-2', 'hoof-3'], volume: 0.18, vary: 0.08 },
   },
   // What plays when: an apple picked off the tree (a tap or a shake), the leaves as she shakes it;
-  // a forkful of hay tossed; a brush stroke, a spade's bite and dirt pushed back, each every
-  // `strokeM` m her finger strokes; a seed sown; in the greenhouse, a seed planted, a crop watered
-  // (a splash) and one pulled or picked.
+  // a forkful of hay tossed; a brush's swish (see `brushEveryS`); a spade's bite and dirt pushed
+  // back, each every `strokeM` m her finger strokes; a seed sown; in the greenhouse, a seed
+  // planted, a crop watered (a splash) and one pulled or picked.
   on: {
     pick: 'applePick',
     shake: 'leaves',
@@ -58,6 +58,8 @@ export const sounds = {
     harvest: 'cropPop',
   },
   strokeM: 0.35,
+  // Brushing's swish: one every `brushEveryS` of brushing (it's timed as petting is, Dec 13).
+  brushEveryS: 0.4,
   // The hose's water and the watering can's pour, playing while they run: on within `fadeS`, and
   // off `fadeS` after they stop (`holdS` without a fresh moment of it). The hose's first touch of
   // the water splashes.

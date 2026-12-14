@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { nextFrames } from '@qcfailed/kit/hit-map';
 import { herd } from '../src/data/herd';
 import { hero } from '../src/data/hero';
-import { brush } from '../src/data/walk';
+import { brush, care } from '../src/data/walk';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -22,6 +22,14 @@ async function setNeeds(page: Page, needs: Record<string, number>): Promise<void
       n,
     );
   }, needs);
+}
+
+/**
+ * How long (s) brushing takes to smooth `percent` of tangles: petting's timer (Brandon, Dec 13: "It
+ * should use whatever petting uses"), from when it asks to smooth in `fill` beats of `everyS`.
+ */
+function brushingS(percent: number): number {
+  return ((percent / 100) * care.pet.fill * care.pet.everyS) / brush.tangles.messy;
 }
 
 /** Wanting nothing but brushing: as tangled as can be, and nothing else. */
@@ -60,9 +68,7 @@ async function spotsAt(page: Page): Promise<Spots> {
 /**
  * Brushes it in one spot, round and round in circles at a finger's pace (a move every 30 ms, 40 px
  * out, each waiting for a frame), till the ✓ pulses or `most` moves are up. Returns how many moves
- * and how long (s) it took. Each move gets a frame of its own: brushing counts how far her brush
- * went from one frame to the next, and drawn in software a frame can take half a second, so several
- * moves in one frame would partly cancel out (a whole circle in a frame, entirely).
+ * and how long (s) it took. Each move gets a frame of its own, so each frame sees her finger move.
  */
 async function brushAll(
   page: Page,
@@ -150,6 +156,9 @@ async function tuftsAt(
   part: 'coat' | 'mane',
 ): Promise<string | null> {
   const body = page.locator('body');
+  // Wisps fly only while it's tangled, and brushing anywhere smooths it in petting's few seconds:
+  // as tangled as can be for each part, so it can't go smooth before that part's burst.
+  await setNeeds(page, { tangles: 1 });
   const before = Number(await body.getAttribute('data-brush-tufts'));
   const flown = async (): Promise<boolean> =>
     Number(await body.getAttribute('data-brush-tufts')) > before &&
@@ -216,15 +225,14 @@ test('brushing only the side of its body brushes it to full: wisps, 3 hearts, a 
   const { seconds } = await brushAll(page, coat);
   await expect(body).toHaveAttribute('data-done', '');
   await expect(body).toHaveAttribute('data-tangles', '0');
-  // How fast that was: her brush's pace over the coat, and so how long from empty and from when
-  // it asks to full (for tuning `brush.fullM`; GPU-drawn locally is the phone-like one).
-  const pace = ((before / 100) * brush.fullM) / seconds;
+  // Petting's timer: never sooner than that much brushing (3 s from when it asks).
+  expect(seconds).toBeGreaterThanOrEqual(brushingS(before) - 0.05);
   test.info().annotations.push({
-    type: 'brush pace',
-    description: `${pace.toFixed(3)} m/s: empty to full ${(brush.fullM / pace).toFixed(1)} s, asks to full ${((brush.tangles.messy * brush.fullM) / pace).toFixed(1)} s (this one took ${seconds.toFixed(1)} s from ${String(before)}% tangled)`,
+    type: 'brushing time',
+    description: `${seconds.toFixed(1)} s from ${String(before)}% tangled (${brushingS(before).toFixed(1)} s of brushing)`,
   });
-  // A heart for each quarter of its bar: from 25% left to full, three.
-  const hearts = String(Math.floor(brush.tangles.messy / brush.heartEvery));
+  // A heart a beat, as petting gives: from when it asks to full, three.
+  const hearts = String(care.pet.fill * care.pet.hearts);
   expect(hearts).toBe('3');
   await expect(body).toHaveAttribute('data-hearts', hearts);
   // Wisps of hair flew off as she brushed out its tangles. (Few: they come every `tufts.everyS`
@@ -232,6 +240,39 @@ test('brushing only the side of its body brushes it to full: wisps, 3 hearts, a 
   expect(Number(await body.getAttribute('data-brush-tufts'))).toBeGreaterThan(0);
   // A shimmer swept through it.
   await expect(body).toHaveAttribute('data-shimmers', '1');
+  expect(errors).toEqual([]);
+});
+
+test('a hand leaping between its coat and mane brushes it no faster than petting fills it', async ({
+  page,
+}) => {
+  // Brandon, Dec 13: "it only lets you brush for half a second and then it sparkles no matter how
+  // low I get it". Brushing counted how far the brush went, so her finger's point leaping across
+  // the coat (as a quick rub's can) smoothed it in about half a second. It's petting's time now.
+  test.slow(!!process.env['CI'] || !!process.env['PW_SOFTWARE'], 'drawn in software');
+  const errors = watchErrors(page);
+  const { coat, mane } = await brushUp(page, {});
+  if (!coat || !mane) throw new Error('No coat or mane to brush');
+  const body = page.locator('body');
+  const before = Number(await body.getAttribute('data-tangles'));
+  expect(before).toBeGreaterThan(0);
+  const started = Date.now();
+  await page.mouse.move(...coat);
+  await page.mouse.down();
+  let moves = 0;
+  while (moves < 600 && (await body.getAttribute('data-done')) === null) {
+    const [x, y] = moves % 2 === 0 ? mane : coat;
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(30);
+    await nextFrames(page, 1);
+    moves++;
+  }
+  await page.mouse.up();
+  const seconds = (Date.now() - started) / 1000;
+  await expect(body).toHaveAttribute('data-done', '');
+  await expect(body).toHaveAttribute('data-tangles', '0');
+  expect(seconds).toBeGreaterThanOrEqual(brushingS(before) - 0.05);
+  await expect(body).toHaveAttribute('data-hearts', String(care.pet.fill * care.pet.hearts));
   expect(errors).toEqual([]);
 });
 

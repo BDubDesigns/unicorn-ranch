@@ -551,6 +551,7 @@ const strokeSound = (name: string, metres: number): void => {
   stroked %= data.sounds.strokeM;
   effects.play(name);
 };
+let brushedS = 0;
 const changed = (before: typeof state, name: string): void => {
   if (state !== before) effects.play(name);
 };
@@ -639,10 +640,15 @@ view.listen({
   feed: () => {
     state = state.befriending ? feedWild(state, data) : feedTreat(state, data);
   },
-  // Her brush went this far over the unicorn she's caring for.
-  brush: (metres: number) => {
-    state = brush(state, metres, data);
-    strokeSound(soundOf.brush, metres);
+  // Her brush moved on the unicorn she's caring for, for this long: a swish every `brushEveryS` of
+  // it (timed as the brushing is, so a leaping finger can't rattle them off every frame).
+  brush: (seconds: number) => {
+    state = brush(state, seconds, data);
+    brushedS += seconds;
+    if (brushedS >= data.sounds.brushEveryS) {
+      brushedS %= data.sounds.brushEveryS;
+      effects.play(soundOf.brush);
+    }
   },
   // At a seed plot: the shovel's blade through the soil, a seed let go over the hole, her hand
   // pushing the dug dirt back in.
