@@ -478,6 +478,27 @@
         height: 100%;
         pointer-events: none;
       }
+      /*
+       * The guides' green cue on a tool (queue 39): a pulsing ring in the shared glow's colour. The
+       * glow pulses, never the button's size, so it stays put under her finger.
+       */
+      #tray .tool.cued {
+        box-shadow:
+          0 0 0 calc(5 * var(--u))
+            color-mix(in srgb, var(--tray-glow) calc(var(--cue-strength, 1) * 60%), transparent),
+          0 0 calc(12 * var(--u)) calc(4 * var(--u))
+            color-mix(in srgb, var(--tray-glow) calc(var(--cue-strength, 1) * 45%), transparent);
+        animation: tool-cue 1.1s ease-in-out infinite;
+      }
+      @keyframes tool-cue {
+        50% {
+          box-shadow:
+            0 0 0 calc(8 * var(--u))
+              color-mix(in srgb, var(--tray-glow) calc(var(--cue-strength, 1) * 70%), transparent),
+            0 0 calc(22 * var(--u)) calc(8 * var(--u))
+              color-mix(in srgb, var(--tray-glow) calc(var(--cue-strength, 1) * 55%), transparent);
+        }
+      }
       #tray .tool.held {
         transform: scale(var(--tray-held));
         box-shadow:
