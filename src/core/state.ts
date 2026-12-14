@@ -1209,6 +1209,23 @@ export function pour(
   return { ...state, trough };
 }
 
+/** What a hose's water lands on: grass, the trough's water (filling, or full), or soil. */
+export type Spray = 'grass' | 'water' | 'full' | 'soil';
+
+/**
+ * What the hose's water is landing on at `at` (or nowhere: the grass), by the same tests that say
+ * what it waters (Brandon, Dec 13: "It should sound like water hitting water when it's filling the
+ * trough ... And then when full it sounds different"). At the trough, its water (`full` once the
+ * trough is); at the orchard's tap, soil: the tree's roots, or a plot's. Anywhere else, grass.
+ */
+export function sprayOn(state: GameState, at: Point | null, data: GameData): Spray {
+  if (!at) return 'grass';
+  if (state.watering && inTrough(at, data)) return state.trough >= 1 ? 'full' : 'water';
+  if (!state.hosing) return 'grass';
+  const soil = onRoots(at, data) || state.plots.some((_, index) => onPlot(at, index, data));
+  return soil ? 'soil' : 'grass';
+}
+
 /** Done at the trough: she closes the valve and goes back to the ranch. */
 export function stopWatering(state: GameState): GameState {
   return state.watering || state.valve > 0 ? { ...state, watering: false, valve: 0 } : state;

@@ -28,6 +28,17 @@ export function hoofLevel(metres: number, nearM: number, foal: boolean, foalShar
   return foal ? level * foalShare : level;
 }
 
+/**
+ * How fast (and so how high) the water into the trough plays when it's `share` full (0 to 1): from
+ * `filling.from` empty to `filling.to` full, rising faster near the top (`filling.curve`), as a
+ * filling bucket's note does (Brandon, Dec 13: water into the trough "should be different
+ * sounding"). It tells her it's getting there.
+ */
+export function fillRate(share: number, filling: GameData['sounds']['loops']['filling']): number {
+  const t = Math.min(1, Math.max(0, share)) ** filling.curve;
+  return filling.from + (filling.to - filling.from) * t;
+}
+
 const fetchBytes: Fetch = async (url) => {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${String(response.status)} ${url}`);
@@ -119,12 +130,24 @@ export class Sounds {
     return true;
   }
 
+  /** Whether a looping sound is being kept going now (see `hold`). */
+  holding(name: string): boolean {
+    return this.#loops.has(name);
+  }
+
+  /** The looping sounds being kept going now, each with its rate (for the test hook). */
+  held(): { name: string; rate: number }[] {
+    return [...this.#loops].map(([name, loop]) => ({ name, rate: loop.source.playbackRate.value }));
+  }
+
   /**
    * A looping sound kept going (the hose's water, the can's pour): call it every moment it runs; it
-   * fades in, and out once `loops.holdS` passes without a call (see `update`). Its first moment
-   * plays `start` too (`loops.start`, the water's first splash), if asked.
+   * fades in, and out once `loops.holdS` passes without a call (see `update`), so moving from one
+   * to another (the hose's water from the grass into the trough) crossfades them. Its first moment
+   * plays `start` too (`loops.start`, the water's first splash), if asked. It plays at `rate`
+   * (pitch and speed together), gliding there from where it was.
    */
-  hold(name: string, start = false): void {
+  hold(name: string, start = false, rate = 1): void {
     const context = this.#context;
     const out = this.#out;
     const sample = this.#config.samples[name];
@@ -133,6 +156,9 @@ export class Sounds {
     const playing = this.#loops.get(name);
     if (playing) {
       playing.lastS = now;
+      if (playing.source.playbackRate.value !== rate) {
+        playing.source.playbackRate.setTargetAtTime(rate, now, this.#config.loops.fadeS);
+      }
       return;
     }
     const buffer = this.#buffers.get(sample.files[0] ?? '');
@@ -140,6 +166,7 @@ export class Sounds {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
+    source.playbackRate.value = rate;
     const gain = context.createGain();
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(sample.volume, now + this.#config.loops.fadeS);

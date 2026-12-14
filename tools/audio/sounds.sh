@@ -17,12 +17,14 @@ ui="$assets/kenney-interface-sounds/Audio"
 jingles="$assets/kenney-music-jingles/OGG"
 water="$assets/rubberduck-water-sfx"
 
-# make <name> <source> [kbps]: peak-normalised to -1 dB, mono, 44.1 kHz.
+# make <name> <source> [kbps] [filter]: through `filter` (ffmpeg's, if any), then peak-normalised
+# to -1 dB, mono, 44.1 kHz.
 make() {
-  peak=$(ffmpeg -hide_banner -nostats -i "$2" -af volumedetect -f null - 2>&1 |
+  filter="${4:-anull}"
+  peak=$(ffmpeg -hide_banner -nostats -i "$2" -af "$filter,volumedetect" -f null - 2>&1 |
     sed -n 's/.*max_volume: \(-*[0-9.]*\) dB.*/\1/p')
   gain=$(awk -v p="$peak" 'BEGIN { print -1 - p }')
-  ffmpeg -hide_banner -loglevel error -y -i "$2" -af "volume=${gain}dB" -ac 1 -ar 44100 \
+  ffmpeg -hide_banner -loglevel error -y -i "$2" -af "$filter,volume=${gain}dB" -ac 1 -ar 44100 \
     -codec:a libmp3lame -b:a "${3:-64}k" "$out/$1.mp3"
 }
 
@@ -52,6 +54,14 @@ make leaves-2 "$rpg/cloth2.ogg"
 make leaves-3 "$rpg/cloth3.ogg"
 make hose "$water/loop_water_01.ogg"
 make splash "$water/splash_04.ogg"
+# The hose's water by what it lands on (Brandon, Dec 13: "It should sound like water hitting water
+# when it's filling the trough ... when full it sounds different maybe deeper"): into the trough, a
+# low bubbling gurgle; the trough full, the same a fifth lower and duller, a fuller slosh (or, the
+# other try, a light trickle over its rim); on soil (the tree's roots, a plot), rain on earth.
+make into-water "$water/loop_bubbles_02.ogg"
+make full-slosh "$water/loop_bubbles_02.ogg" 64 "asetrate=44100*0.8,aresample=44100,lowpass=f=1400"
+make overflow "$water/loop_water_03.ogg" 64 "highpass=f=600,lowpass=f=5000"
+make on-soil "$water/loop_rain.ogg" 64 "lowpass=f=1800,lowpass=f=1800"
 # The manger: a forkful of hay landing. Brushing: a soft swish.
 make hay "$rpg/dropLeather.ogg"
 make brush "$rpg/cloth4.ogg"
