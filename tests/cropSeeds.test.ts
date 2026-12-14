@@ -14,6 +14,7 @@ import {
   placeSticker,
   startLesson,
   step,
+  untiePrize,
   type GameState,
 } from '../src/core/state';
 import { moments } from '../src/core/voice';
@@ -65,7 +66,7 @@ function heard(state: GameState, seconds: number): { state: GameState; said: str
   const said: string[] = [];
   for (let t = 0; t < seconds; t += frame) {
     const next = step(s, frame, data);
-    said.push(...moments(s, next, data).map((m) => `${m.on}${m.crop ? `:${m.crop}` : ''}`));
+    said.push(...moments(s, next, data).map((m) => `${m.on}${m.prize ? `:${m.prize}` : ''}`));
     s = next;
   }
   return { state: s, said };
@@ -108,21 +109,24 @@ describe('crop seeds as sticker book prizes', () => {
     );
   });
 
-  it("Dad says it's carrot seeds once the box is open, once", () => {
+  it("Dad says it's carrot seeds once she's untied the box and they've risen, once", () => {
     const won = fillRows(carrotRow + 1);
-    const early = heard(won, data.stickers.feel.sayAfterS - 0.1);
-    expect(early.said).not.toContain('cropSeeds:carrot');
+    // Still tied: nothing, however long.
+    expect(heard(won, 5).said).not.toContain('prize:crop:carrot');
+    const untied = untiePrize(won);
+    const early = heard(untied, data.stickers.unbox.sayAfterS - 0.1);
+    expect(early.said).not.toContain('prize:crop:carrot');
     const then = heard(early.state, 0.3);
-    expect(then.said.filter((s) => s.startsWith('cropSeeds'))).toEqual(['cropSeeds:carrot']);
-    expect(heard(then.state, 2).said).not.toContain('cropSeeds:carrot');
+    expect(then.said.filter((s) => s.startsWith('prize'))).toEqual(['prize:crop:carrot']);
+    expect(heard(then.state, 2).said).not.toContain('prize:crop:carrot');
   });
 
   it('and as she shuts the box, if she shuts it sooner', () => {
-    const won = fillRows(strawberryRow + 1);
+    const won = untiePrize(fillRows(strawberryRow + 1));
     const shut = closePrize(won);
-    expect(moments(won, shut, data).map((m) => [m.on, m.crop])).toContainEqual([
-      'cropSeeds',
-      'strawberry',
+    expect(moments(won, shut, data).map((m) => [m.on, m.prize])).toContainEqual([
+      'prize',
+      'crop:strawberry',
     ]);
   });
 
@@ -211,17 +215,17 @@ describe('the data', () => {
     expect(() => parseGameData({ ...rawGameData, stickers })).toThrow(
       /No sticker book row gives carrot seeds/,
     );
-    const lines = rawGameData.voice.lines.filter((l) => l.on !== 'cropSeeds');
+    const lines = rawGameData.voice.lines.filter((l) => l.on !== 'prize');
     expect(() => parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines } })).toThrow(
-      /No cropSeeds line for carrot/,
+      /No prize line for crop:carrot/,
     );
     const pumpkin = [...rawGameData.stickers.prizes, { kind: 'crop', crop: 'pumpkin' }];
     expect(() =>
       parseGameData({ ...rawGameData, stickers: { ...rawGameData.stickers, prizes: pumpkin } }),
     ).toThrow(/pumpkin/);
-    const feel = { ...rawGameData.stickers.feel, sayAfterS: 0.5 };
+    const unbox = { ...rawGameData.stickers.unbox, sayAfterS: 0.5 };
     expect(() =>
-      parseGameData({ ...rawGameData, stickers: { ...rawGameData.stickers, feel } }),
-    ).toThrow(/Said before its box has opened/);
+      parseGameData({ ...rawGameData, stickers: { ...rawGameData.stickers, unbox } }),
+    ).toThrow(/Named before it rises/);
   });
 });

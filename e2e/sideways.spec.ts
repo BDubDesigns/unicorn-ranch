@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadGameData } from '../src/data';
+import { unwrap } from './prize';
 
 /**
  * A phone held sideways (the `sideways-chromium` project only: a finger, 640 × 360). Brandon, Dec
@@ -144,6 +145,16 @@ interface Screen {
 
 const body = (page: Page) => page.locator('body');
 
+/** Into class, the book opened from its 📖 and row 1 filled by the hook: its prize box, tied. */
+async function toPrizeBox(page: Page): Promise<void> {
+  await call(page, 'atSchool');
+  await expect(body(page)).toHaveAttribute('data-lesson', 'hello', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Sticker book' }).click();
+  await expect(body(page)).toHaveAttribute('data-book', 'pick');
+  for (let i = 0; i < 3; i++) await call(page, 'stickFirst');
+  await expect(body(page)).toHaveAttribute('data-unbox', 'tied', { timeout: 10_000 });
+}
+
 const screens: Screen[] = [
   {
     name: 'the title, the logo beside Play',
@@ -227,6 +238,24 @@ const screens: Screen[] = [
     least: 120,
     go: async (page) => {
       await expect(body(page)).toHaveAttribute('data-resting', 'guest1');
+    },
+  },
+  // A row's prize box (queue 42): tied, its ribbon's tail to pull; untied and open, its ✓ beside it.
+  {
+    name: 'a prize box, tied, its ribbon tail to pull',
+    at: '/?named&new&test&stars=3',
+    least: 60,
+    go: async (page) => {
+      await toPrizeBox(page);
+    },
+  },
+  {
+    name: 'a prize box open, the prize up and its ✓ beside it',
+    at: '/?named&new&test&stars=3',
+    least: 96,
+    go: async (page) => {
+      await toPrizeBox(page);
+      await unwrap(page);
     },
   },
   {

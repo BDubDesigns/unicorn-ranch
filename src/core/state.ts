@@ -1787,7 +1787,7 @@ export function openBook(state: GameState, data: GameData): GameState {
   if (phase === 'star') return tapStar(state, data);
   if (state.book || !phase || phase === 'in' || phase === 'out' || phase === 'swoop') return state;
   return withOffer(
-    { ...state, book: { offer: [], chosen: null, moving: null, prize: null, prizeS: 0 } },
+    { ...state, book: { offer: [], chosen: null, moving: null, prize: null, untiedS: null } },
     data,
   );
 }
@@ -1852,7 +1852,7 @@ export function placeSticker(state: GameState, at: [number, number], data: GameD
     stickers: stuck.placed,
     closet: award(state.closet, prize),
     rng: rng.state,
-    book: { ...book, chosen: null, prize, prizeS: prize ? state.elapsedS : book.prizeS },
+    book: { ...book, chosen: null, prize, untiedS: null },
   };
   // A seed: hers to plant in the orchard (planting's rule: one of each colour); a crop's seeds, its
   // basket on the greenhouse's bench.
@@ -1862,13 +1862,24 @@ export function placeSticker(state: GameState, at: [number, number], data: GameD
 }
 
 /**
+ * She's pulled the prize box's ribbon loose (queue 42): it falls open, the prize rises out of it
+ * and Dad names it (`stickers.unbox`). Once: untied already, or no box, nothing changes. (The
+ * prize was hers the moment the row filled; this is the unwrapping.)
+ */
+export function untiePrize(state: GameState): GameState {
+  const book = state.book;
+  if (!book?.prize || book.untiedS !== null) return state;
+  return { ...state, book: { ...book, untiedS: state.elapsedS } };
+}
+
+/**
  * The prize box shuts (she's seen it; it's already hers). Opened by a lesson's gold star, with
  * nothing more to place, the book shuts with it (see `closeBook`).
  */
 export function closePrize(state: GameState): GameState {
   const book = state.book;
   if (!book?.prize) return state;
-  const shut = { ...state, book: { ...book, prize: null } };
+  const shut = { ...state, book: { ...book, prize: null, untiedS: null } };
   return state.lesson?.phase === 'book' && book.offer.length === 0 ? closeBook(shut) : shut;
 }
 

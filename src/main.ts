@@ -31,6 +31,7 @@ import {
   chooseSticker,
   closeBook,
   closePrize,
+  untiePrize,
   crossing,
   digPlot,
   doorOf,
@@ -1717,6 +1718,9 @@ const stickerBook = new StickerBook(document.body, data, {
   putBack: () => {
     state = putStickerBack(state);
   },
+  untie: () => {
+    state = untiePrize(state);
+  },
   closePrize: () => {
     state = closePrize(state);
   },
@@ -1966,10 +1970,10 @@ if (params.has('test')) {
     },
     book: () => state.book,
     // The first of the three offered stuck straight into the row she's filling, as if she'd
-    // dragged it to its own place there (any prize box open first shut, as if she'd seen it): to
-    // reach a later row's prize without dragging every sticker before it.
+    // dragged it to its own place there (any prize box open first untied and shut, as if she'd
+    // seen it): to reach a later row's prize without dragging every sticker before it.
     stickFirst: () => {
-      state = closePrize(state);
+      state = closePrize(untiePrize(state));
       const first = state.book?.offer[0];
       if (!first) return;
       const inRow = state.stickers.length % data.stickers.perRow;
@@ -2616,7 +2620,8 @@ function showGuide(before: GameState): void {
   for (const button of document.querySelectorAll<HTMLElement>('#mirror-tools [data-wear]')) {
     cueButton(button, cue?.on === 'wear', strength);
   }
-  stickerBook.cue(cue?.on === 'picks' || cue?.on === 'take' ? cue.on : null, strength);
+  const bookCue = cue?.on === 'picks' || cue?.on === 'ribbon' || cue?.on === 'take' ? cue.on : null;
+  stickerBook.cue(bookCue, strength);
   const was = before.guide;
   const now = state.guide;
   if (!was && now) logger.log('guide.start', { need: now.id, unicorn: now.look });

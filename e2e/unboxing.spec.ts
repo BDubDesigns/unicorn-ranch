@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test';
+import { loadGameData } from '../src/data';
+import { pullRibbon } from './prize';
+
+/**
+ * Unboxing a prize (queue 42; Brandon, Dec 14: "Can we let her pull a ribbon to untie the box and
+ * it falls open and reveals the item inside?"). For a seed, a hair style and a shirt: the box comes
+ * tied, its tail glowing; pulled short and let go, the tail springs back; pulled loose, the box
+ * falls open, the prize rises, Dad names it, and its ✓ comes. Upright and sideways (@sideways).
+ */
+const data = loadGameData();
+const { perRow, prizes, unbox } = data.stickers;
+const body = (page: Page) => page.locator('body');
+
+/** Collects console errors and uncaught exceptions. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
+/** Calls a ?test hook. */
+async function call(page: Page, hook: string, ...args: unknown[]): Promise<unknown> {
+  return page.evaluate(
+    ([name, a]) =>
+      (window as unknown as Record<string, (...x: unknown[]) => unknown>)[name]?.(...a),
+    [hook, args] as const,
+  );
+}
+
+/** Dad's lines said so far, by id. */
+async function said(page: Page): Promise<string[]> {
+  return ((await call(page, 'said')) as { id: string }[]).map((l) => l.id);
+}
+
+/**
+ * Into class with stars for `row` rows (?stars), the book opened from its 📖, and every row up to
+ * that one filled (each earlier box untied and shut by the hook): its box comes, tied.
+ */
+async function toPrize(page: Page, row: number): Promise<void> {
+  await page.goto(`/?named&new&test&stars=${String(row * perRow)}`);
+  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await call(page, 'atSchool');
+  await expect(body(page)).toHaveAttribute('data-lesson', 'hello', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Sticker book' }).click();
+  await expect(body(page)).toHaveAttribute('data-book', 'pick');
+  for (let i = 0; i < row * perRow; i++) await call(page, 'stickFirst');
+  await expect(body(page)).toHaveAttribute('data-placed', String(row * perRow));
+  await expect(body(page)).toHaveAttribute('data-unbox', 'tied', { timeout: 10_000 });
+}
+
+/** The row (from 1) whose prize is this one ('seed:green', 'hair:loose', 'shirt:sunny'). */
+function rowOf(key: string): number {
+  const row = prizes.findIndex((p) => {
+    const name =
+      p.kind === 'seed'
+        ? p.apple
+        : p.kind === 'crop'
+          ? p.crop
+          : p.kind === 'hair'
+            ? p.hair
+            : p.shirt;
+    return `${p.kind}:${name}` === key;
+  });
+  if (row < 0) throw new Error(`No row gives ${key}`);
+  return row + 1;
+}
+
+for (const { key, line, picture } of [
+  { key: 'seed:green', line: 'prize-green-seed', picture: 'seed' },
+  { key: 'hair:loose', line: 'prize-hair', picture: 'hair' },
+  { key: 'shirt:sunny', line: 'prize-shirt', picture: 'shirt' },
+]) {
+  test(
+    `${key}: the box comes tied; the ribbon pulled loose, it falls open, Dad names it, then its ✓`,
+    { tag: '@sideways' },
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      const errors = watchErrors(page);
+      await toPrize(page, rowOf(key));
+      await expect(body(page)).toHaveAttribute('data-book', 'prize');
+      await expect(body(page)).toHaveAttribute('data-prize', key);
+      // Tied: the tail's there to pull, no ✓ yet, nothing said about it.
+      await expect(page.getByRole('button', { name: 'Pull the ribbon' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Yours!' })).toBeHidden();
+      expect(await said(page)).not.toContain(line);
+      // Pulled loose: it falls open, the prize rises, Dad names it, then the ✓.
+      await pullRibbon(page);
+      await expect(body(page)).toHaveAttribute('data-unbox', 'open');
+      await expect(page.locator('#book .prize')).toHaveClass(/untied/);
+      await expect(page.locator(`#book .prize .picture.${picture}`)).toBeVisible();
+      await expect.poll(() => said(page), { timeout: 10_000 }).toContain(line);
+      await expect(body(page)).toHaveAttribute('data-unbox', 'shown', { timeout: 10_000 });
+      await page.getByRole('button', { name: 'Yours!' }).click();
+      await expect(body(page)).not.toHaveAttribute('data-book', 'prize');
+      expect(errors).toEqual([]);
+    },
+  );
+}
+
+test(
+  'pulled short and let go, the ribbon springs back tied; waiting, it wiggles',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = watchErrors(page);
+    await toPrize(page, 1);
+    await pullRibbon(page, 0.4);
+    await page.waitForTimeout(unbox.backS * 1000 + 300);
+    await expect(body(page)).toHaveAttribute('data-unbox', 'tied');
+    await expect(page.locator('#book .prize')).not.toHaveClass(/untied/);
+    // Left waiting, the tail wiggles now and then (`unbox.wiggleAfterS`, every `wiggleEveryS`).
+    await expect
+      .poll(async () => page.locator('#book .prize.wiggle').count(), {
+        intervals: [100],
+        timeout: (unbox.wiggleAfterS + unbox.wiggleEveryS + 2) * 1000,
+      })
+      .toBe(1);
+    expect(errors).toEqual([]);
+  },
+);

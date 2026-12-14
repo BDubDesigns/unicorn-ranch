@@ -39,6 +39,7 @@ import {
   step,
   stopPicking,
   turnValve,
+  untiePrize,
   waterTree,
   type GameState,
 } from '../src/core/state';
@@ -345,18 +346,25 @@ describe('first-time guides: the places', () => {
     expect(stuck.said).toEqual([guides.places.book.praise]);
     let b = run(stuck.state, (x) => x.guide === null, 10).state;
     expect(b.taught).toContain('book');
-    // The rest of the row: the prize's guide, once its box has opened.
+    // The rest of the row: the prize's guide (queue 42), once its box has come: pull the ribbon.
     while (b.book && !b.book.prize) {
       const pick = b.book.offer[0];
       if (!pick) break;
       b = step(placeSticker(chooseSticker(b, pick), [0.5, 0.5], data), frame, data);
     }
     expect(b.guide?.id).toBe('prize');
-    const take = run(b, (x) => x.guide?.told.includes('take') === true, 5);
-    expect(take.seconds).toBeGreaterThanOrEqual(guides.places.prize.sayAfterS - 0.1);
-    expect(take.said).toEqual([line('prize', 'take')]);
-    expect(guideCue(take.state, data)?.on).toBe('take');
-    const kept = then(take.state, closePrize(take.state));
+    const ribbon = run(b, (x) => x.guide?.told.includes('ribbon') === true, 5);
+    expect(ribbon.seconds).toBeGreaterThanOrEqual(guides.places.prize.sayAfterS - 0.1);
+    expect(ribbon.said).toEqual([line('prize', 'ribbon')]);
+    expect(guideCue(ribbon.state, data)?.on).toBe('ribbon');
+    // She waits: the nudge.
+    const nudged = run(ribbon.state, (x) => (x.guide?.nudges ?? 0) > 0, 30);
+    expect(nudged.said).toEqual([guides.places.prize.lines.ribbon.nudge]);
+    // Untied: no line of its own (Dad names the prize), its ✓ glows; kept, it's done.
+    const untied = then(nudged.state, untiePrize(nudged.state));
+    expect(untied.said).toEqual([]);
+    expect(guideCue(untied.state, data)?.on).toBe('take');
+    const kept = then(untied.state, closePrize(untied.state));
     expect(kept.state.taught).toContain('prize');
   });
 });

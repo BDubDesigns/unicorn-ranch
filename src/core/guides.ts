@@ -420,7 +420,7 @@ export function guideLines(before: GameState, after: GameState, data: GameData):
  * What a guide's green cue can be on: the manger, the hay pile, her unicorn, a tool in the tray (the
  * brush, the shovel, her seed); the places' (queue 40): her apple tree, its apples, the tap, the
  * tree's roots, a seed plot, the greenhouse's seed basket, its can, a ready carrot and a ripe strawberry jar, her mirror,
- * its choices, the door out (the 🚪), the sticker book's picks and a prize's ✓.
+ * its choices, the door out (the 🚪), the sticker book's picks, a prize box's ribbon and its ✓.
  */
 export type CueOn =
   | 'manger'
@@ -442,6 +442,7 @@ export type CueOn =
   | 'wear'
   | 'door'
   | 'picks'
+  | 'ribbon'
   | 'take';
 
 /** A guide's cue: on what (and which unicorn, or seed plot), how strongly. */
@@ -466,7 +467,9 @@ export function guideCue(state: GameState, data: GameData): Cue | null {
   if (isPlace(g.id)) {
     // (The house's praise names the door out: it glows while he says it.)
     if (g.step === 'praise') return g.id === 'house' ? at('door') : null;
-    if (!g.told.includes(g.part)) return null;
+    // (A part with a line glows once it's said; one with none, at once.)
+    const said = linesOf(g.id, data)[g.part] !== undefined;
+    if (said && !g.told.includes(g.part)) return null;
     const on = placeCue(state, g);
     return on && at(on);
   }
@@ -519,6 +522,8 @@ function placeCue(state: GameState, g: Guide): CueOn | null {
       return 'wear';
     case 'pick':
       return 'picks';
+    case 'ribbon':
+      return 'ribbon';
     case 'take':
       return 'take';
     default:

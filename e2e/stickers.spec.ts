@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { unwrap } from './prize';
 import { expectSeen, watchTag } from './seen';
 import { stickers } from '../src/data/stickers';
 import { wardrobe } from '../src/data/wardrobe';
@@ -127,9 +128,11 @@ test(
       await expect(body).toHaveAttribute('data-placed', String(i + 1));
       await expect(page.locator(`#book .row [data-sticker="${placed[i] ?? ''}"]`)).toBeVisible();
     }
-    // The row's full: the prize box opens with the first prize, a green apple seed, and it's hers.
+    // The row's full: the prize box comes with the first prize, a green apple seed, and it's hers;
+    // its ribbon pulled loose (queue 42), it falls open and the seed rises.
     await expect(body).toHaveAttribute('data-book', 'prize');
     await expect(body).toHaveAttribute('data-prize', 'seed:green');
+    await unwrap(page);
     await expect(page.locator('#book .prize .picture.seed')).toBeVisible();
     const prizes = await page.evaluate(() =>
       (window as unknown as { prizes: () => { seeds: Record<string, number> } }).prizes(),
@@ -174,6 +177,7 @@ test("row 7's prize is the hearts shirt and row 8's the space buns, each picture
   await dragIn(page, 1 - 0.5 / stickers.perRow);
   await expect(body).toHaveAttribute('data-book', 'prize');
   await expect(body).toHaveAttribute('data-prize', 'shirt:hearts');
+  await unwrap(page);
   // The shirt's own picture: pink, with its heart sewn on.
   await expect(page.locator('#book .prize .picture.shirt svg path')).toHaveCount(2);
   const closet = (): Promise<{ hair: string[]; shirts: string[] }> =>
@@ -193,6 +197,7 @@ test("row 7's prize is the hearts shirt and row 8's the space buns, each picture
   await expect(body).toHaveAttribute('data-placed', String(fifth + stickers.perRow - 1));
   await dragIn(page, 1 - 0.5 / stickers.perRow);
   await expect(body).toHaveAttribute('data-prize', 'hair:buns');
+  await unwrap(page);
   await expect(page.locator('#book .prize .picture.hair svg ellipse').first()).toBeVisible();
   expect((await closet()).hair).toEqual([...wardrobe.starters.hair, 'loose', 'buns']);
   expect(errors).toEqual([]);

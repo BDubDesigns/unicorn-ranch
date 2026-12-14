@@ -454,8 +454,14 @@ describe('the data is checked', () => {
       (p) => !(p.kind === 'crop' && p.crop === 'strawberry'),
     );
     const plantedJars = beds({ planted: true, seeds: undefined }, bed) as typeof rawGameData;
+    // (Nor a line naming it: queue 42.)
+    const lines = rawGameData.voice.lines.filter((l) => l.id !== 'prize-strawberry-seeds');
     expect(() =>
-      parseGameData({ ...plantedJars, stickers: { ...rawGameData.stickers, prizes: noPrize } }),
+      parseGameData({
+        ...plantedJars,
+        stickers: { ...rawGameData.stickers, prizes: noPrize },
+        voice: { ...rawGameData.voice, lines },
+      }),
     ).not.toThrow();
     expect(() => parseGameData(plantedJars)).toThrow(
       /No greenhouse bed of strawberry with a seed basket to win/,
@@ -473,7 +479,7 @@ describe('the data is checked', () => {
       l.id === 'treat' ? { ...l, crop: 'strawberry' } : l,
     );
     expect(() => parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines } })).toThrow(
-      /Only a crop-ready or crop-seeds line is about a crop/,
+      /Only a crop-ready line is about a crop/,
     );
   });
 });

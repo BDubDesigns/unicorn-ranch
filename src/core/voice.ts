@@ -15,6 +15,7 @@ import { offering } from './levels';
 import { lessonMoments } from './lesson';
 import { filledWords, type Fill } from './recordings';
 import { readyCount, readyCrops } from './greenhouse';
+import { prizeKey } from './stickers';
 import { treatsInBasket } from './treats';
 import { areaAt, type Point } from './walk';
 
@@ -52,8 +53,10 @@ export interface Moment {
   line?: string;
   /** A treat moment's treat: what she fed (an apple's colour, a carrot). */
   fed?: string;
-  /** A crop moment's crop: the one just ready (queue 35), or whose seeds she's won (queue 41). */
+  /** A crop-ready moment's crop: the one that's just got something ready (queue 35). */
   crop?: string;
+  /** A prize moment's prize, as 'kind:name' (queue 42: 'seed:green', 'hair:loose'). */
+  prize?: string;
   subject?: Subject;
   fill?: Fill;
 }
@@ -121,8 +124,8 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
       }),
     );
     // (The sticker book opens in class, after a lesson's gold star.)
-    const seeds = cropSeedsMoment(before, after, data);
-    return seeds ? [...said, seeds] : said;
+    const prize = prizeMoment(before, after, data);
+    return prize ? [...said, prize] : said;
   }
   const found = new Map<VoiceTrigger, Moment>();
   const add = (on: VoiceTrigger, by: string | null = null, line?: string): void => {
@@ -155,8 +158,8 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
     if (found.has('cropReady') || (readyCount(before, data, crop) > 0 && !lessonOver)) continue;
     found.set('cropReady', { on: 'cropReady', by: null, crop });
   }
-  const seeds = cropSeedsMoment(before, after, data);
-  if (seeds) found.set('cropSeeds', seeds);
+  const prize = prizeMoment(before, after, data);
+  if (prize) found.set('prize', prize);
   // The wild one at the fence is one of hers now (not just one more out, from the barn).
   const friend = before.wild?.look;
   if (friend !== undefined && !after.wild && after.unicorns.some((u) => u.look === friend)) {
@@ -193,16 +196,18 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
 }
 
 /**
- * A sticker book row's prize is a crop's seeds (queue 41): Dad says so once its box is open
- * (`stickers.feel.sayAfterS` after the row filled), or as she shuts it, if she's quicker. Or null.
+ * A sticker book row's prize is out of its box (queue 42): Dad names it once it's risen
+ * (`stickers.unbox.sayAfterS` after she pulled the ribbon loose), or as she shuts it, if she's
+ * quicker. Never while it's still tied. Or null.
  */
-function cropSeedsMoment(before: GameState, after: GameState, data: GameData): Moment | null {
-  const won = before.book?.prize;
-  if (!before.book || won?.kind !== 'crop') return null;
-  const sayS = before.book.prizeS + data.stickers.feel.sayAfterS;
+function prizeMoment(before: GameState, after: GameState, data: GameData): Moment | null {
+  const book = before.book;
+  const won = book?.prize;
+  if (!book || !won || book.untiedS === null) return null;
+  const sayS = book.untiedS + data.stickers.unbox.sayAfterS;
   const shut = after.book?.prize !== won;
   if (before.elapsedS >= sayS || (after.elapsedS < sayS && !shut)) return null;
-  return { on: 'cropSeeds', by: null, crop: won.crop };
+  return { on: 'prize', by: null, prize: prizeKey(won) };
 }
 
 /** Whether she'd hear a unicorn standing here: near her, or on the screen (`seen`, by name). */
@@ -275,6 +280,11 @@ function suits(line: VoiceLine, moment: Moment, data: GameData): boolean {
   if (line.about !== undefined && line.about !== by) return false;
   if (line.fed !== undefined && line.fed !== moment.fed) return false;
   if (line.crop !== undefined && line.crop !== moment.crop) return false;
+  // A prize's own line, or its kind's ('hair' for any hair style).
+  const prize = moment.prize;
+  if (line.prize !== undefined && line.prize !== prize && line.prize !== prize?.split(':')[0]) {
+    return false;
+  }
   return line.likes === undefined || (by !== null && data.herd[by]?.favourite === line.likes);
 }
 

@@ -105,8 +105,8 @@ const wildLines = rawGameData.voice.lines.filter((l) => l.about !== undefined);
 const openingLines = rawGameData.voice.lines.filter((l) => l.on === 'opening');
 // The first-time guides' (queue 39).
 const guideLines = rawGameData.voice.lines.filter((l) => l.on === 'guide');
-// Dad's line for each crop's seeds won in the sticker book (queue 41).
-const cropSeedLines = rawGameData.voice.lines.filter((l) => l.on === 'cropSeeds');
+// Dad naming each sticker book prize as it comes out of its box (queues 41 and 42).
+const prizeLines = rawGameData.voice.lines.filter((l) => l.on === 'prize');
 
 /**
  * The data with these voice lines, then the asking, offering, lesson, naming, rest, wild
@@ -124,7 +124,7 @@ function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
     ...wildLines,
     ...openingLines,
     ...guideLines,
-    ...cropSeedLines,
+    ...prizeLines,
   ];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
@@ -249,7 +249,7 @@ describe('which line a moment says', () => {
             !wildLines.includes(l) &&
             !openingLines.includes(l) &&
             !guideLines.includes(l) &&
-            !cropSeedLines.includes(l) &&
+            !prizeLines.includes(l) &&
             l.on !== 'offer',
         )
         .reverse(),

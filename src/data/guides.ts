@@ -62,7 +62,7 @@ export const guides = {
   // part's line is said once, as she gets to it (`say`), with a nudge if she waits there (`nudge`;
   // none where waiting is fine), then the praise once it's done (none: it ends quietly). Dad's
   // first line comes `sayAfterS` after it starts: a moment to look round as she arrives, and for
-  // a prize, once its box has opened (stickers.feel: prizeAfterS + openS). The school has none:
+  // a prize, once its box has come (stickers.feel.prizeAfterS). The school has none:
   // the owl teaches there. Words are Claude's drafts (the recording script, for Brandon to edit).
   places: {
     // Her first walk into the orchard (in place of "Here's the orchard!"): the tree glows; at the
@@ -130,8 +130,12 @@ export const guides = {
       },
       praise: 'guide-row',
     },
-    // Her first full row: once its box has opened and its ✓ come in, the ✓ to keep the prize.
-    prize: { sayAfterS: 2, lines: { take: { say: 'guide-prize' } } },
+    // Her first full row (queue 42): its box closed, pull the ribbon; once Dad's named what's
+    // inside, its ✓ glows (no line of its own: his naming it is enough).
+    prize: {
+      sayAfterS: 1,
+      lines: { ribbon: { say: 'guide-ribbon', nudge: 'guide-ribbon-nudge' } },
+    },
   },
   // Dad's lines (voice.ts, said on 'guide'; brushing's first nudge is the opening's "Tap your
   // unicorn!").

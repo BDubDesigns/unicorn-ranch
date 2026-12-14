@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { standPoint } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 import { inside, room, touch } from './greenhouse';
+import { unwrap } from './prize';
 
 /**
  * First-time guides for the places (queue 40): the first time she's in the orchard, her house,
@@ -205,11 +206,14 @@ test("the sticker book: the picks glow; one stuck, Dad's row line; a full row, t
   await call(page, 'stickFirst');
   await expect.poll(() => said(page)).toContain(places.book.praise);
   await expect(page.locator('#book .picks')).not.toHaveClass(/cued/);
-  // The rest of the row (as if dragged): its prize, and once its box is open, its ✓ glows.
+  // The rest of the row (as if dragged): its prize box comes tied (queue 42), Dad says to pull the
+  // ribbon and its tail glows; pulled loose, the box falls open, and once its ✓ is in, it glows.
   for (let i = 1; i < data.stickers.perRow; i++) await call(page, 'stickFirst');
   await expect(body(page)).toHaveAttribute('data-guide', /^prize:/, { timeout: 15_000 });
+  await expect(page.locator('#book .prize .tail')).toHaveClass(/cued/, { timeout: 10_000 });
+  expect(await said(page)).toContain(places.prize.lines.ribbon.say);
+  await unwrap(page);
   await expect(page.locator('#book .take')).toHaveClass(/cued/, { timeout: 10_000 });
-  expect(await said(page)).toContain(places.prize.lines.take.say);
   await page.locator('#book .take').click();
   await expect(body(page)).not.toHaveAttribute('data-guide', /./, { timeout: 15_000 });
   expect(errors).toEqual([]);

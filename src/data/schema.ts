@@ -1024,7 +1024,7 @@ export const guidesSchema = z.object({
     strawberry: placeGuide({ berry: placeLine }).extend({ crop: name }),
     house: placeGuide({ mirror: placeLine, wear: placeLine }),
     book: placeGuide({ pick: placeLine, stick: placeLine }),
-    prize: placeGuide({ take: placeLine }),
+    prize: placeGuide({ ribbon: placeLine }),
   }),
   lines: z.object({
     hay: z.object({
@@ -2040,8 +2040,8 @@ export type Speaker = (typeof speakers)[number];
  * - orchard: Lara gets to the orchard, at the end of the lane
  * - joins: a wild unicorn she's befriended lands in the yard, one of hers now
  * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
- * - cropSeeds: a sticker book row's prize is a crop's seeds, its box open (`stickers.feel.sayAfterS`
- *   after the row filled, or as she shuts it if that's sooner)
+ * - prize: a sticker book row's prize is out of its box (`stickers.unbox.sayAfterS` after she
+ *   pulled its ribbon loose, or as she shuts it if that's sooner): Dad names it
  * - levelUp: one of her unicorns goes up a level, its celebration beginning
  * - offer: a level-up's celebration is over, and its reward is offered (✓ keep, ✗ put back)
  * - nameAsk / name: the naming card has come up (said as soon as there's sound) / she taps a name
@@ -2080,7 +2080,7 @@ export const voiceTriggers = [
   'joins',
   'wildArrives',
   'cropReady',
-  'cropSeeds',
+  'prize',
   'lessonHello',
   'sumHave',
   'sumMore',
@@ -2240,11 +2240,16 @@ const lineSchema = z.object({
   subject: z.enum(subjects).optional(),
   /** A `treat` line said only when what she fed was this treat ("Crunch! Yum, a carrot!"). */
   fed: z.string().min(1).optional(),
-  /**
-   * A `cropReady` line said only when it's this crop that's ready ("The strawberries are ready!"),
-   * or a `cropSeeds` line only when it's this crop's seeds she's won.
-   */
+  /** A `cropReady` line said only when it's this crop that's ready ("The strawberries are ready!"). */
   crop: z.string().min(1).optional(),
+  /**
+   * A `prize` line said only for this prize: a kind ('hair': any hair style) or one prize of it
+   * ('seed:green', 'crop:carrot'). Put one prize's line above its kind's.
+   */
+  prize: z
+    .string()
+    .regex(/^(seed|crop|hair|shirt)(:[a-z0-9-]+)?$/, 'a prize kind, or kind:name')
+    .optional(),
 });
 
 /**
@@ -3123,8 +3128,18 @@ export const prizeSchema = z.discriminatedUnion('kind', [
  *
  * Its `feel` (s): the three float up over `floatS`, `floatGapS` apart, then bob every `bobS`; one
  * let go in the row squishes (`squish.wide` times as wide, `flat` as tall) over `squishS`, one let
- * go elsewhere floats back over `backS`. A full row's prize box opens `prizeAfterS` after its last
- * sticker sticks, its lid popping off over `openS`; a crop's seeds, Dad says so `sayAfterS` after.
+ * go elsewhere floats back over `backS`. A full row's prize box comes `prizeAfterS` after its last
+ * sticker sticks.
+ *
+ * Its `unbox` (queue 42): the bow's loose end (`end.across` the page's px right of the middle,
+ * down the box's front) pulled `pullPx` (the page's px) unties it (let go sooner, it springs back
+ * over `backS`; waiting, it wiggles over `wiggleS`, `wiggleAfterS` after the box comes and every
+ * `wiggleEveryS`); from then (s), the bow comes undone over `bowS`, the bands slide off at
+ * `bandsAtS` over `bandsS`, the lid pops at `lidAtS` over `lidS`, the sides fall open at `sidesAtS`
+ * over `sidesS`, the prize
+ * rises at `riseAtS` over `riseS` with `sparkles` sparkles over `sparkleS`, Dad names it at
+ * `sayAfterS`, and the ✓ comes at `takeAtS`. The box's `size` (the page's px) and the `tilt` it's
+ * seen at (degrees).
  *
  * Its `sounds`: the `peel` as she takes one, the `squish` (a pat and a thud) as it sticks, and the
  * `prize` box's chime.
@@ -3165,8 +3180,29 @@ export const stickersSchema = z.object({
     squish: z.object({ wide: positive, flat: positive }),
     backS: positive,
     prizeAfterS: z.number().min(0),
-    openS: positive,
-    sayAfterS: positive,
+  }),
+  unbox: z.object({
+    pullPx: positive,
+    backS: positive,
+    wiggleAfterS: z.number().min(0),
+    wiggleEveryS: positive,
+    wiggleS: positive,
+    end: z.object({ across: z.number() }),
+    bowS: positive,
+    bandsAtS: z.number().min(0),
+    bandsS: positive,
+    lidAtS: z.number().min(0),
+    lidS: positive,
+    sidesAtS: z.number().min(0),
+    sidesS: positive,
+    riseAtS: z.number().min(0),
+    riseS: positive,
+    sparkles: z.int().min(0),
+    sparkleS: positive,
+    sayAfterS: z.number().min(0),
+    takeAtS: z.number().min(0),
+    size: z.object({ across: positive, tall: positive, deep: positive }),
+    tilt: z.object({ down: z.number().min(-60).max(60), turn: z.number().min(-60).max(60) }),
   }),
   sounds: z.object({
     peel: noiseSchema,
