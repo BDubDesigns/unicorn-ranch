@@ -50,14 +50,26 @@ export const opening = {
   // said), and `holdS` of that before Dad asks for the pet. It takes Dad's welcome's place (his
   // would say welcome twice).
   greet: { lookS: 0.8, ranchAfterS: 1.4, holdS: 4.4 },
-  // Her surprise as it starts to talk: she turns to face it with a little startled hop (`hop`:
-  // `height` m up and down over `s`), and a "!" pops up over her head (`pop`: `size` m tall, its
-  // foot `y` m up, rising `rise` m as it grows in over `inS` (overshooting by `overshoot`), held
-  // `holdS`, fading over `outS`; filled `fill`, edged `edge`). (Her hands to her cheeks was tried:
-  // her arms are too short to reach past her plush head, and from the camera it hides them.)
-  // Guesses for Brandon's feel test.
+  // Her surprise as it starts to talk: she turns to face it and her hands fly to her cheeks
+  // (Brandon, Dec 13; `pose`: her arms in degrees, as home.poses; her shoulders are level with her
+  // chin, so straight up and forward reaches them), easing in over `inS`, held `holdS`, easing
+  // out over `outS`; and a "!" pops up over her head (`pop`: `size` m tall, its foot `y` m up,
+  // rising `rise` m as it grows in over `inS` (overshooting by `overshoot`), held `holdS`, fading
+  // over `outS`; filled `fill`, edged `edge`). Guesses for Brandon's feel test.
   surprise: {
-    hop: { height: 0.14, s: 0.34 },
+    pose: {
+      arms: {
+        left: { out: 120, forward: 35, twist: 90, bend: 45 },
+        right: { out: 120, forward: 35, twist: 90, bend: 45 },
+      },
+      legs: {
+        left: { out: 0, forward: 0, twist: 0, bend: 0 },
+        right: { out: 0, forward: 0, twist: 0, bend: 0 },
+      },
+    },
+    inS: 0.18,
+    holdS: 1.4,
+    outS: 0.45,
     pop: {
       size: 0.42,
       y: 1.2,

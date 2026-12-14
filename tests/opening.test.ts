@@ -163,27 +163,29 @@ describe('the opening', () => {
     expect(openingBusy(greeted.state)).toBe(false);
   });
 
-  it('as it says hello she hops, startled, and a "!" pops up over her head, then both go', () => {
+  it('as it says hello her hands fly to her cheeks and a "!" pops up over her head, then both go', () => {
     const hello = run(begun(), at('greet')).state;
-    const { hop, pop } = opening.surprise;
-    const at0 = openingSurprise(hello, data);
-    expect(at0?.lift).toBe(0);
-    // Up at the top of her hop, back down after it.
-    const top = run(hello, (s) => (s.opening?.s ?? 0) >= hop.s / 2).state;
-    expect(openingSurprise(top, data)?.lift).toBeCloseTo(hop.height, 2);
-    const held = run(hello, (s) => (s.opening?.s ?? 0) >= Math.max(hop.s, pop.inS) + 0.01).state;
+    const { surprise } = opening;
+    expect(openingSurprise(hello, data)?.pose).toBe(0);
+    const held = run(
+      hello,
+      (s) => (s.opening?.s ?? 0) >= Math.max(surprise.inS, surprise.pop.inS) + 0.05,
+    ).state;
     const mid = openingSurprise(held, data);
-    expect(mid?.lift).toBe(0);
+    expect(mid?.pose).toBe(1);
     expect(mid?.pop.opacity).toBe(1);
     expect(mid?.pop.scale).toBe(1);
     // Popping in, it grows past its size.
     let biggest = 0;
     run(hello, (s) => {
       biggest = Math.max(biggest, openingSurprise(s, data)?.pop.scale ?? 0);
-      return (s.opening?.s ?? 0) >= pop.inS;
+      return (s.opening?.s ?? 0) >= surprise.pop.inS;
     });
     expect(biggest).toBeGreaterThan(1);
-    const over = Math.max(hop.s, pop.inS + pop.holdS + pop.outS);
+    const over = Math.max(
+      surprise.inS + surprise.holdS + surprise.outS,
+      surprise.pop.inS + surprise.pop.holdS + surprise.pop.outS,
+    );
     const after = run(hello, (s) => (s.opening?.s ?? 0) >= over || s.opening?.step !== 'greet');
     expect(openingSurprise(after.state, data)).toBeNull();
     expect(openingSurprise(begun(), data)).toBeNull();
