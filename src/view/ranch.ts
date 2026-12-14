@@ -4424,12 +4424,16 @@ function groundShape(
   return new THREE.ShapeGeometry(shape, 48);
 }
 
-/** Every vertex of every mesh shown under `root`, in the world, as drawn now (skinned, posed). */
+/**
+ * Every vertex of every mesh shown under `root`, in the world, as drawn now (skinned, posed): its
+ * body, not the shadow on the grass under it (two shadows can nearly meet while the bodies are
+ * well apart: a foal beside its parent read as 1.4 mm off it on CI, Dec 13).
+ */
 function meshPoints(root: THREE.Object3D): THREE.Vector3[] {
   root.updateMatrixWorld(true);
   const points: THREE.Vector3[] = [];
   root.traverseVisible((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
+    if (!(object instanceof THREE.Mesh) || object.userData['shadow'] === true) return;
     const mesh = object as THREE.Mesh;
     const count = mesh.geometry.getAttribute('position').count;
     for (let i = 0; i < count; i++) {
