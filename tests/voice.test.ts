@@ -101,10 +101,12 @@ const weddingLines = rawGameData.voice.lines.filter(
 );
 // Each wild unicorn's lines (Dad says who's come, and that it's her friend now: each by name).
 const wildLines = rawGameData.voice.lines.filter((l) => l.about !== undefined);
+// Dad's lines through the opening (queue 31: each step names its own).
+const openingLines = rawGameData.voice.lines.filter((l) => l.on === 'opening');
 
 /**
- * The data with these voice lines, then the asking, offering, lesson, naming, rest and wild
- * unicorns' lines (and the rest of the voice as shipped).
+ * The data with these voice lines, then the asking, offering, lesson, naming, rest, wild
+ * unicorns' and opening's lines (and the rest of the voice as shipped).
  */
 function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
   const all = [
@@ -116,6 +118,7 @@ function withLines(lines: unknown[]): ReturnType<typeof loadGameData> {
     ...restLines,
     ...weddingLines,
     ...wildLines,
+    ...openingLines,
   ];
   return parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines: all } });
 }
@@ -238,6 +241,7 @@ describe('which line a moment says', () => {
             !restLines.includes(l) &&
             !weddingLines.includes(l) &&
             !wildLines.includes(l) &&
+            !openingLines.includes(l) &&
             l.on !== 'offer',
         )
         .reverse(),

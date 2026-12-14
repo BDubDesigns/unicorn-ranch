@@ -44,6 +44,30 @@ async function tapAt(page, name, ...rest) {
 }
 /** Lets the camera and the page's animations settle. */
 const settle = (page, ms = 900) => page.waitForTimeout(ms);
+/** Waits till `check` (run on the page) holds. */
+const until = (page, check) => page.waitForFunction(check, undefined, { timeout: 40_000 });
+/** Strokes the unicorn up close at a finger's pace till `done` (run on the page) holds. */
+async function strokeTill(page, done, most = 800) {
+  const [x, y] = await call(page, 'strokeAt');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 0; i < most && !(await page.evaluate(done)); i++) {
+    await page.mouse.move(x + Math.sin(i / 6) * 40, y - 20 + Math.cos(i / 12) * 20);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+}
+/** The opening (?quick) on to its care job: up close, petted full of love, named. */
+async function openingToCare(page) {
+  await has(page, 'cue', 'unicorn');
+  await tapAt(page, 'unicornOnScreen');
+  await has(page, 'care-ready');
+  await strokeTill(page, () => document.body.dataset.opening !== 'pet');
+  await has(page, 'naming', 0);
+  await page.locator('#naming .name').first().click();
+  await button(page, 'Keep this name').click();
+  await has(page, 'cue', 'trough');
+}
 
 /** Every view: the address it starts from, and how to get there once the page is ready. */
 const views = {
@@ -740,8 +764,125 @@ const views = {
       await settle(page, 700);
     },
   },
-  naming: {
+  // The opening (queue 31): a new game's first minute. Up the lane to the gate, waiting at it,
+  // outside it as it opens, in with it shut behind her, her unicorn saying hello (her surprise),
+  // and the green cue on it for her first pet.
+  'opening-lane': {
     at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'arrive');
+      await settle(page, 1200);
+    },
+  },
+  'opening-wait': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'gate');
+      await settle(page, 300);
+    },
+  },
+  'opening-gate': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'gate', 'open');
+    },
+  },
+  'opening-shutting': {
+    at: '/?new&test',
+    go: async (page) => {
+      await until(
+        page,
+        () =>
+          !['arrive', 'gate'].includes(document.body.dataset.opening) &&
+          document.body.dataset.gate === 'moving',
+      );
+      await settle(page, 450);
+    },
+  },
+  'opening-shut': {
+    at: '/?new&test',
+    go: async (page) => {
+      await until(
+        page,
+        () =>
+          !['arrive', 'gate'].includes(document.body.dataset.opening) &&
+          document.body.dataset.gate === 'shut',
+      );
+    },
+  },
+  'opening-surprise': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'greet');
+      await settle(page, 450);
+    },
+  },
+  'opening-greet': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'greet');
+      await settle(page, 2600);
+    },
+  },
+  'opening-pet': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'cue', 'unicorn');
+      await settle(page, 700);
+    },
+  },
+  // Up close for the first pet: no ✓ (she stays till it's full of love), then a few hearts in.
+  'opening-close': {
+    at: '/?new&test&quick',
+    go: async (page) => {
+      await has(page, 'cue', 'unicorn');
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  'opening-hearts': {
+    at: '/?new&test&quick',
+    go: async (page) => {
+      await has(page, 'cue', 'unicorn');
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await strokeTill(page, () => false, 30);
+      await settle(page, 300);
+    },
+  },
+  // Its care job: walked along with it, the trough glowing; at the trough; filled to the top.
+  'opening-care': {
+    at: '/?new&test&quick',
+    go: async (page) => {
+      await openingToCare(page);
+      await settle(page, 1500);
+    },
+  },
+  'opening-water': {
+    at: '/?new&test&quick',
+    go: async (page) => {
+      await openingToCare(page);
+      await settle(page, 1500);
+      await tapAt(page, 'troughOnScreen');
+      await has(page, 'water-ready');
+      await settle(page);
+    },
+  },
+  'opening-full': {
+    at: '/?new&test&quick',
+    go: async (page) => {
+      await openingToCare(page);
+      await settle(page, 1500);
+      await tapAt(page, 'troughOnScreen');
+      await has(page, 'water-ready');
+      await call(page, 'fillTrough');
+      await has(page, 'opening', 'praise');
+      await settle(page, 600);
+    },
+  },
+  naming: {
+    at: '/?new&test&opened',
     go: async (page) => {
       await page.mouse.click(30, 200);
       await has(page, 'naming', 0);

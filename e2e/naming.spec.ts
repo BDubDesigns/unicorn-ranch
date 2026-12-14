@@ -38,7 +38,7 @@ test('a new game: her first tap brings up the naming card; she taps two names, h
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?new&test');
+  await page.goto('/?new&test&opened');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await expect(body).not.toHaveAttribute('data-naming');
@@ -95,7 +95,7 @@ test("the phone's back pauses over the naming card, and ▶ plays on with it sti
   page,
 }) => {
   const errors = watchErrors(page);
-  await page.goto('/?new&test');
+  await page.goto('/?new&test&opened');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-view', 'ready');
   const game = page.url();
@@ -122,7 +122,7 @@ test(
   { tag: '@sideways' },
   async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/?new&test');
+    await page.goto('/?new&test&opened');
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-view', 'ready');
     await firstTap(page);

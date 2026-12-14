@@ -5,6 +5,7 @@ import { besideSpot, bodyOf, careReach, comeOut, freeSpot, neckOf, type Pose } f
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import type { Naming } from './naming';
+import { openingHolds, stepOpening, type Opening } from './opening';
 import { stepLevels, type LevelUp } from './levels';
 import {
   another,
@@ -234,6 +235,10 @@ export interface GameState {
   levelUp: LevelUp | null;
   /** The naming card, while it's up (she's naming one of her unicorns), or null. Never saved. */
   naming: Naming | null;
+  /** The opening, first game only (see opening.ts), while it plays, or null. Never saved. */
+  opening: Opening | null;
+  /** Whether she's played the opening through (a new game hasn't: it plays first). */
+  opened: boolean;
   /** Whether she's inside the stable (and who's at its mirror, and whether she's at it), or null. */
   stable: StableState | null;
   /** Whether she's in her house (in her room, or at its mirror), or null. Never saved. */
@@ -350,6 +355,8 @@ export function newGame(data: GameData): GameState {
     intro: null,
     levelUp: null,
     naming: null,
+    opening: null,
+    opened: false,
     stable: null,
     home: null,
     greenhouse: null,
@@ -400,11 +407,16 @@ export function resume(state: GameState): GameState {
 
 /**
  * Advances the rules by one frame. The step is clamped so a long hitch can't jump the game; paused, it
- * holds still.
+ * holds still. The opening (first game only) plays on after the rest.
  */
 export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (state.paused) return state;
   const dt = Math.min(Math.max(dtS, 0), data.timing.maxStepS);
+  return stepOpening(stepRules(state, dt, data), dt, data);
+}
+
+/** A frame of the rules (`dt` clamped already), all but the opening's. */
+function stepRules(state: GameState, dt: number, data: GameData): GameState {
   const { walk } = data;
   const rng = new Rng(state.rng);
   const going = state.hero.goal;
@@ -434,6 +446,7 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
       // meet her walks to her, and one at a wedding to its place at the arch (and stays there).
       going?.pet === index ||
         state.caring === index ||
+        openingHolds(state, index, data) ||
         inClass(state, unicorn) ||
         unicorn.look === state.toBarn ||
         inWedding(state, unicorn.look)
@@ -465,7 +478,8 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   let trough = state.trough;
   let manger = state.manger;
   const unicorns = moved.map((unicorn, index) => {
-    if (!grown(unicorn)) return unicorn;
+    // (Held by the opening, its needs wait too: one step at a time, its thirst for the care job.)
+    if (!grown(unicorn) || openingHolds(state, index, data)) return unicorn;
     const drank = drink(unicorn, trough, dt, data);
     trough = drank.trough;
     const ate = eat(drank.unicorn, manger, dt, data);

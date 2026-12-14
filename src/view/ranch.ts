@@ -42,6 +42,7 @@ import { atMouth, declines, loves, type Point3 } from '../core/treats';
 import {
   pickPose,
   poseNamed,
+  blendJoints,
   restJoints,
   twirlJoints,
   twirlLengthS,
@@ -87,6 +88,7 @@ import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
 import { PlotView, total } from './plot';
 import { TreeView } from './tree';
+import { Exclaim } from './exclaim';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
 import { Character, Figure } from './figure';
@@ -105,6 +107,9 @@ import { Pops } from './pops';
 import { acrossScreen } from './fit';
 import { TreatView } from './treat';
 import { TroughView } from './trough';
+import { GateView } from './gate';
+import { RimGlow } from './glow';
+import { firstIndex, gateOpen, openingCue, openingSurprise } from '../core/opening';
 import {
   fence,
   grove,
@@ -145,6 +150,7 @@ export type Tap =
   | { kind: 'stall'; look: string }
   | { kind: 'garland' }
   | { kind: 'photo'; index: number }
+  | { kind: 'gate' }
   | { kind: 'ground'; at: Point };
 
 /**
@@ -311,6 +317,12 @@ export class RanchView {
   readonly #raycaster = new THREE.Raycaster();
   readonly #hearts: Pops;
   readonly #trough: TroughView;
+  /** The gate she first came in by (queue 31): open only while she walks in, then shut for good. */
+  readonly #gate: GateView;
+  /** The opening's green cue on her first unicorn: a ring of the shared glow round its feet. */
+  readonly #cueRing: RimGlow;
+  /** What the opening cues now (her unicorn, the trough), if anything. */
+  #cue: ReturnType<typeof openingCue> = null;
   /** The manger's heap and her pitchfork. */
   readonly #hay: HayView;
   /** Whether her fork has a forkful on it, and where its tines are (in the world). */
@@ -392,6 +404,8 @@ export class RanchView {
   #pinnedPose: Pose | null = null;
   readonly #poses: Rng;
   readonly #rest: Joints;
+  /** The "!" over her head as her first unicorn says hello (the opening). */
+  readonly #exclaim: Exclaim;
   /** Whether her doll was drawn in her room last frame. */
   #heroAtHome = false;
   /**
@@ -545,8 +559,10 @@ export class RanchView {
     spots: Map<SpotName, Parts>,
     rest: Parts,
     looks: readonly { look: string; looks: Looks }[],
+    gate: GateView,
   ) {
     this.#materials = materials;
+    this.#gate = gate;
     for (const { look, looks: own } of looks) this.#looks.set(look, own);
     this.#host = host;
     this.#data = data;
@@ -639,6 +655,8 @@ export class RanchView {
     this.#poses = new Rng(data.home.pose.seed);
     this.#rest = restJoints(data);
     this.#hero.root.add(blobShadow(scene.blobShadow.hero, data, materials));
+    this.#exclaim = new Exclaim(data, materials);
+    this.#hero.root.add(this.#exclaim.sprite);
     this.#heroBody = new Character(this.#hero.root);
     this.#scene.add(this.#hero.root);
 
@@ -652,6 +670,14 @@ export class RanchView {
     this.#scene.add(this.#wedding.group);
     this.#scene.add(this.#hearts.group);
     this.#trough = new TroughView(data, materials);
+    this.#scene.add(this.#gate.group);
+    const { cue } = data.opening;
+    this.#cueRing = new RimGlow(
+      { ...data.scene.glow, width: cue.width },
+      { radius: cue.radius, top: cue.top },
+      materials,
+    );
+    this.#scene.add(this.#cueRing.group);
     this.#hay = new HayView(data, materials);
     this.#scene.add(...this.#hay.objects);
     this.#scene.add(...this.#tree.objects);
@@ -770,7 +796,8 @@ export class RanchView {
       .take(scenery(data.ranch, nature))
       .take(plots(data.ranch))
       .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
-    return new RanchView(host, data, renderer, materials, unicorns, built, rest, looks);
+    const gate = new GateView(data.ranch.gate, nature, materials);
+    return new RanchView(host, data, renderer, materials, unicorns, built, rest, looks, gate);
   }
 
   /** The canvas, for listening to taps on. */
@@ -1880,7 +1907,9 @@ export class RanchView {
     }
     const trough = at !== null && this.#mode === 'water';
     const orchard = at !== null && this.#mode === 'hose';
-    if (!trough) this.#trough.glow(false, dtS);
+    // (On the ranch, the opening's cue may be on it: fill me.)
+    const cued = this.#cue?.on === 'trough' && this.#mode === 'follow';
+    if (!trough) this.#trough.glow(cued, dtS, this.#cue?.strength);
     if (!orchard) {
       this.#tree.glow(false, dtS);
       this.#treeGlowing = false;
@@ -2174,11 +2203,15 @@ export class RanchView {
       ...this.#plots.flatMap((plot) => plot.targets),
       ...this.#plotTrees.flatMap((tree) => (tree?.group.visible ? [tree.crown] : [])),
     ];
-    const hits = this.#raycaster.intersectObjects([...who.keys(), ...this.#spots, ...plots], true);
+    const hits = this.#raycaster.intersectObjects(
+      [...who.keys(), ...this.#spots, ...plots, this.#gate.group],
+      true,
+    );
     for (const hit of hits) {
       for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
         const unicorn = who.get(o);
         if (unicorn) return unicorn;
+        if (o.userData['gate'] === true) return { kind: 'gate' };
         const spot = o.userData['spot'] as SpotName | undefined;
         if (spot) return { kind: 'spot', spot };
         const plot = o.userData['plot'] as number | undefined;
@@ -2639,6 +2672,7 @@ export class RanchView {
     );
     this.#trough.fill(state.trough);
     this.#hay.fill(state.manger, dtS);
+    this.#showOpening(state, dtS);
     const apple = this.#data.ranch.spots.tree.apple;
     const here = state.picking ? state.plot : undefined;
     this.#tree.show(
@@ -2719,6 +2753,21 @@ export class RanchView {
     const tags = document.body.dataset;
     if (glowing === null) delete tags['glow'];
     else if (tags['glow'] !== glowing) tags['glow'] = glowing;
+    // Test hooks: <body>'s data-gate ("shut", "open" or "moving") and data-rattles (how many times
+    // it's rattled); data-cue, what the opening's green cue is on ("unicorn", "trough"), with
+    // data-cue-strength its strength.
+    if (tags['gate'] !== this.#gate.state) tags['gate'] = this.#gate.state;
+    if (tags['rattles'] !== String(this.#gate.rattles))
+      tags['rattles'] = String(this.#gate.rattles);
+    const cueOn = this.#cue === null ? undefined : this.#cue.on;
+    if (cueOn === undefined) {
+      delete tags['cue'];
+      delete tags['cueStrength'];
+    } else {
+      if (tags['cue'] !== cueOn) tags['cue'] = cueOn;
+      const strength = String(this.#cue?.strength);
+      if (tags['cueStrength'] !== strength) tags['cueStrength'] = strength;
+    }
     // Test hook: <body>'s data-sway is there while the apple tree sways (she's shaking it).
     const swaying = this.#picked.swaying;
     if (swaying && tags['sway'] === undefined) tags['sway'] = '';
@@ -2994,7 +3043,9 @@ export class RanchView {
    * at her front door; this is only where she's drawn while she's in here), turning round once in
    * a dance pose each time she puts something on. Returns how far she walked (m): none, in her
    * room. Test hook: <body>'s data-pose is the pose's name from the frame her arms and legs start
-   * into it until the frame they're back as they hang.
+   * into it until the frame they're back as they hang. In the opening, as her first unicorn says
+   * hello, her surprise: her hands to her cheeks, and the "!" over her head (data-exclaim while
+   * it shows).
    */
   #placeHero(state: GameState, dtS: number): number {
     if (this.#atHome) this.#twirlS += dtS;
@@ -3002,8 +3053,14 @@ export class RanchView {
     const twirling = this.#twirlS < twirlLengthS(this.#data);
     if (twirling && this.#pose) document.body.dataset['pose'] = this.#pose.id;
     else delete document.body.dataset['pose'];
+    const surprise = this.#atHome ? null : openingSurprise(state, this.#data);
+    this.#exclaim.show(surprise?.pop ?? null);
     this.#hero.pose(
-      twirling && this.#pose ? twirlJoints(this.#twirlS, this.#pose, this.#data) : this.#rest,
+      twirling && this.#pose
+        ? twirlJoints(this.#twirlS, this.#pose, this.#data)
+        : surprise
+          ? blendJoints(this.#rest, this.#data.opening.surprise.pose, surprise.pose)
+          : this.#rest,
     );
     if (!this.#atHome) {
       const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
@@ -3027,6 +3084,28 @@ export class RanchView {
   /** Draws the unicorn she's naming under this element (the naming card's window). */
   showNamingCard(window: HTMLElement): void {
     this.#namingWindow = window;
+  }
+
+  /** The gate rattles on its hinge (a tap on it, shut): it stays shut. Looks only. */
+  rattleGate(): void {
+    this.#gate.rattle();
+  }
+
+  /**
+   * The opening (queue 31): the gate swung as far open as the rules say, and its green cue, a ring
+   * round her first unicorn's feet while she's to pet it (the trough's is its rim: #watering).
+   */
+  #showOpening(state: GameState, dtS: number): void {
+    this.#gate.show(gateOpen(state, this.#data), dtS);
+    this.#cue = openingCue(state, this.#data);
+    const ring = this.#cue?.on === 'unicorn' && this.#mode === 'follow';
+    const first = state.unicorns[firstIndex(state, this.#data)];
+    const figure = ring ? this.#figure(first?.look) : undefined;
+    if (figure) {
+      const at = figure.model.root.position;
+      this.#cueRing.group.position.set(at.x, 0, at.z);
+    }
+    this.#cueRing.show(figure !== undefined, dtS, this.#cue?.strength);
   }
 
   /** One of her unicorns perks up (a name tapped for it): a happy toss of its head. Looks only. */

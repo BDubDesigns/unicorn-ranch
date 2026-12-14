@@ -48,6 +48,7 @@ export const voice = {
     wildArrives: 'A wild unicorn arrives at the fence',
     cropReady: 'Crops in the greenhouse are ready (its bubble pops up over the roof)',
     nameAsk: 'The naming card comes up (the first time the game opens)',
+    opening: 'The opening, first game only: each step as it comes, or a nudge if she waits',
     name: 'She taps this name on the naming card',
     restAsk: 'The "who goes to rest?" card comes up (three would be out on the ranch)',
     weddingAsk: 'She taps the wedding arch: the picker comes up (who will marry?)',
@@ -528,6 +529,98 @@ export const voice = {
       who: 'narrator',
       words: 'What will you call your unicorn?',
       on: 'nameAsk',
+      cooldownS: 0,
+    },
+    // The opening, first game only (queue 31, opening.ts): her first unicorn says hello as she comes
+    // in (Brandon, Dec 13: "Hello there Lara! Welcome to your new Unicorn Ranch!", in its voice,
+    // Cassie's: two lines, as a name is spliced on only first or last; it took the place of Dad's
+    // welcome, "Welcome to your ranch, {name}!", Dec 12). Then Dad walks her through her first pet
+    // and her first care job, one step at a time, nudging if she waits (Claude's placeholder words,
+    // for Brandon to rewrite and record; the pet's and the water's are his, Dec 13; the wheel is
+    // pink, so his "red wheel" waits on his call). Her pet's praise is full-of-love's line, as any
+    // time.
+    {
+      id: 'opening-hello',
+      who: 'unicorn',
+      words: 'Hello there, {name}!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-hello-ranch',
+      who: 'unicorn',
+      words: 'Welcome to your new Unicorn Ranch!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-tap',
+      who: 'narrator',
+      words: 'Tap your unicorn to say hello!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-tap-nudge',
+      who: 'narrator',
+      words: 'Tap your unicorn!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-pet',
+      who: 'narrator',
+      words: 'Now give her a pet! Rub her gently.',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-pet-nudge',
+      who: 'narrator',
+      words: 'Rub her to give her a pet!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-keep',
+      who: 'narrator',
+      words: 'Keep petting her until she sparkles!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-care',
+      who: 'narrator',
+      words: 'She’s thirsty! Let’s fill up her trough.',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-care-nudge',
+      who: 'narrator',
+      words: 'Tap the trough, and give her a drink!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-wheel',
+      who: 'narrator',
+      words: 'Spin the pink wheel to make the water go faster, or slower!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-fill',
+      who: 'narrator',
+      words: 'Keep going! Fill it all the way to the top, so she can drink whenever she’s thirsty.',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-praise',
+      who: 'narrator',
+      words: 'Well done! You’re a wonderful rancher, {name}!',
+      on: 'opening',
       cooldownS: 0,
     },
     // The "who goes to rest?" card (queue 10): Dad asks which goes in, and what to do (she can't

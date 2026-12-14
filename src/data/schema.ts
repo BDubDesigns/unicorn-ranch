@@ -526,6 +526,27 @@ export const heroSchema = z.object({
   }),
 });
 
+/**
+ * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
+ * times that, its pitch wobbling `wobble` (a share of it) `wobbleHz` times a second, through a
+ * low-pass filter at `filterHz` with resonance `q`; swelling in over `attackS` and dying away by
+ * `lengthS`, at `volume`. With a `sample` (a name in `sounds.samples`), that recorded sound plays
+ * instead, and this one only if it can't (not loaded yet, or failed).
+ */
+export const creakSchema = z.object({
+  sample: z.string().min(1).optional(),
+  wave: z.enum(['sine', 'triangle', 'sawtooth', 'square']),
+  hz: positive,
+  bend: positive,
+  wobbleHz: positive,
+  wobble: share,
+  filterHz: positive,
+  q: positive,
+  attackS: positive,
+  lengthS: positive,
+  volume: share,
+});
+
 /** Where a character stands on the ranch, and its turn about y (radians). */
 const placeSchema = z.object({ position: vec3, yaw: z.number() });
 /** A point on the ground: x, z (m). */
@@ -761,6 +782,131 @@ export const ranchSchema = z.object({
     radius: positive,
     gap: positive,
     toward: vec2,
+  }),
+  /**
+   * The gate she first came in by (queue 31): across the lane at `at`, facing in by `yaw` (it
+   * swings open that way), `width` m across its opening and `height` m tall. One leaf of `rails`
+   * rails and an X brace, hung on the post at its `hinge` end (-1 its left, 1 its right, as it
+   * faces), swinging `openRad` round to open, between two posts `post.size` m square and
+   * `post.height` m tall. The kit's fence `fence.model` at `fence.scale` runs on from each post
+   * along each of `fence.lines` (points on the ground, from the post outward). A tap on it shut
+   * rattles it (`rattle.rad` back and forth `rattle.hz` times a second for `rattle.s`). Its sounds:
+   * a creak opening and a softer one shutting, a bump as it meets its post, and a rattle.
+   */
+  gate: z.object({
+    at: vec2,
+    yaw: z.number(),
+    width: positive,
+    height: positive,
+    hinge: z.union([z.literal(-1), z.literal(1)]),
+    openRad: positive,
+    rails: z.int().min(2),
+    post: z.object({ size: positive, height: positive }),
+    colours: z.object({ wood: paletteKey, post: paletteKey }),
+    fence: z.object({
+      model: name,
+      scale: positive,
+      lines: z.array(z.array(vec2).min(2)),
+    }),
+    rattle: z.object({ rad: positive, hz: positive, s: positive }),
+    sounds: z.object({
+      open: creakSchema,
+      shut: creakSchema,
+      bump: creakSchema,
+      rattle: creakSchema,
+    }),
+  }),
+});
+
+/**
+ * The opening, first game only (queue 31, src/data/opening.ts): she walks in by the gate and her
+ * first unicorn greets her; she pets it, names it and does one care job, each step waiting for her
+ * (and nudging), Dad saying what to do and praising her.
+ * - `walk.points`: where she starts (out on the lane), the points she walks through, and where
+ *   she stops inside (at walk.hero.speed), setting off `afterS` after Play and waiting at point
+ *   `wait` (on the lane's side of the gate, clear of it) till it's open. The gate is on her way,
+ *   and her stop clear of its swing (`gateSwing`, and `gate.clearM` more).
+ * - `unicorn`: where her first unicorn grazes as she comes in, facing `yaw`.
+ * - `gate`: it starts to open `waitS` after she's at it (the camera's flight down has landed),
+ *   opens over `openS`, and once she's past it and `clearM` clear of its swing, shuts over `closeS`.
+ * - `greet`: her unicorn looks up for `lookS`, then trots over; with her (and the gate shut), it
+ *   says hello (`lines.hello`, then `lines.ranch` `ranchAfterS` in), and `holdS` after, the pet is
+ *   asked for.
+ * - `surprise`: as it says hello she turns to it, her hands to her cheeks (her arms easing into
+ *   `pose` over `inS`, held `holdS`, out over `outS`); a "!" pops over her head (`pop`, m and s;
+ *   `fill` and `edge` are palette colours).
+ * - `pet.lovedS`: once it's full of love (Dad's praise is full-of-love's line), this long before
+ *   the naming card.
+ * - `care`: it's `thirst` thirsty (its bubble shows) and she walks along with it to `walkTo`
+ *   (where the trough's on the screen); Dad says what to do `sayAfterS` later; once
+ *   the trough's full, Dad's praise `praiseAfterS` later, and the opening is over `praiseS` after.
+ * - `nudge`: waiting for her, Dad's nudge after `afterS` (and every `againS` after that), the cue
+ *   glowing stronger from the first.
+ * - `cue`: the green ring of the shared glow round her unicorn's feet (`radius` m across, `width`
+ *   m thick, `top` m up), at `strength` of the glow's full, `nudged` once she's been nudged.
+ * - `lines`: the opening's lines (ids in voice.lines, each said on 'opening'): her unicorn's
+ *   hello (`hello`, `ranch`), then Dad's.
+ */
+export const openingSchema = z.object({
+  walk: z.object({
+    afterS: z.number().min(0),
+    wait: z.number().int().min(1),
+    points: z.array(vec2).min(3),
+  }),
+  unicorn: z.object({ at: vec2, yaw: z.number() }),
+  gate: z.object({
+    waitS: z.number().min(0),
+    openS: positive,
+    clearM: z.number().min(0),
+    closeS: positive,
+  }),
+  greet: z.object({ lookS: z.number().min(0), ranchAfterS: positive, holdS: positive }),
+  surprise: z.object({
+    pose: jointsSchema,
+    inS: positive,
+    holdS: z.number().min(0),
+    outS: positive,
+    pop: z.object({
+      size: positive,
+      y: positive,
+      rise: z.number().min(0),
+      inS: positive,
+      overshoot: z.number().min(0),
+      holdS: z.number().min(0),
+      outS: positive,
+      fill: name,
+      edge: name,
+    }),
+  }),
+  pet: z.object({ lovedS: positive }),
+  care: z.object({
+    thirst: share,
+    walkTo: vec2,
+    sayAfterS: z.number().min(0),
+    praiseAfterS: z.number().min(0),
+    praiseS: positive,
+  }),
+  nudge: z.object({ afterS: positive, againS: positive }),
+  cue: z.object({
+    radius: positive,
+    width: positive,
+    top: z.number().min(0),
+    strength: share,
+    nudged: share,
+  }),
+  lines: z.object({
+    hello: name,
+    ranch: name,
+    tap: name,
+    tapNudge: name,
+    pet: name,
+    petNudge: name,
+    keep: name,
+    care: name,
+    careNudge: name,
+    wheel: name,
+    fill: name,
+    praise: name,
   }),
 });
 
@@ -1781,7 +1927,9 @@ export type Speaker = (typeof speakers)[number];
  * owl nudges her, once), anotherAsk (the owl asks if she'd like another lesson, once her sticker book's
  * shut) and lessonBye (she's going out of the door). And letterSound: she touches a spelling tile,
  * and its letter's sound is said straight away (as a name she taps).
- * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn.
+ * And a unicorn asking for what it needs (`askTriggers`), said by that unicorn. And opening: Dad's
+ * lines through the opening, first game only (`opening.lines`), each said straight away as its step
+ * comes (src/core/opening.ts).
  */
 export const voiceTriggers = [
   'levelUp',
@@ -1826,6 +1974,7 @@ export const voiceTriggers = [
   'lonely',
   'messy',
   'wantsApple',
+  'opening',
 ] as const;
 export type VoiceTrigger = (typeof voiceTriggers)[number];
 
@@ -2100,26 +2249,6 @@ export const sumKinds = ['add', 'take'] as const;
 export type SumKind = (typeof sumKinds)[number];
 
 /**
- * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
- * times that, its pitch wobbling `wobble` (a share of it) `wobbleHz` times a second, through a
- * low-pass filter at `filterHz` with resonance `q`; swelling in over `attackS` and dying away by
- * `lengthS`, at `volume`. With a `sample` (a name in `sounds.samples`), that recorded sound plays
- * instead, and this one only if it can't (not loaded yet, or failed).
- */
-export const creakSchema = z.object({
-  sample: z.string().min(1).optional(),
-  wave: z.enum(['sine', 'triangle', 'sawtooth', 'square']),
-  hz: positive,
-  bend: positive,
-  wobbleHz: positive,
-  wobble: share,
-  filterHz: positive,
-  q: positive,
-  attackS: positive,
-  lengthS: positive,
-  volume: share,
-});
-
 /**
  * Going in and out of a building by its door (the stable's barn doors, the schoolhouse's door:
  * Brandon, Dec 9, "the door opening and fade we reuse"). At the door it swings in over `swingS`
@@ -3646,6 +3775,7 @@ export const gameDataShape = z.object({
   voice: voiceSchema,
   school: schoolSchema,
   naming: namingSchema,
+  opening: openingSchema,
   stickers: stickersSchema,
   save: saveSchema,
   camera: cameraSchema,
@@ -3743,4 +3873,20 @@ export function stallPartitions(
   const edges: number[] = [];
   for (let i = 0; i <= count; i++) edges.push(stallX(stalls, i) + stalls.apart / 2);
   return edges;
+}
+
+/**
+ * The gate's swing (queue 31): its hinge on the ground (x, z, m), at the post on its `hinge` side,
+ * and how far round it its leaf reaches (its `width`). Somewhere farther than that from the hinge
+ * is clear of it, however far it swings (the rules shut it once she is: core/opening.ts; the
+ * checks keep her stop there).
+ */
+export function gateSwing(gate: GameData['ranch']['gate']): {
+  hinge: readonly [number, number];
+  radius: number;
+} {
+  const hx = (gate.hinge * gate.width) / 2;
+  const cos = Math.cos(gate.yaw);
+  const sin = Math.sin(gate.yaw);
+  return { hinge: [gate.at[0] + hx * cos, gate.at[1] - hx * sin], radius: gate.width };
 }
