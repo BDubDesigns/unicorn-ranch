@@ -3,7 +3,7 @@ import { brushThrows, tuftColour, type BrushPart } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { screenShape, verticalFov } from '../core/fit';
 import type { Looks } from '../core/mixing';
-import { archPoint, inWedding } from '../core/wedding';
+import { archPoint, byBuilding, inWedding } from '../core/wedding';
 import { foalSize, sizeStep } from '../core/growing';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
 import { mangerLanding, mangerPoint, pilePoint } from '../core/hay';
@@ -37,7 +37,7 @@ import {
   plotWelcomes,
   type GameState,
 } from '../core/state';
-import { readyCount } from '../core/greenhouse';
+import { readyCrops } from '../core/greenhouse';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
 import {
   pickPose,
@@ -87,6 +87,7 @@ import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
 import { PlotView, total } from './plot';
 import { TreeView } from './tree';
+import { Exclaim } from './exclaim';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
 import { Character, Figure } from './figure';
@@ -108,7 +109,7 @@ import { TroughView } from './trough';
 import { GateView } from './gate';
 import { RimGlow } from './glow';
 import { guideCue, lessonRunning } from '../core/guides';
-import { firstIndex, gateOpen, openingCue } from '../core/opening';
+import { firstIndex, gateOpen, openingCue, openingSurprise } from '../core/opening';
 import {
   fence,
   grove,
@@ -389,6 +390,10 @@ export class RanchView {
   readonly #greenhouse: GreenhouseRoom;
   /** The 🥕 bubble over the greenhouse's roof on the ranch while crops are ready. */
   readonly #roofBubble: ThoughtBubble;
+  /** Each crop's picture for the roof bubble, by its name. */
+  readonly #cropPictures = new Map<string, THREE.Texture>();
+  /** How long the roof bubble's shown (s), to turn between crops that are ready together. */
+  #roofS = 0;
   /** Pictures of her in each hair style and shirt, for her mirror's buttons. */
   readonly outfits: OutfitPictures;
   /** How long (s) since she last put something on at her mirror (she turns round once). */
@@ -401,6 +406,8 @@ export class RanchView {
   #pinnedPose: Pose | null = null;
   readonly #poses: Rng;
   readonly #rest: Joints;
+  /** The "!" over her head as her first unicorn says hello (the opening). */
+  readonly #exclaim: Exclaim;
   /** Whether her doll was drawn in her room last frame. */
   #heroAtHome = false;
   /**
@@ -650,6 +657,8 @@ export class RanchView {
     this.#poses = new Rng(data.home.pose.seed);
     this.#rest = restJoints(data);
     this.#hero.root.add(blobShadow(scene.blobShadow.hero, data, materials));
+    this.#exclaim = new Exclaim(data, materials);
+    this.#hero.root.add(this.#exclaim.sprite);
     this.#heroBody = new Character(this.#hero.root);
     this.#scene.add(this.#hero.root);
 
@@ -716,8 +725,12 @@ export class RanchView {
     this.#greenhouse = new GreenhouseRoom(data, materials);
     this.#scene.add(this.#greenhouse.group);
     this.#greenhouse.group.visible = false;
-    // Its bubble shows the first bed's crop (carrots), as the unicorns' show what they want.
+    // Its bubble shows the crop that's ready (each in turn, if more than one is), as the unicorns'
+    // show what they want.
     const shown = data.greenhouse.beds[0]?.crop ?? '';
+    for (const name of new Set(data.greenhouse.beds.map((bed) => bed.crop))) {
+      this.#cropPictures.set(name, treatTexture(name, data, materials));
+    }
     this.#roofBubble = new ThoughtBubble(
       scene.thought,
       scene.fit.horizontalDeg,
@@ -1039,9 +1052,11 @@ export class RanchView {
       if (event.button !== 0) return;
       canvas.setPointerCapture(event.pointerId);
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
-      // In the greenhouse: a seed, the can, or a ready carrot's leaves under her finger.
-      if (this.#inGreenhouse)
-        this.#greenhouse.press(event.clientX, event.clientY, this.#roomScreen());
+      // In the greenhouse: a ripe berry (picked), a seed, the can, or a ready carrot's leaves under
+      // her finger.
+      if (this.#inGreenhouse) {
+        this.#greenhouse.press(event.clientX, event.clientY, this.#roomScreen(), this.#roomInput());
+      }
       // In the barn's room, a finger can swipe the stall row (see `#placeInside`).
       this.rowDragStart(event.clientX, event.timeStamp);
       // At a wedding, a finger on the garland picks it up, to drag onto the couple.
@@ -2377,14 +2392,20 @@ export class RanchView {
    */
   #showRoofBubble(state: GameState, dtS: number): void {
     const out = this.#mode === 'follow' || this.#mode === 'map';
-    const show = out && !lessonRunning(state) && readyCount(state, this.#data) > 0;
+    const ready = readyCrops(state, this.#data);
+    const show = out && !lessonRunning(state) && ready.length > 0;
+    this.#roofS = show ? this.#roofS + dtS : 0;
+    const turn = Math.floor(this.#roofS / this.#data.greenhouse.bubble.turnS);
+    const crop = ready[turn % Math.max(1, ready.length)];
+    const picture = crop === undefined ? undefined : this.#cropPictures.get(crop);
+    if (picture) this.#roofBubble.treatPicture(picture);
     const spot = this.#data.ranch.spots.greenhouse;
     const top = spot.size[1] + spot.roofHeight + this.#data.greenhouse.bubble.above;
     const head = new THREE.Vector3(spot.at[0], top, spot.at[1]);
     const { size, mapSize } = this.#data.greenhouse.bubble;
     const scale = this.#mode === 'map' ? mapSize : size;
     this.#roofBubble.update(show ? 'treat' : null, head, this.#camera, 'far', dtS, scale);
-    if (show) document.body.dataset['roofBubble'] = '';
+    if (show && crop !== undefined) document.body.dataset['roofBubble'] = crop;
     else delete document.body.dataset['roofBubble'];
   }
 
@@ -2409,24 +2430,33 @@ export class RanchView {
   }
 
   /** Test hook: what her finger holds in the greenhouse, whether the can pours, a carrot's pull. */
-  get greenhouseHolding(): { holding: string | null; pouring: boolean; pull: number | null } {
+  get greenhouseHolding(): {
+    holding: string | null;
+    pouring: boolean;
+    pull: number | null;
+    flying: boolean;
+  } {
     const room = this.#greenhouse;
-    return { holding: room.holding, pouring: room.pouring, pull: room.pull };
+    return { holding: room.holding, pouring: room.pouring, pull: room.pull, flying: room.flying };
   }
 
   /**
    * Test hooks (the greenhouse): where its things are on the screen (CSS px), while it's in view: the
-   * seed basket, the can, her basket, a bed's spot, a crop's leaves. Null elsewhere.
+   * seed basket, the can, her basket, a bed's spot, a crop's leaves, a ripe berry, a strawberry
+   * jar's body. Null elsewhere.
    */
   greenhouseOnScreen(
-    what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'sow' | 'pour',
+    what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'berry' | 'jar' | 'sow' | 'pour',
     bed = 0,
     spot = 0,
+    index = 0,
   ): [number, number] | null {
     if (!this.#inGreenhouse) return null;
     const screen = this.#roomScreen();
     const room = this.#greenhouse;
-    if (what === 'seeds') return room.seedsOnScreen(screen);
+    if (what === 'seeds') return room.seedsOnScreen(screen, bed);
+    if (what === 'berry') return room.berryOnScreen(bed, spot, index, screen);
+    if (what === 'jar') return room.jarOnScreen(bed, spot, screen);
     if (what === 'can') return room.canOnScreen(screen);
     if (what === 'basket') return room.basketOnScreen(screen);
     if (what === 'spot') return room.spotOnScreen(bed, spot, screen);
@@ -3039,7 +3069,8 @@ export class RanchView {
    * at her front door; this is only where she's drawn while she's in here), turning round once in
    * a dance pose each time she puts something on. Returns how far she walked (m): none, in her
    * room. Test hook: <body>'s data-pose is the pose's name from the frame her arms and legs start
-   * into it until the frame they're back as they hang.
+   * into it until the frame they're back as they hang. In the opening, as her first unicorn says
+   * hello, her surprise: a little hop, and the "!" over her head (data-exclaim while it shows).
    */
   #placeHero(state: GameState, dtS: number): number {
     if (this.#atHome) this.#twirlS += dtS;
@@ -3047,11 +3078,14 @@ export class RanchView {
     const twirling = this.#twirlS < twirlLengthS(this.#data);
     if (twirling && this.#pose) document.body.dataset['pose'] = this.#pose.id;
     else delete document.body.dataset['pose'];
+    const surprise = this.#atHome ? null : openingSurprise(state, this.#data);
+    this.#exclaim.show(surprise?.pop ?? null);
     this.#hero.pose(
       twirling && this.#pose ? twirlJoints(this.#twirlS, this.#pose, this.#data) : this.#rest,
     );
     if (!this.#atHome) {
-      const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
+      const lift = surprise?.lift ?? 0;
+      const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS, lift);
       // Back from her room, she's put at her door: that's no step.
       const back = this.#heroAtHome;
       this.#heroAtHome = false;
@@ -4238,10 +4272,16 @@ export class RanchView {
 
   /**
    * Test hook: each foal out with the parent it's with, as drawn now: how close their meshes come
-   * (m), and where the foal stands in its parent's frame (m: `side` out from its middle, `ahead`
-   * of it).
+   * (m), where the foal stands in its parent's frame (m: `side` out from its middle, `ahead`
+   * of it), and whether it's up against a building's wall (`byBuilding`, where it may trail).
    */
-  foalGaps(): { look: string; parent: number; side: number; ahead: number }[] {
+  foalGaps(): {
+    look: string;
+    parent: number;
+    side: number;
+    ahead: number;
+    byBuilding: boolean;
+  }[] {
     const state = this.#state;
     if (!state) return [];
     return state.foals.flatMap((record) => {
@@ -4259,6 +4299,7 @@ export class RanchView {
           parent: nearest(meshPoints(foal.model.root), meshPoints(parent.model.root)),
           side: Math.abs(dx * Math.cos(heading) - dz * Math.sin(heading)),
           ahead: dx * Math.sin(heading) + dz * Math.cos(heading),
+          byBuilding: byBuilding([at.x, at.z], this.#data),
         },
       ];
     });

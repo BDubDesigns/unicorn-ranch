@@ -8,7 +8,7 @@
 export type Outline = [number, number][][];
 
 /** The shapes there are; a mark in the data must be one of these (a unit test checks). */
-export const markShapes = ['heart', 'star', 'snowflake', 'flower', 'drop', 'sun'] as const;
+export const markShapes = ['heart', 'star', 'snowflake', 'flower', 'drop', 'sun', 'berry'] as const;
 
 /** Whether there's a drawing of this shape. */
 export function isMarkShape(shape: string): shape is (typeof markShapes)[number] {
@@ -24,6 +24,7 @@ export function markOutline(shape: string, size: number): Outline {
   if (shape === 'flower') return flower(s);
   if (shape === 'drop') return [drop(s)];
   if (shape === 'sun') return sun(s);
+  if (shape === 'berry') return berry(s);
   throw new Error(`No drawing of a ${shape} mark`);
 }
 
@@ -164,6 +165,37 @@ function sun(s: number): [number, number][][] {
     ]);
   }
   return pieces;
+}
+
+/**
+ * A strawberry (Berrybelle's, queue 35): a plump berry, broad at its shoulders and rounded to a
+ * soft point at the bottom, with a crown of three pointed leaves over its top (pieces that overlap,
+ * drawn as one, so it reads as a strawberry and not a heart even small).
+ */
+function berry(s: number): [number, number][][] {
+  const body: [number, number][] = [];
+  for (let i = 0; i < 48; i++) {
+    const t = (i * 2 * Math.PI) / 48;
+    // Wide at the top, narrowing to its point: an egg shape squeezed toward the bottom.
+    const y = Math.cos(t);
+    const wide = 0.62 + 0.28 * y;
+    body.push([-s * 0.92 * Math.sin(t) * wide, s * 0.78 * y - s * 0.12]);
+  }
+  const crown: [number, number][][] = [];
+  for (const a of [-0.9, 0, 0.9]) {
+    const r = s * 0.42;
+    const half = 0.32;
+    const base = s * 0.58;
+    crown.push([
+      [Math.sin(a - half) * r * 0.5, base + Math.cos(a - half) * r * 0.2],
+      [Math.sin(a) * r * 1.3, base + Math.cos(a) * r],
+      [Math.sin(a + half) * r * 0.5, base + Math.cos(a + half) * r * 0.2],
+    ]);
+  }
+  const pieces = [body, ...crown];
+  const ys = pieces.flat().map(([, y]) => y);
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return pieces.map((ring) => ring.map(([x, y]) => [x, y - cy]));
 }
 
 /** A circle round (x, y), `r` across from its middle (anticlockwise, 24 points). */

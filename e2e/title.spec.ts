@@ -156,9 +156,10 @@ test(
     await pressPlay(page);
     await expect(body(page)).toHaveAttribute('data-title', 'going');
     await expect(body(page)).toHaveAttribute('data-camera', 'follow');
-    // The title fades as she goes in, outside the gate (queue 31: the opening); it opens once the
-    // camera's down, and the naming card waits for its turn, after her first pet.
-    await expect(body(page)).toHaveAttribute('data-opening', 'gate');
+    // The title fades as she goes in, out on the lane (queue 31: the opening); she walks up to the
+    // gate, it opens once the camera's down, and the naming card waits for its turn, after her
+    // first pet.
+    await expect(body(page)).toHaveAttribute('data-opening', 'arrive');
     await expect(body(page)).not.toHaveAttribute('data-title', /./, { timeout: 10_000 });
     await expect(page.locator('#title')).toBeHidden();
     await expect(body(page)).toHaveAttribute('data-gate', 'open', { timeout: 10_000 });

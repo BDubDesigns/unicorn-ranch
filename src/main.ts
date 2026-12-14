@@ -349,9 +349,14 @@ if (basketLink !== null) {
   if (filled.unknown.length > 0) console.warn(`No such apples: ${filled.unknown.join(', ')}`);
 }
 
-// ?carrots: every spot in the greenhouse's beds planted and ready to tug (queue 34), to try tugging,
-// her basket of carrots and Sunnysnap at the fence without growing them first.
-if (params.has('carrots')) state = { ...state, beds: readyBeds(data) };
+// ?carrots: every spot in the greenhouse's carrot bed planted and ready to tug (queue 34), to try
+// tugging, her basket of carrots and Sunnysnap at the fence without growing them first; and
+// ?strawberries the same for the strawberry bed (queue 35): bushes of ripe berries to tap off, and
+// Berrybelle.
+if (params.has('carrots')) state = { ...state, beds: readyBeds(data, 'carrot', state.beds) };
+if (params.has('strawberries')) {
+  state = { ...state, beds: readyBeds(data, 'strawberry', state.beds) };
+}
 
 // ?seed=green (or ?seed=green,golden) gives her those seeds to plant, as the sticker book's row
 // prizes will (one of each colour, none she's planted already). Seeds that aren't in the data are
@@ -622,8 +627,8 @@ view.listen({
   cover: (from, to) => {
     state = coverPlot(state, from, to, data);
   },
-  // In the greenhouse: a seed let go over an empty spot, the can pouring on a crop, a carrot
-  // tugged all the way up (into her basket).
+  // In the greenhouse: a seed let go over an empty spot, the can pouring on a crop, one picked into
+  // her basket (a carrot tugged all the way up; a strawberry tapped off its bush, with a pop).
   plantSeed: (bed, spot) => {
     state = plantSeed(state, bed, spot, data);
   },
@@ -631,7 +636,11 @@ view.listen({
     state = waterSpot(state, bed, spot, data);
   },
   harvest: (bed, spot) => {
+    const crop = state.beds[bed]?.[spot];
+    const before = state;
     state = harvest(state, bed, spot, data);
+    const tapped = crop && data.crops[crop.crop]?.pick === 'tap';
+    if (state !== before && tapped) voice.ring(data.greenhouse.tap.pop);
   },
 });
 
@@ -1268,6 +1277,12 @@ function showCaring(): void {
   const area = areaAt(state.hero.at, data);
   const held = state.held.kind === 'treat' ? state.held.treat : state.held.kind;
   const bedsTag = bedLetters();
+  // (Her treats are watched for themselves: a berry tapped off a bush that's still ripe changes
+  // nothing else here.)
+  const treatsTag = Object.entries(state.basket)
+    .filter(([, n]) => n > 0)
+    .map(([name, n]) => `${name}:${String(n)}`)
+    .join(',');
   const caredFor = state.caring === null ? undefined : state.unicorns[state.caring];
   const tangles = caredFor ? Math.round(caredFor.tangles * 100) : null;
   const now = [
@@ -1307,6 +1322,7 @@ function showCaring(): void {
     state.home?.way,
     state.greenhouse?.way,
     bedsTag,
+    treatsTag,
     readyCount(state, data),
     state.opening?.step,
   ].join(' ');
@@ -1382,19 +1398,14 @@ function showCaring(): void {
   const home = state.home?.way;
   tag('home', home === 'inside' ? (state.home?.mirror ? 'mirror' : 'room') : (home ?? null));
   // The greenhouse (queue 34): "in", "room" and "out"; each bed's spots, in order, as a letter for
-  // its stage ("-" empty, "s" a seed, "p" a sprout, "l" leaves, "r" ready; capital while thirsty),
-  // a bed to a comma; how many crops are ready; and her treats (data-treats="carrot:2,red:1").
+  // its stage ("-" empty, "s" a seed, "p" a sprout, "l" leaves, "f" flowers, "r" ready; capital
+  // while thirsty), a bed to a comma; how many crops are ready; and her treats
+  // (data-treats="carrot:2,red:1").
   const glass = state.greenhouse?.way;
   tag('greenhouse', glass === 'inside' ? 'room' : (glass ?? null));
   tag('beds', bedsTag);
   tag('ready', String(readyCount(state, data)));
-  tag(
-    'treats',
-    Object.entries(state.basket)
-      .filter(([, n]) => n > 0)
-      .map(([name, n]) => `${name}:${String(n)}`)
-      .join(','),
-  );
+  tag('treats', treatsTag);
 }
 
 /** A bed's spots as letters (see the greenhouse's test hooks in `showMode`). */
@@ -1405,8 +1416,13 @@ function bedLetters(): string {
         .map((crop) => {
           if (!crop) return '-';
           const stage = cropStage(crop, data);
-          const letter =
-            stage === 'seed' ? 's' : stage === 'sprout' ? 'p' : stage === 'ready' ? 'r' : 'l';
+          const letters: Record<string, string> = {
+            seed: 's',
+            sprout: 'p',
+            flowers: 'f',
+            ready: 'r',
+          };
+          const letter = letters[stage] ?? 'l';
           return cropThirsty(crop, data) ? letter.toUpperCase() : letter;
         })
         .join(''),
@@ -1995,11 +2011,13 @@ if (params.has('test')) {
       state = insideGreenhouse(state);
     },
     greenhouseOnScreen: (
-      what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'sow' | 'pour',
+      what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'berry' | 'jar' | 'sow' | 'pour',
       bed = 0,
       spot = 0,
-    ) => view.greenhouseOnScreen(what, bed, spot),
-    // What her finger's holding in the greenhouse, whether the can's pouring, how far up a carrot.
+      index = 0,
+    ) => view.greenhouseOnScreen(what, bed, spot, index),
+    // What her finger's holding in the greenhouse, whether the can's pouring, how far up a carrot,
+    // whether anything picked is still flying to her basket.
     greenhouseHolding: () => view.greenhouseHolding,
     // The crop in a bed's spot (its name, how long it's grown, how far its water lasts), or null.
     cropAt: (bed: number, spot: number) => state.beds[bed]?.[spot] ?? null,
@@ -2404,14 +2422,23 @@ let frames = 0;
 let since = performance.now();
 let fps = 0;
 
+/** The opening's lines waiting for her unicorn to finish saying hello (nobody talks over it). */
+let openingSaying: string[] = [];
+
 /**
- * The opening (queue 31), as the rules move it on: Dad's lines as each step comes (and his
- * nudges), the gate's creaks and bump, her unicorn looking up from its grazing and greeting her (a
- * happy toss of its head), and each step logged (how long she waited at the last, how many nudges
- * it took). Test hook: <body>'s data-opening is the step it's at.
+ * The opening (queue 31), as the rules move it on: its lines as each step comes (and Dad's
+ * nudges), each once her unicorn's done speaking (its hello comes in two: neither half, nor Dad,
+ * cuts it off), the gate's creaks and bump, her unicorn looking up from its grazing and greeting
+ * her (a happy toss of its head), and each step logged (how long she waited at the last, how many
+ * nudges it took). Test hook: <body>'s data-opening is the step it's at.
  */
 function showOpening(before: GameState): void {
-  for (const id of openingLines(before, state, data)) voice.say(id, state.elapsedS);
+  openingSaying.push(...openingLines(before, state, data));
+  while (openingSaying.length > 0 && voice.speaking !== 'unicorn') {
+    const [id, ...rest] = openingSaying;
+    openingSaying = rest;
+    if (id !== undefined) voice.say(id, state.elapsedS);
+  }
   for (const sound of gateSounds(before, state, data)) voice.sound(data.ranch.gate.sounds[sound]);
   const was = before.opening;
   const now = state.opening;

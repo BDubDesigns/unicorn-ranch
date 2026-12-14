@@ -14,7 +14,7 @@ import { crossing, isFull, jobDone, type GameState, type UnicornState } from './
 import { offering } from './levels';
 import { lessonMoments } from './lesson';
 import { filledWords, type Fill } from './recordings';
-import { readyCount } from './greenhouse';
+import { readyCount, readyCrops } from './greenhouse';
 import { treatsInBasket } from './treats';
 import { areaAt, type Point } from './walk';
 
@@ -52,6 +52,8 @@ export interface Moment {
   line?: string;
   /** A treat moment's treat: what she fed (an apple's colour, a carrot). */
   fed?: string;
+  /** A crop-ready moment's crop: the one that's just got something ready (queue 35). */
+  crop?: string;
   subject?: Subject;
   fill?: Fill;
 }
@@ -139,12 +141,15 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   if (fedWild && treatsInBasket(after) < treatsInBasket(before)) {
     addFed(after.wild?.look ?? null, before);
   }
-  // Crops in the greenhouse are ready (none were): its bubble pops up over the roof. Not mid-lesson
-  // (one thing at a time): then as the lesson ends, if they still are.
+  // A crop in the greenhouse is ready (none of it was): its bubble pops up over the roof, and Dad
+  // says which (the first, in the beds' order, if two come at once). Not mid-lesson (one thing at a
+  // time): then as the lesson ends, if it still is.
   const lesson = lessonRunning(after);
-  const ready = readyCount(after, data) > 0;
   const lessonOver = lessonRunning(before) && !lesson;
-  if (!lesson && ready && (readyCount(before, data) === 0 || lessonOver)) add('cropReady');
+  for (const crop of lesson ? [] : readyCrops(after, data)) {
+    if (found.has('cropReady') || (readyCount(before, data, crop) > 0 && !lessonOver)) continue;
+    found.set('cropReady', { on: 'cropReady', by: null, crop });
+  }
   // The wild one at the fence is one of hers now (not just one more out, from the barn).
   const friend = before.wild?.look;
   if (friend !== undefined && !after.wild && after.unicorns.some((u) => u.look === friend)) {
@@ -247,6 +252,7 @@ function suits(line: VoiceLine, moment: Moment, data: GameData): boolean {
   const { by } = moment;
   if (line.about !== undefined && line.about !== by) return false;
   if (line.fed !== undefined && line.fed !== moment.fed) return false;
+  if (line.crop !== undefined && line.crop !== moment.crop) return false;
   return line.likes === undefined || (by !== null && data.herd[by]?.favourite === line.likes);
 }
 

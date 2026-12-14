@@ -129,6 +129,22 @@ const views = {
       await settle(page);
     },
   },
+  // A strawberry in her hand at her unicorn's mouth (queue 35), from the treats row.
+  'care-strawberry': {
+    at: '/?named&new&test&basket=strawberry:2,carrot:1',
+    go: async (page) => {
+      await tapAt(page, 'unicornOnScreen');
+      await has(page, 'care-ready');
+      await button(page, 'Apples').click();
+      await settle(page, 400);
+      const chip = await page.locator('[data-apple="strawberry"]').boundingBox();
+      if (!chip) throw new Error('No strawberry chip');
+      await page.mouse.move(chip.x + chip.width / 2, chip.y + chip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(chip.x + chip.width / 2, chip.y - 120, { steps: 8 });
+      await settle(page, 500);
+    },
+  },
   'care-thought': {
     go: async (page) => {
       await call(page, 'setNeeds', 0, { thirst: 1 });
@@ -370,8 +386,7 @@ const views = {
     },
   },
   // Growing at the normal pace (so the rings hold still for the shot): a thirsty seed, one just
-  // watered (its ring nearly full), one nearly due (nearly empty), and leaves on their last
-  // watering (half).
+  // watered (its ring nearly full), one halfway (half), and leaves three quarters there.
   'greenhouse-growing': {
     at: '/?named&new&test',
     go: async (page) => {
@@ -387,6 +402,113 @@ const views = {
         if (seconds > 0) await call(page, 'growCrops', seconds, 0, spot);
       }
       await settle(page, 1200);
+    },
+  },
+  // Strawberries (queue 35): the carrot bed and both strawberry jars ready, two berries in her
+  // basket.
+  strawberries: {
+    at: '/?named&new&test&carrots&strawberries&basket=strawberry:2',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+    },
+  },
+  // The strawberry jars growing at the normal pace, each with its ring: sprouts in the top and the
+  // pockets a while after its watering, and one in flower nearly ripe; carrots growing beside them.
+  'strawberries-growing': {
+    at: '/?named&new&test',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      for (const [spot, seconds] of [
+        [0, 15],
+        [1, 50],
+      ]) {
+        await call(page, 'plantAt', 1, spot);
+        if (seconds > 0) await call(page, 'growCrops', seconds, 1, spot);
+      }
+      for (const [spot, seconds] of [
+        [1, 10],
+        [4, 40],
+      ]) {
+        await call(page, 'plantAt', 0, spot);
+        await call(page, 'growCrops', seconds, 0, spot);
+      }
+      await settle(page, 1200);
+    },
+  },
+  // A strawberry mid-pick: tapped off its bush, swelling with its sparkles on its way to her basket.
+  'strawberry-tap': {
+    at: '/?named&new&test&strawberries',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+      await tapAt(page, 'greenhouseOnScreen', 'berry', 1, 1, 0);
+      await page.waitForTimeout(170);
+    },
+  },
+  // A jar picked bare stays (Brandon, Dec 12): the back jar's plants back to their leaves, thirsty
+  // (its water drop over it); the front one's watered again and in flower (its ring), after it was
+  // picked bare too.
+  'strawberries-regrow': {
+    at: '/?named&new&test&strawberries',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 800);
+      for (const spot of [0, 1]) {
+        for (let picked = 0; picked < 3; picked++) {
+          await tapAt(page, 'greenhouseOnScreen', 'berry', 1, spot, 0);
+          await page.waitForTimeout(250);
+        }
+      }
+      await has(page, 'treats', 'strawberry:6');
+      await call(page, 'growCrops', 40, 1, 1);
+      await settle(page, 1500);
+    },
+  },
+  // Berrybelle (queue 35) at the fence wanting a strawberry, her reveal card, and one of hers.
+  'fence-berrybelle': {
+    at: '/?named&new&test&basket=strawberry:3',
+    go: async (page) => {
+      await call(page, 'callWild', 'berrybelle');
+      await has(page, 'wild');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      await tapAt(page, 'wildOnScreen');
+      await has(page, 'befriending');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  'reveal-berrybelle': {
+    at: '/?named&new&test&friends=midnight&strawberries',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 800);
+      await tapAt(page, 'greenhouseOnScreen', 'berry', 1, 0, 0);
+      await has(page, 'treats', 'strawberry:1');
+      await button(page, 'Go out').click();
+      await page.waitForSelector('body:not([data-greenhouse])', { timeout: 20_000 });
+      await call(page, 'goHome');
+      await has(page, 'intro-card');
+      await settle(page, 700);
+    },
+  },
+  // (Stood side-on by Lara, as Sunnysnap is, so her coat and mane show.)
+  'ranch-berrybelle': {
+    at: '/?named&new&test&friends=berrybelle',
+    go: async (page) => {
+      await has(page, 'tabs', 2);
+      await page.evaluate(() => {
+        const [x, z] = window.lead();
+        window.standUnicorn(0, x + 1.8, z - 1.2, Math.PI / 2);
+        window.standUnicorn(1, x - 1.2, z + 1.6, Math.PI / 2);
+      });
+      await settle(page, 1500);
     },
   },
   'greenhouse-outside': {
@@ -642,8 +764,23 @@ const views = {
       await settle(page, 700);
     },
   },
-  // The opening (queue 31): a new game's first minute. Outside the gate as it opens, in with it
-  // shut behind her, her unicorn greeting her, and the green cue on it for her first pet.
+  // The opening (queue 31): a new game's first minute. Up the lane to the gate, waiting at it,
+  // outside it as it opens, in with it shut behind her, her unicorn saying hello (her surprise),
+  // and the green cue on it for her first pet.
+  'opening-lane': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'arrive');
+      await settle(page, 1200);
+    },
+  },
+  'opening-wait': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'gate');
+      await settle(page, 300);
+    },
+  },
   'opening-gate': {
     at: '/?new&test',
     go: async (page) => {
@@ -655,7 +792,9 @@ const views = {
     go: async (page) => {
       await until(
         page,
-        () => document.body.dataset.opening !== 'gate' && document.body.dataset.gate === 'moving',
+        () =>
+          !['arrive', 'gate'].includes(document.body.dataset.opening) &&
+          document.body.dataset.gate === 'moving',
       );
       await settle(page, 450);
     },
@@ -665,15 +804,24 @@ const views = {
     go: async (page) => {
       await until(
         page,
-        () => document.body.dataset.opening !== 'gate' && document.body.dataset.gate === 'shut',
+        () =>
+          !['arrive', 'gate'].includes(document.body.dataset.opening) &&
+          document.body.dataset.gate === 'shut',
       );
+    },
+  },
+  'opening-surprise': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'greet');
+      await settle(page, 450);
     },
   },
   'opening-greet': {
     at: '/?new&test',
     go: async (page) => {
       await has(page, 'opening', 'greet');
-      await settle(page, 700);
+      await settle(page, 2600);
     },
   },
   'opening-pet': {
