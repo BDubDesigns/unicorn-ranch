@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { subjects, type GameData } from '../data';
+import { guideIds, subjects, type GameData } from '../data';
 import type { GameState, UnicornState } from './state';
 import { earned, levelOf, topLevel } from './levels';
 import { bookProblem, withStarters } from './stickers';
@@ -15,14 +15,15 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 25: the opening (queue 31, Brandon, Dec 12): whether she's played it through. 24: strawberries
-// (queue 35, Brandon, Dec 12): two strawberry jars beside the carrot bed, how many berries each bush
-// has had picked, and when each crop was watered (once a growing). 23: the greenhouse (queue 34,
-// Brandon, Dec 12): its beds and what grows in them; a basket holds any treat. 22 is the naming
-// card's new names (Brandon, Dec 12: Moontwinkle and the rest), so a name kept before is no longer
-// in the list. 21 is family photos (Brandon, Dec 11), one per wedding (20 is growing up: each
-// foal's age; 19 is foals: their own looks, parents and the parent each is with).
-const version = 25;
+// 26: first-time guides (queue 39, Brandon, Dec 13): the needs she's been taught. 25: the opening
+// (queue 31, Brandon, Dec 12): whether she's played it through. 24: strawberries (queue 35, Brandon,
+// Dec 12): two strawberry jars beside the carrot bed, how many berries each bush has had picked, and
+// when each crop was watered (once a growing). 23: the greenhouse (queue 34, Brandon, Dec 12): its
+// beds and what grows in them; a basket holds any treat. 22 is the naming card's new names
+// (Brandon, Dec 12: Moontwinkle and the rest), so a name kept before is no longer in the list. 21
+// is family photos (Brandon, Dec 11), one per wedding (20 is growing up: each foal's age; 19 is
+// foals: their own looks, parents and the parent each is with).
+const version = 26;
 /** The save's version now (the playtest log names it in `session.start`). */
 export const saveVersion = version;
 
@@ -167,6 +168,7 @@ const savedSchema = z.object({
     lastCared: z.string(),
     // Whether she's played the opening through (queue 31: first game only).
     opened: z.boolean(),
+    taught: z.array(z.enum(guideIds)),
     // Her sticker book, each sticker where she put it (Brandon, Dec 9: positions saved per
     // sticker); what she's unlocked to wear (its seed prizes are in `seeds`, planting's).
     stickers: z.array(
@@ -229,6 +231,7 @@ export function toSave(state: GameState): string {
       school: state.school,
       lastCared: state.lastCared,
       opened: state.opened,
+      taught: state.taught,
       stickers: state.stickers,
       closet: state.closet,
       wild: state.wild && {
@@ -471,6 +474,11 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     // Saved part way through the opening, it plays again from the start.
     opening: null,
     opened: saved.opened,
+    // Saved part way through a guide, it comes again in its turn.
+    taught: saved.taught,
+    guide: null,
+    freeS: 0,
+    sees: { looks: [], forked: false },
     stable: null,
     home: null,
     befriending: false,

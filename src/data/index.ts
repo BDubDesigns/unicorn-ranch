@@ -10,6 +10,7 @@ import { apples, frames, herd, marks } from './herd';
 import { levels } from './levels';
 import { logs } from './logs';
 import { naming } from './naming';
+import { guides } from './guides';
 import { opening } from './opening';
 import { rest, stable } from './stable';
 import { palette } from './palette';
@@ -67,6 +68,7 @@ export const rawGameData: GameDataInput = {
   school,
   naming,
   opening,
+  guides,
   stickers,
   save,
   camera,

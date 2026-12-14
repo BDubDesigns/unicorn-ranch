@@ -1123,6 +1123,40 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (opening.cue.nudged < opening.cue.strength) {
     issue(['opening', 'cue', 'nudged'], 'The cue glows fainter once she is nudged');
   }
+  // First-time guides (queue 39): each need once in the order; each line there, said on 'guide'
+  // (or the opening's, reused), and every 'guide' line used.
+  const { guides } = data;
+  if (new Set(guides.order).size !== guides.order.length) {
+    issue(['guides', 'order'], 'A need is in the order twice');
+  }
+  const guideLines = new Set<string>();
+  for (const [need, lines] of Object.entries(guides.lines)) {
+    for (const [key, id] of Object.entries(lines)) {
+      guideLines.add(id);
+      const line = lineCalled(id);
+      if (!line) issue(['guides', 'lines', need, key], `No voice line called "${id}"`);
+      else if (line.on !== 'guide' && line.on !== 'opening') {
+        issue(['guides', 'lines', need, key], `Its line "${id}" isn't said on 'guide'`);
+      }
+    }
+  }
+  for (const [index, line] of data.voice.lines.entries()) {
+    if (line.on === 'guide' && !guideLines.has(line.id)) {
+      issue(['voice', 'lines', index, 'id'], `No guide says "${line.id}"`);
+    }
+  }
+  if (guides.hay.hunger < data.hay.hunger.hungry) {
+    issue(['guides', 'hay', 'hunger'], 'Not hungry enough to want hay (hay.hunger.hungry)');
+  }
+  if (guides.brush.tangles < data.brush.tangles.messy) {
+    issue(
+      ['guides', 'brush', 'tangles'],
+      'Not tangled enough to want brushing (brush.tangles.messy)',
+    );
+  }
+  if (guides.cue.nudged < guides.cue.strength) {
+    issue(['guides', 'cue', 'nudged'], 'The cue glows fainter once she is nudged');
+  }
   colour(gate.colours.wood, ['ranch', 'gate', 'colours', 'wood']);
   colour(gate.colours.post, ['ranch', 'gate', 'colours', 'post']);
   if (!data.ranch.nature.models.includes(gate.fence.model)) {

@@ -344,6 +344,15 @@ export class Tray {
     }
   }
 
+  /** The guides' green cue on a tool (queue 39: "Tap the brush"), pulsing at `strength`, or none. */
+  cue(kind: 'brush' | null, strength: number): void {
+    for (const slot of this.#slots) {
+      const on = slot.kind === kind;
+      slot.button.classList.toggle('cued', on);
+      if (on) slot.button.style.setProperty('--cue-strength', String(strength));
+    }
+  }
+
   #show(open: boolean): void {
     this.#open = open;
     this.#root.classList.toggle('open', open);
