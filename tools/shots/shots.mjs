@@ -642,8 +642,23 @@ const views = {
       await settle(page, 700);
     },
   },
-  // The opening (queue 31): a new game's first minute. Outside the gate as it opens, in with it
-  // shut behind her, her unicorn greeting her, and the green cue on it for her first pet.
+  // The opening (queue 31): a new game's first minute. Up the lane to the gate, waiting at it,
+  // outside it as it opens, in with it shut behind her, her unicorn saying hello (her surprise),
+  // and the green cue on it for her first pet.
+  'opening-lane': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'arrive');
+      await settle(page, 1200);
+    },
+  },
+  'opening-wait': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'gate');
+      await settle(page, 300);
+    },
+  },
   'opening-gate': {
     at: '/?new&test',
     go: async (page) => {
@@ -655,7 +670,9 @@ const views = {
     go: async (page) => {
       await until(
         page,
-        () => document.body.dataset.opening !== 'gate' && document.body.dataset.gate === 'moving',
+        () =>
+          !['arrive', 'gate'].includes(document.body.dataset.opening) &&
+          document.body.dataset.gate === 'moving',
       );
       await settle(page, 450);
     },
@@ -665,15 +682,24 @@ const views = {
     go: async (page) => {
       await until(
         page,
-        () => document.body.dataset.opening !== 'gate' && document.body.dataset.gate === 'shut',
+        () =>
+          !['arrive', 'gate'].includes(document.body.dataset.opening) &&
+          document.body.dataset.gate === 'shut',
       );
+    },
+  },
+  'opening-surprise': {
+    at: '/?new&test',
+    go: async (page) => {
+      await has(page, 'opening', 'greet');
+      await settle(page, 450);
     },
   },
   'opening-greet': {
     at: '/?new&test',
     go: async (page) => {
       await has(page, 'opening', 'greet');
-      await settle(page, 700);
+      await settle(page, 2600);
     },
   },
   'opening-pet': {

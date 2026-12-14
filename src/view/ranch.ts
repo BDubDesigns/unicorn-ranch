@@ -87,6 +87,7 @@ import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
 import { PlotView, total } from './plot';
 import { TreeView } from './tree';
+import { Exclaim } from './exclaim';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
 import { Character, Figure } from './figure';
@@ -107,7 +108,7 @@ import { TreatView } from './treat';
 import { TroughView } from './trough';
 import { GateView } from './gate';
 import { RimGlow } from './glow';
-import { firstIndex, gateOpen, openingCue } from '../core/opening';
+import { firstIndex, gateOpen, openingCue, openingSurprise } from '../core/opening';
 import {
   fence,
   grove,
@@ -398,6 +399,8 @@ export class RanchView {
   #pinnedPose: Pose | null = null;
   readonly #poses: Rng;
   readonly #rest: Joints;
+  /** The "!" over her head as her first unicorn says hello (the opening). */
+  readonly #exclaim: Exclaim;
   /** Whether her doll was drawn in her room last frame. */
   #heroAtHome = false;
   /**
@@ -647,6 +650,8 @@ export class RanchView {
     this.#poses = new Rng(data.home.pose.seed);
     this.#rest = restJoints(data);
     this.#hero.root.add(blobShadow(scene.blobShadow.hero, data, materials));
+    this.#exclaim = new Exclaim(data, materials);
+    this.#hero.root.add(this.#exclaim.sprite);
     this.#heroBody = new Character(this.#hero.root);
     this.#scene.add(this.#hero.root);
 
@@ -3012,7 +3017,8 @@ export class RanchView {
    * at her front door; this is only where she's drawn while she's in here), turning round once in
    * a dance pose each time she puts something on. Returns how far she walked (m): none, in her
    * room. Test hook: <body>'s data-pose is the pose's name from the frame her arms and legs start
-   * into it until the frame they're back as they hang.
+   * into it until the frame they're back as they hang. In the opening, as her first unicorn says
+   * hello, her surprise: a little hop, and the "!" over her head (data-exclaim while it shows).
    */
   #placeHero(state: GameState, dtS: number): number {
     if (this.#atHome) this.#twirlS += dtS;
@@ -3020,11 +3026,14 @@ export class RanchView {
     const twirling = this.#twirlS < twirlLengthS(this.#data);
     if (twirling && this.#pose) document.body.dataset['pose'] = this.#pose.id;
     else delete document.body.dataset['pose'];
+    const surprise = this.#atHome ? null : openingSurprise(state, this.#data);
+    this.#exclaim.show(surprise?.pop ?? null);
     this.#hero.pose(
       twirling && this.#pose ? twirlJoints(this.#twirlS, this.#pose, this.#data) : this.#rest,
     );
     if (!this.#atHome) {
-      const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
+      const lift = surprise?.lift ?? 0;
+      const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS, lift);
       // Back from her room, she's put at her door: that's no step.
       const back = this.#heroAtHome;
       this.#heroAtHome = false;

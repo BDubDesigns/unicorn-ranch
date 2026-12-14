@@ -798,14 +798,18 @@ export const ranchSchema = z.object({
  * The opening, first game only (queue 31, src/data/opening.ts): she walks in by the gate and her
  * first unicorn greets her; she pets it, names it and does one care job, each step waiting for her
  * (and nudging), Dad saying what to do and praising her.
- * - `walk.points`: where she starts (outside the gate), the points she walks through, and where
- *   she stops inside (at walk.hero.speed). The gate is on her way, and her stop clear of its
- *   swing (`gateSwing`, and `gate.clearM` more).
+ * - `walk.points`: where she starts (out on the lane), the points she walks through, and where
+ *   she stops inside (at walk.hero.speed), setting off `afterS` after Play and waiting at point
+ *   `wait` (on the lane's side of the gate, clear of it) till it's open. The gate is on her way,
+ *   and her stop clear of its swing (`gateSwing`, and `gate.clearM` more).
  * - `unicorn`: where her first unicorn grazes as she comes in, facing `yaw`.
- * - `gate`: it starts to open `waitS` after Play (the camera's flight down lands first), opens
- *   over `openS`, and once she's past it and `clearM` clear of its swing, shuts over `closeS`.
- * - `greet`: her unicorn looks up for `lookS`, then trots over; `holdS` after it's with her (Dad's
- *   welcome), the pet is asked for.
+ * - `gate`: it starts to open `waitS` after she's at it (the camera's flight down has landed),
+ *   opens over `openS`, and once she's past it and `clearM` clear of its swing, shuts over `closeS`.
+ * - `greet`: her unicorn looks up for `lookS`, then trots over; with her (and the gate shut), it
+ *   says hello (`lines.hello`, then `lines.ranch` `ranchAfterS` in), and `holdS` after, the pet is
+ *   asked for.
+ * - `surprise`: as it says hello she turns to it with a hop (`hop`: `height` m, over `s`); a "!"
+ *   pops over her head (`pop`, m and s; `fill` and `edge` are palette colours).
  * - `pet.lovedS`: once it's full of love (Dad's praise is full-of-love's line), this long before
  *   the naming card.
  * - `care`: it's `thirst` thirsty (its bubble shows) and she walks along with it to `walkTo`
@@ -815,10 +819,15 @@ export const ranchSchema = z.object({
  *   glowing stronger from the first.
  * - `cue`: the green ring of the shared glow round her unicorn's feet (`radius` m across, `width`
  *   m thick, `top` m up), at `strength` of the glow's full, `nudged` once she's been nudged.
- * - `lines`: Dad's lines (ids in voice.lines, each said on 'opening').
+ * - `lines`: the opening's lines (ids in voice.lines, each said on 'opening'): her unicorn's
+ *   hello (`hello`, `ranch`), then Dad's.
  */
 export const openingSchema = z.object({
-  walk: z.object({ points: z.array(vec2).min(2) }),
+  walk: z.object({
+    afterS: z.number().min(0),
+    wait: z.number().int().min(1),
+    points: z.array(vec2).min(3),
+  }),
   unicorn: z.object({ at: vec2, yaw: z.number() }),
   gate: z.object({
     waitS: z.number().min(0),
@@ -826,7 +835,21 @@ export const openingSchema = z.object({
     clearM: z.number().min(0),
     closeS: positive,
   }),
-  greet: z.object({ lookS: z.number().min(0), holdS: positive }),
+  greet: z.object({ lookS: z.number().min(0), ranchAfterS: positive, holdS: positive }),
+  surprise: z.object({
+    hop: z.object({ height: positive, s: positive }),
+    pop: z.object({
+      size: positive,
+      y: positive,
+      rise: z.number().min(0),
+      inS: positive,
+      overshoot: z.number().min(0),
+      holdS: z.number().min(0),
+      outS: positive,
+      fill: name,
+      edge: name,
+    }),
+  }),
   pet: z.object({ lovedS: positive }),
   care: z.object({
     thirst: share,
@@ -844,7 +867,8 @@ export const openingSchema = z.object({
     nudged: share,
   }),
   lines: z.object({
-    welcome: name,
+    hello: name,
+    ranch: name,
     tap: name,
     tapNudge: name,
     pet: name,

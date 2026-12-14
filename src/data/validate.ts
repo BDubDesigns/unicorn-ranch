@@ -976,9 +976,52 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       `She stops within the gate's swing: farther than ${clear.toFixed(2)} m from its hinge`,
     );
   }
-  if (opening.gate.waitS < data.title.play.flyS) {
-    issue(['opening', 'gate', 'waitS'], 'The gate opens before the camera lands (title.play.flyS)');
+  // She waits at the gate on the lane's side of it (it swings open into the yard, away from her),
+  // clear of it by her radius and `clearM`, and it opens only once the camera's landed.
+  const { wait, afterS } = opening.walk;
+  const waitAt = way[wait];
+  if (!waitAt || wait >= way.length - 1) {
+    issue(['opening', 'walk', 'wait'], 'She waits at a point on her way in, before her stop');
+  } else {
+    const inward =
+      (waitAt[0] - gate.at[0]) * Math.sin(gate.yaw) + (waitAt[1] - gate.at[1]) * Math.cos(gate.yaw);
+    const needs = data.walk.hero.radius + opening.gate.clearM;
+    if (inward > -needs) {
+      issue(
+        ['opening', 'walk', 'points', wait],
+        `She waits too near the gate, or past it: ${needs.toFixed(2)} m out on the lane's side`,
+      );
+    }
+    let upM = 0;
+    for (let i = 1; i <= wait; i++) {
+      const a = way[i - 1];
+      const b = way[i];
+      if (a && b) upM += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    }
+    const opensS = afterS + upM / data.walk.hero.speed + opening.gate.waitS;
+    if (opensS < data.title.play.flyS) {
+      issue(
+        ['opening', 'gate', 'waitS'],
+        'The gate opens before the camera lands (title.play.flyS)',
+      );
+    }
   }
+  if (opening.greet.ranchAfterS >= opening.greet.holdS) {
+    issue(
+      ['opening', 'greet', 'ranchAfterS'],
+      "Its hello's second half comes after the pet's asked for",
+    );
+  }
+  const { pop, hop } = opening.surprise;
+  const surprisedS = Math.max(hop.s, pop.inS + pop.holdS + pop.outS);
+  if (surprisedS > opening.greet.holdS) {
+    issue(
+      ['opening', 'surprise'],
+      "Her surprise outlasts the hello (greet.holdS): it'd be cut off",
+    );
+  }
+  colour(pop.fill, ['opening', 'surprise', 'pop', 'fill']);
+  colour(pop.edge, ['opening', 'surprise', 'pop', 'edge']);
   if (opening.cue.nudged < opening.cue.strength) {
     issue(['opening', 'cue', 'nudged'], 'The cue glows fainter once she is nudged');
   }

@@ -2390,14 +2390,23 @@ let frames = 0;
 let since = performance.now();
 let fps = 0;
 
+/** The opening's lines waiting for her unicorn to finish saying hello (nobody talks over it). */
+let openingSaying: string[] = [];
+
 /**
- * The opening (queue 31), as the rules move it on: Dad's lines as each step comes (and his
- * nudges), the gate's creaks and bump, her unicorn looking up from its grazing and greeting her (a
- * happy toss of its head), and each step logged (how long she waited at the last, how many nudges
- * it took). Test hook: <body>'s data-opening is the step it's at.
+ * The opening (queue 31), as the rules move it on: its lines as each step comes (and Dad's
+ * nudges), each once her unicorn's done speaking (its hello comes in two: neither half, nor Dad,
+ * cuts it off), the gate's creaks and bump, her unicorn looking up from its grazing and greeting
+ * her (a happy toss of its head), and each step logged (how long she waited at the last, how many
+ * nudges it took). Test hook: <body>'s data-opening is the step it's at.
  */
 function showOpening(before: GameState): void {
-  for (const id of openingLines(before, state, data)) voice.say(id, state.elapsedS);
+  openingSaying.push(...openingLines(before, state, data));
+  while (openingSaying.length > 0 && voice.speaking !== 'unicorn') {
+    const [id, ...rest] = openingSaying;
+    openingSaying = rest;
+    if (id !== undefined) voice.say(id, state.elapsedS);
+  }
   for (const sound of gateSounds(before, state, data)) voice.sound(data.ranch.gate.sounds[sound]);
   const was = before.opening;
   const now = state.opening;

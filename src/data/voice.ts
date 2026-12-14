@@ -520,15 +520,25 @@ export const voice = {
       on: 'nameAsk',
       cooldownS: 0,
     },
-    // The opening, first game only (queue 31, opening.ts): Dad welcomes her and walks her through
-    // her first pet and her first care job, one step at a time, nudging if she waits (Claude's
-    // placeholder words, for Brandon to rewrite and record; the welcome is his, Dec 12, and the pet's
-    // and the water's are his, Dec 13; the wheel is pink, so his "red wheel" waits on his call). Her pet's
-    // praise is full-of-love's line, as any time.
+    // The opening, first game only (queue 31, opening.ts): her first unicorn says hello as she comes
+    // in (Brandon, Dec 13: "Hello there Lara! Welcome to your new Unicorn Ranch!", in its voice,
+    // Cassie's: two lines, as a name is spliced on only first or last; it took the place of Dad's
+    // welcome, "Welcome to your ranch, {name}!", Dec 12). Then Dad walks her through her first pet
+    // and her first care job, one step at a time, nudging if she waits (Claude's placeholder words,
+    // for Brandon to rewrite and record; the pet's and the water's are his, Dec 13; the wheel is
+    // pink, so his "red wheel" waits on his call). Her pet's praise is full-of-love's line, as any
+    // time.
     {
-      id: 'opening-welcome',
-      who: 'narrator',
-      words: 'Welcome to your ranch, {name}!',
+      id: 'opening-hello',
+      who: 'unicorn',
+      words: 'Hello there, {name}!',
+      on: 'opening',
+      cooldownS: 0,
+    },
+    {
+      id: 'opening-hello-ranch',
+      who: 'unicorn',
+      words: 'Welcome to your new Unicorn Ranch!',
       on: 'opening',
       cooldownS: 0,
     },
