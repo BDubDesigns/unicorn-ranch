@@ -2053,8 +2053,9 @@ export const soundMoments = [
  * The game's recorded sounds (src/data/sounds.ts): each in `samples` (its `files`, in
  * public/<dir>/<file>.<ext>, played in turn; at `volume`; its pitch nudged by up to `vary` a
  * time), all under `master`. What plays at each of her moments (`on`), a stroke's every `strokeM`
- * m (brushing, digging, pushing dirt back); the hose's and the can's water while they run (`loops`, fading `fadeS`, off once
- * `holdS` passes with none); hooves (`hooves`); and the ranch's `music`.
+ * m (brushing, digging, pushing dirt back); the hose's water by what it lands on, and the can's,
+ * while they run (`loops`, fading `fadeS`, off once `holdS` passes with none; the trough's water
+ * rising in pitch as it fills, `filling`); hooves (`hooves`); and the ranch's `music`.
  */
 export const soundsSchema = z.object({
   dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
@@ -2071,7 +2072,14 @@ export const soundsSchema = z.object({
   on: z.record(z.enum(soundMoments), z.string().min(1)),
   strokeM: positive,
   loops: z.object({
-    hose: z.string().min(1),
+    hose: z.object({
+      grass: z.string().min(1),
+      water: z.string().min(1),
+      full: z.string().min(1),
+      soil: z.string().min(1),
+    }),
+    filling: z.object({ from: positive, to: positive, curve: positive }),
+    overflow: z.string().min(1),
     pour: z.string().min(1),
     start: z.string().min(1),
     fadeS: positive,

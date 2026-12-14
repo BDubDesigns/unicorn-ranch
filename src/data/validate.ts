@@ -1526,8 +1526,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   walk(data, []);
   for (const [moment, name] of Object.entries(data.sounds.on))
     sampled(name, ['sounds', 'on', moment]);
-  for (const key of ['hose', 'pour', 'start'] as const) {
+  for (const key of ['overflow', 'pour', 'start'] as const) {
     sampled(data.sounds.loops[key], ['sounds', 'loops', key]);
+  }
+  for (const [on, name] of Object.entries(data.sounds.loops.hose)) {
+    sampled(name, ['sounds', 'loops', 'hose', on]);
+  }
+  // The trough's water rises in pitch as it fills, never falls.
+  const { filling } = data.sounds.loops;
+  if (filling.to < filling.from) {
+    issue(['sounds', 'loops', 'filling', 'to'], 'The water rises in pitch as the trough fills');
   }
   sampled(data.sounds.hooves.sample, ['sounds', 'hooves', 'sample']);
 }
