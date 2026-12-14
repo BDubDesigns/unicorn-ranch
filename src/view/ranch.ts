@@ -37,7 +37,7 @@ import {
   plotWelcomes,
   type GameState,
 } from '../core/state';
-import { readyCount } from '../core/greenhouse';
+import { readyCrops } from '../core/greenhouse';
 import { atMouth, declines, loves, type Point3 } from '../core/treats';
 import {
   pickPose,
@@ -387,6 +387,10 @@ export class RanchView {
   readonly #greenhouse: GreenhouseRoom;
   /** The 🥕 bubble over the greenhouse's roof on the ranch while crops are ready. */
   readonly #roofBubble: ThoughtBubble;
+  /** Each crop's picture for the roof bubble, by its name. */
+  readonly #cropPictures = new Map<string, THREE.Texture>();
+  /** How long the roof bubble's shown (s), to turn between crops that are ready together. */
+  #roofS = 0;
   /** Pictures of her in each hair style and shirt, for her mirror's buttons. */
   readonly outfits: OutfitPictures;
   /** How long (s) since she last put something on at her mirror (she turns round once). */
@@ -718,8 +722,12 @@ export class RanchView {
     this.#greenhouse = new GreenhouseRoom(data, materials);
     this.#scene.add(this.#greenhouse.group);
     this.#greenhouse.group.visible = false;
-    // Its bubble shows the first bed's crop (carrots), as the unicorns' show what they want.
+    // Its bubble shows the crop that's ready (each in turn, if more than one is), as the unicorns'
+    // show what they want.
     const shown = data.greenhouse.beds[0]?.crop ?? '';
+    for (const name of new Set(data.greenhouse.beds.map((bed) => bed.crop))) {
+      this.#cropPictures.set(name, treatTexture(name, data, materials));
+    }
     this.#roofBubble = new ThoughtBubble(
       scene.thought,
       scene.fit.horizontalDeg,
@@ -1041,9 +1049,11 @@ export class RanchView {
       if (event.button !== 0) return;
       canvas.setPointerCapture(event.pointerId);
       down = { x: event.clientX, y: event.clientY, t: performance.now() };
-      // In the greenhouse: a seed, the can, or a ready carrot's leaves under her finger.
-      if (this.#inGreenhouse)
-        this.#greenhouse.press(event.clientX, event.clientY, this.#roomScreen());
+      // In the greenhouse: a ripe berry (picked), a seed, the can, or a ready carrot's leaves under
+      // her finger.
+      if (this.#inGreenhouse) {
+        this.#greenhouse.press(event.clientX, event.clientY, this.#roomScreen(), this.#roomInput());
+      }
       // In the barn's room, a finger can swipe the stall row (see `#placeInside`).
       this.rowDragStart(event.clientX, event.timeStamp);
       // At a wedding, a finger on the garland picks it up, to drag onto the couple.
@@ -2365,14 +2375,20 @@ export class RanchView {
    */
   #showRoofBubble(state: GameState, dtS: number): void {
     const out = this.#mode === 'follow' || this.#mode === 'map';
-    const show = out && readyCount(state, this.#data) > 0;
+    const ready = readyCrops(state, this.#data);
+    const show = out && ready.length > 0;
+    this.#roofS = show ? this.#roofS + dtS : 0;
+    const turn = Math.floor(this.#roofS / this.#data.greenhouse.bubble.turnS);
+    const crop = ready[turn % Math.max(1, ready.length)];
+    const picture = crop === undefined ? undefined : this.#cropPictures.get(crop);
+    if (picture) this.#roofBubble.treatPicture(picture);
     const spot = this.#data.ranch.spots.greenhouse;
     const top = spot.size[1] + spot.roofHeight + this.#data.greenhouse.bubble.above;
     const head = new THREE.Vector3(spot.at[0], top, spot.at[1]);
     const { size, mapSize } = this.#data.greenhouse.bubble;
     const scale = this.#mode === 'map' ? mapSize : size;
     this.#roofBubble.update(show ? 'treat' : null, head, this.#camera, 'far', dtS, scale);
-    if (show) document.body.dataset['roofBubble'] = '';
+    if (show && crop !== undefined) document.body.dataset['roofBubble'] = crop;
     else delete document.body.dataset['roofBubble'];
   }
 
@@ -2397,24 +2413,33 @@ export class RanchView {
   }
 
   /** Test hook: what her finger holds in the greenhouse, whether the can pours, a carrot's pull. */
-  get greenhouseHolding(): { holding: string | null; pouring: boolean; pull: number | null } {
+  get greenhouseHolding(): {
+    holding: string | null;
+    pouring: boolean;
+    pull: number | null;
+    flying: boolean;
+  } {
     const room = this.#greenhouse;
-    return { holding: room.holding, pouring: room.pouring, pull: room.pull };
+    return { holding: room.holding, pouring: room.pouring, pull: room.pull, flying: room.flying };
   }
 
   /**
    * Test hooks (the greenhouse): where its things are on the screen (CSS px), while it's in view: the
-   * seed basket, the can, her basket, a bed's spot, a crop's leaves. Null elsewhere.
+   * seed basket, the can, her basket, a bed's spot, a crop's leaves, a ripe berry, a strawberry
+   * jar's body. Null elsewhere.
    */
   greenhouseOnScreen(
-    what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'sow' | 'pour',
+    what: 'seeds' | 'can' | 'basket' | 'spot' | 'leaves' | 'berry' | 'jar' | 'sow' | 'pour',
     bed = 0,
     spot = 0,
+    index = 0,
   ): [number, number] | null {
     if (!this.#inGreenhouse) return null;
     const screen = this.#roomScreen();
     const room = this.#greenhouse;
-    if (what === 'seeds') return room.seedsOnScreen(screen);
+    if (what === 'seeds') return room.seedsOnScreen(screen, bed);
+    if (what === 'berry') return room.berryOnScreen(bed, spot, index, screen);
+    if (what === 'jar') return room.jarOnScreen(bed, spot, screen);
     if (what === 'can') return room.canOnScreen(screen);
     if (what === 'basket') return room.basketOnScreen(screen);
     if (what === 'spot') return room.spotOnScreen(bed, spot, screen);

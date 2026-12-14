@@ -17,6 +17,9 @@ export const wild = {
     // A soft orange with leafy-green tips (queue 34; Brandon, Dec 12), with her first carrot from
     // the greenhouse: `brings` is any treat, an apple's colour or a crop.
     { look: 'sunnysnap', brings: 'carrot', befriend: 3 },
+    // A strawberry-red coat and a leaf-green mane (queue 35; Brandon, Dec 12), with her first
+    // strawberry from the greenhouse.
+    { look: 'berrybelle', brings: 'strawberry', befriend: 3 },
   ],
   fence: {
     // Left of the yard's middle as she faces the field (m along the fence from its middle).
@@ -39,10 +42,11 @@ export const wild = {
   // them stack on each other and frames just the unicorn"): three slanted bands slap in behind her
   // a beat apart, light ones so a dark unicorn stands out, a soft light behind her, her name and a
   // line, and her sparkles every half second; then the bands slide out and the camera eases back.
-  // Eight seconds in all, the card up for about six and a half (Brandon, Dec 8, was 4: "it could
-  // last longer cuz it looks great 👍 maybe double it").
+  // Six and a half seconds in all, for a wild one and a newborn foal alike (Brandon, Dec 8, was 4:
+  // "it could last longer cuz it looks great 👍 maybe double it", so 8; Dec 13: "drop a second or
+  // two from the length of time it shows the new foal / new wild unicorn card").
   intro: {
-    seconds: 8,
+    seconds: 6.5,
     sparkleEveryS: 0.5,
     fadeS: 0.3,
     card: {
