@@ -587,6 +587,7 @@
         display: none;
       }
       /* The card has the whole screen: the corner buttons step aside while it plays. */
+      body[data-intro] #pause,
       body[data-intro] #map,
       body[data-intro] #done,
       body[data-intro] #hearts,
@@ -780,6 +781,7 @@
       #photo[hidden] {
         display: none;
       }
+      body[data-photo] #pause,
       body[data-photo] #map,
       body[data-photo] #done,
       body[data-photo] #hearts,
@@ -851,6 +853,7 @@
       #snap[hidden] {
         display: none;
       }
+      body[data-snap] #pause,
       body[data-snap] #map,
       body[data-snap] #hearts,
       body[data-wedding='snap'] #tabs {
@@ -900,6 +903,7 @@
       #grown[hidden] {
         display: none;
       }
+      body[data-grown-up] #pause,
       body[data-grown-up] #map,
       body[data-grown-up] #done,
       body[data-grown-up] #hearts,
@@ -1093,6 +1097,7 @@
       #rest[hidden] {
         display: none;
       }
+      body[data-resting] #pause,
       body[data-resting] #map,
       body[data-resting] #done,
       body[data-resting] #hearts,
@@ -1218,6 +1223,7 @@
       #wedding[hidden] {
         display: none;
       }
+      body[data-wedding-card] #pause,
       body[data-wedding-card] #map,
       body[data-wedding-card] #done,
       body[data-wedding-card] #hearts,
@@ -1425,6 +1431,7 @@
         display: none;
       }
       /* The card has the whole screen: the corner buttons step aside while it's up. */
+      body[data-naming] #pause,
       body[data-naming] #map,
       body[data-naming] #done,
       body[data-naming] #hearts {
@@ -1587,7 +1594,49 @@
       #paused button:active {
         transform: scale(0.92);
       }
+      /*
+       * The pause button (Brandon, Dec 13): small and quiet in the bottom-left corner, so a grown-up
+       * (or she) can pause without the phone's back gesture. Half see-through white with two soft
+       * bars drawn (not the ⏸ character, which a phone may draw as a loud emoji); the same pause as
+       * the back gesture. Clear of the grown-ups' secret taps in the top corners. Hidden while
+       * paused, on the title, and wherever that corner holds something of the screen's own.
+       */
+      #pause {
+        position: fixed;
+        left: max(calc(16 * var(--u)), env(safe-area-inset-left));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(7 * var(--u));
+        align-items: center;
+        justify-content: center;
+        width: calc(56 * var(--u));
+        height: calc(56 * var(--u));
+        padding: 0;
+        border: calc(3 * var(--u)) solid rgb(255 255 255 / 85%);
+        border-radius: 50%;
+        background: rgb(255 255 255 / 45%);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #pause span {
+        width: calc(7 * var(--u));
+        height: calc(22 * var(--u));
+        border-radius: calc(3 * var(--u));
+        background: #9b7fc4;
+        pointer-events: none;
+      }
+      #pause:active {
+        transform: scale(0.92);
+      }
+      #pause[hidden],
+      body[data-paused] #pause,
+      body[data-level-up] #pause,
+      body[data-title]:not([data-title='going']) #pause {
+        display: none;
+      }
       /* In class the map, the ✓ and the hearts step aside: the door, top right, is the way out. */
+      body[data-school] #pause,
       body[data-school] #map,
       body[data-school] #done,
       body[data-school] #hearts {
@@ -3163,6 +3212,7 @@
     <div id="title"><div class="sky"></div></div>
     <button id="map" type="button" aria-label="Map">🗺️</button>
     <button id="done" type="button" aria-label="Done" hidden>✓</button>
+    <button id="pause" type="button" aria-label="Pause"><span></span><span></span></button>
     <button id="salt" type="button" aria-label="Salt lick" hidden>🧂</button>
     <div id="hearts" aria-label="Hearts">❤️ 0</div>
     <div id="tabs"></div>

@@ -8,7 +8,26 @@ export const scene = {
   groundRadius: 55,
   fog: { near: 30, far: 62 },
   // Paused, the game shows dimmed behind the ▶ (as behind a level-up's card, a little darker).
-  pause: { dim: 'cardInk', dimShare: 0.55 },
+  // The ⏸ button sits bottom left on every screen but these, where that corner holds the screen's
+  // own buttons (Brandon, Dec 13, option A: "hide the pause on screens where it's in the way"):
+  // up close with a unicorn or at the fence (the tray, the basket's row), a seed plot (its tools),
+  // the barn (the mirror and sun buttons as one steps forward), both mirrors (their pickers), class
+  // (the answers), a wild one's introduction and a wedding. The back gesture pauses everywhere.
+  pause: {
+    dim: 'cardInk',
+    dimShare: 0.55,
+    hideOn: [
+      'care',
+      'plant',
+      'stable',
+      'mirror',
+      'homeMirror',
+      'school',
+      'intro',
+      'wedding',
+      'title',
+    ],
+  },
   // On a phone on its side the view narrows from 54° up and down to 40° at most (34° would draw
   // things exactly as big as upright, but the ranch's subjects need the room above and below: the
   // tree to its top, the unicorn's horn and its thought bubble). A guess, from screenshots.

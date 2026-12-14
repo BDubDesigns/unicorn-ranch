@@ -63,6 +63,42 @@ test("after her first tap the phone's back pauses the game; ▶ plays on, and ba
   expect(errors).toEqual([]);
 });
 
+test('the ⏸ button bottom left pauses as back does: ▶ plays on, and it hides while paused', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?named&new&test');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  const pause = page.getByRole('button', { name: 'Pause' });
+  await expect(pause).toBeVisible();
+  // Small and quiet, in the bottom-left corner, clear of the map button.
+  const box = await pause.boundingBox();
+  const size = page.viewportSize();
+  expect(box && size && box.x < size.width / 4 && box.y > size.height * 0.75).toBe(true);
+  await pause.click();
+  await expect(body).toHaveAttribute('data-paused', '');
+  await expect(pause).toBeHidden();
+  const stopped = await elapsed(page);
+  await page.waitForTimeout(600);
+  expect(await elapsed(page)).toBe(stopped);
+  expect(await savedElapsed(page)).toBe(stopped);
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(body).not.toHaveAttribute('data-paused');
+  await expect(pause).toBeVisible();
+  await expect.poll(() => elapsed(page)).toBeGreaterThan(stopped);
+  // And the phone's back still pauses (▶ armed it).
+  await page.goBack();
+  await expect(body).toHaveAttribute('data-paused', '');
+  expect(errors).toEqual([]);
+});
+
+test('the ⏸ button is not on the title', async ({ page }) => {
+  await page.goto('/?new&test&title');
+  await expect(page.locator('body')).toHaveAttribute('data-title', 'ready', { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeHidden();
+});
+
 test('before her first tap, back leaves as it always does', async ({ page }) => {
   await page.goto('/?named&new&test');
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
