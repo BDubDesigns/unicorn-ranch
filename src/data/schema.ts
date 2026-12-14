@@ -808,8 +808,9 @@ export const ranchSchema = z.object({
  * - `greet`: her unicorn looks up for `lookS`, then trots over; with her (and the gate shut), it
  *   says hello (`lines.hello`, then `lines.ranch` `ranchAfterS` in), and `holdS` after, the pet is
  *   asked for.
- * - `surprise`: as it says hello she turns to it with a hop (`hop`: `height` m, over `s`); a "!"
- *   pops over her head (`pop`, m and s; `fill` and `edge` are palette colours).
+ * - `surprise`: as it says hello she turns to it, her hands to her cheeks (her arms easing into
+ *   `pose` over `inS`, held `holdS`, out over `outS`); a "!" pops over her head (`pop`, m and s;
+ *   `fill` and `edge` are palette colours).
  * - `pet.lovedS`: once it's full of love (Dad's praise is full-of-love's line), this long before
  *   the naming card.
  * - `care`: it's `thirst` thirsty (its bubble shows) and she walks along with it to `walkTo`
@@ -837,7 +838,10 @@ export const openingSchema = z.object({
   }),
   greet: z.object({ lookS: z.number().min(0), ranchAfterS: positive, holdS: positive }),
   surprise: z.object({
-    hop: z.object({ height: positive, s: positive }),
+    pose: jointsSchema,
+    inS: positive,
+    holdS: z.number().min(0),
+    outS: positive,
     pop: z.object({
       size: positive,
       y: positive,

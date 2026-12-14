@@ -1087,8 +1087,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       "Its hello's second half comes after the pet's asked for",
     );
   }
-  const { pop, hop } = opening.surprise;
-  const surprisedS = Math.max(hop.s, pop.inS + pop.holdS + pop.outS);
+  const { pop, inS, holdS, outS } = opening.surprise;
+  const surprisedS = Math.max(inS + holdS + outS, pop.inS + pop.holdS + pop.outS);
   if (surprisedS > opening.greet.holdS) {
     issue(
       ['opening', 'surprise'],
