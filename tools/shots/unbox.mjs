@@ -81,7 +81,7 @@ const at = (s) =>
     }
   }, s * 1000);
 // (`stickers.unbox`'s times: the bow undoing, the bands sliding off, the sides down.)
-const steps = (arg('steps', '0.1,0.6,1.6') || '').split(',').map(Number);
+const steps = (arg('steps', '0.1,0.55,1.7') || '').split(',').map(Number);
 await at(steps[0]);
 await shot('bow undoing');
 await at(steps[1]);

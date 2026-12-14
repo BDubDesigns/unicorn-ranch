@@ -119,14 +119,15 @@ export const stickers = {
   // "Yes your defaults"; round 2: "Im imagining like in cartoons, someone gets a present and it's a
   // box with a ribbon wrapped around. They pull one end of the ribbon, the ribbon unties, each edge
   // of the box falls open"). The box comes closed, wrapped: a ribbon round it both ways, over the
-  // lid and down every side, tied in a bow on top. One of the bow's loose ends (`end`: `across` the
-  // page's px right of the middle) runs from the knot over the lid's front edge and down the front,
-  // glowing. She drags it, down and away (as she drags a sticker): it follows her finger, and the
+  // lid and down every side, tied in a bow where they cross, in the lid's middle. One of the bow's
+  // loose ends (`end`: `across` the page's px right of the middle, lying along the front-to-back
+  // band) runs from the knot over the lid's front edge and down the front, glowing. She drags it, down and away (as she drags a sticker): it follows her finger, and the
   // bow's loop on its side pulls through and shrinks; once her finger's gone `pullPx` (the page's
   // px) the bow comes undone. Let go sooner, the end springs back over `backS`. Waiting, the end
   // wiggles over `wiggleS`, `wiggleAfterS` after the box comes and every `wiggleEveryS`. Undone
   // (times from then, s): the bow's loops pull through and its ends go limp and slide away over
-  // `bowS`; the bands slip off the lid and slide down off the sides at `bandsAtS` (over `bandsS`);
+  // `bowS`; the bands loosen, slip off the lid and slide down off the sides, dropping away below
+  // the box, at `bandsAtS` (over `bandsS`);
   // then the lid pops at `lidAtS` (over `lidS`); the four sides fall open flat at `sidesAtS` (over
   // `sidesS`); the prize rises at `riseAtS` (over `riseS`) with `sparkles` sparkles flying out over
   // `sparkleS` and the chime; Dad names it at `sayAfterS` (its `prize` line); the ✓ comes at
@@ -138,20 +139,20 @@ export const stickers = {
     wiggleAfterS: 4,
     wiggleEveryS: 4,
     wiggleS: 0.7,
-    end: { across: 26 },
+    end: { across: 3 },
     bowS: 0.45,
-    bandsAtS: 0.3,
-    bandsS: 0.45,
-    lidAtS: 0.75,
+    bandsAtS: 0.25,
+    bandsS: 0.55,
+    lidAtS: 0.8,
     lidS: 0.45,
-    sidesAtS: 0.9,
+    sidesAtS: 0.95,
     sidesS: 0.55,
-    riseAtS: 1.25,
+    riseAtS: 1.3,
     riseS: 0.6,
     sparkles: 8,
     sparkleS: 0.9,
-    sayAfterS: 1.85,
-    takeAtS: 2.3,
+    sayAfterS: 1.9,
+    takeAtS: 2.35,
     size: { across: 118, tall: 88, deep: 104 },
     tilt: { down: 26, turn: 24 },
   },

@@ -1662,10 +1662,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (unbox.lidAtS > unbox.sidesAtS) {
     issue(unboxAt('sidesAtS'), 'The sides fall before the lid pops');
   }
-  // Its loose end hangs on the box's front, clear of the band down its middle.
+  // Its loose end lies along the band down the box's front (round 2: the knot where the bands
+  // cross, the end on top of its band), never off its edge.
   const halfBand = (unbox.size.across * 0.18) / 2;
-  if (Math.abs(unbox.end.across) < halfBand || Math.abs(unbox.end.across) > unbox.size.across / 2) {
-    issue(unboxAt('end', 'across'), 'Not on the box’s front beside its band');
+  if (Math.abs(unbox.end.across) > halfBand) {
+    issue(unboxAt('end', 'across'), 'Not along the band down the box’s front');
   }
   if (unbox.sidesAtS > unbox.riseAtS) issue(unboxAt('riseAtS'), 'It rises before the sides fall');
   if (unbox.sayAfterS < unbox.riseAtS) issue(unboxAt('sayAfterS'), 'Named before it rises');

@@ -2465,8 +2465,16 @@
         animation: band-down var(--bands) ease-in var(--bands-at) forwards;
       }
       @keyframes band-down {
+        15% {
+          translate: 0 calc(4 * var(--u));
+          scale: 1.12 1;
+        }
+        80% {
+          opacity: 1;
+        }
         to {
-          translate: 0 calc(var(--box-tall) * 0.8);
+          translate: 0 calc(var(--box-tall) * 1.6);
+          scale: 1.12 1;
           opacity: 0;
         }
       }
@@ -2474,8 +2482,15 @@
         animation: band-off-lid var(--bands) ease-in var(--bands-at) forwards;
       }
       @keyframes band-off-lid {
+        15% {
+          scale: 1.1 1;
+        }
+        70% {
+          opacity: 1;
+        }
         to {
-          translate: 0 45%;
+          translate: 0 110%;
+          scale: 1.1 1;
           opacity: 0;
         }
       }
@@ -2483,8 +2498,15 @@
         animation-name: band-off-lid-across;
       }
       @keyframes band-off-lid-across {
+        15% {
+          scale: 1 1.1;
+        }
+        70% {
+          opacity: 1;
+        }
         to {
-          translate: 45% 0;
+          translate: 110% 0;
+          scale: 1 1.1;
           opacity: 0;
         }
       }
@@ -2513,14 +2535,16 @@
         }
       }
       /* The bow faces her whatever the box's turn: its turn and tilt undone. */
+      /* (Its knot, the picture's middle, exactly over the lid's middle: where the bands cross.) */
       #book .prize .bow {
         left: calc(-50 * var(--u));
-        top: calc(-46 * var(--u));
+        top: calc(-30 * var(--u));
         width: calc(100 * var(--u));
         height: calc(60 * var(--u));
         color: var(--prize-ribbon);
+        /* (Then toward her in its own space: drawn over the lid, never half through it.) */
         transform: translate3d(0, calc(-1 * var(--box-tall)), 0) rotateY(calc(-1 * var(--box-turn)))
-          rotateX(var(--box-down));
+          rotateX(var(--box-down)) translateZ(calc(36 * var(--u)));
       }
       #book .prize .bow svg {
         width: 100%;
