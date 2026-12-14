@@ -10,17 +10,22 @@ import {
   type CropState,
 } from '../core/greenhouse';
 import type { GameState } from '../core/state';
-import type { GameData } from '../data';
+import type { Crop, GameData } from '../data';
 import { box } from './buildings';
-import { carrotLeaves, carrotModel } from './carrot';
+import { cropDrawing, pickedModel, type CropDrawing, type CropMount } from './crop';
+import { berryMiddle } from './strawberry';
 import { RimGlow } from './glow';
+import { addJar, jarPockets } from './jar';
 import { steppingStones } from './scenery';
 import type { Materials } from './materials';
 import { Parts } from './parts';
 import { Pops } from './pops';
 import { dropTexture, treatTexture } from './thought';
 
-/** What the greenhouse hands back to the rules: a seed planted, a crop watered, a carrot tugged up. */
+/**
+ * What the greenhouse hands back to the rules: a seed planted, a crop watered, one picked (a carrot
+ * tugged up, a strawberry tapped off its bush).
+ */
 export interface GreenhouseInput {
   plant: (bed: number, spot: number) => void;
   water: (bed: number, spot: number) => void;
@@ -33,27 +38,33 @@ export interface Screen {
   rect: DOMRect;
 }
 
-/** What her finger's holding: a seed from the basket, the can, or a carrot by its leaves. */
+/** What her finger's holding: a seed from a basket (of its crop), the can, or a carrot by its leaves. */
 type Holding =
-  | { kind: 'seed'; x: number; y: number }
+  | { kind: 'seed'; crop: string; x: number; y: number }
   | { kind: 'can'; x: number; y: number }
   | { kind: 'tug'; bed: number; spot: number; fromY: number; pull: number };
 
-/** One spot in a bed as drawn: its soil, a mound, the sprout, leaves and the carrot, its drop. */
+/**
+ * One spot in a bed as drawn: its soil, a mound, its crop's stages (`drawing`: a carrot's sprout,
+ * leaves and root; a strawberry's sprout, bush, flowers and berries), its drop.
+ */
 interface SpotView {
   bed: number;
   spot: number;
+  crop: Crop;
   at: THREE.Vector3;
   soil: THREE.MeshToonMaterial;
   mound: THREE.Mesh;
-  sprout: THREE.Group;
-  leaves: THREE.Group;
-  carrot: THREE.Group;
+  drawing: CropDrawing;
+  /** How tall each stage's drawing stands (m), for the water drop over it. */
+  heights: Map<string, number>;
   drop: THREE.Sprite;
   /** The stage drawn last, and how long since it came (its pop). */
   stage: string | null;
   popS: number;
-  /** The carrot's lift as drawn (eased back down when she lets go too soon). */
+  /** The fruit picked off it so far, by index (the view's record of which: the rules count them). */
+  gone: number[];
+  /** A carrot's lift as drawn (eased back down when she lets go too soon). */
   lift: number;
   /** How wet its soil looks (eased toward the crop's water). */
   wet: number;
@@ -61,6 +72,30 @@ interface SpotView {
   glow: RimGlow;
   /** Its countdown ring, emptying to its next job (see `greenhouse.timer`). */
   timer: THREE.Mesh;
+}
+
+/** A seed basket on the bench (one a bed), its origin at its foot: swelling as a cue, its glow. */
+interface SeedBasket {
+  bed: number;
+  crop: string;
+  group: THREE.Group;
+  glow: RimGlow;
+  /** The top of its heap of seeds, where her finger takes one (room frame). */
+  top: THREE.Vector3;
+}
+
+/**
+ * Something just picked, on its way to her basket: a strawberry pops (swells, `popS`) where it was,
+ * then it arcs over (`flyS`); a carrot arcs over from where it came out.
+ */
+interface Flyer {
+  crop: string;
+  group: THREE.Group;
+  from: THREE.Vector3;
+  s: number;
+  popS: number;
+  flyS: number;
+  busy: boolean;
 }
 
 /** A soft pop: up from nothing, a little past full size, and back. */
@@ -78,11 +113,12 @@ function popIn(t: number): number {
  * of flowers and the watering can, the raised beds in front, and her basket on the floor.
  *
  * It draws the beds as the rules say (each spot's soil darker the wetter, a mound, a sprout, leaves,
- * a ready carrot's orange shoulders, each stage popping in; a water drop over a thirsty one) and
- * handles her finger here: a seed dragged from the basket to a spot (it glows where it'll go),
- * the can dragged over a bed (it tips and pours, sparkles where it waters), a ready carrot tugged
- * up by its leaves (it pops out and arcs into her basket). Whatever's next always shows, in her
- * cues' green glow (see #drawCues). It hands what she did back as
+ * a ready carrot's orange shoulders, a strawberry bush's flowers and berries, each stage popping
+ * in; a water drop over a thirsty one) and handles her finger here: a seed dragged from its basket
+ * to a spot in its crop's bed (it glows where it'll go), the can dragged over a bed (it tips and
+ * pours, sparkles where it waters), a ready carrot tugged up by its leaves (it pops out and arcs
+ * into her basket), a ripe strawberry tapped off its bush (it pops and arcs in too). Whatever's
+ * next always shows, in her cues' green glow (see #drawCues). It hands what she did back as
  * `GreenhouseInput`; it never changes the state.
  */
 export class GreenhouseRoom {
@@ -104,20 +140,18 @@ export class GreenhouseRoom {
   readonly #canBody = new THREE.Group();
   readonly #canGlow: RimGlow;
   readonly #seed: THREE.Mesh;
-  readonly #seedsTop: THREE.Vector3;
-  /** The seed basket on the bench (its origin at its foot), swelling as a cue, and its glow. */
-  readonly #seedBasket = new THREE.Group();
-  readonly #seedGlow: RimGlow;
-  /** What's cued now (for the test hooks): the basket, the can, ready carrots; each spot's glow. */
+  /** The seed baskets on the bench, one a bed. */
+  readonly #seedBaskets: SeedBasket[] = [];
+  /** What's cued now (for the test hooks): the baskets, the can, ready crops; each spot's glow. */
   #cued: { things: string; spots: string } = { things: '', spots: '' };
   /** Each spot's countdown (for the test hooks): tenths left, 9 to 0, or "-" with none. */
   #timers = '';
   readonly #sparkles: Pops;
   #sparkleS = 0;
   readonly #basketAt: THREE.Vector3;
-  readonly #inBasket: THREE.Group[] = [];
-  readonly #flyer: THREE.Group;
-  #fly: { from: THREE.Vector3; s: number } | null = null;
+  /** What's drawn in her basket: a slot each, with a model for each crop (shown as she has them). */
+  readonly #inBasket: Map<string, THREE.Group>[] = [];
+  readonly #flyers: Flyer[] = [];
   #holding: Holding | null = null;
   #pouring = false;
   #state: GameState | null = null;
@@ -228,71 +262,31 @@ export class GreenhouseRoom {
       const bloom = flowers[i % flowers.length] ?? colours.sparkle;
       parts.add(new THREE.SphereGeometry(0.045, 8, 6), bloom, [x + 0.03, bh + 0.27, bz + 0.03]);
     }
-    // The seed basket on the bench: a round woven basket heaped with seeds, in a group of its own
-    // (its origin at its foot) so it can swell as a cue, its glow round its rim.
-    const seeds = config.seeds;
-    const seedColour = this.#seedColour();
-    const basketParts = new Parts();
-    basketParts.add(
-      new THREE.CylinderGeometry(seeds.radius, seeds.radius * 0.8, seeds.height, 16),
-      colours.basket,
-      [0, seeds.height / 2, 0],
-    );
-    basketParts.add(
-      new THREE.TorusGeometry(seeds.radius, 0.022, 6, 20),
-      colours.weave,
-      [0, seeds.height, 0],
-      [Math.PI / 2, 0, 0],
-    );
-    for (let i = 0; i < 14; i++) {
-      const a = i * 2.4;
-      const r = seeds.radius * 0.75 * Math.sqrt((i + 0.5) / 14);
-      basketParts.add(
-        new THREE.SphereGeometry(0.03, 6, 5),
-        seedColour,
-        [Math.cos(a) * r, seeds.height + 0.01 + (i % 3) * 0.008, Math.sin(a) * r],
-        [0, 0, 0],
-        [1, 0.7, 1.4],
-      );
+    // A seed basket for each bed she plants on the bench, with a picture of its crop on a stick in
+    // it (none for a bed that comes planted).
+    for (const [index, bed] of config.beds.entries()) {
+      if (bed.seeds !== undefined) {
+        this.#seedBaskets.push(this.#seedBasketFor(index, bed.crop, bed.seeds));
+      }
     }
-    this.#seedsTop = new THREE.Vector3(seeds.x, bh + seeds.height, bz);
-    // A picture of the crop on a stick in it, so it reads as that crop's seeds.
-    const stick: [number, number, number] = [
-      seeds.radius * 0.55,
-      seeds.height,
-      -seeds.radius * 0.3,
-    ];
-    basketParts.add(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 5), colours.benchDark, [
-      stick[0],
-      stick[1] + 0.1,
-      stick[2],
-    ]);
-    for (const mesh of basketParts.merge(materials)) this.#seedBasket.add(mesh);
-    const packet = new THREE.Sprite(
-      // (Its clear corners drawn as nothing, so the glass behind still shows through them.)
-      new THREE.SpriteMaterial({
-        map: treatTexture(this.#firstName(), data, materials),
-        alphaTest: 0.5,
-      }),
-    );
-    packet.scale.setScalar(0.2);
-    packet.position.set(stick[0], stick[1] + 0.3, stick[2]);
-    this.#seedBasket.add(packet);
-    this.#seedGlow = new RimGlow(
-      data.scene.glow,
-      { radius: seeds.radius + data.scene.glow.width, top: seeds.height },
-      materials,
-    );
-    this.#seedBasket.add(this.#seedGlow.group);
-    this.#seedBasket.position.set(seeds.x, bh, bz);
-    this.group.add(this.#seedBasket);
 
-    // The beds: a wooden frame round each, soil inside, a soil patch under each spot (darker the
-    // wetter, its own material), and what grows there.
+    // The beds: a wooden frame round each, soil inside (or a strawberry jar for each spot), a soil
+    // patch under each spot (darker the wetter, its own material), and what grows there.
     this.#soilTop = [];
     for (const [bedIndex, bed] of config.beds.entries()) {
       const crop = data.crops[bed.crop];
       if (!crop) throw new Error(`No crop ${bed.crop}`);
+      if (bed.look === 'jar') {
+        const top = bed.height - config.jar.soil;
+        this.#soilTop.push(top);
+        for (let spot = 0; spot < bed.cols * bed.rows; spot++) {
+          const p = spotIn(bedIndex, spot, data);
+          if (!p) continue;
+          addJar(parts, p, bed.height, config.jar, colours.soil, this.#mirrored(bedIndex, spot));
+          this.#spots.push(this.#spotView(bedIndex, spot, p, top, crop));
+        }
+        continue;
+      }
       const [cx, cz] = bed.at;
       const w = bed.cols * bed.apart;
       const d = bed.rows * bed.apart;
@@ -314,18 +308,39 @@ export class GreenhouseRoom {
       parts.add(box(w, top, d, 0.02), colours.soil, [cx, top / 2, cz]);
       for (let spot = 0; spot < bed.cols * bed.rows; spot++) {
         const p = spotIn(bedIndex, spot, data);
-        if (p) this.#spots.push(this.#spotView(bedIndex, spot, p, top, crop.colours));
+        if (p) this.#spots.push(this.#spotView(bedIndex, spot, p, top, crop));
       }
     }
 
-    // Her basket on the floor by the beds, with the carrots she's picked in it.
+    // Her basket on the floor by the beds, with what she's picked in it: open at the top (turned
+    // like a pot: up its outside, over the rim and down its inside to a floor `floor` of the way
+    // up), so what's in it shows from above. (It was a solid drum, its lid hiding all but specks.)
     const basket = config.basket;
     const [kx, kz] = basket.at;
+    const inside = basket.radius - basket.wall;
+    const floorY = basket.height * basket.floor;
+    const outline: [number, number][] = [
+      [0, 0],
+      [basket.radius * 0.8, 0],
+      [basket.radius, basket.height],
+      [inside, basket.height],
+      [inside * 0.92, floorY],
+      [0, floorY],
+    ];
     parts.add(
-      new THREE.CylinderGeometry(basket.radius, basket.radius * 0.8, basket.height, 16),
+      new THREE.LatheGeometry(
+        outline.map(([r, y]) => new THREE.Vector2(r, y)),
+        20,
+      ),
       colours.basket,
-      [kx, basket.height / 2, kz],
+      [kx, 0, kz],
     );
+    // Its inside floor a shade darker, so the treats stand out on it.
+    parts.add(new THREE.CircleGeometry(inside * 0.92, 20).rotateX(-Math.PI / 2), colours.weave, [
+      kx,
+      floorY + 0.002,
+      kz,
+    ]);
     parts.add(
       new THREE.TorusGeometry(basket.radius, 0.025, 6, 20),
       colours.weave,
@@ -338,21 +353,46 @@ export class GreenhouseRoom {
       kz,
     ]);
     this.#basketAt = new THREE.Vector3(kx, basket.height, kz);
-    const shown = this.#firstCrop();
     for (let i = 0; i < basket.shown; i++) {
-      const carrot = carrotModel(config.plant.carrot * 0.8, shown, materials);
       const a = i * 2.3;
-      const r = basket.radius * 0.5 * Math.sqrt((i + 0.5) / basket.shown);
-      carrot.position.set(kx + Math.cos(a) * r, basket.height - 0.02 + (i % 2) * 0.02, kz);
-      carrot.position.z += Math.sin(a) * r;
-      carrot.rotation.set(1.1, a, 0.3);
-      carrot.visible = false;
-      this.#inBasket.push(carrot);
-      this.group.add(carrot);
+      const r = inside * 0.78 * Math.sqrt((i + 0.5) / basket.shown);
+      const slot = new Map<string, THREE.Group>();
+      for (const [name, crop] of Object.entries(data.crops)) {
+        const model = pickedModel(crop, config.plant.carrot * 0.8, materials);
+        // (Lying on its floor, every other one a little higher, heaped.)
+        model.position.set(
+          kx + Math.cos(a) * r,
+          floorY + 0.03 + (i % 2) * 0.025,
+          kz + Math.sin(a) * r,
+        );
+        model.rotation.set(crop.model === 'carrot' ? 1.1 : 1.35, a, 0.3);
+        model.visible = false;
+        slot.set(name, model);
+        this.group.add(model);
+      }
+      this.#inBasket.push(slot);
     }
-    this.#flyer = carrotModel(config.plant.carrot, shown, materials, config.plant.ready * 0.7);
-    this.#flyer.visible = false;
-    this.group.add(this.#flyer);
+    // What flies to her basket as it's picked: as many at once of each crop as a quick finger can
+    // pick before the first lands (a bush's berries, and one more).
+    for (const [name, crop] of Object.entries(data.crops)) {
+      for (let i = 0; i <= crop.picks; i++) {
+        const tapped = crop.pick === 'tap';
+        const group = tapped
+          ? pickedModel(crop, config.plant.bush.berry / 0.62, materials)
+          : pickedModel(crop, config.plant.carrot, materials, config.plant.ready * 0.7);
+        group.visible = false;
+        this.group.add(group);
+        this.#flyers.push({
+          crop: name,
+          group,
+          from: new THREE.Vector3(),
+          s: 0,
+          popS: tapped ? config.tap.popS : 0,
+          flyS: tapped ? config.tap.flyS : config.tug.flyS,
+          busy: false,
+        });
+      }
+    }
 
     for (const mesh of parts.merge(materials)) this.group.add(mesh);
 
@@ -375,7 +415,7 @@ export class GreenhouseRoom {
     this.group.add(this.#drops);
     this.#seed = new THREE.Mesh(
       new THREE.SphereGeometry(config.seed.size / 2, 10, 8),
-      materials.get(seedColour),
+      materials.get(this.#cropOf(config.beds[0]?.crop ?? '').seed),
     );
     this.#seed.scale.set(1, 0.7, 1.4);
     this.#seed.visible = false;
@@ -403,20 +443,84 @@ export class GreenhouseRoom {
     });
   }
 
-  /** The crop the basket's seeds and her basket's carrots are drawn as: the first bed's. */
-  #firstName(): string {
-    return this.#config.beds[0]?.crop ?? '';
-  }
-
-  #firstCrop(): GameData['crops'][string] {
-    const name = this.#firstName();
+  /** A crop's look, by its name (the data's checked: every bed's crop is there). */
+  #cropOf(name: string): Crop {
     const crop = this.#data.crops[name];
     if (!crop) throw new Error(`No crop ${name}`);
     return crop;
   }
 
-  #seedColour(): string {
-    return this.#firstCrop().seed;
+  /**
+   * A bed's seed basket on the bench, at `x` along it: a round woven basket heaped with its crop's
+   * seeds, in a group of its own (its origin at its foot) so it can swell as a cue, its glow round
+   * its rim, and a picture of its crop on a stick in it, so it reads as that crop's seeds.
+   */
+  #seedBasketFor(bed: number, cropName: string, x: number): SeedBasket {
+    const { seeds, colours, bench } = this.#config;
+    const [, bz] = bench.at;
+    const bh = bench.size[1];
+    const materials = this.#materials;
+    const crop = this.#cropOf(cropName);
+    const parts = new Parts();
+    parts.add(
+      new THREE.CylinderGeometry(seeds.radius, seeds.radius * 0.8, seeds.height, 16),
+      colours.basket,
+      [0, seeds.height / 2, 0],
+    );
+    parts.add(
+      new THREE.TorusGeometry(seeds.radius, 0.022, 6, 20),
+      colours.weave,
+      [0, seeds.height, 0],
+      [Math.PI / 2, 0, 0],
+    );
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.4;
+      const r = seeds.radius * 0.75 * Math.sqrt((i + 0.5) / 14);
+      parts.add(
+        new THREE.SphereGeometry(0.03, 6, 5),
+        crop.seed,
+        [Math.cos(a) * r, seeds.height + 0.01 + (i % 3) * 0.008, Math.sin(a) * r],
+        [0, 0, 0],
+        [1, 0.7, 1.4],
+      );
+    }
+    const stick: [number, number, number] = [
+      seeds.radius * 0.55,
+      seeds.height,
+      -seeds.radius * 0.3,
+    ];
+    parts.add(new THREE.CylinderGeometry(0.008, 0.008, 0.3, 5), colours.benchDark, [
+      stick[0],
+      stick[1] + 0.1,
+      stick[2],
+    ]);
+    const group = new THREE.Group();
+    for (const mesh of parts.merge(materials)) group.add(mesh);
+    const packet = new THREE.Sprite(
+      // (Its clear corners drawn as nothing, so the glass behind still shows through them.)
+      new THREE.SpriteMaterial({
+        map: treatTexture(cropName, this.#data, materials),
+        alphaTest: 0.5,
+      }),
+    );
+    packet.scale.setScalar(0.2);
+    packet.position.set(stick[0], stick[1] + 0.3, stick[2]);
+    group.add(packet);
+    const glow = new RimGlow(
+      this.#data.scene.glow,
+      { radius: seeds.radius + this.#data.scene.glow.width, top: seeds.height },
+      materials,
+    );
+    group.add(glow.group);
+    group.position.set(x, bh, bz);
+    this.group.add(group);
+    return {
+      bed,
+      crop: cropName,
+      group,
+      glow,
+      top: new THREE.Vector3(x, bh + seeds.height, bz),
+    };
   }
 
   /** The glass: the back and side walls above the base, and both slopes of the roof. */
@@ -460,15 +564,9 @@ export class GreenhouseRoom {
   }
 
   /** One spot's drawing, at its place in a bed (room frame), on soil `top` high. */
-  #spotView(
-    bed: number,
-    spot: number,
-    p: [number, number],
-    top: number,
-    look: GameData['crops'][string]['colours'],
-  ): SpotView {
-    const { plant, colours, beds } = this.#config;
-    const apart = beds[bed]?.apart ?? 0.4;
+  #spotView(bed: number, spot: number, p: [number, number], top: number, crop: Crop): SpotView {
+    const { plant, colours } = this.#config;
+    const apart = this.#spotSize(bed);
     const at = new THREE.Vector3(p[0], top, p[1]);
     const soil = this.#materials.plain(colours.patch);
     const patch = new THREE.Mesh(new THREE.CircleGeometry(apart * 0.42, 20), soil);
@@ -481,21 +579,16 @@ export class GreenhouseRoom {
     );
     mound.scale.y = 0.55;
     mound.position.copy(at);
-    const sprout = carrotLeaves(
-      plant.ready * plant.sprout,
-      look.leaf,
-      look.light,
-      this.#materials,
-      2,
-    );
-    sprout.position.copy(at);
-    const leaves = carrotLeaves(plant.ready * plant.leaves, look.leaf, look.light, this.#materials);
-    leaves.position.copy(at);
-    const crop = this.#data.crops[this.#config.beds[bed]?.crop ?? ''];
-    const carrot = crop
-      ? carrotModel(plant.carrot, crop, this.#materials, plant.ready)
-      : new THREE.Group();
-    carrot.position.copy(at);
+    const drawing = cropDrawing(crop, this.#data, this.#materials, this.#mountOf(bed, spot, top));
+    const heights = new Map<string, number>();
+    for (const [id, stage] of drawing.stages) {
+      stage.position.copy(at);
+      stage.visible = false;
+      this.group.add(stage);
+      const box = new THREE.Box3().setFromObject(stage);
+      heights.set(id, Math.max(plant.mound, box.max.y - at.y));
+    }
+    heights.set('seed', plant.mound);
     const drop = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: dropTexture(this.#materials.colour(colours.water)),
@@ -506,37 +599,94 @@ export class GreenhouseRoom {
     );
     drop.scale.setScalar(plant.drop.size);
     drop.renderOrder = 3;
+    // In a jar its glow and ring lie on the jar's lip (inside it, the lip would hide them).
+    const jar = this.#config.beds[bed]?.look === 'jar' ? this.#config.jar : null;
+    const rimUp = jar ? jar.soil : 0;
     const glow = new RimGlow(
       this.#data.scene.glow,
-      { radius: apart * this.#config.cues.ring, top: 0.01 },
+      {
+        radius: jar ? jar.mouth + jar.lip : apart * this.#config.cues.ring,
+        top: 0.01 + rimUp,
+      },
       this.#materials,
     );
     glow.group.position.copy(at);
     this.group.add(glow.group);
-    const timer = this.#timerRing(apart);
-    timer.position.set(at.x, top + 0.012, at.z);
+    const timer = this.#timerRing(jar ? (jar.mouth + jar.lip) / this.#config.timer.radius : apart);
+    timer.position.set(at.x, top + rimUp + 0.012, at.z);
     this.group.add(timer);
-    for (const o of [mound, sprout, leaves, carrot, drop]) {
+    for (const o of [mound, drop]) {
       o.visible = false;
       this.group.add(o);
     }
     return {
       bed,
       spot,
+      crop,
       at,
       soil,
       mound,
-      sprout,
-      leaves,
-      carrot,
+      drawing,
+      heights,
       drop,
       stage: null,
       popS: Infinity,
+      gone: [],
       lift: 0,
       wet: 0,
       glow,
       timer,
     };
+  }
+
+  /**
+   * Where a strawberry jar's plants grow, from a spot's middle on its soil `top` m up (its lip, and
+   * each pocket: see `jarPockets`); null for a wooden bed.
+   */
+  #mountOf(bed: number, spot: number, top: number): CropMount | null {
+    const b = this.#config.beds[bed];
+    if (b?.look !== 'jar') return null;
+    const { jar } = this.#config;
+    const mirrored = this.#mirrored(bed, spot);
+    return {
+      lip: { out: jar.mouth + jar.lip, up: jar.soil },
+      mirrored,
+      pockets: jarPockets(b.height, jar, mirrored).map(({ at, turn }) => ({
+        at: new THREE.Vector3(at[0], at[1] - top, at[2]),
+        turn,
+        rim: jar.pocket * 0.45,
+      })),
+    };
+  }
+
+  /** Whether a spot's jar is mirrored: every other row from the front (see `jar.mirrorRows`). */
+  #mirrored(bed: number, spot: number): boolean {
+    const b = this.#config.beds[bed];
+    if (b?.look !== 'jar' || !this.#config.jar.mirrorRows) return false;
+    return (b.rows - 1 - Math.floor(spot / b.cols)) % 2 === 1;
+  }
+
+  /**
+   * How big a bed's spots are drawn (its patch, glow and countdown ring are shares of it): the
+   * space from one to the next in a wooden bed, or a jar's mouth (its soil, inside its lip).
+   */
+  #spotSize(bed: number): number {
+    const b = this.#config.beds[bed];
+    if (!b) return 0.4;
+    return b.look === 'jar' ? this.#config.jar.mouth * 2 : b.apart;
+  }
+
+  /** The drawing a spot shows at a stage: its own, or (one the model doesn't draw) the one before. */
+  #stageDrawing(view: SpotView, stage: string | null): THREE.Group | null {
+    if (stage === null || stage === 'seed') return null;
+    const own = view.drawing.stages.get(stage);
+    if (own) return own;
+    const order = view.crop.stages.map((s) => s.id);
+    for (let i = order.indexOf(stage) - 1; i >= 0; i--) {
+      const before = view.drawing.stages.get(order[i] ?? '');
+      if (before) return before;
+    }
+    return null;
   }
 
   /**
@@ -662,14 +812,34 @@ export class GreenhouseRoom {
     return hit ? hit.sub(this.group.position) : null;
   }
 
-  /** The soil's height in the beds (the first bed's). */
-  get #soil(): number {
-    return this.#soilTop[0] ?? 0.25;
+  /**
+   * Where something she carries `lift` m over the soil rides under her finger: over whichever bed
+   * (of `crop`, for a seed) it's over, at that bed's soil (a jar's is higher than the wooden bed's),
+   * the highest first; over none, at the first bed's.
+   */
+  #ride(
+    x: number,
+    y: number,
+    lift: number,
+    aboveUp: number,
+    screen: Screen,
+    crop?: string,
+  ): THREE.Vector3 | null {
+    const beds = this.#config.beds
+      .map((bed, index) => ({ bed, top: this.#soilTop[index] ?? 0.25 }))
+      .filter(({ bed }) => crop === undefined || bed.crop === crop)
+      .sort((a, b) => b.top - a.top);
+    for (const { bed, top } of beds) {
+      const at = this.#onLevel(x, y, top + lift, aboveUp, screen);
+      if (at && this.#overBed(at, [bed])) return at;
+    }
+    return this.#onLevel(x, y, (this.#soilTop[0] ?? 0.25) + lift, aboveUp, screen);
   }
 
-  /** Where the seed basket, the can (its body), her basket and each spot are on the screen. */
-  seedsOnScreen(screen: Screen): [number, number] {
-    return this.#toScreen(this.#seedsTop, screen);
+  /** Where a bed's seed basket, the can (its body), her basket and each spot are on the screen. */
+  seedsOnScreen(screen: Screen, bed = 0): [number, number] | null {
+    const basket = this.#seedBaskets.find((b) => b.bed === bed);
+    return basket?.group.visible ? this.#toScreen(basket.top, screen) : null;
   }
 
   canOnScreen(screen: Screen): [number, number] {
@@ -685,8 +855,23 @@ export class GreenhouseRoom {
   }
 
   spotOnScreen(bed: number, spot: number, screen: Screen): [number, number] | null {
-    const view = this.#spots.find((s) => s.bed === bed && s.spot === spot);
+    const view = this.#view(bed, spot);
     return view ? this.#toScreen(view.at, screen) : null;
+  }
+
+  /**
+   * Where a spot's strawberry jar's body is on the screen: its middle just under its lip (a test
+   * hook's tap on a jar, nearest the jar behind it); null for a wooden bed's spot.
+   */
+  jarOnScreen(bed: number, spot: number, screen: Screen): [number, number] | null {
+    const view = this.#view(bed, spot);
+    if (!view || this.#config.beds[bed]?.look !== 'jar') return null;
+    const { jar } = this.#config;
+    return this.#toScreen(view.at.clone().setY(view.at.y + jar.soil - jar.lip), screen);
+  }
+
+  #view(bed: number, spot: number): SpotView | undefined {
+    return this.#spots.find((s) => s.bed === bed && s.spot === spot);
   }
 
   /**
@@ -700,21 +885,46 @@ export class GreenhouseRoom {
     spot: number,
     screen: Screen,
   ): [number, number] | null {
-    const view = this.#spots.find((s) => s.bed === bed && s.spot === spot);
+    const view = this.#view(bed, spot);
     if (!view) return null;
     const { seed, can } = this.#config;
     const ride = kind === 'sow' ? seed : can;
-    const at = new THREE.Vector3(view.at.x, this.#soil + ride.lift, view.at.z);
+    const at = new THREE.Vector3(view.at.x, view.at.y + ride.lift, view.at.z);
     const [x, y] = this.#toScreen(at, screen);
     return [x, y + ride.aboveUp * screen.rect.height];
   }
 
   /** Where a crop's leaves are on the screen (what she grabs to tug it). */
   leavesOnScreen(bed: number, spot: number, screen: Screen): [number, number] | null {
-    const view = this.#spots.find((s) => s.bed === bed && s.spot === spot);
+    const view = this.#view(bed, spot);
     if (!view) return null;
     const up = this.#config.plant.ready * 0.45;
     return this.#toScreen(view.at.clone().add(new THREE.Vector3(0, up, 0)), screen);
+  }
+
+  /**
+   * Where a ripe berry on a bush is on the screen (its middle: what she taps), the `index`th of
+   * those still on it; or null if it's not ready or has none left there.
+   */
+  berryOnScreen(bed: number, spot: number, index: number, screen: Screen): [number, number] | null {
+    const view = this.#view(bed, spot);
+    if (!view || view.crop.pick !== 'tap' || view.stage !== 'ready') return null;
+    const left = view.drawing.fruit.map((_, i) => i).filter((i) => !view.gone.includes(i));
+    const which = left[index];
+    return which === undefined ? null : this.#toScreen(this.#fruitPoint(view, which), screen);
+  }
+
+  /**
+   * The middle of a spot's `index`th fruit, in the room's frame: a berry's body, below its leafy
+   * top and lolling out from the bush, as it's drawn now.
+   */
+  #fruitPoint(view: SpotView, index: number): THREE.Vector3 {
+    const fruit = view.drawing.fruit[index];
+    if (!fruit) return view.at.clone();
+    if (view.crop.pick !== 'tap') return view.at.clone().add(fruit.position);
+    fruit.updateWorldMatrix(true, false);
+    const middle = new THREE.Vector3(0, -berryMiddle * this.#config.plant.bush.berry, 0);
+    return fruit.localToWorld(middle).sub(this.group.position);
   }
 
   /** What her finger's holding now (for the tests): a seed, the can, a carrot, or nothing. */
@@ -733,19 +943,43 @@ export class GreenhouseRoom {
   }
 
   /**
-   * Her finger goes down: on a ready carrot's leaves (within `tug.grabPx`), she takes hold of it;
-   * on the can, she picks it up; on the seed basket, a seed. Whether it took anything.
+   * Her finger goes down: on a ripe berry (within `tap.grabPx`), it's picked; on a ready carrot's
+   * leaves (within `tug.grabPx`), she takes hold of it; on the can, she picks it up; on a seed
+   * basket, a seed of its crop. Whether it took anything.
    */
-  press(x: number, y: number, screen: Screen): boolean {
+  press(x: number, y: number, screen: Screen, input: GreenhouseInput): boolean {
     const state = this.#state;
     if (!state) return false;
-    const reach = this.#config.tug.grabPx;
     const near = (p: [number, number] | null): number =>
       p ? Math.hypot(p[0] - x, p[1] - y) : Infinity;
+    // A ripe berry under her finger, picked at once: the nearest within reach (Brandon, Dec 13:
+    // "you have to tap the correct spot, but a decently oversized hit box"); on a jar, only one of
+    // that jar's, never the other's (the front one where they overlap on the screen).
+    let on: SpotView | null = null;
+    for (const view of this.#spots) {
+      if (view.crop.pick !== 'tap' || !this.#onJar(view, x, y, screen)) continue;
+      if (!on || view.at.z > on.at.z) on = view;
+    }
+    let berry: { view: SpotView; index: number; off: number } | null = null;
+    for (const view of this.#spots) {
+      if (view.crop.pick !== 'tap' || view.stage !== 'ready' || (on && view !== on)) continue;
+      for (const index of view.drawing.fruit.keys()) {
+        if (view.gone.includes(index)) continue;
+        const off = near(this.#toScreen(this.#fruitPoint(view, index), screen));
+        if (off <= this.#config.tap.grabPx && (!berry || off < berry.off)) {
+          berry = { view, index, off };
+        }
+      }
+    }
+    if (berry) {
+      this.#tapOff(berry.view, berry.index, input);
+      return true;
+    }
+    const reach = this.#config.tug.grabPx;
     let best: { bed: number; spot: number; off: number } | null = null;
     for (const view of this.#spots) {
       const crop = state.beds[view.bed]?.[view.spot];
-      if (!crop || cropStage(crop, this.#data) !== 'ready') continue;
+      if (view.crop.pick !== 'tug' || !crop || cropStage(crop, this.#data) !== 'ready') continue;
       const off = near(this.leavesOnScreen(view.bed, view.spot, screen));
       if (off <= reach && (!best || off < best.off)) best = { bed: view.bed, spot: view.spot, off };
     }
@@ -753,16 +987,76 @@ export class GreenhouseRoom {
       this.#holding = { kind: 'tug', bed: best.bed, spot: best.spot, fromY: y, pull: 0 };
       return true;
     }
-    if (near(this.canOnScreen(screen)) <= reach) {
+    // The can or a seed basket on the bench, whichever's nearest her finger.
+    const canOff = near(this.canOnScreen(screen));
+    let basket: { crop: string; off: number } | null = null;
+    for (const seeds of this.#seedBaskets) {
+      if (!seeds.group.visible) continue;
+      const off = near(this.#toScreen(seeds.top, screen));
+      if (off <= reach && (!basket || off < basket.off)) basket = { crop: seeds.crop, off };
+    }
+    if (canOff <= reach && (!basket || canOff <= basket.off)) {
       this.#holding = { kind: 'can', x, y };
       this.#canBack = null;
       return true;
     }
-    if (near(this.seedsOnScreen(screen)) <= reach) {
-      this.#holding = { kind: 'seed', x, y };
+    if (basket) {
+      this.#holding = { kind: 'seed', crop: basket.crop, x, y };
+      this.#seed.material = this.#materials.get(this.#cropOf(basket.crop).seed);
       return true;
     }
     return false;
+  }
+
+  /**
+   * Whether a point on the screen is on a spot's strawberry jar's body as drawn: between its lip and
+   * its foot, within its belly's width of the line up its middle (a wooden bed's spots have none).
+   */
+  #onJar(view: SpotView, x: number, y: number, screen: Screen): boolean {
+    if (this.#config.beds[view.bed]?.look !== 'jar') return false;
+    const { jar } = this.#config;
+    const lip = view.at.clone().setY(view.at.y + jar.soil);
+    const [ax, ay] = this.#toScreen(lip, screen);
+    const [bx, by] = this.#toScreen(new THREE.Vector3(view.at.x, 0, view.at.z), screen);
+    const [wx] = this.#toScreen(lip.clone().setX(lip.x + jar.radius), screen);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const along = dx * dx + dy * dy;
+    const t = along > 0 ? ((x - ax) * dx + (y - ay) * dy) / along : -1;
+    // (Above its lip is its plants', and the jar behind's, not its body.)
+    if (t < 0 || t > 1) return false;
+    return Math.hypot(x - (ax + t * dx), y - (ay + t * dy)) <= Math.abs(wx - ax);
+  }
+
+  /**
+   * A berry tapped off its bush: gone from the bush (the view keeps which), it pops where it hung
+   * with a burst of sparkles, then arcs into her basket; it's in her basket at once (the rules).
+   */
+  #tapOff(view: SpotView, index: number, input: GreenhouseInput): void {
+    view.gone.push(index);
+    const fruit = view.drawing.fruit[index];
+    // (Its flyer takes its place exactly: the berry's own origin, at its leafy top, turned as it.)
+    const top = fruit ? fruit.getWorldPosition(new THREE.Vector3()).sub(this.group.position) : null;
+    this.#launch(view.crop, top ?? this.#fruitPoint(view, index), fruit);
+    const { tap } = this.#config;
+    const middle = this.#fruitPoint(view, index).add(this.group.position);
+    if (tap.burst > 0) this.#sparkles.burst(middle, tap.burst);
+    input.harvest(view.bed, view.spot);
+  }
+
+  /** Sends one of a crop's flyers off from `from` (turned as `like` is, if given), if one's free. */
+  #launch(crop: Crop, from: THREE.Vector3, like?: THREE.Object3D): void {
+    const name = Object.entries(this.#data.crops).find(([, c]) => c === crop)?.[0];
+    const flyer = this.#flyers.find((f) => f.crop === name && !f.busy);
+    if (!flyer) return;
+    flyer.busy = true;
+    flyer.s = 0;
+    flyer.from.copy(from);
+    flyer.group.position.copy(from);
+    if (like) flyer.group.quaternion.copy(like.quaternion);
+    else flyer.group.rotation.set(0, 0, 0);
+    flyer.group.scale.setScalar(1);
+    flyer.group.visible = true;
   }
 
   /** Her finger moves (what she holds goes with it; a carrot she's tugging comes up). */
@@ -780,14 +1074,12 @@ export class GreenhouseRoom {
     holding.pull = Math.min(1, Math.max(0, pull));
     if (holding.pull >= 1) {
       // Out it pops, and arcs into her basket.
-      const view = this.#spots.find((s) => s.bed === holding.bed && s.spot === holding.spot);
+      const view = this.#view(holding.bed, holding.spot);
       if (view) {
-        this.#fly = {
-          from: view.at.clone().add(new THREE.Vector3(0, this.#config.tug.rise, 0)),
-          s: 0,
-        };
+        const from = view.at.clone().add(new THREE.Vector3(0, this.#config.tug.rise, 0));
+        this.#launch(view.crop, from);
         view.lift = 0;
-        view.carrot.visible = false;
+        view.gone.push(0);
       }
       input.harvest(holding.bed, holding.spot);
       this.#holding = null;
@@ -805,7 +1097,7 @@ export class GreenhouseRoom {
       return;
     }
     if (holding.kind !== 'seed') return;
-    const target = this.#seedTarget(holding.x, holding.y, screen);
+    const target = this.#seedTarget(holding, screen);
     if (target) input.plant(target.bed, target.spot);
   }
 
@@ -816,20 +1108,23 @@ export class GreenhouseRoom {
     this.#seed.visible = false;
   }
 
-  /** The empty spot a seed let go here would go in, if any. */
-  #seedTarget(x: number, y: number, screen: Screen): { bed: number; spot: number } | null {
+  /** The empty spot (in its crop's beds) a seed let go here would go in, if any. */
+  #seedTarget(
+    holding: { crop: string; x: number; y: number },
+    screen: Screen,
+  ): { bed: number; spot: number } | null {
     const { seed } = this.#config;
-    const at = this.#onLevel(x, y, this.#soil + seed.lift, seed.aboveUp, screen);
+    const at = this.#ride(holding.x, holding.y, seed.lift, seed.aboveUp, screen, holding.crop);
     if (!at) return null;
-    const spot = spotNear([at.x, at.z], seed.reach, this.#data);
+    const spot = spotNear([at.x, at.z], seed.reach, this.#data, holding.crop);
     if (!spot || this.#state?.beds[spot.bed]?.[spot.spot]) return null;
     return spot;
   }
 
   /**
    * Draws the room as the state says and moves everything on by `dtS`: the beds, what she's
-   * holding, the can pouring (watering the crop under it, through `input`), the carrot flying into
-   * her basket.
+   * holding, the can pouring (watering the crop under it, through `input`), what she's picked
+   * flying into her basket, and what's in it.
    */
   update(state: GameState, dtS: number, screen: Screen, input: GreenhouseInput): void {
     this.#state = state;
@@ -837,19 +1132,33 @@ export class GreenhouseRoom {
     this.#drawBeds(state.beds, dtS);
     this.#drawHeld(dtS, screen, input);
     this.#drawCues(state.beds, dtS, screen);
-    this.#drawFly(dtS);
-    const carrots = Object.keys(this.#data.crops).reduce((n, c) => n + (state.basket[c] ?? 0), 0);
-    for (const [i, carrot] of this.#inBasket.entries()) carrot.visible = i < carrots;
+    this.#drawFlyers(dtS);
+    this.#drawBasket(state.basket);
     this.#sparkles.update(dtS, screen.camera);
   }
 
+  /** Her basket: what she's picked, crop by crop in the crops' order, as many as it shows. */
+  #drawBasket(basket: Readonly<Record<string, number>>): void {
+    const shown: string[] = [];
+    for (const name of Object.keys(this.#data.crops)) {
+      for (let i = 0; i < (basket[name] ?? 0) && shown.length < this.#inBasket.length; i++) {
+        shown.push(name);
+      }
+    }
+    for (const [i, slot] of this.#inBasket.entries()) {
+      for (const [name, model] of slot) model.visible = shown[i] === name;
+    }
+  }
+
   #drawBeds(beds: BedState[], dtS: number): void {
-    const { plant, tug } = this.#config;
+    const { plant, tug, cues } = this.#config;
     const dry = new THREE.Color(this.#materials.colour(this.#config.colours.patch));
     const wetColour = new THREE.Color(this.#materials.colour(this.#config.colours.soilWet));
     const tugging = this.#holding?.kind === 'tug' ? this.#holding : null;
+    const free = this.#holding === null;
     const timers: string[] = [];
-    for (const [index, view] of this.#spots.entries()) {
+    let hopper = 0;
+    for (const view of this.#spots) {
       const crop: CropState | null = beds[view.bed]?.[view.spot] ?? null;
       const stage = crop ? cropStage(crop, this.#data) : null;
       if (stage !== view.stage) {
@@ -857,36 +1166,61 @@ export class GreenhouseRoom {
         view.popS = 0;
         view.lift = 0;
       } else view.popS += dtS;
+      // Which fruit are gone: the view's own record of what she picked, kept to the rules' count
+      // (a test hook can pick without her; a new crop starts with all of it).
+      const picked = stage === 'ready' && crop ? crop.picked : 0;
+      if (view.gone.length > picked) view.gone = view.gone.slice(0, picked);
+      for (let i = 0; view.gone.length < picked && i < view.drawing.fruit.length; i++) {
+        if (!view.gone.includes(i)) view.gone.push(i);
+      }
       const pop = popIn(view.popS / plant.popS);
       const wet = crop ? Math.min(1, cropWater(crop, this.#data) * 1.6) : 0;
       view.wet += (wet - view.wet) * Math.min(1, dtS * 4);
       view.soil.color.copy(dry).lerp(wetColour, view.wet);
       view.mound.visible = stage !== null && stage !== 'ready';
-      view.sprout.visible = stage === 'sprout';
-      view.leaves.visible =
-        stage !== null && stage !== 'seed' && stage !== 'sprout' && stage !== 'ready';
-      view.carrot.visible = stage === 'ready';
       if (stage === 'seed') view.mound.scale.set(pop, 0.55 * pop, pop);
       else view.mound.scale.set(1, 0.55, 1);
-      view.sprout.scale.setScalar(pop);
-      view.leaves.scale.setScalar(pop);
-      // A ready carrot: its shoulders just out of the soil, popping up; tugged, it comes up after
-      // her finger, wobbling; let go too soon, it settles back.
-      const pulled =
-        tugging && tugging.bed === view.bed && tugging.spot === view.spot ? tugging.pull : 0;
-      view.lift += (pulled - view.lift) * Math.min(1, dtS * (pulled > view.lift ? 30 : 8));
-      // (Its top quarter out of the soil, its shoulders showing; tugged, it comes up `tug.rise`.
-      // With her hands free it hops now and then, one after another: tug me.)
-      const hop = stage === 'ready' && this.#holding === null ? this.#hop(index) : 0;
-      view.carrot.position.set(
-        view.at.x,
-        view.at.y + plant.carrot * 0.25 + view.lift * tug.rise + hop * this.#config.cues.hop,
-        view.at.z,
-      );
-      const wobble = (tug.wobbleDeg * Math.PI) / 180;
-      view.carrot.rotation.z =
-        pulled > 0 ? Math.sin(this.#timeS * 28) * wobble * (0.4 + pulled) : hop * wobble * 0.5;
-      view.carrot.scale.setScalar(stage === 'ready' ? pop : 1);
+      const shown = this.#stageDrawing(view, stage);
+      for (const group of view.drawing.stages.values()) group.visible = group === shown;
+      // (A carrot pops up out of the soil as it's ready, so its group stays full size; each of a
+      // jar's plants pops in where it grows, its berries with it.)
+      if (shown && view.crop.pick === 'tap') {
+        for (const plant of shown.children) plant.scale.setScalar(pop);
+      } else if (shown) shown.scale.setScalar(stage === 'ready' ? 1 : pop);
+      for (const [i, fruit] of view.drawing.fruit.entries()) {
+        fruit.visible = !view.gone.includes(i);
+      }
+      if (stage === 'ready') {
+        const hop = free ? this.#hop(hopper) : 0;
+        hopper += 1;
+        if (view.crop.pick === 'tug') {
+          // A ready carrot: its shoulders just out of the soil, popping up; tugged, it comes up
+          // after her finger, wobbling; let go too soon, it settles back. With her hands free it
+          // hops now and then, one after another: tug me.
+          const pulled =
+            tugging && tugging.bed === view.bed && tugging.spot === view.spot ? tugging.pull : 0;
+          view.lift += (pulled - view.lift) * Math.min(1, dtS * (pulled > view.lift ? 30 : 8));
+          const carrot = view.drawing.fruit[0];
+          const rest = view.drawing.fruitAt[0];
+          if (carrot && rest) {
+            carrot.position.set(rest.x, rest.y + view.lift * tug.rise + hop * cues.hop, rest.z);
+            const wobble = (tug.wobbleDeg * Math.PI) / 180;
+            carrot.rotation.z =
+              pulled > 0
+                ? Math.sin(this.#timeS * 28) * wobble * (0.4 + pulled)
+                : hop * wobble * 0.5;
+            carrot.scale.setScalar(pop);
+          }
+        } else {
+          // Ripe berries bob up in turn round the bush (tap me), with her hands free.
+          for (const [i, fruit] of view.drawing.fruit.entries()) {
+            const rest = view.drawing.fruitAt[i];
+            const bob = free ? this.#hop(hopper + i) : 0;
+            if (rest) fruit.position.set(rest.x, rest.y + bob * cues.hop, rest.z);
+          }
+          hopper += view.drawing.fruit.length;
+        }
+      }
       // Its countdown: the ring empties as the wait to its next job runs out (none for an empty
       // spot, a thirsty one or a ready one: their green cue shows instead).
       const left = crop ? cropTimer(crop, this.#data) : null;
@@ -898,12 +1232,7 @@ export class GreenhouseRoom {
       view.drop.visible = crop !== null && cropThirsty(crop, this.#data);
       if (view.drop.visible) {
         const { above, bob } = plant.drop;
-        const tall =
-          stage === 'seed'
-            ? plant.mound
-            : stage === 'sprout'
-              ? plant.ready * plant.sprout
-              : plant.ready * plant.leaves;
+        const tall = view.heights.get(stage ?? 'seed') ?? plant.mound;
         view.drop.position.set(
           view.at.x,
           view.at.y + tall + above + Math.sin(this.#timeS * 3) * bob,
@@ -915,8 +1244,8 @@ export class GreenhouseRoom {
   }
 
   /**
-   * A ready carrot's hop now (0 to 1 and back), the `index`th spot's: one every `hopEveryS`, each
-   * spot a little after the last, so they take turns.
+   * A ready crop's hop now (0 to 1 and back), the `index`th ready thing's: one every `hopEveryS`,
+   * each a little after the last, so they take turns.
    */
   #hop(index: number): number {
     const { hopS, hopEveryS } = this.#config.cues;
@@ -925,57 +1254,82 @@ export class GreenhouseRoom {
   }
 
   /**
-   * What to touch next (Brandon, Dec 12): with her hands free, the seed basket swells and glows
-   * while there's an empty spot, the can while a crop's thirsty (the thirsty spots glowing too), and
-   * a ready carrot's spot glows under its hop. Carrying a seed, the empty spots glow faint and the
-   * one it'll go in full; carrying the can, the thirsty ones faint and the one under it full.
+   * What to touch next (Brandon, Dec 12): with her hands free, a seed basket swells and glows while
+   * its bed has an empty spot, the can while a crop's thirsty (the thirsty spots glowing too), and a
+   * ready crop's spot glows under its hop. Carrying a seed, the empty spots of its crop's beds glow
+   * faint and the one it'll go in full; carrying the can, the thirsty ones faint and the one under
+   * it full.
    */
   #drawCues(beds: BedState[], dtS: number, screen: Screen): void {
     const holding = this.#holding;
     const { cues, can } = this.#config;
-    const free = holding === null && this.#canBack === null && this.#fly === null;
+    const free = holding === null && this.#canBack === null;
     // Where a seed carried now would go, and the spot under the can's rose.
-    const sowing = holding?.kind === 'seed' ? this.#seedTarget(holding.x, holding.y, screen) : null;
+    const sowing = holding?.kind === 'seed' ? this.#seedTarget(holding, screen) : null;
     const under =
       holding?.kind === 'can'
         ? spotNear([this.#canAt.x, this.#canAt.z], can.reach, this.#data)
         : null;
-    let empty = false;
+    const emptyBeds = new Set<number>();
     let thirsty = false;
-    let ready = false;
+    const ready = { tug: false, tap: false };
     const spots: string[] = [];
     for (const view of this.#spots) {
       const crop = beds[view.bed]?.[view.spot] ?? null;
       const stage = crop ? cropStage(crop, this.#data) : null;
       const dry = crop !== null && cropThirsty(crop, this.#data);
-      empty ||= crop === null;
+      if (crop === null) emptyBeds.add(view.bed);
       thirsty ||= dry;
-      ready ||= stage === 'ready';
+      if (stage === 'ready') ready[view.crop.pick] = true;
       const here = (s: { bed: number; spot: number } | null): boolean =>
         s !== null && s.bed === view.bed && s.spot === view.spot;
+      const ofSeed = holding?.kind === 'seed' && this.#bedCrop(view) === holding.crop;
       let strength = 0;
-      if (holding?.kind === 'seed' && crop === null) strength = here(sowing) ? 1 : cues.faint;
-      else if (holding?.kind === 'can' && crop !== null && stage !== 'ready') {
+      if (holding?.kind === 'seed') {
+        if (ofSeed && crop === null) strength = here(sowing) ? 1 : cues.faint;
+      } else if (holding?.kind === 'can' && crop !== null && stage !== 'ready') {
         if (here(under) && this.#pouring) strength = 1;
         else if (dry) strength = cues.faint;
       } else if (free && stage === 'ready') strength = 1;
       else if (free && dry) strength = cues.faint;
+      // A ripe jar glows on its lip like a ready carrot's spot (Brandon, Dec 13: "I don't think
+      // it's highlighting the strawberries when they are done like it does with the carrots"), its
+      // berries bobbing in turn as well.
       view.glow.show(strength > 0, dtS, strength);
-      spots.push(strength === 0 ? '-' : strength === 1 ? 'O' : 'o');
+      // The hook reads the glow as drawn, so a cue hidden on screen can't pass as shown.
+      const drawn = view.glow.group.visible ? strength : 0;
+      spots.push(drawn === 0 ? '-' : drawn === 1 ? 'O' : 'o');
     }
-    // The seed basket and the can swell like the wedding's garland, glowing round their feet.
+    // The seed baskets and the can swell like the wedding's garland, glowing round their feet.
     const swell = 1 + cues.pulse * Math.max(0, Math.sin((this.#timeS * Math.PI * 2) / cues.pulseS));
-    const seeds = free && empty;
+    let seeds = false;
+    for (const basket of this.#seedBaskets) {
+      const on = free && emptyBeds.has(basket.bed);
+      seeds ||= on;
+      basket.group.scale.setScalar(on ? swell : 1);
+      basket.glow.show(on, dtS);
+      // A crop that stays (strawberry bushes) is planted once: with its bed full, its seeds go.
+      const stays = this.#cropOf(basket.crop).regrows !== undefined;
+      basket.group.visible = !stays || emptyBeds.has(basket.bed);
+    }
     const water = free && thirsty;
-    this.#seedBasket.scale.setScalar(seeds ? swell : 1);
-    this.#seedGlow.show(seeds, dtS);
     this.#canBody.scale.setScalar(water ? swell : 1);
     this.#canGlow.show(water, dtS);
-    const things = [seeds && 'seeds', water && 'can', free && ready && 'tug'].filter(Boolean);
+    const things = [
+      seeds && 'seeds',
+      water && 'can',
+      free && ready.tug && 'tug',
+      free && ready.tap && 'tap',
+    ].filter(Boolean);
     this.#cued = { things: things.join(' '), spots: spots.join('') };
   }
 
-  /** What's cued now (for the test hooks): `things` (seeds, can, tug), each spot's glow (-, o, O). */
+  /** The crop a spot's bed grows. */
+  #bedCrop(view: SpotView): string {
+    return this.#config.beds[view.bed]?.crop ?? '';
+  }
+
+  /** What's cued now (for the test hooks): `things` (seeds, can, tug, tap), each spot's glow (-, o, O). */
   get cued(): { things: string; spots: string } {
     return this.#cued;
   }
@@ -991,13 +1345,13 @@ export class GreenhouseRoom {
     // A seed on her finger (the spot it'll go in glows: see #drawCues).
     this.#seed.visible = holding?.kind === 'seed';
     if (holding?.kind === 'seed') {
-      const at = this.#onLevel(holding.x, holding.y, this.#soil + seed.lift, seed.aboveUp, screen);
+      const at = this.#ride(holding.x, holding.y, seed.lift, seed.aboveUp, screen, holding.crop);
       if (at) this.#seed.position.copy(at);
     }
     // The can: on her finger (its rose where she points), tipping over a bed; going back; or home.
     let over = false;
     if (holding?.kind === 'can') {
-      const at = this.#onLevel(holding.x, holding.y, this.#soil + can.lift, can.aboveUp, screen);
+      const at = this.#ride(holding.x, holding.y, can.lift, can.aboveUp, screen);
       if (at) this.#canAt.copy(at);
       over = this.#overBed(this.#canAt);
     } else if (this.#canBack) {
@@ -1019,7 +1373,9 @@ export class GreenhouseRoom {
     this.#drops.visible = this.#pouring;
     if (this.#pouring) {
       this.#dropS += dtS;
-      const fall = this.#canAt.y - this.#soil;
+      const spot = spotNear([this.#canAt.x, this.#canAt.z], can.reach, this.#data);
+      const soil = (spot && this.#soilTop[spot.bed]) ?? this.#soilTop[0] ?? 0.25;
+      const fall = this.#canAt.y - soil;
       const matrix = new THREE.Matrix4();
       for (let i = 0; i < can.drops; i++) {
         const t = (((this.#dropS * 2.2 + i / can.drops) % 1) + 1) % 1;
@@ -1033,7 +1389,6 @@ export class GreenhouseRoom {
         this.#drops.setMatrixAt(i, matrix);
       }
       this.#drops.instanceMatrix.needsUpdate = true;
-      const spot = spotNear([this.#canAt.x, this.#canAt.z], can.reach, this.#data);
       const crop = spot ? this.#state?.beds[spot.bed]?.[spot.spot] : null;
       // The first drop on a thirsty crop waters it all the way (a burst of sparkles); pouring on
       // over a growing one keeps the sparkles coming, the reward for watering.
@@ -1046,7 +1401,7 @@ export class GreenhouseRoom {
           const p = spotIn(spot.bed, spot.spot, this.#data);
           if (p) {
             this.#sparkles.burst(
-              new THREE.Vector3(p[0], this.#soil + 0.05, p[1]).add(this.group.position),
+              new THREE.Vector3(p[0], soil + 0.05, p[1]).add(this.group.position),
               thirsty ? can.burst : 1,
             );
           }
@@ -1056,26 +1411,44 @@ export class GreenhouseRoom {
   }
 
   /** Whether a point (room frame) is over a bed (with a little to spare round it). */
-  #overBed(at: THREE.Vector3): boolean {
+  #overBed(at: THREE.Vector3, beds = this.#config.beds): boolean {
     const spare = this.#config.can.reach * 0.6;
-    return this.#config.beds.some((bed) => {
+    return beds.some((bed) => {
       const w = (bed.cols * bed.apart) / 2 + spare;
       const d = (bed.rows * bed.apart) / 2 + spare;
       return Math.abs(at.x - bed.at[0]) <= w && Math.abs(at.z - bed.at[1]) <= d;
     });
   }
 
-  /** A carrot she's tugged out arcs up and over into her basket. */
-  #drawFly(dtS: number): void {
-    const fly = this.#fly;
-    this.#flyer.visible = fly !== null;
-    if (!fly) return;
-    fly.s += dtS;
-    const t = Math.min(1, fly.s / this.#config.tug.flyS);
-    this.#flyer.position.lerpVectors(fly.from, this.#basketAt, t);
-    this.#flyer.position.y += Math.sin(t * Math.PI) * 0.45;
-    this.#flyer.rotation.z = t * Math.PI * 1.5;
-    if (t >= 1) this.#fly = null;
+  /**
+   * What she's picked on its way to her basket: a strawberry swells where it hung (`tap.popScale`
+   * over `tap.popS`) and settles back, then each arcs up and over (`tug.arc` m at the top), turning.
+   */
+  #drawFlyers(dtS: number): void {
+    const { tap, tug } = this.#config;
+    for (const flyer of this.#flyers) {
+      if (!flyer.busy) continue;
+      flyer.s += dtS;
+      if (flyer.s < flyer.popS) {
+        const t = flyer.s / flyer.popS;
+        flyer.group.scale.setScalar(1 + (tap.popScale - 1) * Math.sin(t * Math.PI));
+        continue;
+      }
+      flyer.group.scale.setScalar(1);
+      const t = Math.min(1, (flyer.s - flyer.popS) / flyer.flyS);
+      flyer.group.position.lerpVectors(flyer.from, this.#basketAt, t);
+      flyer.group.position.y += Math.sin(t * Math.PI) * tug.arc;
+      flyer.group.rotation.z = t * Math.PI * 1.5;
+      if (t >= 1) {
+        flyer.busy = false;
+        flyer.group.visible = false;
+      }
+    }
+  }
+
+  /** Whether anything she's picked is still on its way to her basket (for the test hooks). */
+  get flying(): boolean {
+    return this.#flyers.some((f) => f.busy);
   }
 
   /** A point in the room's frame, in the world (for the camera: x across, y up, z toward it). */

@@ -75,7 +75,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // camera is a view there is.
   for (const [name, crop] of Object.entries(data.crops)) {
     const at = (...path: Path): Path => ['crops', name, ...path];
-    for (const [part, key] of Object.entries(crop.colours)) colour(key, at('colours', part));
+    for (const [part, key] of Object.entries(crop.colours)) {
+      if (key !== undefined) colour(key, at('colours', part));
+    }
     colour(crop.seed, at('seed'));
     for (const [index, stage] of crop.stages.entries()) {
       const before = crop.stages[index - 1];
@@ -84,7 +86,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         issue(at('stages', index, 'id'), `"${stage.id}" is a stage of its own already`);
       }
     }
-    if (crop.drinkS > crop.growS) issue(at('drinkS'), 'One watering lasts longer than it grows');
+    // A crop that stays goes back to one of its stages.
+    if (crop.regrows !== undefined && !crop.stages.some((stage) => stage.id === crop.regrows)) {
+      issue(at('regrows'), `No stage "${crop.regrows}" to grow back from`);
+    }
+    // A strawberry bush draws its flowers and its berries' seeds (queue 35).
+    if (crop.model === 'strawberry') {
+      if (!crop.colours.flower) issue(at('colours', 'flower'), 'A strawberry bush flowers');
+      if (!crop.colours.speck) issue(at('colours', 'speck'), 'A strawberry has seeds on it');
+    }
+    // A tugged crop comes up whole, once.
+    if (crop.pick === 'tug' && crop.picks !== 1) issue(at('picks'), 'A tugged crop comes up once');
   }
   const house = data.greenhouse;
   for (const [part, key] of Object.entries(house.colours)) {
@@ -92,22 +104,81 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   const [width, , depth] = house.size;
   const benchFront = house.bench.at[1] + house.bench.size[2] / 2;
+  // A bed's spots (x, z), as core/greenhouse's spotIn places them, and how far its footprint reaches
+  // from its middle each way: a wooden bed's frame, or its jars' bellies.
+  const spotsOf = (bed: (typeof house.beds)[number]): [number, number][] =>
+    Array.from({ length: bed.cols * bed.rows }, (_, i) => {
+      const col = i % bed.cols;
+      const row = Math.floor(i / bed.cols);
+      const x = bed.at[0] + (col - (bed.cols - 1) / 2) * bed.apart;
+      return [
+        x + (row - (bed.rows - 1) / 2) * bed.stagger,
+        bed.at[1] + (row - (bed.rows - 1) / 2) * bed.apart,
+      ];
+    });
+  const bedReach = (bed: (typeof house.beds)[number]): [number, number] =>
+    bed.look === 'jar'
+      ? [
+          ((bed.cols - 1) * bed.apart + (bed.rows - 1) * Math.abs(bed.stagger)) / 2 +
+            house.jar.radius,
+          ((bed.rows - 1) * bed.apart) / 2 + house.jar.radius,
+        ]
+      : [(bed.cols * bed.apart) / 2, (bed.rows * bed.apart) / 2];
   for (const [index, bed] of house.beds.entries()) {
     const at: Path = ['greenhouse', 'beds', index];
     known(data.crops, bed.crop, [...at, 'crop'], 'crop');
-    const halfW = (bed.cols * bed.apart) / 2;
-    const halfD = (bed.rows * bed.apart) / 2;
+    // Planted at a new game, its crop stays (or the spot would empty with no seeds to replant it);
+    // planted by her, its seeds wait on the bench.
+    if (bed.planted && data.crops[bed.crop]?.regrows === undefined) {
+      issue([...at, 'planted'], 'A bed that comes planted grows a crop that stays');
+    }
+    if (!bed.planted && bed.seeds === undefined)
+      issue([...at, 'seeds'], 'Its seeds go on the bench');
+    if (bed.look === 'jar') {
+      const spots = spotsOf(bed);
+      const tight = spots.some(([x, z], i) =>
+        spots.slice(i + 1).some(([u, v]) => Math.hypot(x - u, z - v) < house.jar.radius * 2 + 0.04),
+      );
+      if (tight) issue([...at, 'apart'], 'Its jars stand closer than they are wide');
+      // A berry from the plant in its top and one from each pocket's (Brandon, Dec 13).
+      const crop = data.crops[bed.crop];
+      if (crop?.pick === 'tap' && crop.picks !== house.jar.pockets.length + 1) {
+        issue([...at, 'crop'], 'A jar has a berry from its top and one from each pocket');
+      }
+    } else if (bed.stagger !== 0) {
+      issue([...at, 'stagger'], 'A wooden bed’s rows stand square');
+    }
+    const [halfW, halfD] = bedReach(bed);
     if (Math.abs(bed.at[0]) + halfW > width / 2 || bed.at[1] + halfD > house.front) {
       issue([...at, 'at'], 'The bed runs through the glass');
     }
     if (bed.at[1] - halfD < benchFront) issue([...at, 'at'], 'The bed runs into the bench');
     if (bed.at[1] - halfD < -depth / 2) issue([...at, 'at'], 'The bed runs through the back wall');
   }
-  for (const x of [house.seeds.x, house.can.x, ...house.pots]) {
+  const baskets = house.beds.flatMap((bed) => (bed.seeds === undefined ? [] : [bed.seeds]));
+  const onBench = [...baskets, house.can.x, ...house.pots];
+  for (const x of onBench) {
     if (Math.abs(x) > house.bench.size[0] / 2) {
       issue(['greenhouse', 'bench'], `Something on the bench at ${String(x)} is off its end`);
     }
   }
+  // Beds stand apart (their planks clear of each other's), and seed baskets don't overlap.
+  for (const [i, a] of house.beds.entries()) {
+    for (const b of house.beds.slice(i + 1)) {
+      const [aW, aD] = bedReach(a);
+      const [bW, bD] = bedReach(b);
+      const apartX = Math.abs(a.at[0] - b.at[0]) - (aW + bW);
+      const apartZ = Math.abs(a.at[1] - b.at[1]) - (aD + bD);
+      if (Math.max(apartX, apartZ) < 0) issue(['greenhouse', 'beds', i, 'at'], 'Two beds overlap');
+    }
+  }
+  for (const [i, x] of baskets.entries()) {
+    if (baskets.slice(i + 1).some((y) => Math.abs(x - y) < house.seeds.radius * 2)) {
+      issue(['greenhouse', 'seeds'], 'Two seed baskets overlap on the bench');
+    }
+  }
+  colour(house.jar.colour, ['greenhouse', 'jar', 'colour']);
+  colour(house.jar.deep, ['greenhouse', 'jar', 'deep']);
 
   // The home-screen app (queue 32): its colours are the palette's, its icon is a unicorn in the
   // herd, the voice's recordings are cached as media, and no folder is both media and network-only.
@@ -839,6 +910,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (line.fed !== undefined) {
       known(treats, line.fed, [...at, 'fed'], 'treat');
       if (line.on !== 'treat') issue([...at, 'fed'], 'Only a treat line is about what she fed');
+    }
+    if (line.crop !== undefined) {
+      known(data.crops, line.crop, [...at, 'crop'], 'crop');
+      if (line.on !== 'cropReady') issue([...at, 'crop'], 'Only a crop-ready line is about a crop');
     }
     if (line.about !== undefined) {
       known(data.herd, line.about, [...at, 'about'], 'unicorn in the herd');

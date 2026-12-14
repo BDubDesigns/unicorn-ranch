@@ -17,7 +17,7 @@ export function carrotModel(
   materials: Materials,
   leaves = length * 0.9,
 ): THREE.Group {
-  const { root, deep, leaf, light } = crop.colours;
+  const { fruit: root, deep, leaf, light } = crop.colours;
   const parts = new Parts();
   const radius = length * 0.24;
   parts.add(

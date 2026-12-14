@@ -2,6 +2,7 @@ import type { GameState } from '../core/state';
 import { treatNames } from '../core/treats';
 import type { GameData } from '../data';
 import { shovelIcon } from './shovel';
+import { strawberryIcon } from './strawberryPicture';
 
 /** What the tool tray hands back: what she takes into her hand, and a finger carrying an apple. */
 export interface TrayInput {
@@ -162,7 +163,8 @@ export class Tray {
     this.#row = document.createElement('div');
     this.#row.className = 'row';
     const { stem, leaf } = data.scene.treat;
-    // Every treat: the apples by colour, then the crops (a carrot), each its own picture.
+    // Every treat: the apples by colour, then the crops (a carrot, a strawberry), each its own
+    // picture.
     const pictures = [
       ...Object.entries(data.apples).map(([name, look]) => ({
         name,
@@ -172,11 +174,10 @@ export class Tray {
       ...Object.entries(data.crops).map(([name, crop]) => ({
         name,
         label: name,
-        picture: carrotIcon(
-          css(crop.colours.root),
-          css(crop.colours.leaf),
-          css(crop.colours.light),
-        ),
+        picture:
+          crop.model === 'strawberry'
+            ? strawberryIcon(crop, css)
+            : carrotIcon(css(crop.colours.fruit), css(crop.colours.leaf), css(crop.colours.light)),
       })),
     ];
     for (const { name, label, picture } of pictures) {
