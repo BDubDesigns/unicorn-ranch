@@ -3,9 +3,10 @@ import { loadGameData } from '../src/data';
 import { expectSeen, tagSeen, watchTag } from './seen';
 
 /**
- * The opening, first game only (queue 31): she starts outside the gate at the ranch's left edge; it
- * opens, she walks in on her own and it shuts behind her (taps do nothing till she's greeted). Her
- * unicorn trots over, Dad welcomes her and says to tap it, the green cue on it; up close, to rub it
+ * The opening, first game only (queue 31): she starts out on the lane at the ranch's left edge and
+ * walks up to the gate; it opens, she walks in on her own and it shuts behind her (taps do nothing
+ * till she's greeted). Her unicorn trots over and says hello (she turns, a "!" over her head), and
+ * Dad says to tap it, the green cue on it; up close, to rub it
  * (no ✓ till it's full of love); then the naming card comes up, then one care job (it's thirsty:
  * the trough glows; done at a full trough), and Dad's praise. Every step waits for her and nudges her; the shut gate rattles at a tap and stays shut;
  * it never plays again (?opening replays it). One test at the real pace; the rest with ?quick.
@@ -96,9 +97,13 @@ test('at the real pace: the gate opens, she walks in, it shuts behind her, and h
   const errors = watchErrors(page);
   await watchTag(page, 'gate');
   await watchTag(page, 'opening');
+  await watchTag(page, 'exclaim');
   await page.goto('/?new&test');
   await expect(body(page)).toHaveAttribute('data-view', 'ready');
-  await expect(body(page)).toHaveAttribute('data-opening', 'gate');
+  await expect(body(page)).toHaveAttribute('data-opening', 'arrive');
+  // Up to the gate (still shut), then it opens.
+  await expect(body(page)).toHaveAttribute('data-opening', 'gate', { timeout: 10_000 });
+  await expect(body(page)).toHaveAttribute('data-gate', 'shut');
   // Walking in, a tap does nothing (she isn't sent anywhere).
   await expect(body(page)).toHaveAttribute('data-opening', 'walk', { timeout: 10_000 });
   const box = await page.locator('#app canvas').boundingBox();
@@ -107,14 +112,28 @@ test('at the real pace: the gate opens, she walks in, it shuts behind her, and h
   await expect(body(page)).toHaveAttribute('data-cue', 'unicorn', { timeout: 20_000 });
   await expect(body(page)).toHaveAttribute('data-cue-strength', String(opening.cue.strength));
   await expect(body(page)).not.toHaveAttribute('data-goal');
-  expect(await tagSeen(page, 'opening')).toEqual(['gate', 'walk', 'look', 'trot', 'greet', 'pet']);
+  expect(await tagSeen(page, 'opening')).toEqual([
+    'arrive',
+    'gate',
+    'walk',
+    'look',
+    'trot',
+    'greet',
+    'pet',
+  ]);
+  // Her surprise as it said hello: the "!" showed, and it's gone.
+  expect(await tagSeen(page, 'exclaim')).toEqual(['', null]);
   // Shut, open, swinging shut behind her, shut for good.
   const gate = await tagSeen(page, 'gate');
   expect(gate[0]).toBe('shut');
   expect(gate).toContain('open');
   expect(gate.lastIndexOf('open')).toBeLessThan(gate.lastIndexOf('shut'));
   await expect(body(page)).toHaveAttribute('data-gate', 'shut');
-  expect(await saidInOpening(page)).toEqual([opening.lines.welcome, opening.lines.tap]);
+  expect(await saidInOpening(page)).toEqual([
+    opening.lines.hello,
+    opening.lines.ranch,
+    opening.lines.tap,
+  ]);
   // No naming card yet: it waits for her first pet.
   await expect(body(page)).not.toHaveAttribute('data-naming');
   expect(errors).toEqual([]);
@@ -161,6 +180,7 @@ test('the whole opening: a pet, her unicorn named, one care job, praise; then ne
   // It drinks: Dad's praise, and it's over.
   await expect(body(page)).not.toHaveAttribute('data-opening', /./, { timeout: 20_000 });
   expect(await tagSeen(page, 'opening')).toEqual([
+    'arrive',
     'gate',
     'walk',
     'look',
@@ -178,7 +198,8 @@ test('the whole opening: a pet, her unicorn named, one care job, praise; then ne
   const { lines } = opening;
   const nudges: string[] = [lines.tapNudge, lines.petNudge, lines.careNudge];
   expect((await saidInOpening(page)).filter((id) => !nudges.includes(id))).toEqual([
-    lines.welcome,
+    lines.hello,
+    lines.ranch,
     lines.tap,
     lines.pet,
     lines.keep,
@@ -237,7 +258,7 @@ test('?opening plays it again on a save with her unicorn named, with no naming c
   await expect(body(page)).toHaveAttribute('data-view', 'ready');
   await expect(body(page)).not.toHaveAttribute('data-opening');
   await page.goto('/?test&opening&quick');
-  await expect(body(page)).toHaveAttribute('data-opening', 'gate');
+  await expect(body(page)).toHaveAttribute('data-opening', 'arrive');
   await expect(body(page)).toHaveAttribute('data-cue', 'unicorn', { timeout: 20_000 });
   await petIt(page);
   await expectSeen(page, 'opening', 'care', { timeout: 10_000 });

@@ -8,6 +8,7 @@ import {
   openingBusy,
   openingCue,
   openingLines,
+  openingSurprise,
   quickOpening,
   startOpening,
   type OpeningStep,
@@ -74,11 +75,11 @@ function pet(state: GameState): GameState {
 }
 
 describe('the opening', () => {
-  it('starts her outside the gate, her first unicorn grazing in the yard, not thirsty yet', () => {
+  it('starts her out on the lane, her first unicorn grazing in the yard, not thirsty yet', () => {
     const s = begun();
     const [from] = opening.walk.points;
     expect(s.hero.at).toEqual(from);
-    expect(s.opening?.step).toBe('gate');
+    expect(s.opening?.step).toBe('arrive');
     const first = s.unicorns[firstIndex(s, data)];
     expect(first?.at).toEqual(opening.unicorn.at);
     expect(first && isThirsty(first, data)).toBe(false);
@@ -102,11 +103,19 @@ describe('the opening', () => {
     expect(clearSpot(walkTo, data.walk.hero.radius, data)).toEqual(walkTo);
   });
 
-  it('the gate opens once the camera has landed; she walks in, and it shuts behind her for good', () => {
+  it('she walks up to the gate and waits; it opens once the camera has landed; she walks in, and it shuts behind her for good', () => {
     const start = begun();
-    // Shut till the camera's flight down lands.
-    const landing = run(start, (s) => (s.opening?.s ?? 0) >= data.title.play.flyS).state;
-    expect(gateOpen(landing, data)).toBe(0);
+    // Up the lane to the gate (Brandon, Dec 13), the gate shut till she's there and the camera's
+    // flight down has landed.
+    const there = run(start, at('gate'));
+    const waitAt = opening.walk.points[opening.walk.wait];
+    expect(there.state.hero.at[0]).toBeCloseTo(waitAt?.[0] ?? 0, 5);
+    expect(there.state.hero.at[1]).toBeCloseTo(waitAt?.[1] ?? 0, 5);
+    expect(gateOpen(there.state, data)).toBe(0);
+    expect(there.sounds).toEqual([]);
+    const opens = run(there.state, (s) => gateOpen(s, data) > 0);
+    expect(opens.state.hero.at).toEqual(there.state.hero.at);
+    expect(there.seconds + opens.seconds).toBeGreaterThanOrEqual(data.title.play.flyS);
     const walking = run(start, at('walk'));
     expect(gateOpen(walking.state, data)).toBe(1);
     expect(walking.sounds).toEqual(['open']);
@@ -130,20 +139,54 @@ describe('the opening', () => {
     expect(gateOpen({ ...done, opening: null }, data)).toBe(0);
   });
 
-  it('her unicorn looks up, trots over to her, and Dad welcomes her; then he says to tap it', () => {
+  it('her unicorn looks up and trots over to her, and once the gate is shut says hello; then Dad says to tap it', () => {
     const inside = run(begun(), at('look')).state;
     const trot = run(inside, at('trot')).state;
     const first = trot.unicorns[firstIndex(trot, data)];
     expect(first?.goal).not.toBeNull();
     expect(first?.pace).toBeGreaterThan(1);
-    const greeted = run(trot, at('pet'));
-    expect(greeted.said).toEqual([opening.lines.welcome, opening.lines.tap]);
+    // She's looking the other way as it comes: she turns to it as it says hello.
+    const hello = run(trot, at('greet'));
+    expect(hello.said).toEqual([opening.lines.hello]);
+    expect(gateOpen(hello.state, data)).toBe(0);
+    const it = hello.state.unicorns[firstIndex(hello.state, data)];
+    const [hx, hz] = hello.state.hero.at;
+    const toIt = Math.atan2((it?.at[0] ?? 0) - hx, (it?.at[1] ?? 0) - hz);
+    expect(Math.cos(hello.state.hero.heading - toIt)).toBeCloseTo(1, 5);
+    const greeted = run(hello.state, at('pet'));
+    expect(greeted.said).toEqual([opening.lines.ranch, opening.lines.tap]);
     const near = greeted.state.unicorns[firstIndex(greeted.state, data)];
     const [x, z] = greeted.state.hero.at;
     expect(Math.hypot((near?.at[0] ?? 99) - x, (near?.at[1] ?? 99) - z)).toBeLessThanOrEqual(
       data.attention.far,
     );
     expect(openingBusy(greeted.state)).toBe(false);
+  });
+
+  it('as it says hello she hops, startled, and a "!" pops up over her head, then both go', () => {
+    const hello = run(begun(), at('greet')).state;
+    const { hop, pop } = opening.surprise;
+    const at0 = openingSurprise(hello, data);
+    expect(at0?.lift).toBe(0);
+    // Up at the top of her hop, back down after it.
+    const top = run(hello, (s) => (s.opening?.s ?? 0) >= hop.s / 2).state;
+    expect(openingSurprise(top, data)?.lift).toBeCloseTo(hop.height, 2);
+    const held = run(hello, (s) => (s.opening?.s ?? 0) >= Math.max(hop.s, pop.inS) + 0.01).state;
+    const mid = openingSurprise(held, data);
+    expect(mid?.lift).toBe(0);
+    expect(mid?.pop.opacity).toBe(1);
+    expect(mid?.pop.scale).toBe(1);
+    // Popping in, it grows past its size.
+    let biggest = 0;
+    run(hello, (s) => {
+      biggest = Math.max(biggest, openingSurprise(s, data)?.pop.scale ?? 0);
+      return (s.opening?.s ?? 0) >= pop.inS;
+    });
+    expect(biggest).toBeGreaterThan(1);
+    const over = Math.max(hop.s, pop.inS + pop.holdS + pop.outS);
+    const after = run(hello, (s) => (s.opening?.s ?? 0) >= over || s.opening?.step !== 'greet');
+    expect(openingSurprise(after.state, data)).toBeNull();
+    expect(openingSurprise(begun(), data)).toBeNull();
   });
 
   it('waits for her tap: the cue glows on her unicorn, and Dad nudges her (the cue stronger)', () => {

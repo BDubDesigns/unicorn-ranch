@@ -9,6 +9,7 @@ import { obstacles, onGround, pushOut, spotAt, standPoint, type Point } from '..
 import {
   archPoint,
   brides,
+  byBuilding,
   closeArch,
   couplePlaces,
   followParent,
@@ -22,7 +23,13 @@ import {
   type FoalState,
 } from '../src/core/wedding';
 import { comeToFence, join } from '../src/core/wild';
-import { loadGameData, type GameData } from '../src/data';
+import {
+  GameDataError,
+  loadGameData,
+  parseGameData,
+  rawGameData,
+  type GameData,
+} from '../src/data';
 
 const data = withGuests(loadGameData(), 7);
 const frame = 1 / 30;
@@ -277,14 +284,21 @@ describe('a foal', () => {
     expect(s.unicorns.find((u) => u.look === look)?.at).toEqual(popped);
   });
 
-  it('walks home beside its parent, never in it or behind it, and is never left behind', () => {
+  it('walks home beside its parent, never in it or behind it (but to round a building), and is never left behind', () => {
     let s = wed(twoOut(), first, midnight);
     const look = s.foals[0]?.look ?? '';
     const radius = data.foals.follow.footprint * data.foals.small;
     const { side, ahead } = data.foals.follow;
     let most = 0;
-    let behind = 0;
     let longest = 0;
+    let roundingS = 0;
+    // Each time it falls in behind: how long for, and whether it was by a building's wall then.
+    let run = { s: 0, byWall: false };
+    const ended = (): void => {
+      if (run.byWall) roundingS = Math.max(roundingS, run.s);
+      else longest = Math.max(longest, run.s);
+      run = { s: 0, byWall: false };
+    };
     let inside = 0;
     for (let i = 0; i < 40 / frame; i++) {
       s = step(s, frame, data);
@@ -294,13 +308,17 @@ describe('a foal', () => {
       most = Math.max(most, Math.hypot(...sub(foal.at, parent.at)));
       if (pushOut(bodyOf(parent, data), foal.at, radius)) inside += frame;
       // Never following right behind it, its head at its rump (only passing round its back to its
-      // other side, where there's no room on this one).
+      // other side, where there's no room on this one), but to get round a building whose wall cut
+      // it off from its side (Brandon, Dec 13: "Let it trail"), by that wall on the way.
       const [x, z] = local(parent, foal.at);
-      behind = z < 0 && Math.abs(x) < data.foals.follow.tight ? behind + frame : 0;
-      longest = Math.max(longest, behind);
+      if (z < 0 && Math.abs(x) < data.foals.follow.tight) {
+        run = { s: run.s + frame, byWall: run.byWall || byBuilding(foal.at, data) };
+      } else ended();
     }
+    ended();
     expect(most).toBeLessThan(side * 3);
     expect(longest).toBeLessThan(1.5);
+    expect(roundingS).toBeLessThan(data.foals.follow.corner.maxS);
     expect(inside).toBe(0);
     // Home on the ranch, standing at its parent's shoulder, facing its way.
     const foal = s.unicorns.find((u) => u.look === look);
@@ -413,3 +431,13 @@ describe('the arch', () => {
 function sub(a: readonly number[] | undefined, b: readonly number[]): [number, number] {
   return [(a?.[0] ?? Infinity) - (b[0] ?? 0), (a?.[1] ?? Infinity) - (b[1] ?? 0)];
 }
+
+describe('the data', () => {
+  it('fails loudly when a foal may trail round a building the ranch doesn’t have', () => {
+    const follow = rawGameData.foals.follow;
+    const corner = { ...follow.corner, buildings: ['stable', 'castle'] };
+    const bad = { ...rawGameData, foals: { ...rawGameData.foals, follow: { ...follow, corner } } };
+    expect(() => parseGameData(bad)).toThrow(GameDataError);
+    expect(() => parseGameData(bad)).toThrow(/foals\.follow\.corner\.buildings/);
+  });
+});

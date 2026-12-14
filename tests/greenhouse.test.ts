@@ -37,7 +37,7 @@ const data = loadGameData();
 const frame = 1 / 30;
 const carrot = data.crops['carrot'];
 if (!carrot) throw new Error('No carrot crop');
-const { growS, drinkS } = carrot;
+const { growS } = carrot;
 
 /** Runs the rules for `seconds`, a frame at a time. */
 function run(state: GameState, seconds: number): GameState {
@@ -51,9 +51,9 @@ function inside(): GameState {
   return insideGreenhouse(newGame(data));
 }
 
-/** A carrot planted, grown this long, its water lasting till it's grown this far. */
-function crop(grownS: number, wateredToS: number): CropState {
-  return { crop: 'carrot', grownS, wateredToS };
+/** A carrot planted, grown this long, watered when it had grown this far (null: thirsty). */
+function crop(grownS: number, wateredS: number | null): CropState {
+  return { crop: 'carrot', grownS, wateredS, picked: 0 };
 }
 
 /**
@@ -109,9 +109,9 @@ describe('the greenhouse’s beds', () => {
 
   it('plants a seed in an empty spot (its bed’s crop), thirsty, only inside', () => {
     const planted = plantSeed(inside(), 0, 2, data);
-    expect(planted.beds[0]?.[2]).toEqual(crop(0, 0));
-    expect(cropStage(crop(0, 0), data)).toBe('seed');
-    expect(cropThirsty(crop(0, 0), data)).toBe(true);
+    expect(planted.beds[0]?.[2]).toEqual(crop(0, null));
+    expect(cropStage(crop(0, null), data)).toBe('seed');
+    expect(cropThirsty(crop(0, null), data)).toBe(true);
     // Taken: nothing changes. Not inside, or no such spot: nothing either.
     expect(plantSeed(planted, 0, 2, data)).toBe(planted);
     const out = newGame(data);
@@ -119,116 +119,94 @@ describe('the greenhouse’s beds', () => {
     expect(plantSeed(inside(), 0, 99, data).beds).toEqual(newBeds(data));
   });
 
-  it('waters a thirsty crop all the way at the can’s first drop, for `drinkS` of growing', () => {
+  // Brandon, Dec 12: "both carrots and the strawberries only require watering once per growth
+  // cycle. Lara is gonna get annoyed having to come back twice to water" (it was twice).
+  it('waters a thirsty crop all the way at the can’s first drop, enough to grow it to ready', () => {
     const planted = plantSeed(inside(), 0, 0, data);
     const full = waterSpot(planted, 0, 0, data);
-    expect(full.beds[0]?.[0]).toEqual(crop(0, drinkS));
-    expect(cropWater(crop(0, drinkS), data)).toBe(1);
-    expect(cropThirsty(crop(0, drinkS), data)).toBe(false);
-    // Still watered: nothing more (its watering lasts as long however much is poured).
+    expect(full.beds[0]?.[0]).toEqual(crop(0, 0));
+    expect(cropWater(crop(0, 0), data)).toBe(1);
+    expect(cropThirsty(crop(0, 0), data)).toBe(false);
+    // Watered: nothing more (its watering lasts as long however much is poured).
     expect(waterSpot(full, 0, 0, data)).toBe(full);
     // An empty spot, or a ready crop: nothing to water.
     expect(waterSpot(planted, 0, 1, data)).toBe(planted);
     const ready = { ...inside(), beds: readyBeds(data) };
     expect(waterSpot(ready, 0, 0, data)).toBe(ready);
-    // Its last watering lasts only to ready.
-    const late = {
-      ...inside(),
-      beds: [[crop(growS - 5, growS - 5), null, null, null, null, null]],
-    };
-    expect(waterSpot(late, 0, 0, data).beds[0]?.[0]?.wateredToS).toBe(growS);
   });
 
-  it('grows only while it has water, through its stages in order, and drinks as it grows', () => {
+  it('grows only once watered, through its stages in order, never thirsty again till ready', () => {
     // Dry: it waits.
-    expect(growCrop(crop(0, 0), 10, data)).toEqual(crop(0, 0));
-    const stages = [carrot.stages[0], carrot.stages[1]];
-    const sprout = stages[0];
-    const leaves = stages[1];
+    expect(growCrop(crop(0, null), 10, data)).toEqual(crop(0, null));
+    const [sprout, leaves] = carrot.stages;
     if (!sprout || !leaves) throw new Error('Two stages');
-    let c = crop(0, drinkS);
+    let c = crop(0, 0);
     const seen: string[] = [cropStage(c, data)];
     for (let t = 0; t < growS * 2; t += 0.5) {
-      c = growCrop(cropThirsty(c, data) ? { ...c, wateredToS: c.grownS + drinkS } : c, 0.5, data);
+      expect(cropThirsty(c, data)).toBe(false);
+      c = growCrop(c, 0.5, data);
       const stage = cropStage(c, data);
       if (seen.at(-1) !== stage) seen.push(stage);
     }
     expect(seen).toEqual(['seed', sprout.id, leaves.id, 'ready']);
     expect(isReady(c, data)).toBe(true);
-    // One watering lasts `drinkS` of growing: then it's thirsty, and waits.
-    const drunk = growCrop(crop(0, drinkS), drinkS + 5, data);
-    expect(cropWater(drunk, data)).toBe(0);
-    expect(drunk.grownS).toBe(drinkS);
-    expect(cropThirsty(drunk, data)).toBe(true);
-    expect(growCrop(drunk, 30, data)).toBe(drunk);
-    // Ready, it doesn't drink or grow on, and isn't thirsty.
-    const ripe = crop(growS, growS);
+    expect(c.grownS).toBe(growS);
+    // Ready, it doesn't grow on, and isn't thirsty.
+    const ripe = crop(growS, 0);
     expect(growCrop(ripe, 10, data)).toBe(ripe);
     expect(cropThirsty(ripe, data)).toBe(false);
   });
 
-  it('grows while she plays anywhere, and only then: a couple of minutes, watered twice', () => {
+  it('grows while she plays anywhere, and only then: a couple of minutes on one watering', () => {
     let s = waterSpot(plantSeed(inside(), 0, 0, data), 0, 0, data);
     s = leave(s, data);
-    s = run(s, drinkS + 1);
-    expect(cropThirsty(s.beds[0]?.[0] ?? crop(0, 1), data)).toBe(true);
-    expect(s.beds[0]?.[0]?.grownS).toBe(drinkS);
+    s = run(s, growS / 2);
+    expect(cropThirsty(s.beds[0]?.[0] ?? crop(0, null), data)).toBe(false);
     // Paused (the back button), no time passes.
     const paused = { ...s, paused: true };
     expect(step(paused, 1, data)).toBe(paused);
-    // Watered again, it's ready at the end of its growing.
-    const again = waterSpot(insideGreenhouse(s), 0, 0, data);
-    const done = run(again, growS - drinkS + 1);
+    const done = run(s, growS / 2 + 1);
     expect(readyCount(done, data)).toBe(1);
     // Beds with nothing growing aren't changed (no new array each frame).
     const empty = newBeds(data);
     expect(growBeds(empty, 1, data)).toBe(empty);
   });
 
-  it('counts down to its next job: full when watered, empty as it comes due, none while its cue shows', () => {
-    // Just watered: full; halfway through its watering: half; thirsty or ready: no ring.
-    expect(cropTimer(crop(0, drinkS), data)).toBe(1);
-    expect(cropTimer(crop(drinkS / 2, drinkS), data)).toBeCloseTo(0.5);
-    expect(cropTimer(crop(0, 0), data)).toBeNull();
-    expect(cropTimer(crop(drinkS, drinkS), data)).toBeNull();
-    expect(cropTimer(crop(growS, growS), data)).toBeNull();
-    // Its last watering counts down to ready, full the moment it's watered.
-    expect(cropTimer(crop(drinkS, growS), data)).toBe(1);
-    expect(cropTimer(crop(growS - drinkS / 4, growS), data)).toBeCloseTo(0.25);
-    // A crop whose growing isn't a whole number of waterings: its last is shorter, still full.
-    const odd = { ...data, crops: { carrot: { ...carrot, growS: 100, drinkS: 40 } } };
-    expect(cropTimer(crop(80, 100), odd)).toBe(1);
-    expect(cropTimer(crop(90, 100), odd)).toBeCloseTo(0.5);
+  it('counts down to ready: full when watered, empty as it comes due, none while its cue shows', () => {
+    // Just watered: full; halfway: half; thirsty or ready: no ring.
+    expect(cropTimer(crop(0, 0), data)).toBe(1);
+    expect(cropTimer(crop(growS / 2, 0), data)).toBeCloseTo(0.5);
+    expect(cropTimer(crop(0, null), data)).toBeNull();
+    expect(cropTimer(crop(growS, 0), data)).toBeNull();
+    // Watered partway (a bush back to its leaves), full then, emptying to ready from there.
+    expect(cropTimer(crop(growS / 2, growS / 2), data)).toBe(1);
+    expect(cropTimer(crop(growS * 0.75, growS / 2), data)).toBeCloseTo(0.5);
     // Grown on as play would (watered the moment it's thirsty): a test hook's way partway.
-    expect(growWatered(crop(0, 0), drinkS * 1.5, data)).toEqual(crop(drinkS * 1.5, growS));
-    expect(growWatered(crop(0, 0), growS * 3, data)).toEqual(crop(growS, growS));
+    expect(growWatered(crop(0, null), growS / 3, data)).toEqual(crop(growS / 3, 0));
+    expect(growWatered(crop(0, null), growS * 3, data)).toEqual(crop(growS, 0));
   });
 
   it('?quickgrow grows crops at `greenhouse.quick` of their times', () => {
     const quick = quickCrops(data).crops['carrot'];
     expect(quick?.growS).toBeCloseTo(growS * data.greenhouse.quick);
-    expect(quick?.drinkS).toBeCloseTo(drinkS * data.greenhouse.quick);
   });
 
-  // Brandon, Dec 12: quick grow "kept making me water it over and over". Two causes, both real at
-  // the normal pace too: the drop went at the can's first drop while a full watering took 0.7 s of
-  // pouring (lift the can when the drop goes and it had a sliver: 80 waterings at the normal pace),
-  // and water drained by `dt / drinkS` a frame ran out a hair early (at 60 fps, a third watering
-  // for a sliver of growth). Now the first drop waters it all the way, to an exact point.
-  it('grows the same way at any pace and any frame rate: watered twice, a stage at a time', () => {
-    const steps = ['watered', 'sprout', 'leaves', 'watered', 'ready'];
+  // Brandon, Dec 12: quick grow "kept making me water it over and over" (the drop went at the
+  // can's first drop while a full watering took pouring on). Now the first drop waters it all the
+  // way, and one watering grows it to ready.
+  it('grows the same way at any pace and any frame rate: watered once, a stage at a time', () => {
+    const steps = ['watered', 'sprout', 'leaves', 'ready'];
     const share = data.greenhouse.quick;
     const quick = quickCrops(data);
     const rates = [[1 / 60], [1 / 30], [1 / 60, 1 / 30, 0.05, 1 / 60, data.timing.maxStepS]];
     for (const frames of rates) {
       const normal = playThrough(data, frames);
-      // (Thirsty again the moment its leaves pop in: watered there, and ready at the end.)
       expect(normal.map((e) => e.what)).toEqual(steps);
-      // (Ready at `growS`, give or take the end of the frame each watering came due in.)
+      // (Ready at `growS`, give or take the end of the frame.)
       expect(Math.abs((normal.at(-1)?.atS ?? 0) - growS)).toBeLessThanOrEqual(
         2 * Math.max(...frames),
       );
-      // Quick: the same, every step at `quick` of its time (to within a frame a watering).
+      // Quick: the same, every step at `quick` of its time (to within a frame).
       const fast = playThrough(
         quick,
         frames.map((f) => f * share),
@@ -244,7 +222,7 @@ describe('the greenhouse’s beds', () => {
 
 describe('picking carrots', () => {
   it('tugs a ready carrot into her basket, a treat; not one that isn’t ready', () => {
-    const ready = { ...inside(), beds: readyBeds(data) };
+    const ready = { ...inside(), beds: readyBeds(data, 'carrot') };
     expect(readyCount(ready, data)).toBe(ready.beds[0]?.length);
     const picked = harvest(ready, 0, 3, data);
     expect(picked.beds[0]?.[3]).toBeNull();
@@ -273,7 +251,7 @@ describe('picking carrots', () => {
   it('has Dad say the carrots are ready as the first ones ripen', () => {
     const growing = {
       ...inside(),
-      beds: [[crop(growS - 0.5, growS), null, null, null, null, null]],
+      beds: [[crop(growS - 0.5, 0), null, null, null, null, null]],
     };
     const ripe = { ...growing, beds: growBeds(growing.beds, 1, data) };
     const said = moments(growing, ripe, data);
@@ -317,7 +295,7 @@ describe('picking carrots', () => {
     expect(loaded.state.greenhouse).toBeNull();
     const short = fromSave(toSave({ ...s, beds: [[null]] }), data);
     expect(short).toHaveProperty('problem');
-    const wrong = s.beds.map((b) => b.map(() => crop(0, 0)).map((c) => ({ ...c, crop: 'red' })));
+    const wrong = s.beds.map((b) => b.map(() => crop(0, null)).map((c) => ({ ...c, crop: 'red' })));
     expect(fromSave(toSave({ ...s, beds: wrong }), data)).toHaveProperty('problem');
   });
 });

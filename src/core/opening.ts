@@ -20,12 +20,14 @@ import { goToGround, headingTo, type Point } from './walk';
  * main.ts says Dad's lines (`openingLines`) and plays the gate's sounds (`gateSounds`).
  *
  * The steps, in order:
- * - gate: she stands outside it; it swings open (after the camera's flight down lands).
+ * - arrive: she walks up the lane to the gate, as the camera's flight down lands, and stops at it.
+ * - gate: it swings open.
  * - walk: she walks in through it on her own (no taps), and once she's clear of its swing it
  *   swings shut behind her.
  * - look: her unicorn, grazing in the yard, looks up.
- * - trot: it trots over to her.
- * - greet: Dad welcomes her, a moment.
+ * - trot: it trots over to her (she's looking the other way, up the yard).
+ * - greet: once it's with her and the gate's shut, it says hello; she turns to it, surprised (a
+ *   little hop, a "!" over her head: `openingSurprise`), a moment.
  * - pet: it glows (the green cue) and Dad tells her to tap it; up close, to rub it, and after its
  *   first heart to keep on till it sparkles (no ✓: she stays till then). Done once it's full of
  *   love.
@@ -37,6 +39,7 @@ import { goToGround, headingTo, type Point } from './walk';
  * - praise: Dad's praise, a moment, and the opening is over: free play.
  */
 export const openingSteps = [
+  'arrive',
   'gate',
   'walk',
   'look',
@@ -87,9 +90,10 @@ export type OpeningPart = 'tap' | 'rub' | 'hearted' | 'hose' | 'drunk';
 export type GateSound = 'open' | 'shut' | 'bump';
 
 /** The steps where she watches, and taps do nothing (she's walking in and being greeted). */
-const watching: readonly OpeningStep[] = ['gate', 'walk', 'look', 'trot', 'greet'];
+const watching: readonly OpeningStep[] = ['arrive', 'gate', 'walk', 'look', 'trot', 'greet'];
 /** The steps where her unicorn's held by the opening: it waits with her, its needs waiting too. */
 const holding: readonly OpeningStep[] = [
+  'arrive',
   'gate',
   'walk',
   'look',
@@ -117,7 +121,8 @@ export function openingHolds(state: GameState, index: number, data: GameData): b
 
 /** Whether she's still outside, or walking in (her save waits: she isn't on the ranch yet). */
 export function comingIn(state: GameState): boolean {
-  return state.opening?.step === 'gate' || state.opening?.step === 'walk';
+  const step = state.opening?.step;
+  return step === 'arrive' || step === 'gate' || step === 'walk';
 }
 
 /** Her first unicorn's index among those out (the first out, if it's resting in the barn). */
@@ -137,6 +142,12 @@ function wayLength(points: readonly Point[]): number {
     if (a && b) length += Math.hypot(b[0] - a[0], b[1] - a[1]);
   }
   return length;
+}
+
+/** How far along her way in (m) she waits at the gate till it's open (`walk.wait`). */
+function waitAlong(data: GameData): number {
+  const { points, wait } = data.opening.walk;
+  return wayLength(points.slice(0, wait + 1));
 }
 
 /** Where she is `m` along her way in, and which way she's facing. */
@@ -222,7 +233,7 @@ export function startOpening(state: GameState, data: GameData): GameState {
       held: null,
     },
     unicorns,
-    opening: { step: 'gate', s: 0, walkedM: 0, shutS: null, ...fresh },
+    opening: { step: 'arrive', s: 0, walkedM: 0, shutS: null, ...fresh },
   };
 }
 
@@ -306,6 +317,16 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
   const first = state.unicorns[index];
   const here = { ...state, opening: o };
   switch (o.step) {
+    case 'arrive': {
+      // Up the lane to the gate, setting off as the camera comes down; she waits at it.
+      if (o.s < opening.walk.afterS) return here;
+      const waitM = waitAlong(data);
+      const walkedM = Math.min(waitM, o.walkedM + data.walk.hero.speed * dt);
+      const pose = alongWay(opening.walk.points, walkedM);
+      const hero = { ...state.hero, at: pose.at, heading: pose.heading, goal: null };
+      const walking = { ...here, hero, opening: { ...o, walkedM } };
+      return walkedM >= waitM ? goOn(walking, { ...o, walkedM }, 'gate') : walking;
+    }
     case 'gate':
       return o.s >= opening.gate.waitS + opening.gate.openS ? goOn(here, o, 'walk') : here;
     case 'walk': {
@@ -334,8 +355,9 @@ export function stepOpening(state: GameState, dt: number, data: GameData): GameS
       return goOn(trotting, o, 'trot');
     }
     case 'trot': {
-      if (first?.goal) return here;
-      // With her: they face each other.
+      // With her (and the gate shut behind her): they face each other as it says hello.
+      const shut = o.shutS !== null && o.shutS >= opening.gate.closeS;
+      if (first?.goal || !shut) return here;
       const met = first
         ? {
             ...here,
@@ -403,6 +425,40 @@ function startCare(state: GameState, o: Opening, data: GameData): GameState {
   return goOn({ ...thirsty, hero }, o, 'care');
 }
 
+/** Smoothstep, clamped to 0 to 1: eases in and out. */
+function smooth(t: number): number {
+  const c = Math.min(1, Math.max(0, t));
+  return c * c * (3 - 2 * c);
+}
+
+/** Her surprise as her unicorn says hello (`openingSurprise`). */
+export interface Surprise {
+  /** How high (m) she is off the ground, hopping. */
+  lift: number;
+  /** The "!" over her head: its size (a share of `pop.size`), how far it's risen (m), how solid. */
+  pop: { scale: number; rise: number; opacity: number };
+}
+
+/**
+ * Her surprise while her unicorn says hello (the greet step's first moments), or null: a little
+ * startled hop, and the "!" pops up (growing past its size by `overshoot` and settling), rises a
+ * little, and fades. Looks only: the view draws it.
+ */
+export function openingSurprise(state: GameState, data: GameData): Surprise | null {
+  const o = state.opening;
+  if (o?.step !== 'greet') return null;
+  const { hop, pop } = data.opening.surprise;
+  const s = o.s;
+  const popEnd = pop.inS + pop.holdS + pop.outS;
+  if (s >= Math.max(hop.s, popEnd)) return null;
+  const lift = s < hop.s ? hop.height * Math.sin((Math.PI * s) / hop.s) : 0;
+  const grow = Math.min(1, s / pop.inS);
+  // Up past its size and back: a pop.
+  const scale = grow < 1 ? smooth(grow) * (1 + pop.overshoot * Math.sin(grow * Math.PI)) : 1;
+  const opacity = s >= popEnd ? 0 : 1 - smooth((s - pop.inS - pop.holdS) / pop.outS);
+  return { lift, pop: { scale, rise: pop.rise * smooth(s / (pop.inS + pop.holdS)), opacity } };
+}
+
 /** How far open the gate is (0 shut, 1 all the way): shut but in the opening. */
 export function gateOpen(state: GameState, data: GameData): number {
   const opening = state.opening;
@@ -439,12 +495,13 @@ export function openingLines(before: GameState, after: GameState, data: GameData
   const same = was !== null && was.step === now.step ? was : null;
   const began = same === null;
   const said: string[] = [];
-  if (began && now.step === 'greet') said.push(lines.welcome);
+  if (began && now.step === 'greet') said.push(lines.hello);
   if (began && now.step === 'pet') said.push(lines.tap);
   const reached = (part: OpeningPart): boolean => now.part === part && same?.part !== part;
+  const crossed = (atS: number): boolean => (same === null || same.s < atS) && now.s >= atS;
+  if (now.step === 'greet' && crossed(data.opening.greet.ranchAfterS)) said.push(lines.ranch);
   if (now.step === 'pet' && reached('rub')) said.push(lines.pet);
   if (now.step === 'pet' && reached('hearted')) said.push(lines.keep);
-  const crossed = (atS: number): boolean => (same === null || same.s < atS) && now.s >= atS;
   if (now.step === 'praise' && crossed(care.praiseAfterS)) said.push(lines.praise);
   if (now.step === 'care' && crossed(care.sayAfterS)) said.push(lines.care);
   if (now.step === 'care' && reached('hose')) said.push(lines.wheel);
@@ -492,7 +549,12 @@ export function quickOpening(data: GameData): GameData {
         openS: o.gate.openS * share,
         closeS: o.gate.closeS * share,
       },
-      greet: { lookS: o.greet.lookS * share, holdS: o.greet.holdS * share },
+      walk: { ...o.walk, afterS: o.walk.afterS * share },
+      greet: {
+        lookS: o.greet.lookS * share,
+        ranchAfterS: o.greet.ranchAfterS * share,
+        holdS: o.greet.holdS * share,
+      },
       pet: { lovedS: o.pet.lovedS * share },
       care: {
         ...o.care,

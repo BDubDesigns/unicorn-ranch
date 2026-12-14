@@ -265,6 +265,57 @@ describe('finding her way round the scenery', () => {
     }
     expect(walks).toBeGreaterThan(250);
   });
+
+  // She walked through the greenhouse's glass to its door, then turned round and went in
+  // (Brandon's Dec 12 playtest): it wasn't one of the footprints she walks round.
+  it('walks her round the greenhouse to its door, never through it', () => {
+    const spot = data.ranch.spots.greenhouse;
+    const walls: Obstacle = {
+      spot: 'greenhouse',
+      at: spot.at,
+      yaw: spot.yaw,
+      half: [spot.size[0] / 2, spot.size[2] / 2],
+    };
+    const rng = new Rng('round the greenhouse');
+    const { at, radius: r } = data.walk.areas.orchard;
+    const froms: Point[] = [
+      // Behind it, beside it, from the lane's end, the tap, the arch, and from the ranch.
+      ...[
+        [17.6, 1.4],
+        [15.4, 3.6],
+        [16.2, 1.6],
+        [18.4, 3.4],
+        [15.0, 1.2],
+        [16.6, 0.6],
+        [19.8, 3.2],
+        [0, 0],
+      ].map((p) => clearSpot(p as unknown as Point, radius, data)),
+    ];
+    while (froms.length < 40) {
+      const out = r * Math.sqrt(rng.next());
+      const turn = rng.next() * Math.PI * 2;
+      const p: Point = [at[0] + out * Math.sin(turn), at[1] + out * Math.cos(turn)];
+      if (fits(p, radius, data)) froms.push(p);
+    }
+    for (const from of froms) {
+      const fresh = newGame(data);
+      let s = sendToSpot(
+        { ...fresh, hero: { ...fresh.hero, at: from, goal: null } },
+        'greenhouse',
+        data,
+      );
+      let through = false;
+      for (let t = 0; t < 40 && !s.greenhouse; t += slow) {
+        s = step(s, slow, data);
+        if (!s.greenhouse) through ||= pushOut(walls, s.hero.at, radius - 1e-6) !== null;
+      }
+      expect({ from, through, inside: s.greenhouse !== null }).toEqual({
+        from,
+        through: false,
+        inside: true,
+      });
+    }
+  });
 });
 
 describe('the unicorn wandering', () => {

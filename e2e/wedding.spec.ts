@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { foals } from '../src/data/foals';
 import { expectSeen, tagSeen, watchTag } from './seen';
 
 /**
@@ -305,7 +306,7 @@ test('the couple stand apart, come cheek to cheek for the garland and rub necks,
   expect(errors).toEqual([]);
 });
 
-test('home from the wedding, the foal walks beside its parent: never touching it, never at its heel', async ({
+test('home from the wedding, the foal walks beside its parent: never touching it, never at its heel but to round a building', async ({
   page,
 }) => {
   // (Brandon, Dec 10: its head was "constantly stuck at crotch level".) The wedding as it plays,
@@ -327,16 +328,41 @@ test('home from the wedding, the foal walks beside its parent: never touching it
   await page.locator('#naming').getByRole('button', { name: 'Buttercup' }).click();
   await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
   await pauseNow(page);
+  // Never at its heel, but to get round a building whose wall cut it off from its side (Brandon,
+  // Dec 13: "Let it trail"), by that wall on the way, for at most `corner.maxS`.
+  const { maxS } = foals.follow.corner;
   let closest = Infinity;
   let back = Infinity;
+  let roundingS = 0;
+  // Each time it falls in behind: how long for, how far back, and whether it was by a wall then.
+  let run = { s: 0, back: Infinity, byWall: false };
+  const ended = (): void => {
+    if (run.byWall) roundingS = Math.max(roundingS, run.s);
+    else back = Math.min(back, run.back);
+    run = { s: 0, back: Infinity, byWall: false };
+  };
   for (let t = 0; t < 8; t += 0.2) {
     await frames(page, 200);
-    const [beside] = await call<{ parent: number; ahead: number }[]>(page, 'foalGaps');
+    const [beside] = await call<{ parent: number; ahead: number; byBuilding: boolean }[]>(
+      page,
+      'foalGaps',
+    );
     if (!beside) continue;
     closest = Math.min(closest, beside.parent);
-    back = Math.min(back, beside.ahead);
+    if (beside.ahead <= -0.3) {
+      run = {
+        s: run.s + 0.2,
+        back: Math.min(run.back, beside.ahead),
+        byWall: run.byWall || beside.byBuilding,
+      };
+    } else {
+      ended();
+      back = Math.min(back, beside.ahead);
+    }
   }
+  ended();
   expect(closest).toBeGreaterThan(0.005);
   expect(back).toBeGreaterThan(-0.3);
+  expect(roundingS).toBeLessThan(maxS);
   expect(errors).toEqual([]);
 });

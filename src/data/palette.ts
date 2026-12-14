@@ -239,4 +239,27 @@ export const palette = {
   sunnyLeaf: 0x4f9e3f,
   sunnyLeafLight: 0xb9ec82,
   sunnySparkle: 0xffb03a,
+  // Strawberries (queue 35): a plump red berry, a deeper red, cream-yellow seeds, a soft green bush
+  // with a lighter green, white flowers, and a warm yellow seed to plant.
+  strawberry: 0xff4d68,
+  strawberryDeep: 0xe0334f,
+  strawberrySpeck: 0xfff0a0,
+  strawberryLeaf: 0x5cc463,
+  strawberryLeafLight: 0x98de80,
+  strawberryFlower: 0xfffbf4,
+  strawberrySeed: 0xf2cf6b,
+  // The strawberry jars (queue 35): warm terracotta, a deeper shade in their pockets and mouth.
+  terracotta: 0xe8916a,
+  terracottaDeep: 0xb9603f,
+  // Berrybelle (queue 35): a strawberry at a glance (as Sunnysnap is a carrot): a strawberry-red
+  // coat, a pinker red underneath and a deeper muzzle, a mane of only greens, dark and light like a
+  // strawberry's leafy top (a cooler, bluer green than Sunnysnap's carrot tops), a cream
+  // strawberry on her flank, and sparkles the yellow of a strawberry's seeds.
+  berryCoat: 0xf2546b,
+  berryLight: 0xf8899a,
+  berryMuzzle: 0xdc3f58,
+  berryLeaf: 0x3d9a52,
+  berryLeafLight: 0xa6e89a,
+  berryCream: 0xfff3dc,
+  berrySparkle: 0xffe680,
 } satisfies GameDataInput['palette'];
