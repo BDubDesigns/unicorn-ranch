@@ -104,6 +104,12 @@ export function recordingOf(
   data: GameData,
   fill?: Fill,
 ): string[] | null {
+  const parts = partsOf(line, data, fill);
+  return parts.every((file) => files.has(file)) ? parts : null;
+}
+
+/** The files a line plays (see `recordingOf`), as they're named, recorded or not. */
+export function partsOf(line: VoiceLine, data: GameData, fill?: Fill): string[] {
   const own = lineFile(line, data, fill);
   const place = namePlace(line);
   const said =
@@ -113,11 +119,66 @@ export function recordingOf(
         ? [nameFile(line.who, data.hero.name, data), own]
         : [own, nameFile(line.who, data.hero.name, data)];
   const spliced = splicedOf(line);
-  const parts =
-    spliced === null || fill === undefined
-      ? said
-      : [...(onlyBlank(line) ? [] : said), fillFile(line.who, spliced, fill, data)];
-  return parts.every((file) => files.has(file)) ? parts : null;
+  return spliced === null || fill === undefined
+    ? said
+    : [...(onlyBlank(line) ? [] : said), fillFile(line.who, spliced, fill, data)];
+}
+
+/**
+ * A unicorn's everyday line: one any unicorn says ("I'm thirsty!"), not a wild one's ask for the
+ * treat it comes for (that one's only ever its own).
+ */
+export function everyday(line: VoiceLine): boolean {
+  return line.who === 'unicorn' && line.likes === undefined;
+}
+
+/**
+ * A unicorn's own take of a file (queue 39; Brandon, Dec 13, each unicorn in its own voice): the
+ * file with the unicorn's name (lower case, dashes) before its extension. `thirsty.mp3` said by
+ * Midnight is `thirsty.midnight.mp3`; her name in Midnight's voice, `names/unicorn-lara.midnight.mp3`.
+ */
+export function ownTake(file: string, look: string): string {
+  const slug = look.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  return file.replace(/(\.[a-z0-9]+)$/, `.${slug}$1`);
+}
+
+/**
+ * How fast a unicorn with no take of its own plays the shared one (her first unicorn's), so it
+ * still sounds like itself: a foal at `pitched.foal`; any other moved `pitched.share` of the way
+ * from her first's pitch to its own (its text-to-speech voice's), within `min` and `max`. A
+ * recording's speed and pitch go together, so a deep voice is a slower one too.
+ */
+export function pitchedRate(look: string, foal: boolean, data: GameData): number {
+  const { pitched } = data.voice.recordings;
+  if (foal) return pitched.foal;
+  const { speakers, unicorns } = data.voice.speech;
+  const base = speakers.unicorn.pitch;
+  const own = unicorns[look]?.pitch ?? base;
+  const first = unicorns[data.unicorn.start]?.pitch ?? base;
+  const rate = 1 + (own / first - 1) * pitched.share;
+  return Math.min(pitched.max, Math.max(pitched.min, rate));
+}
+
+/**
+ * What a line plays, said by a unicorn (`by`: which, and whether it's a foal) or by its speaker:
+ * a unicorn's everyday line in its own takes if all of them are recorded; otherwise the shared
+ * takes, a unicorn's pitched to it (`pitchedRate`; her first unicorn's own, as they are); null if
+ * those aren't recorded either (its stand-in plays). `rate` is how fast they play.
+ */
+export function recordingFor(
+  line: VoiceLine,
+  files: ReadonlySet<string>,
+  data: GameData,
+  fill: Fill | undefined,
+  by: { look: string; foal: boolean } | null,
+): { files: string[]; rate: number } | null {
+  const shared = recordingOf(line, files, data, fill);
+  if (!everyday(line) || by === null || by.look === data.unicorn.start) {
+    return shared && { files: shared, rate: 1 };
+  }
+  const own = partsOf(line, data, fill).map((file) => ownTake(file, by.look));
+  if (own.every((file) => files.has(file))) return { files: own, rate: 1 };
+  return shared && { files: shared, rate: pitchedRate(by.look, by.foal, data) };
 }
 
 /** Every file some line plays, as they'd be named (recorded or not). */
@@ -130,6 +191,12 @@ export function wantedFiles(data: GameData): Set<string> {
     const spliced = splicedOf(line);
     for (const fill of spliced ? (fillsOf(line, data) ?? []) : []) {
       if (spliced) wanted.add(fillFile(line.who, spliced, fill, data));
+    }
+    // Each cast unicorn's own takes of the everyday lines (and its name clip).
+    if (everyday(line)) {
+      for (const look of data.voice.recordings.cast) {
+        for (const file of partsOf(line, data)) wanted.add(ownTake(file, look));
+      }
     }
   }
   return wanted;
@@ -177,10 +244,29 @@ export function recordingList(data: GameData, files: ReadonlySet<string>): strin
     `Every voice line in the game, made from \`src/data/voice.ts\` by \`npm run voice:list\` (don't edit it by hand). Each recording is a file in \`public/${dir}/\`, named as below: an ${ext} file, mono. A line with no file is read out by the browser's text-to-speech until it has one, so record them in any order.`,
     '',
     `Where a line says (name), leave the name out, with a short pause where it goes: ${data.hero.name}'s name is its own file in the same voice (Names, at the end), spliced on as it plays. Lines that end in (word) or (sound) work the same way: record the line without it, and each word and letter sound once (Words and Letter sounds, at the end). Notes in brackets are for whoever records the line.`,
+    '',
+    '## How to record',
+    '',
+    '1. On the laptop, in the repo: `npm run voice:record`. A page opens in the browser (it works with no internet).',
+    "2. Pick who's at the mic. Each person records only their own voice's lines. It starts at the first line with no takes yet.",
+    '3. A quiet room: no TV, no fridge or fan humming, windows shut, phones on silent. Soft things round you (a sofa, curtains) stop the echo.',
+    `4. Sit a hand's width from the mic, a little off to one side (so "p" and "b" don't pop), and keep that distance for every line.`,
+    '5. Say the big words as the character, with feeling. A note in brackets says how. "⏸ name" means leave the name out, with a short pause where it goes.',
+    '6. Press the big button (or Space), wait a moment, say the line, wait a moment, press it again. Two takes a line, then it moves on. Play a take back, and Redo it if it was off.',
+    '7. Watch the meter. "Too loud" in red: move back a little and redo it. "A bit quiet": lean in.',
+    '8. Stop whenever you like: next time it picks up at the first line without both takes. Skip and Back move around the list.',
+    `9. Afterwards, each voice's Pick takes (or \`npm run voice:pick\`): play both takes and choose one. It's trimmed, evened out to the same loudness as every other line, and put in the game (a ✓ below).`,
+    '',
+    `The raw takes (WAV, with a note of each beside it) are kept beside the repo, in \`${data.recorder.raw.replace(/^\.\.\//, '')}/\`, never in the game.`,
   ];
   // Dad first, then the rest in their order.
   const order: Speaker[] = ['narrator', ...speakers.filter((who) => who !== 'narrator')];
   for (const who of order) {
+    // A unicorn's lines by who says them (her first unicorn, each wild or cast one: queue 39).
+    if (who === 'unicorn') {
+      out.push(...unicornSections(data, done));
+      continue;
+    }
     const lines = voice.lines.filter((line) => line.who === who);
     if (lines.length === 0) continue;
     out.push('', `## ${voice.cast[who]}`, '');
@@ -222,9 +308,19 @@ export function recordingList(data: GameData, files: ReadonlySet<string>): strin
         .filter((line) => line.who === who && namePlace(line) !== null)
         .map((line) => `\`${line.id}\``)
         .join(', ');
+      const label = who === 'unicorn' ? data.recorder.firstUnicorn : voice.cast[who];
       out.push(
-        `| \`${file}\` | ${voice.cast[who]} | ${data.hero.name} | Spliced into ${ids} | ${done(file)} |`,
+        `| \`${file}\` | ${label} | ${data.hero.name} | Spliced into ${ids} | ${done(file)} |`,
       );
+      // Each cast unicorn's own take of it, for its own lines.
+      if (who !== 'unicorn') continue;
+      for (const look of voice.recordings.cast) {
+        const own = ownTake(file, look);
+        const name = data.herd[look]?.name ?? look;
+        out.push(
+          `| \`${own}\` | ${name} | ${data.hero.name} | Spliced into ${ids}, said by ${name} | ${done(own)} |`,
+        );
+      }
     }
   }
   // The words and letter sounds spliced onto the end of a words lesson's lines, each recorded
@@ -256,4 +352,47 @@ export function recordingList(data: GameData, files: ReadonlySet<string>): strin
     }
   }
   return `${out.join('\n')}\n`;
+}
+
+/**
+ * The recording list's unicorn sections, by who says them (queue 39): her first unicorn's (every
+ * unicorn's everyday lines, the shared takes), then each wild unicorn's or cast one's: a cast one's
+ * own takes of the everyday lines, then its own lines asking for its treat.
+ */
+function unicornSections(data: GameData, done: (file: string) => string): string[] {
+  const { voice } = data;
+  const out: string[] = [];
+  const header = (title: string): void => {
+    out.push('', `## ${title}`, '');
+    out.push('| File | Who | Words | When it plays | Recorded |');
+    out.push('| --- | --- | --- | --- | --- |');
+  };
+  const row = (file: string, who: string, line: VoiceLine): void => {
+    const likes = line.likes === undefined ? '' : ` (a unicorn whose favourite is ${line.likes})`;
+    const when = `${voice.moments[line.on]}${likes}`;
+    out.push(`| \`${file}\` | ${who} | ${wordsToRecord(line)} | ${when} | ${done(file)} |`);
+  };
+  // Whose a line asking for a treat is: the wild unicorn that comes for it (else her first's).
+  const owner = (line: VoiceLine): string | null =>
+    line.likes === undefined
+      ? null
+      : (data.wild.arrivals.find((a) => a.brings === line.likes)?.look ?? null);
+  const lines = voice.lines.filter((line) => line.who === 'unicorn' && !onlyBlank(line));
+  const first = data.recorder.firstUnicorn;
+  header(first);
+  for (const line of lines) if (owner(line) === null) row(lineFile(line, data), first, line);
+  const { cast } = voice.recordings;
+  for (const look of new Set([...data.wild.arrivals.map((a) => a.look), ...cast])) {
+    const own = lines.filter((line) => owner(line) === look);
+    const isCast = cast.includes(look);
+    if (!isCast && own.length === 0) continue;
+    const name = data.herd[look]?.name ?? look;
+    header(isCast ? `${name} (her own voice)` : name);
+    if (isCast) {
+      for (const line of lines.filter(everyday))
+        row(ownTake(lineFile(line, data), look), name, line);
+    }
+    for (const line of own) row(lineFile(line, data), name, line);
+  }
+  return out;
 }

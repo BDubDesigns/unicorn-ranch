@@ -48,6 +48,8 @@ export class HeroDoll {
   readonly #cloth: THREE.Mesh[] = [];
   readonly #rainbow = new THREE.Group();
   #mark: THREE.Mesh | null = null;
+  /** Her name (hero.ts), for the name tee's lettering. */
+  readonly #name: string;
   /**
    * Legs and arms (her right first, then her left), each hung from its hip or shoulder so it can
    * swing when she walks, and bent at its knee or elbow for a pose.
@@ -63,6 +65,7 @@ export class HeroDoll {
 
   constructor(hero: Hero, wardrobe: Wardrobe, materials: Materials) {
     this.#config = hero.doll;
+    this.#name = hero.name;
     this.#wardrobe = wardrobe;
     this.#materials = materials;
     const config = hero.doll;
@@ -201,10 +204,23 @@ export class HeroDoll {
     this.#rainbow.visible = look.patch === 'rainbow';
     if (this.#mark) {
       this.#mark.geometry.dispose();
+      // (Printed lettering has a material of its own, and its picture.)
+      const printed = this.#mark.material;
+      if (printed instanceof THREE.MeshBasicMaterial) {
+        printed.map?.dispose();
+        printed.dispose();
+      }
       this.#body.remove(this.#mark);
       this.#mark = null;
     }
-    if (typeof look.patch === 'object') {
+    if (typeof look.patch === 'object' && 'text' in look.patch) {
+      const { width, height, centreY } = this.#config.name;
+      this.#mark = new THREE.Mesh(
+        printedOn(width, height, centreY),
+        lettering(this.#name, width / height, this.#materials.colour(look.patch.colour)),
+      );
+      this.#body.add(this.#mark);
+    } else if (typeof look.patch === 'object') {
       const { size, centreY } = this.#config.patch;
       const geometry = sewnOn(markGeometry(look.patch.mark, size), centreY);
       this.#mark = new THREE.Mesh(geometry, this.#materials.get(look.patch.colour, { rim: false }));
@@ -382,6 +398,50 @@ function rainbowArc(radius: number, thickness: number, centreY: number): THREE.B
   }
   geometry.computeVertexNormals();
   return geometry;
+}
+
+/**
+ * A panel `width` by `height` m printed onto the front of the shirt with its middle `centreY` up:
+ * a grid that bends round the shirt's curve, each point just off the cloth, its picture's
+ * coordinates kept (for the lettering).
+ */
+function printedOn(width: number, height: number, centreY: number): THREE.BufferGeometry {
+  const geometry = new THREE.PlaneGeometry(width, height, 12, 4);
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i);
+    const y = position.getY(i) + centreY;
+    position.setXYZ(i, x, y, shirtFront(x, y) + 0.003);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/**
+ * Her name as printed lettering (a picture drawn once, see-through round the letters): big rounded
+ * bold letters in `colour`, shrunk to fit a long name, on a panel `aspect` wide for its height.
+ */
+function lettering(name: string, aspect: number, colour: number): THREE.MeshBasicMaterial {
+  const canvas = document.createElement('canvas');
+  canvas.height = 128;
+  canvas.width = Math.round(128 * aspect);
+  const draw = canvas.getContext('2d');
+  if (draw) {
+    let size = canvas.height * 0.82;
+    const font = (px: number): string => `800 ${String(px)}px system-ui, sans-serif`;
+    draw.font = font(size);
+    const room = canvas.width * 0.94;
+    const wide = draw.measureText(name).width;
+    if (wide > room) size *= room / wide;
+    draw.font = font(size);
+    draw.fillStyle = `#${colour.toString(16).padStart(6, '0')}`;
+    draw.textAlign = 'center';
+    draw.textBaseline = 'middle';
+    draw.fillText(name, canvas.width / 2, canvas.height / 2);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
 }
 
 /**

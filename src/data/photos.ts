@@ -97,5 +97,6 @@ export const photos = {
     cottonCandy: 'name-cotton-candy',
     honeydrop: 'name-honeydrop',
     sunnysnap: 'name-sunnysnap',
+    berrybelle: 'name-berrybelle',
   },
 } satisfies GameDataInput['photos'];

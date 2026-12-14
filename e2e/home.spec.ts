@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { tagSeen, watchTag } from './seen';
 import { hero } from '../src/data/hero';
+import { wardrobe } from '../src/data/wardrobe';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -69,13 +70,25 @@ test('a tap on her house walks her to her door and in; the door button brings he
   expect(errors).toEqual([]);
 });
 
-test('her mirror offers only her first hair and shirt in a new game', async ({ page }) => {
+test('her mirror offers her starters in a new game, and she can change into them', async ({
+  page,
+}) => {
+  // (Brandon, Dec 13: "so she can actually change between outfits if she walks in the house at the
+  // beginning of the game".)
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
   await expect(body).toHaveAttribute('data-view', 'ready');
   await atMirror(page);
-  expect(await offered(page)).toEqual([`hair:${hero.hair}`, `shirt:${hero.shirt}`]);
+  expect(await offered(page)).toEqual([
+    ...wardrobe.starters.hair.map((h) => `hair:${h}`),
+    ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
+  ]);
+  await page.locator('[data-wear="shirt:name"]').click();
+  await expect(body).toHaveAttribute('data-shirt', 'name');
+  await page.locator('[data-wear="hair:ponytail"]').click();
+  await expect(body).toHaveAttribute('data-hair', 'ponytail');
+  await page.locator(`[data-wear="shirt:${hero.shirt}"]`).click();
   await expect(page.locator(`[data-wear="shirt:${hero.shirt}"]`)).toHaveAttribute('data-on', '');
   expect(errors).toEqual([]);
 });
@@ -93,9 +106,9 @@ test(
     await atMirror(page);
     // Hair styles in one row, shirts in the next, in the order she got them.
     expect(await offered(page)).toEqual([
-      `hair:${hero.hair}`,
+      ...wardrobe.starters.hair.map((h) => `hair:${h}`),
       'hair:loose',
-      `shirt:${hero.shirt}`,
+      ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
       'shirt:sunny',
     ]);
     // A tap puts it on her doll (and her reflection) at once, and the unicorn's picture of her.

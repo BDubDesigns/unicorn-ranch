@@ -21,6 +21,15 @@ export const voice = {
     ext: 'mp3',
     nameGapS: 0.05,
     keepDecoded: 6,
+    // Each unicorn in its own voice (queue 39; Brandon, Dec 13, "Yeah go for it"): a unicorn's
+    // everyday lines (any unicorn's: "I'm thirsty!") are her first unicorn's recordings, and each
+    // unicorn in `cast` records its own takes of them too (`thirsty.midnight.mp3`, its name clip
+    // `names/unicorn-lara.midnight.mp3`), played when it says them. One with no takes of its own
+    // (not cast, or not recorded yet) plays her first's, pitched to it (`pitched`: a foal at
+    // `foal`; any other `share` of the way from her first's text-to-speech pitch to its own, within
+    // `min` and `max`; speed and pitch move together), so every unicorn still sounds like itself.
+    cast: ['midnight', 'honeydrop'],
+    pitched: { share: 0.6, min: 0.8, max: 1.3, foal: 1.2 },
   },
   // Who says each speaker's lines, for the recording list (npm run voice:list).
   cast: { narrator: 'Dad', owl: 'John Owliver, the owl', unicorn: 'A unicorn' },
@@ -155,6 +164,9 @@ export const voice = {
       honeydrop: { pitch: 1.65, rate: 1.0 },
       // Sunnysnap (queue 34): bright and bouncy, between the two (Claude's guess, to tune by ear).
       sunnysnap: { pitch: 1.5, rate: 1.12 },
+      // Berrybelle (queue 35): sweet and bright, a little higher than Sunnysnap (Claude's guess, to
+      // tune by ear).
+      berrybelle: { pitch: 1.7, rate: 1.08 },
     },
   },
   // A unicorn asks for what it needs as the need starts (its bubble appearing), then again every
@@ -456,6 +468,14 @@ export const voice = {
       cooldownS: 0,
       about: 'sunnysnap',
     },
+    {
+      id: 'berrybelle-friend',
+      who: 'narrator',
+      words: 'Berrybelle is your friend now!',
+      on: 'joins',
+      cooldownS: 0,
+      about: 'berrybelle',
+    },
     // A unicorn goes up a level: its happy whinny (with a chime: levels.celebration.chime), then,
     // with the reward on it, Dad asks if she wants it, naming it, as a yes or no for ✓ and ✗ (each
     // rung's `ask` in levels.ts; Brandon, Dec 8: "Do you like it?" confused a kid).
@@ -629,6 +649,7 @@ export const voice = {
     },
     { id: 'name-honeydrop', who: 'narrator', words: 'Honeydrop!', on: 'photoName', cooldownS: 0 },
     { id: 'name-sunnysnap', who: 'narrator', words: 'Sunnysnap!', on: 'photoName', cooldownS: 0 },
+    { id: 'name-berrybelle', who: 'narrator', words: 'Berrybelle!', on: 'photoName', cooldownS: 0 },
     // A wild unicorn arrives at the fence: its name (placeholders for Brandon to rewrite and record).
     {
       id: 'midnight-arrives',
@@ -662,6 +683,14 @@ export const voice = {
       cooldownS: 0,
       about: 'sunnysnap',
     },
+    {
+      id: 'berrybelle-arrives',
+      who: 'narrator',
+      words: 'Look! It’s Berrybelle!',
+      on: 'wildArrives',
+      cooldownS: 0,
+      about: 'berrybelle',
+    },
     // Fed a carrot (queue 34): before the apple's line, which says any other treat (`fed`: only
     // when what she fed was this).
     {
@@ -671,6 +700,15 @@ export const voice = {
       on: 'treat',
       cooldownS: 5,
       fed: 'carrot',
+    },
+    // Fed a strawberry (queue 35).
+    {
+      id: 'treat-strawberry',
+      who: 'unicorn',
+      words: 'Mmm! A juicy strawberry!',
+      on: 'treat',
+      cooldownS: 5,
+      fed: 'strawberry',
     },
     // Fed an apple from her hand (a first placeholder line, for Brandon to rewrite).
     { id: 'treat', who: 'unicorn', words: 'Crunch! Yum, an apple!', on: 'treat', cooldownS: 5 },
@@ -815,13 +853,40 @@ export const voice = {
       cooldownS: 0,
       likes: 'carrot',
     },
-    // Dad, when her first carrots are ready in the greenhouse (its bubble pops up over the roof).
+    // Berrybelle at the fence, asking for a strawberry (queue 35).
+    {
+      id: 'wants-strawberry',
+      who: 'unicorn',
+      words: 'Do you have a strawberry?',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'strawberry',
+    },
+    {
+      id: 'wants-strawberry-favourite',
+      who: 'unicorn',
+      words: 'Strawberries are my favourite!',
+      on: 'wantsApple',
+      cooldownS: 0,
+      likes: 'strawberry',
+    },
+    // Dad, when a crop's first are ready in the greenhouse (its bubble pops up over the roof): the
+    // carrots (queue 34), the strawberries (queue 35; `crop`: only when it's that crop that's ready).
     {
       id: 'carrots-ready',
       who: 'narrator',
       words: 'The carrots are ready!',
       on: 'cropReady',
       cooldownS: 30,
+      crop: 'carrot',
+    },
+    {
+      id: 'strawberries-ready',
+      who: 'narrator',
+      words: 'The strawberries are ready!',
+      on: 'cropReady',
+      cooldownS: 30,
+      crop: 'strawberry',
     },
   ],
 } satisfies GameDataInput['voice'];

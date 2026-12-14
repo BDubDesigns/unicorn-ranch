@@ -493,8 +493,9 @@ export class StickerBook {
     const patch = shirt?.patch ?? 'none';
     const arcs =
       patch === 'rainbow' ? hero.doll.rainbow.arcs.map((k) => cssColour(palette, k)) : [];
+    // (A prize shirt's patch is its rainbow, nothing or a mark: her printed name is a starter's.)
     const mark =
-      typeof patch === 'object'
+      typeof patch === 'object' && 'mark' in patch
         ? { path: markPath(patch.mark, 34), colour: cssColour(palette, patch.colour) }
         : null;
     el.innerHTML = shirtPicture(cloth, arcs, mark);
