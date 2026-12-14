@@ -441,6 +441,13 @@ if (params.has('hearts') && Number.isInteger(heartsLink) && heartsLink >= 0) {
   };
 }
 
+// ?stars=6: that many gold stars waiting to go in her sticker book (opened from the 📖 in class), to
+// reach a row's prize without that many lessons first (queue 41: row 2's carrot seeds at 6).
+const starsLink = Number(params.get('stars'));
+if (params.has('stars') && Number.isInteger(starsLink) && starsLink >= 0) {
+  state = { ...state, school: { ...state.school, stars: state.school.stars + starsLink } };
+}
+
 // ?lesson=spelling (any rung's id: first-sounds, reading, spelling, add-5…): her next lesson is
 // that subject, on that rung, so Brandon can try each step on his phone straight away.
 const lessonLink = params.get('lesson');
