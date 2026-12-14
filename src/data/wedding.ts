@@ -176,6 +176,7 @@ export const wedding = {
     cardPx: 260,
     sidewaysCardPx: 220,
     click: {
+      sample: 'cameraClick',
       wave: 'triangle',
       notes: [2637, 1760],
       noteS: 0.05,

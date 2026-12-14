@@ -1,0 +1,74 @@
+import type { GameDataInput } from './schema';
+
+// The game's sounds and the ranch's music (queue 37; Brandon, Dec 13: replace the stand-ins, add
+// "gentle background music for the ranch, quieter than the title song"), all CC0 (credits in
+// public/sounds/CREDITS.md), made by tools/audio/sounds.sh into public/<dir>/<file>.<ext>, each
+// peak at -1 dB so these volumes do all the mixing. A sound with several `files` plays them in
+// turn, and `vary` nudges its pitch up or down by up to that share each time (in a fixed pattern:
+// nothing in the game is random but the seeded rules), so repeats don't sound stamped out. Every
+// volume and choice is a first guess for Brandon's ear.
+export const sounds = {
+  dir: 'sounds',
+  ext: 'mp3',
+  // Everything at once, under the voice (the lines stay clearest).
+  master: 0.8,
+  samples: {
+    // Doors (each building's open, shut and bump name these: their `sample`).
+    doorOpen: { files: ['door-open'], volume: 0.45, vary: 0.04 },
+    doorShut: { files: ['door-shut'], volume: 0.4, vary: 0.04 },
+    doorBump: { files: ['door-bump'], volume: 0.3, vary: 0 },
+    glassOpen: { files: ['glass-open'], volume: 0.35, vary: 0.04 },
+    glassShut: { files: ['glass-shut'], volume: 0.3, vary: 0.04 },
+    glassBump: { files: ['glass-bump'], volume: 0.2, vary: 0 },
+    squeak: { files: ['squeak'], volume: 0.55, vary: 0.08 },
+    cameraClick: { files: ['camera-click'], volume: 0.5, vary: 0 },
+    letter: { files: ['letter'], volume: 0.45, vary: 0.06 },
+    levelUp: { files: ['level-up'], volume: 0.5, vary: 0 },
+    star: { files: ['star'], volume: 0.5, vary: 0 },
+    prize: { files: ['prize'], volume: 0.5, vary: 0 },
+    stickerPeel: { files: ['sticker-peel'], volume: 0.4, vary: 0.05 },
+    stickerSquish: { files: ['sticker-squish'], volume: 0.45, vary: 0.05 },
+    applePick: { files: ['apple-pick'], volume: 0.5, vary: 0.08 },
+    leaves: { files: ['leaves-1', 'leaves-2', 'leaves-3'], volume: 0.35, vary: 0.06 },
+    hose: { files: ['hose'], volume: 0.3, vary: 0 },
+    splash: { files: ['splash'], volume: 0.3, vary: 0.05 },
+    hay: { files: ['hay'], volume: 0.35, vary: 0.08 },
+    brush: { files: ['brush'], volume: 0.3, vary: 0.1 },
+    dig: { files: ['dig'], volume: 0.35, vary: 0.08 },
+    seed: { files: ['seed'], volume: 0.4, vary: 0.06 },
+    cover: { files: ['cover'], volume: 0.3, vary: 0.08 },
+    pour: { files: ['pour'], volume: 0.3, vary: 0 },
+    cropPop: { files: ['crop-pop'], volume: 0.45, vary: 0.06 },
+    hoof: { files: ['hoof-1', 'hoof-2', 'hoof-3'], volume: 0.18, vary: 0.08 },
+  },
+  // What plays when: an apple picked off the tree (a tap or a shake), the leaves as she shakes it;
+  // a forkful of hay tossed; a brush's swish (see `brushEveryS`); a spade's bite and dirt pushed
+  // back, each every `strokeM` m her finger strokes; a seed sown; in the greenhouse, a seed
+  // planted, a crop watered (a splash) and one pulled or picked.
+  on: {
+    pick: 'applePick',
+    shake: 'leaves',
+    toss: 'hay',
+    brush: 'brush',
+    dig: 'dig',
+    sow: 'seed',
+    cover: 'cover',
+    plantSeed: 'seed',
+    waterCrop: 'splash',
+    harvest: 'cropPop',
+  },
+  strokeM: 0.35,
+  // Brushing's swish: one every `brushEveryS` of brushing (it's timed as petting is, Dec 13).
+  brushEveryS: 0.4,
+  // The hose's water and the watering can's pour, playing while they run: on within `fadeS`, and
+  // off `fadeS` after they stop (`holdS` without a fresh moment of it). The hose's first touch of
+  // the water splashes.
+  loops: { hose: 'hose', pour: 'pour', start: 'splash', fadeS: 0.12, holdS: 0.2 },
+  // A unicorn's hooves on the grass: a step every `strideM` m it walks, heard within `nearM` m of
+  // her (quieter further off, and a foal's lighter, `foal` as loud).
+  hooves: { sample: 'hoof', strideM: 0.75, nearM: 7, foal: 0.6 },
+  // The ranch's music: a gentle loop, `volume` (well under the title song's), in after the title
+  // over `fadeS`, ducking to `duck` of itself while anyone speaks (back over `duckS`), off in class
+  // (the owl's lessons need her ears).
+  music: { file: 'ranch-music', volume: 0.16, fadeS: 3, duck: 0.45, duckS: 0.4 },
+} satisfies GameDataInput['sounds'];

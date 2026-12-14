@@ -1499,6 +1499,33 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (horn.face <= horn.at) {
     issue(['unicorn', 'horn', 'face'], `face (${horn.face}) must be past at (${horn.at})`);
   }
+
+  // Sounds: every sample a sound names is one there is, wherever it's named (a stand-in's
+  // `sample` anywhere in the data, the moments', the loops', the hooves').
+  const { samples } = data.sounds;
+  const sampled = (name: string, path: Path): void => {
+    if (!(name in samples)) issue(path, `No sound "${name}" in sounds.samples`);
+  };
+  const walk = (value: unknown, path: Path): void => {
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => {
+        walk(item, [...path, i]);
+      });
+    } else if (value && typeof value === 'object') {
+      for (const [key, inner] of Object.entries(value)) {
+        if (key === 'sample' && typeof inner === 'string' && path[0] !== 'sounds') {
+          sampled(inner, [...path, key]);
+        } else walk(inner, [...path, key]);
+      }
+    }
+  };
+  walk(data, []);
+  for (const [moment, name] of Object.entries(data.sounds.on))
+    sampled(name, ['sounds', 'on', moment]);
+  for (const key of ['hose', 'pour', 'start'] as const) {
+    sampled(data.sounds.loops[key], ['sounds', 'loops', key]);
+  }
+  sampled(data.sounds.hooves.sample, ['sounds', 'hooves', 'sample']);
 }
 
 const gameDataSchema = gameDataShape.superRefine(checkConsistency);

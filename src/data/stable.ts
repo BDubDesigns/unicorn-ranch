@@ -140,6 +140,7 @@ export const stable = {
     stepS: 0.75,
     sounds: {
       open: {
+        sample: 'doorOpen',
         wave: 'sawtooth',
         hz: 150,
         bend: 1.35,
@@ -152,6 +153,7 @@ export const stable = {
         volume: 0.22,
       },
       shut: {
+        sample: 'doorShut',
         wave: 'sawtooth',
         hz: 135,
         bend: 0.8,
@@ -164,6 +166,7 @@ export const stable = {
         volume: 0.12,
       },
       bump: {
+        sample: 'doorBump',
         wave: 'sine',
         hz: 95,
         bend: 0.5,
