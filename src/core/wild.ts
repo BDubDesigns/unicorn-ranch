@@ -1,4 +1,5 @@
 import type { GameData } from '../data';
+import { lessonRunning } from './guides';
 import { hasUnicorn, roomInHerd } from './barn';
 import { newUnicorn } from './herd';
 import type { GameState } from './state';
@@ -128,7 +129,9 @@ export function arrivesNow(state: GameState, data: GameData): boolean {
     state.picking ||
     state.stable !== null ||
     state.home !== null ||
-    state.greenhouse !== null;
+    state.greenhouse !== null ||
+    // (One lesson at a time: it waits for the opening or a guide to end.)
+    lessonRunning(state);
   const home = areaAt(state.hero.at, data) === 'ranch' && state.hero.goal?.cross !== true;
   return state.wildDue !== null && home && !busy;
 }

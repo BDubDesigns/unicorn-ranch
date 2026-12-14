@@ -91,7 +91,7 @@ export function grove(spot: Ranch['spots']['grove'], models: Map<string, Model>)
  * A fence builder: straight runs of the kit's fence `model` at `scale`, each stretched a little so
  * a run is a whole number of sections. Runs go from one point on the ground to another.
  */
-function fenceRuns(
+export function fenceRuns(
   name: string,
   scale: number,
   models: Map<string, Model>,

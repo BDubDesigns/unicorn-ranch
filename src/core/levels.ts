@@ -1,4 +1,5 @@
 import type { Looks } from './mixing';
+import { lessonRunning } from './guides';
 import type { GameData, Reward } from '../data';
 import type { GameState, UnicornState } from './state';
 
@@ -128,7 +129,8 @@ export function stepLevels(state: GameState, dtS: number, data: GameData): GameS
     const unicorns = state.unicorns.map((u, i) => (i === was.index ? wearReward(u, reward) : u));
     return { ...state, unicorns, levelUp };
   }
-  if (state.intro) return state;
+  // (Not while a wild one's introduced, nor mid-lesson: one thing at a time. It comes after.)
+  if (state.intro || lessonRunning(state)) return state;
   const index = state.unicorns.findIndex((u) => u.level < levelOf(u.hearts, data));
   const unicorn = state.unicorns[index];
   if (!unicorn) return state;

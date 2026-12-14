@@ -1,11 +1,12 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { loadGameData } from '../src/data';
+import { expectSeen, watchTag } from './seen';
 
 /**
  * The title screen (queue 30): every launch opens on it (?test skips it for every other test;
  * ?title shows it anyway). Her logo and a real loading bar at once, the bar only rising, Play only
  * once everything's loaded, the tour round the ranch and its buildings behind the logo without the
- * game moving or saving, and Play going in (to the naming card on a new game). Upright, and
+ * game moving or saving, and Play going in (to the opening on a new game). Upright, and
  * sideways (@sideways).
  */
 const data = loadGameData();
@@ -139,28 +140,35 @@ test(
 );
 
 test(
-  'Play goes in: the camera flies down to her, and a new game names her unicorn',
+  'Play goes in: the camera flies down to her outside the gate, and a new game opens',
   {
     tag: '@sideways',
   },
   async ({ page }) => {
-    // No console errors or uncaught exceptions, the title through to the naming card (a shader
-    // that fails to compile, warming up or touring, logs one).
+    // No console errors or uncaught exceptions, the title through to the opening (a shader that
+    // fails to compile, warming up or touring, logs one).
     const errors: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
     page.on('pageerror', (error) => errors.push(error.message));
+    await watchTag(page, 'opening');
+    await watchTag(page, 'gate');
     await page.goto('/?new&test&title');
     await expect(body(page)).toHaveAttribute('data-title', 'ready', { timeout: 30_000 });
     await pressPlay(page);
     await expect(body(page)).toHaveAttribute('data-title', 'going');
     await expect(body(page)).toHaveAttribute('data-camera', 'follow');
-    // The title fades as she goes in; then the naming card, as her first tap brought it before.
+    // The title fades as she goes in, out on the lane (queue 31: the opening); she walks up to the
+    // gate, it opens once the camera's down, and the naming card waits for its turn, after her
+    // first pet.
+    // (A step lasts a second or two: checked in the tag's history, so a slow poll can't miss it.)
+    await expectSeen(page, 'opening', 'arrive');
     await expect(body(page)).not.toHaveAttribute('data-title', /./, { timeout: 10_000 });
     await expect(page.locator('#title')).toBeHidden();
-    await expect(body(page)).toHaveAttribute('data-naming', '0');
-    await expect(page.locator('#naming')).toBeVisible();
+    await expectSeen(page, 'gate', 'open', { timeout: 10_000 });
+    await expect(body(page)).not.toHaveAttribute('data-naming');
+    await expect(page.locator('#naming')).toBeHidden();
     expect(errors).toEqual([]);
   },
 );

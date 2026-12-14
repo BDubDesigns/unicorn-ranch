@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameData } from '../data';
 import type { ValveShape } from './buildings';
+import { heart } from './heart';
 import type { Materials } from './materials';
 import { Pops } from './pops';
 
@@ -77,16 +78,28 @@ export class Hose {
     this.group.position.set(spot.at[0], 0, spot.at[1]);
     this.group.rotation.y = spot.yaw;
 
-    // The wheel: a ring and two crossed spokes, facing out the front.
+    // The wheel: a plump ring and four round spokes, facing out the front, and a heart for its hub
+    // (Brandon, Dec 13: "pink with heart hub wheel").
     const { wheel } = shape;
     const valve = materials.get(colour('valve'));
     this.#wheel.position.copy(wheel.at);
-    this.#wheel.add(new THREE.Mesh(new THREE.TorusGeometry(wheel.radius, 0.04, 8, 20), valve));
-    for (const angle of [0, Math.PI / 2]) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(wheel.radius * 1.8, 0.04, 0.04), valve);
-      spoke.rotation.z = angle;
+    const tube = wheel.radius * 0.28;
+    this.#wheel.add(new THREE.Mesh(new THREE.TorusGeometry(wheel.radius, tube, 12, 32), valve));
+    for (let i = 0; i < 4; i++) {
+      const spoke = new THREE.Mesh(
+        new THREE.CapsuleGeometry(tube * 0.7, wheel.radius, 4, 10).translate(
+          0,
+          wheel.radius / 2,
+          0,
+        ),
+        valve,
+      );
+      spoke.rotation.z = (i * Math.PI) / 2 + Math.PI / 4;
       this.#wheel.add(spoke);
     }
+    const hub = new THREE.Mesh(heart(wheel.radius * 0.95), materials.get(colour('hub')));
+    hub.position.z = tube * 0.9;
+    this.#wheel.add(hub);
     this.group.add(this.#wheel);
 
     // The gauge on top of the post: a white face, a blue arc from shut to full, and a needle.

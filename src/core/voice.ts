@@ -7,6 +7,7 @@ import {
   type VoiceLine,
   type VoiceTrigger,
 } from '../data';
+import { lessonRunning } from './guides';
 import { isFoal } from './barn';
 import { thoughts, wildThoughts, type Thought } from './mood';
 import { crossing, isFull, jobDone, type GameState, type UnicornState } from './state';
@@ -141,9 +142,12 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
     addFed(after.wild?.look ?? null, before);
   }
   // A crop in the greenhouse is ready (none of it was): its bubble pops up over the roof, and Dad
-  // says which (the first, in the beds' order, if two come at once).
-  for (const crop of readyCrops(after, data)) {
-    if (found.has('cropReady') || readyCount(before, data, crop) > 0) continue;
+  // says which (the first, in the beds' order, if two come at once). Not mid-lesson (one thing at a
+  // time): then as the lesson ends, if it still is.
+  const lesson = lessonRunning(after);
+  const lessonOver = lessonRunning(before) && !lesson;
+  for (const crop of lesson ? [] : readyCrops(after, data)) {
+    if (found.has('cropReady') || (readyCount(before, data, crop) > 0 && !lessonOver)) continue;
     found.set('cropReady', { on: 'cropReady', by: null, crop });
   }
   // The wild one at the fence is one of hers now (not just one more out, from the barn).
@@ -169,7 +173,8 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
     if (eating(unicorn, after) && !eating(was, before)) add('unicornEats', unicorn.look);
   }
   const doing = job(after);
-  if (doing !== null && doing === job(before) && jobDone(after) && !jobDone(before)) {
+  // (Mid-lesson, Dad's own praise says it.)
+  if (!lesson && doing !== null && doing === job(before) && jobDone(after) && !jobDone(before)) {
     add('jobDone');
   }
   if (crossing(before) && !crossing(after) && areaAt(after.hero.at, data) === 'orchard') {

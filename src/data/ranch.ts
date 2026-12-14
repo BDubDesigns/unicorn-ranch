@@ -3,9 +3,10 @@ import type { GameDataInput } from './schema';
 // The ranch: six spots round a grassy yard (x across, z toward the camera, metres), laid out
 // taller than wide for a phone held upright, with room to walk between them. The stable is at the back, Lara's house and the
 // schoolhouse angled in either side of it, the trough and the feed bin either side of the yard, and
-// the fenced field across the front, its gate facing the yard. Off its right edge, through the
+// the fenced field across the front (no gate: she never goes in). Off its right edge, through the
 // grove, a lane leads to the orchard: three plots in a row, her red apple tree in the first, its
-// own tap, and the sign home.
+// own tap, and the sign home. Off its left edge, the way she first came in: a lane through a gate
+// in a short fence, shut behind her for good (queue 31, the opening).
 export const ranch = {
   // Where they start: in the yard, facing each other (and us a little). A yaw of 0 faces the
   // camera (+z), for both.
@@ -76,6 +77,7 @@ export const ranch = {
         wood: 'wood',
         water: 'water',
         valve: 'valve',
+        hub: 'valveHub',
         hose: 'hose',
         coupling: 'brass',
         post: 'woodDark',
@@ -142,6 +144,7 @@ export const ranch = {
       size: [0.4, 1.2, 0.4],
       colours: {
         valve: 'valve',
+        hub: 'valveHub',
         hose: 'hose',
         coupling: 'brass',
         post: 'woodDark',
@@ -229,6 +232,10 @@ export const ranch = {
       { from: [-0.9, 3.9], to: [-2.7, 3] },
       // Off the stable path to the manger.
       { from: [0.6, -1.2], to: [1.95, -2.1] },
+      // The lane she first came in by (queue 31): from the left, out in the trees and fog, through
+      // the gate, to the yard by the trough.
+      { from: [-18.5, 1.6], to: [-11.95, 1.6] },
+      { from: [-11.95, 1.6], to: [-6.0, 2.2] },
       // To the orchard: from the yard (where the old feed-bin path began) to the grove, through it
       // along the lane (walk.lane), and inside the orchard past the tap and along the plots.
       { from: [0.9, 3.9], to: [5.3, 2.0] },
@@ -323,9 +330,19 @@ export const ranch = {
     { model: 'tree_default', at: [-9.9, -12.9], yaw: 0.7, scale: 3 },
     { model: 'tree_pineRoundA', at: [9.6, -12.6], yaw: 1.4, scale: 2.8 },
     // Down the sides, behind the house and the school.
-    { model: 'tree_oak', at: [-9.6, -2.4], yaw: 1.9, scale: 2.6 },
+    // (Its twin on the left, at (-9.6, -2.4), is gone, Dec 13: it stood over the top of every
+    // shot of the opening, a big faded canopy. Brandon: nothing in the opening see-through.)
     { model: 'tree_oak', at: [9.6, -2.1], yaw: 2.2, scale: 2.6 },
-    { model: 'tree_fat', at: [-8.7, 3.6], yaw: 0.3, scale: 2.2 },
+    // (The tree_fat that stood by the left edge is gone, Dec 13: it stood between the camera and
+    // where she first comes in by the gate, and Brandon: "kill the tree just remove it. I'm worried
+    // it's gonna end up in the way of the arrival of new friends".)
+    // Out along the lane she first came in by (queue 31), beyond the gate: woods on its far side,
+    // well back (Dec 13: nearer, at the top of the opening's shots, their canopies looked faded;
+    // nothing in the opening see-through), and none on the near side, between her and the camera.
+    { model: 'tree_oak', at: [-19.0, -11.6], yaw: 0.7, scale: 2.4 },
+    { model: 'tree_pineRoundA', at: [-19.2, -4.2], yaw: 1.9, scale: 2.4 },
+    { model: 'plant_bushLarge', at: [-13.0, -0.4], yaw: 0.4, scale: 2.2 },
+    { model: 'tree_fat', at: [-20.0, -8.6], yaw: 2.8, scale: 2.6 },
     // Bushes by the buildings.
     { model: 'plant_bushLarge', at: [-3.75, -6.3], yaw: 0, scale: 2.8 },
     { model: 'plant_bush', at: [3.75, -6.45], yaw: 1, scale: 2.8 },
@@ -376,6 +393,93 @@ export const ranch = {
     { model: 'flower_purpleB', at: [21.9, 0.9], yaw: 1.4, scale: 2.2 },
     { model: 'flower_yellowB', at: [24.2, -2.0], yaw: 0.6, scale: 2.2 },
   ],
+  // The gate she first came in by (queue 31, the opening; Brandon, Dec 12: "The gate opens and she
+  // walks through and it closes behind."), across the lane at the ranch's left edge, facing in
+  // (+x) so it swings open into the yard. One wide leaf of rails and an X brace, on the post at its
+  // `hinge` end (-1: its left, as it faces in), between two taller posts; the kit's fence runs on
+  // from each post along the edge into the trees (`fence`: lines of points). A tap on it shut:
+  // it rattles (`rattle`: a shake of `rad` back and forth `hz` times a second, for `s`) and does
+  // nothing. Its look and sounds are guesses: stand-ins made on the spot, as the barn doors'.
+  gate: {
+    at: [-11.95, 1.6],
+    yaw: 1.571,
+    width: 2.0,
+    height: 1.05,
+    hinge: -1,
+    openRad: 1.7,
+    rails: 3,
+    post: { size: 0.16, height: 1.35 },
+    colours: { wood: 'wood', post: 'woodDark' },
+    fence: {
+      model: 'fence_simple',
+      scale: 1.8,
+      // Just outside where she walks (walk.areas.ranch): up past the house's tree, and down to the
+      // field fence's corner.
+      lines: [
+        [
+          [-11.95, 0.6],
+          [-11.9, -1.6],
+          [-11.4, -3.9],
+        ],
+        [
+          [-11.95, 2.6],
+          [-11.75, 4.6],
+          [-11.2, 6.2],
+        ],
+      ],
+    },
+    rattle: { rad: 0.05, hz: 9, s: 0.5 },
+    sounds: {
+      open: {
+        wave: 'sawtooth',
+        hz: 190,
+        bend: 1.3,
+        wobbleHz: 12,
+        wobble: 0.08,
+        filterHz: 1100,
+        q: 7,
+        attackS: 0.05,
+        lengthS: 0.55,
+        volume: 0.18,
+      },
+      shut: {
+        wave: 'sawtooth',
+        hz: 170,
+        bend: 0.8,
+        wobbleHz: 10,
+        wobble: 0.07,
+        filterHz: 800,
+        q: 6,
+        attackS: 0.05,
+        lengthS: 0.45,
+        volume: 0.12,
+      },
+      bump: {
+        wave: 'sine',
+        hz: 120,
+        bend: 0.5,
+        wobbleHz: 1,
+        wobble: 0,
+        filterHz: 600,
+        q: 1,
+        attackS: 0.005,
+        lengthS: 0.15,
+        volume: 0.35,
+      },
+      rattle: {
+        wave: 'square',
+        hz: 240,
+        bend: 0.9,
+        wobbleHz: 18,
+        wobble: 0.3,
+        filterHz: 900,
+        q: 3,
+        attackS: 0.005,
+        lengthS: 0.35,
+        volume: 0.16,
+      },
+    },
+  },
   // A low fence round the orchard, just outside where she walks, open where the lane comes in.
   orchardFence: { model: 'fence_simple', scale: 1.3, radius: 5.5, gap: 2.6, toward: [13.9, 1.3] },
 } satisfies GameDataInput['ranch'];
