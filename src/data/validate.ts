@@ -1136,6 +1136,46 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       }
     }
   }
+  // (And the places', queue 40: each part's line and nudge, and its praise.)
+  const guideLine = (path: (string | number)[], id: string): void => {
+    guideLines.add(id);
+    const line = lineCalled(id);
+    if (!line) issue(path, `No voice line called "${id}"`);
+    else if (line.on !== 'guide') issue(path, `Its line "${id}" isn't said on 'guide'`);
+  };
+  for (const [place, guide] of Object.entries(guides.places)) {
+    const at = ['guides', 'places', place];
+    for (const [part, line] of Object.entries(guide.lines)) {
+      guideLine([...at, 'lines', part, 'say'], line.say);
+      if (line.nudge !== undefined) guideLine([...at, 'lines', part, 'nudge'], line.nudge);
+    }
+    if (guide.praise !== undefined) guideLine([...at, 'praise'], guide.praise);
+  }
+  for (const [building, line] of Object.entries(guides.invites.lines)) {
+    const at = ['guides', 'invites', 'lines', building];
+    guideLine([...at, 'say'], line.say);
+    if (line.nudge !== undefined) guideLine([...at, 'nudge'], line.nudge);
+  }
+  // Each building once in the invites' order; a reminder comes after it's stopped glowing.
+  const { invites } = guides;
+  if (new Set(invites.order).size !== invites.order.length) {
+    issue(['guides', 'invites', 'order'], 'A building is in the order twice');
+  }
+  if (invites.againS <= invites.showS) {
+    issue(['guides', 'invites', 'againS'], 'Comes again before it has stopped glowing (showS)');
+  }
+  // A prize's line waits for its box to open.
+  const { feel } = data.stickers;
+  if (guides.places.prize.sayAfterS < feel.prizeAfterS + feel.openS) {
+    issue(['guides', 'places', 'prize', 'sayAfterS'], 'Said before its box has opened');
+  }
+  // A crop's first-ready guide is about a crop the greenhouse grows.
+  for (const place of ['carrot', 'strawberry'] as const) {
+    const { crop } = guides.places[place];
+    if (!data.greenhouse.beds.some((bed) => bed.crop === crop) || !(crop in data.crops)) {
+      issue(['guides', 'places', place, 'crop'], `No greenhouse bed grows "${crop}"`);
+    }
+  }
   for (const [index, line] of data.voice.lines.entries()) {
     if (line.on === 'guide' && !guideLines.has(line.id)) {
       issue(['voice', 'lines', index, 'id'], `No guide says "${line.id}"`);

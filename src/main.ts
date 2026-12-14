@@ -103,6 +103,7 @@ import {
   unnamed,
 } from './core/naming';
 import { guideCue, guideLines, quickGuides, seeing } from './core/guides';
+import { inviteLines } from './core/invites';
 import {
   comingIn,
   firstIndex,
@@ -238,6 +239,11 @@ const doneButton = document.getElementById('done');
 if (!host || !mapButton || !heartBadge || !doneButton) {
   throw new Error('Missing #app, #map, #hearts or #done');
 }
+// The guides' green cue on a page button is the shared glow's colour (queue 40).
+document.documentElement.style.setProperty(
+  '--guide-glow',
+  `#${(data.palette[data.scene.glow.colour] ?? 0).toString(16).padStart(6, '0')}`,
+);
 /**
  * "Turn me", the fallback for a phone on its side if playing sideways doesn't work out (off in the
  * data; ?turnme switches it on, to try it).
@@ -494,10 +500,12 @@ if (params.has('opening') || !state.opened) {
   state = startOpening(state, data);
   logger.log('opening.start', { replay: state.opened });
 }
-// ?guide=hay (or brush): that need's guide is next, its turn come (a test and screenshot link).
-const guideLink = guideIds.find((id) => id === params.get('guide'));
-if (guideLink) {
-  const taught = guideIds.filter((id) => id !== guideLink);
+// ?guide=hay (or brush): that need's guide is next, its turn come; ?guide=orchard (or another
+// place, queue 40): that place's plays the next time she's there; ?guide=book,prize: those two
+// (test and screenshot links).
+const guideLinks = (params.get('guide') ?? '').split(',');
+if (guideIds.some((id) => guideLinks.includes(id))) {
+  const taught = guideIds.filter((id) => !guideLinks.includes(id));
   state = { ...state, opened: true, taught, freeS: data.guides.gapS };
 }
 
@@ -2048,6 +2056,13 @@ if (params.has('test')) {
       return view.screenOf(spotPoint(trough, 0, trough.size[2] / 2), trough.size[1] * 0.6);
     },
     // The manger's front wall, half way up (a guide's "Tap the manger", queue 39).
+    // The buildings' invites (queue 40), and what the view last told them (on the screen, quiet).
+    invites: () => ({ ...state.invites, sees: state.sees, taught: state.taught }),
+    // A building's front wall, half way up (an invite's "Tap the school!", queue 40).
+    buildingOnScreen: (id: 'school' | 'house' | 'greenhouse') => {
+      const building = data.ranch.spots[id];
+      return view.screenOf(spotPoint(building, 0, building.size[2] / 2), building.size[1] * 0.5);
+    },
     mangerOnScreen: () => {
       const feed = data.ranch.spots.feed;
       return view.screenOf(spotPoint(feed, 0, feed.size[2] / 2), feed.size[1] * 0.6);
@@ -2558,19 +2573,62 @@ if (state.opening) document.body.dataset['opening'] = state.opening.step;
  * the praise), the tray's brush glowing when it's the thing to tap, and each guide's start and end
  * logged. Test hook: <body>'s data-guide is "need:step:part" while one plays.
  */
+/** A button's green guide cue (the shared `.cued` ring, pulsing at `strength`), on or off. */
+function cueButton(button: HTMLElement | null, on: boolean, strength: number): void {
+  if (!button) return;
+  if (button.classList.contains('cued') !== on) button.classList.toggle('cued', on);
+  if (on) button.style.setProperty('--cue-strength', String(strength));
+}
+
 function showGuide(before: GameState): void {
   for (const id of guideLines(before, state, data)) voice.say(id, state.elapsedS);
   const cue = guideCue(state, data);
-  tray.cue(cue?.on === 'brush' ? 'brush' : null, cue?.strength ?? 1);
+  const strength = cue?.strength ?? 1;
+  const tool = cue?.on === 'brush' || cue?.on === 'shovel' || cue?.on === 'seed' ? cue.on : null;
+  tray.cue(tool, strength);
+  // (The places' on the page, queue 40: the door out, her mirror's choices, the sticker book's.)
+  cueButton(doneButton, cue?.on === 'door', strength);
+  for (const button of document.querySelectorAll<HTMLElement>('#mirror-tools [data-wear]')) {
+    cueButton(button, cue?.on === 'wear', strength);
+  }
+  stickerBook.cue(cue?.on === 'picks' || cue?.on === 'take' ? cue.on : null, strength);
   const was = before.guide;
   const now = state.guide;
   if (!was && now) logger.log('guide.start', { need: now.id, unicorn: now.look });
   if (was && !now) {
-    logger.log('guide.done', { need: was.id, waitedS: Math.round(was.waitS * 10) / 10 });
+    // (Or, a place's left part way: dropped, to start again next time she's there.)
+    const taught = state.taught.includes(was.id);
+    logger.log(taught ? 'guide.done' : 'guide.dropped', {
+      need: was.id,
+      waitedS: Math.round(was.waitS * 10) / 10,
+    });
   }
   const tag = now ? `${now.id}:${now.step}:${now.part}` : undefined;
   if (tag === undefined) delete document.body.dataset['guide'];
   else if (document.body.dataset['guide'] !== tag) document.body.dataset['guide'] = tag;
+  showInvite(before);
+}
+
+/**
+ * The buildings' invites (queue 40): Dad's line as one comes, and each logged as shown and as
+ * followed (she's on her way in while it glows). Test hook: <body>'s data-invite names the building
+ * glowing.
+ */
+function showInvite(before: GameState): void {
+  for (const id of inviteLines(before, state, data)) voice.say(id, state.elapsedS);
+  const was = before.invites.on;
+  const now = state.invites.on;
+  if (now && !was) {
+    logger.log('invite.shown', {
+      building: now.id,
+      again: before.invites.invited.includes(now.id),
+    });
+  }
+  if (was && !now && state.hero.goal?.spot === was.id) {
+    logger.log('invite.followed', { building: was.id, afterS: Math.round(was.s * 10) / 10 });
+  }
+  if (!now) delete document.body.dataset['invite'];
+  else if (document.body.dataset['invite'] !== now.id) document.body.dataset['invite'] = now.id;
 }
 
 let last = performance.now();
@@ -2615,8 +2673,14 @@ function frame(now: number): void {
   }
   openNamingAfterPlay();
   const going = state.hero.goal;
-  // What the guides need from the view (queue 39): her unicorns on the screen, and her fork.
-  state = seeing(state, { looks: [...view.onScreen(state)], forked: view.forked });
+  // What the guides need from the view (queue 39): her unicorns on the screen, and her fork; and
+  // the invites (queue 40): the buildings on the screen, and whether anyone's talking.
+  state = seeing(state, {
+    looks: [...view.onScreen(state)],
+    forked: view.forked,
+    spots: view.buildingsOnScreen(),
+    quiet: voice.speaking === null,
+  });
   const before = state;
   // (Behind "turn me" the game waits where it is, as if paused, and carries on when it's gone.)
   if (!turnMe.shown || !ready) state = step(state, dtS, data);

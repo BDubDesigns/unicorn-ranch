@@ -15,6 +15,7 @@ import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import type { Naming } from './naming';
 import { needBuilds, stepGuides, type Guide, type Sees } from './guides';
+import { noInvites, stepInvites, type Invites } from './invites';
 import { openingHolds, stepOpening, type Opening } from './opening';
 import { stepLevels, type LevelUp } from './levels';
 import {
@@ -258,6 +259,8 @@ export interface GameState {
   guide: Guide | null;
   freeS: number;
   sees: Sees;
+  /** The buildings' invites (core/invites.ts, queue 40): one glowing, and the wait for the next. */
+  invites: Invites;
   /** Whether she's inside the stable (and who's at its mirror, and whether she's at it), or null. */
   stable: StableState | null;
   /** Whether she's in her house (in her room, or at its mirror), or null. Never saved. */
@@ -380,7 +383,8 @@ export function newGame(data: GameData): GameState {
     taught: [...guideIds],
     guide: null,
     freeS: 0,
-    sees: { looks: [], forked: false },
+    sees: { looks: [], forked: false, spots: [], quiet: true },
+    invites: noInvites,
     stable: null,
     home: null,
     greenhouse: null,
@@ -436,7 +440,8 @@ export function resume(state: GameState): GameState {
 export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (state.paused) return state;
   const dt = Math.min(Math.max(dtS, 0), data.timing.maxStepS);
-  return stepGuides(stepOpening(stepRules(state, dt, data), dt, data), dt, data);
+  const guided = stepGuides(stepOpening(stepRules(state, dt, data), dt, data), dt, data);
+  return stepInvites(guided, dt, data);
 }
 
 /** A frame of the rules (`dt` clamped already), all but the opening's. */

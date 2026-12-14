@@ -911,8 +911,56 @@ export const openingSchema = z.object({
 });
 
 /** The needs a first-time guide teaches (queue 39), in the order they can come (`guides.order`). */
-export const guideIds = ['hay', 'brush'] as const;
+export const needIds = ['hay', 'brush'] as const;
+export type NeedId = (typeof needIds)[number];
+
+/**
+ * The places (and their firsts) a first-time guide teaches (queue 40): each the first time she's
+ * there (or it first comes up), whatever the order. Brandon, Dec 13: places teach themselves the
+ * first time she walks in.
+ */
+export const placeIds = [
+  'orchard',
+  'treeWater',
+  'plant',
+  'greenhouse',
+  'carrot',
+  'strawberry',
+  'house',
+  'book',
+  'prize',
+] as const;
+export type PlaceId = (typeof placeIds)[number];
+
+/**
+ * The buildings that invite her over till she's been in (Brandon, Dec 13: "I like it calling her
+ * over if she hasn't visited yet"), in the order they take turns.
+ */
+export const inviteIds = ['school', 'house', 'greenhouse'] as const;
+export type InviteId = (typeof inviteIds)[number];
+
+/** What `taught` keeps for an invite: she's been in that building (so it stops inviting her). */
+export const visitIds = ['schoolVisit', 'houseVisit', 'greenhouseVisit'] as const;
+export type VisitId = (typeof visitIds)[number];
+
+/** Every first-time guide: the needs', the places' and the buildings' invites. */
+export const guideIds = [...needIds, ...placeIds, ...visitIds] as const;
 export type GuideId = (typeof guideIds)[number];
+
+/** A place guide's line for one of its parts, and the nudge if she waits there (none: no nudge). */
+const placeLine = z.object({ say: name, nudge: name.optional() });
+
+/**
+ * A place's guide: `sayAfterS` from its start to Dad's first line, its parts' lines (each said
+ * once, as she gets to it), and its `praise` once it's done (none: it ends quietly).
+ */
+function placeGuide<T extends z.ZodRawShape>(lines: T) {
+  return z.object({
+    sayAfterS: z.number().min(0),
+    lines: z.object(lines),
+    praise: name.optional(),
+  });
+}
 
 /**
  * First-time guides (queue 39, src/data/guides.ts): each need after the opening's taught the first
@@ -923,17 +971,61 @@ export type GuideId = (typeof guideIds)[number];
  *   starts (past wanting); `sayAfterS`: how long before Dad's first line.
  * - `praiseS`: from done (Dad's praise) to the guide's end.
  * - `nudge`: Dad's nudge after `afterS` waiting, then every `againS`.
- * - `cue`: the green cue's strength, and once nudged.
+ * - `cue`: the green cue's strength, and once nudged; the apples' swell as they're cued.
+ * - `places`: each place's guide (queue 40): its parts' lines and nudges, and its praise.
  * - `lines`: Dad's lines for each step and its nudge (ids in voice.lines).
  */
 export const guidesSchema = z.object({
-  order: z.array(z.enum(guideIds)).min(1),
+  order: z.array(z.enum(needIds)).min(1),
   gapS: z.number().min(0),
   hay: z.object({ hunger: share, sayAfterS: z.number().min(0) }),
   brush: z.object({ tangles: share, sayAfterS: z.number().min(0) }),
   praiseS: positive,
   nudge: z.object({ afterS: positive, againS: positive }),
-  cue: z.object({ strength: share, nudged: share }),
+  cue: z.object({
+    strength: share,
+    nudged: share,
+    // The apples on her tree swell this much bigger and back (a share), every `pulseS` (s).
+    swell: z.number().min(0).max(0.5),
+    pulseS: positive,
+    // The ring round the orchard's tap's foot (m across its middle), and how high (m).
+    tap: z.object({ radius: positive, top: z.number().min(0) }),
+    // The ring on her room's floor at her mirror's feet.
+    mirror: z.object({ radius: positive, top: z.number().min(0) }),
+  }),
+  // The buildings' invites (queue 40): each glows and Dad calls her over till she's been in.
+  invites: z.object({
+    order: z.array(z.enum(inviteIds)).min(1),
+    // Free play before the first invite (after a lesson, or a building's turn coming).
+    afterS: z.number().min(0),
+    // Ignored, it comes again this long after it was shown.
+    againS: positive,
+    // How long a building glows for, once it's invited her.
+    showS: positive,
+    // The glow round the building's foot: this far out from its walls (m), this high.
+    margin: z.number().min(0),
+    top: z.number().min(0),
+    lines: z.object({ school: placeLine, house: placeLine, greenhouse: placeLine }),
+  }),
+  // The places' guides (queue 40): each part's line, said once as she gets to it.
+  places: z.object({
+    orchard: placeGuide({ tree: placeLine, apples: placeLine }),
+    treeWater: placeGuide({ tap: placeLine, hose: placeLine }),
+    plant: placeGuide({
+      plot: placeLine,
+      dig: placeLine,
+      seed: placeLine,
+      cover: placeLine,
+      water: placeLine,
+    }),
+    greenhouse: placeGuide({ seeds: placeLine, can: placeLine }),
+    // A crop's first ready one (`crop`: which, a name in the crops).
+    carrot: placeGuide({ pull: placeLine }).extend({ crop: name }),
+    strawberry: placeGuide({ berry: placeLine }).extend({ crop: name }),
+    house: placeGuide({ mirror: placeLine, wear: placeLine }),
+    book: placeGuide({ pick: placeLine, stick: placeLine }),
+    prize: placeGuide({ take: placeLine }),
+  }),
   lines: z.object({
     hay: z.object({
       ask: name,

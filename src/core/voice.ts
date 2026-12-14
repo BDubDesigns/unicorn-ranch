@@ -177,7 +177,9 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
   if (!lesson && doing !== null && doing === job(before) && jobDone(after) && !jobDone(before)) {
     add('jobDone');
   }
-  if (crossing(before) && !crossing(after) && areaAt(after.hero.at, data) === 'orchard') {
+  // (Her first time, the orchard's guide says it: queue 40.)
+  const arrived = crossing(before) && !crossing(after);
+  if (!lesson && arrived && areaAt(after.hero.at, data) === 'orchard') {
     add('orchard');
   }
   return [...found.values()];

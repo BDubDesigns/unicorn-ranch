@@ -34,6 +34,8 @@ export interface TreeLook {
   picked: number | null;
   /** Whether she just shook one loose (it falls to the grass first). */
   knocked: boolean;
+  /** How much bigger its apples are just now (a share: a guide's cue swells them, queue 40). */
+  swell?: number;
 }
 
 /**
@@ -241,7 +243,7 @@ export class TreeView {
         (stage.kind === 'growing' || (stage.kind === 'ripe' && !this.#picked.has(i)));
       if (!fruit.visible || !spot) continue;
       fruit.material = growing ? this.#growing : this.#ripe;
-      fruit.scale.setScalar(size);
+      fruit.scale.setScalar(size * (1 + (look.swell ?? 0)));
       // The same share of it in the leaves, however big it's grown.
       appleMiddle(spot, size, this.#config.grow.sink, fruit.position);
     }
@@ -263,9 +265,12 @@ export class TreeView {
     this.#grown = size === null;
   }
 
-  /** The soil round its roots glows green while the hose waters it. */
-  glow(on: boolean, dtS: number): void {
-    this.#glow.show(on, dtS);
+  /**
+   * The soil round its roots glows green while the hose waters it (or, at `strength`, while a
+   * guide cues it: queue 40).
+   */
+  glow(on: boolean, dtS: number, strength = 1): void {
+    this.#glow.show(on, dtS, strength);
   }
 
   /**

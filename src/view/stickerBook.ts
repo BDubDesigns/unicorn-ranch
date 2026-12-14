@@ -202,6 +202,22 @@ export class StickerBook {
     });
   }
 
+  /**
+   * The guides' green cue (queue 40): round the stickers to pick from, or on a prize's ✓, pulsing
+   * at `strength`; or none.
+   */
+  cue(on: 'picks' | 'take' | null, strength: number): void {
+    const take = this.#prize.querySelector<HTMLElement>('.take');
+    for (const [el, cued] of [
+      [this.#picks, on === 'picks'],
+      [take, on === 'take'],
+    ] as const) {
+      if (!el) continue;
+      if (el.classList.contains('cued') !== cued) el.classList.toggle('cued', cued);
+      if (cued) el.style.setProperty('--cue-strength', String(strength));
+    }
+  }
+
   /** Whether her finger's carrying a sticker just now. */
   get carrying(): boolean {
     return this.#carry !== null;

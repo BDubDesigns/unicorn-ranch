@@ -6,6 +6,7 @@ import { bookProblem, withStarters } from './stickers';
 import { bareHand, isTreat } from './treats';
 import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
+import { noInvites } from './invites';
 import { photoProblem } from './photos';
 import { onGround, spotAt, standPoint, type Point } from './walk';
 import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
@@ -478,7 +479,8 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     taught: saved.taught,
     guide: null,
     freeS: 0,
-    sees: { looks: [], forked: false },
+    sees: { looks: [], forked: false, spots: [], quiet: true },
+    invites: noInvites,
     stable: null,
     home: null,
     befriending: false,

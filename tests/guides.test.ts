@@ -37,7 +37,10 @@ function afterOpening(): GameState {
   const game = newGame(data);
   const looks = game.unicorns.map((u) => u.look);
   const unicorns = game.unicorns.map((u) => ({ ...u, thirst: 0 }));
-  return seeing({ ...game, unicorns, taught: [], opened: true }, { looks, forked: false });
+  return seeing(
+    { ...game, unicorns, taught: [], opened: true },
+    { looks, forked: false, spots: [], quiet: true },
+  );
 }
 
 /** Steps on till `until` holds (or `most` seconds); every guide line said on the way. */
@@ -92,7 +95,7 @@ describe('first-time guides', () => {
     const unicorn = started.state.unicorns.find((u) => u.look === started.state.guide?.look);
     expect(unicorn && isHungry(unicorn, data)).toBe(true);
     // Not with none on the screen, nor while she's busy up close.
-    const unseen = seeing(fresh, { looks: [], forked: false });
+    const unseen = seeing(fresh, { looks: [], forked: false, spots: [], quiet: true });
     expect(run(unseen, (s) => s.guide !== null, guides.gapS + 5).state.guide).toBeNull();
     const busy = touchUnicorn(fresh, 0, data);
     const caring = run(busy, (s) => s.caring === 0, 20).state;
