@@ -419,7 +419,7 @@ export function guideLines(before: GameState, after: GameState, data: GameData):
 /**
  * What a guide's green cue can be on: the manger, the hay pile, her unicorn, a tool in the tray (the
  * brush, the shovel, her seed); the places' (queue 40): her apple tree, its apples, the tap, the
- * tree's roots, a seed plot, the greenhouse's seed basket, its can and a ready carrot, her mirror,
+ * tree's roots, a seed plot, the greenhouse's seed basket, its can, a ready carrot and a ripe strawberry jar, her mirror,
  * its choices, the door out (the 🚪), the sticker book's picks and a prize's ✓.
  */
 export type CueOn =
@@ -437,6 +437,7 @@ export type CueOn =
   | 'seeds'
   | 'can'
   | 'carrot'
+  | 'berry'
   | 'mirror'
   | 'wear'
   | 'door'
@@ -510,6 +511,8 @@ function placeCue(state: GameState, g: Guide): CueOn | null {
       return 'can';
     case 'pull':
       return 'carrot';
+    case 'berry':
+      return 'berry';
     case 'mirror':
       return 'mirror';
     case 'wear':

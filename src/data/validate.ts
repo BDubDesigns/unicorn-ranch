@@ -1169,6 +1169,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (guides.places.prize.sayAfterS < feel.prizeAfterS + feel.openS) {
     issue(['guides', 'places', 'prize', 'sayAfterS'], 'Said before its box has opened');
   }
+  // A crop's first-ready guide is about a crop the greenhouse grows.
+  for (const place of ['carrot', 'strawberry'] as const) {
+    const { crop } = guides.places[place];
+    if (!data.greenhouse.beds.some((bed) => bed.crop === crop) || !(crop in data.crops)) {
+      issue(['guides', 'places', place, 'crop'], `No greenhouse bed grows "${crop}"`);
+    }
+  }
   for (const [index, line] of data.voice.lines.entries()) {
     if (line.on === 'guide' && !guideLines.has(line.id)) {
       issue(['voice', 'lines', index, 'id'], `No guide says "${line.id}"`);

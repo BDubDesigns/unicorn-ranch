@@ -105,7 +105,13 @@ export const guides = {
       praise: 'guide-gh-grow',
     },
     // Her first ready carrot (inside): pull it up.
-    carrot: { sayAfterS: 0.6, lines: { pull: { say: 'guide-gh-carrot' } } },
+    carrot: { crop: 'carrot', sayAfterS: 0.6, lines: { pull: { say: 'guide-gh-carrot' } } },
+    // Her first ripe strawberries (inside; queue 35's bushes): their jar glows, tap one off.
+    strawberry: {
+      crop: 'strawberry',
+      sayAfterS: 0.6,
+      lines: { berry: { say: 'guide-gh-berry', nudge: 'guide-gh-berry-nudge' } },
+    },
     // Her first time inside her house: the mirror, then her choices; back from it, the door out.
     house: {
       sayAfterS: 1,

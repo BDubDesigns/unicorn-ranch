@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { standPoint } from '../src/core/walk';
 import { loadGameData } from '../src/data';
+import { inside, room, touch } from './greenhouse';
 
 /**
  * First-time guides for the places (queue 40): the first time she's in the orchard, her house,
@@ -147,6 +148,27 @@ test('the greenhouse: inside, the seeds glow; one planted, the can; out part way
   await page.locator('#done').click();
   await expect(body(page)).not.toHaveAttribute('data-guide', /./, { timeout: 15_000 });
   expect(await savedTaught(page)).not.toContain('"greenhouse"');
+});
+
+test("her first ripe strawberries: the jars glow, Dad's line; one tapped off, it's over", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await inside(page, '/?named&new&test&strawberries&guide=strawberry');
+  await expect(body(page)).toHaveAttribute('data-guide', 'strawberry:on:berry', {
+    timeout: 10_000,
+  });
+  await expect(body(page)).toHaveAttribute('data-guide-cue', 'berry', { timeout: 10_000 });
+  await expect(body(page)).toHaveAttribute('data-spot-glow', '------OO');
+  expect(await said(page)).toContain(places.strawberry.lines.berry.say);
+  const jar = data.greenhouse.beds.findIndex((bed) => bed.crop === places.strawberry.crop);
+  const cdp = await page.context().newCDPSession(page);
+  const at = await room(page, 'berry', jar, 1, 0);
+  await touch(cdp, page, at, at, { moves: 1 });
+  await expect(body(page)).toHaveAttribute('data-treats', 'strawberry:1');
+  await expect(body(page)).not.toHaveAttribute('data-guide', /./, { timeout: 15_000 });
+  await expect.poll(() => savedTaught(page), { timeout: 15_000 }).toContain('"strawberry"');
+  expect(errors).toEqual([]);
 });
 
 test('her first seed: a plot glows; at it, the shovel in the tray', async ({ page }) => {

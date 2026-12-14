@@ -925,6 +925,7 @@ export const placeIds = [
   'plant',
   'greenhouse',
   'carrot',
+  'strawberry',
   'house',
   'book',
   'prize',
@@ -1018,7 +1019,9 @@ export const guidesSchema = z.object({
       water: placeLine,
     }),
     greenhouse: placeGuide({ seeds: placeLine, can: placeLine }),
-    carrot: placeGuide({ pull: placeLine }),
+    // A crop's first ready one (`crop`: which, a name in the crops).
+    carrot: placeGuide({ pull: placeLine }).extend({ crop: name }),
+    strawberry: placeGuide({ berry: placeLine }).extend({ crop: name }),
     house: placeGuide({ mirror: placeLine, wear: placeLine }),
     book: placeGuide({ pick: placeLine, stick: placeLine }),
     prize: placeGuide({ take: placeLine }),

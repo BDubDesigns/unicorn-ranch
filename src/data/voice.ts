@@ -923,6 +923,20 @@ export const voice = {
       cooldownS: 0,
     },
     {
+      id: 'guide-gh-berry',
+      who: 'narrator',
+      words: 'Tap a strawberry to pick it!',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    {
+      id: 'guide-gh-berry-nudge',
+      who: 'narrator',
+      words: 'Tap a red strawberry on the plant!',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    {
       id: 'guide-mirror',
       who: 'narrator',
       words: 'Tap the mirror to try on new hair and shirts!',

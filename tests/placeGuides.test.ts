@@ -45,7 +45,9 @@ import { standPoint } from '../src/core/walk';
 import {
   guideIds,
   loadGameData,
+  parseGameData,
   placeIds,
+  rawGameData,
   type GuideId,
   type InviteId,
   type PlaceId,
@@ -273,6 +275,33 @@ describe('first-time guides: the places', () => {
     const picked = then(asked.state, harvest(asked.state, 0, 0, data));
     expect(picked.state.guide).toBeNull();
     expect(picked.state.taught).toContain('carrot');
+  });
+
+  it("ripe strawberries alone aren't a carrot's guide", () => {
+    const game = firstGame('carrot', 'greenhouse');
+    const inside = insideGreenhouse({ ...game, beds: readyBeds(data, 'strawberry') });
+    expect(run(inside, (s) => s.guide !== null, 5).state.guide).toBeNull();
+  });
+
+  it("a crop's first-ready guide is about a crop the greenhouse grows", () => {
+    const places = { ...rawGameData.guides.places };
+    places.strawberry = { ...places.strawberry, crop: 'pumpkin' };
+    const guides = { ...rawGameData.guides, places };
+    expect(() => parseGameData({ ...rawGameData, guides })).toThrow(/No greenhouse bed grows/);
+  });
+
+  it('her first ripe strawberries: tap one; she waits, a nudge; picked, over', () => {
+    const game = firstGame('strawberry', 'greenhouse');
+    const inside = insideGreenhouse({ ...game, beds: readyBeds(data, 'strawberry') });
+    const asked = run(inside, (s) => s.guide?.told.includes('berry') === true, 5);
+    expect(asked.said).toEqual([line('strawberry', 'berry')]);
+    expect(guideCue(asked.state, data)?.on).toBe('berry');
+    const nudged = run(asked.state, (s) => (s.guide?.nudges ?? 0) > 0, 30);
+    expect(nudged.said).toEqual([guides.places.strawberry.lines.berry.nudge]);
+    const jar = data.greenhouse.beds.findIndex((bed) => bed.crop === guides.places.strawberry.crop);
+    const picked = then(nudged.state, harvest(nudged.state, jar, 0, data));
+    expect(picked.state.guide).toBeNull();
+    expect(picked.state.taught).toContain('strawberry');
   });
 
   it('her house: the mirror; her choices; tried on and back, the door', () => {

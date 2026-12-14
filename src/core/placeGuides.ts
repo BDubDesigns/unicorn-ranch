@@ -24,6 +24,8 @@ import { areaAt } from './walk';
  *   once it's watered.
  * - greenhouse: her first time inside. "seeds" (the seed basket), then "can"; done once it's watered.
  * - carrot: her first ready carrot, inside. "pull"; done once one's in her basket.
+ * - strawberry: her first ripe strawberries, inside (their jar glows). "berry"; done once one's in
+ *   her basket.
  * - house: her first time inside. "mirror", at it "wear" (her choices); tried one on, "tried" (no
  *   line: she plays); back from the mirror, done (the praise names the door, which glows).
  * - book: her first time in the sticker book with one to pick. "pick", then "stick"; done once it's
@@ -43,6 +45,7 @@ export type PlacePart =
   | 'seeds'
   | 'can'
   | 'pull'
+  | 'berry'
   | 'mirror'
   | 'wear'
   | 'tried'
@@ -61,6 +64,7 @@ export const placeWaits: Readonly<Record<PlaceId, readonly PlacePart[]>> = {
   plant: ['dig'],
   greenhouse: ['seeds', 'can'],
   carrot: [],
+  strawberry: ['berry'],
   house: ['mirror'],
   book: ['pick', 'stick'],
   prize: [],
@@ -90,10 +94,14 @@ function outfitOf(state: GameState): string {
   return `${state.hero.hair}/${state.hero.shirt}`;
 }
 
-/** How many of the greenhouse's crops are in her basket. */
-function cropsInBasket(state: GameState, data: GameData): number {
-  const crops = new Set(data.greenhouse.beds.map((bed) => bed.crop));
-  return [...crops].reduce((sum, crop) => sum + (state.basket[crop] ?? 0), 0);
+/** The crop a crop's first-ready guide is about (a carrot, a strawberry). */
+function cropOf(id: 'carrot' | 'strawberry', data: GameData): string {
+  return data.guides.places[id].crop;
+}
+
+/** Whether one of this crop is ready in the beds. */
+function readyIn(state: GameState, crop: string, data: GameData): boolean {
+  return state.beds.flat().some((c) => c !== null && c.crop === crop && isReady(c, data));
 }
 
 /** How many crops are in the beds. */
@@ -123,10 +131,8 @@ export function placeStarts(state: GameState, id: PlaceId, data: GameData): bool
     case 'greenhouse':
       return isInGreenhouse(state);
     case 'carrot':
-      return (
-        isInGreenhouse(state) &&
-        state.beds.flat().some((crop) => crop !== null && isReady(crop, data))
-      );
+    case 'strawberry':
+      return isInGreenhouse(state) && readyIn(state, cropOf(id, data), data);
     case 'house':
       return isHome(state) && state.home?.photo === null;
     case 'book': {
@@ -149,7 +155,8 @@ export function placeFrom(state: GameState, id: PlaceId, data: GameData): PlaceF
     case 'greenhouse':
       return { from: planted(state), plot: null, outfit };
     case 'carrot':
-      return { from: cropsInBasket(state, data), plot: null, outfit };
+    case 'strawberry':
+      return { from: state.basket[cropOf(id, data)] ?? 0, plot: null, outfit };
     case 'book':
       return { from: state.stickers.length, plot: null, outfit };
     default:
@@ -166,6 +173,7 @@ export function placeStays(state: GameState, id: PlaceId, data: GameData): boole
       return areaAt(state.hero.at, data) === 'orchard';
     case 'greenhouse':
     case 'carrot':
+    case 'strawberry':
       return state.greenhouse !== null && state.greenhouse.way !== 'out';
     case 'house':
       return state.home !== null && state.home.way !== 'out';
@@ -231,7 +239,9 @@ export function placeNow(
       return part('seeds', true);
     }
     case 'carrot':
-      return part('pull', false, cropsInBasket(state, data) > at.from);
+      return part('pull', false, (state.basket[cropOf(id, data)] ?? 0) > at.from);
+    case 'strawberry':
+      return part('berry', true, (state.basket[cropOf(id, data)] ?? 0) > at.from);
     case 'house': {
       const tried = progress > 0 || outfitOf(state) !== at.outfit;
       const mirror = state.home?.mirror === true;
