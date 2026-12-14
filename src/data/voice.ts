@@ -626,7 +626,10 @@ export const voice = {
     },
     // First-time guides (queue 39, guides.ts): Dad names what to tap or do at each step of the
     // first hay and brushing (Claude's drafts, Dec 13, on the recording script for Brandon to
-    // rewrite). Brushing's first nudge is the opening's "Tap your unicorn!".
+    // rewrite). Brushing's first nudge is the opening's "Tap your unicorn!". Each names the tool
+    // and where it goes, never her finger (Brandon, Dec 13: "it says put your finger on the hay but
+    // it's really way below the hay"): the fork is aimed above her finger, and a setting for that
+    // is coming.
     {
       id: 'guide-hay',
       who: 'narrator',
@@ -644,35 +647,35 @@ export const voice = {
     {
       id: 'guide-hay-scoop',
       who: 'narrator',
-      words: 'Put your finger on the hay pile to scoop some up!',
+      words: 'Scoop up some hay from the pile with your fork!',
       on: 'guide',
       cooldownS: 0,
     },
     {
       id: 'guide-hay-scoop-nudge',
       who: 'narrator',
-      words: 'Touch the hay pile!',
+      words: 'Scoop some hay with the fork!',
       on: 'guide',
       cooldownS: 0,
     },
     {
       id: 'guide-hay-drop',
       who: 'narrator',
-      words: 'Now slide it over to the manger, and let go!',
+      words: 'Now carry it over the manger, and drop it in!',
       on: 'guide',
       cooldownS: 0,
     },
     {
       id: 'guide-hay-drop-nudge',
       who: 'narrator',
-      words: 'Slide the hay over the manger, and let go!',
+      words: 'Carry the hay to the manger, and drop it in!',
       on: 'guide',
       cooldownS: 0,
     },
     {
       id: 'guide-hay-more',
       who: 'narrator',
-      words: 'Yay! Now get some more, until the manger is full!',
+      words: 'Yay! Now get her some more!',
       on: 'guide',
       cooldownS: 0,
     },

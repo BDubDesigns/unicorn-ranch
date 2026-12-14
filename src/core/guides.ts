@@ -22,9 +22,17 @@ import { areaAt } from './walk';
  * - hay: "ask" (the manger glows), at the manger "scoop" (the pile glows) and "drop" (a forkful on
  *   her fork: the manger's rim glows); after the first forkful lands, on till it's full.
  * - brush: "ask" (her unicorn glows), up close "pick" (the brush in the tray glows), then "rub".
- * Done (the manger full, the unicorn smooth): Dad's praise, and it's over `praiseS` later.
+ * Done (the manger full or its unicorn fed, the unicorn smooth): Dad's praise, and it's over
+ * `praiseS` later. Every part she can be waited on in has a nudge (`guideParts`, tested), so
+ * Dad never goes quiet while something glows.
  */
 export type GuidePart = 'ask' | 'scoop' | 'drop' | 'pick' | 'rub';
+
+/** Each guide's parts, every one waited on in (and so nudged) at some point. */
+export const guideParts: Readonly<Record<GuideId, readonly GuidePart[]>> = {
+  hay: ['ask', 'scoop', 'drop'],
+  brush: ['ask', 'pick', 'rub'],
+};
 
 /** What's been told this guide (each once): a part's line, and hay's "more" (its first forkful). */
 export type GuideTold = GuidePart | 'more';
@@ -191,10 +199,17 @@ function brushPart(
   return { part: 'rub', waiting: !brushing };
 }
 
-/** Whether its job's done: the manger full, or the unicorn brushed smooth. */
+/**
+ * Whether its job's done: the manger full or its unicorn fed (it's eaten its fill: Brandon, Dec 13,
+ * the manger glowed on with nothing said after it had and walked off; filling it no longer
+ * matters), or the unicorn brushed smooth.
+ */
 function done(state: GameState, guide: Guide, index: number): boolean {
-  if (guide.id === 'hay') return state.manger >= 1;
   const unicorn = state.unicorns[index];
+  if (guide.id === 'hay') {
+    const fed = unicorn !== undefined && unicorn.hunger <= 0 && !unicorn.eating;
+    return state.manger >= 1 || fed;
+  }
   return unicorn !== undefined && isSmooth(unicorn);
 }
 
@@ -246,7 +261,7 @@ export function stepGuides(state: GameState, dt: number, data: GameData): GameSt
 }
 
 /** Lines for each part of a guide, and its nudge. */
-function linesOf(
+export function linesOf(
   id: GuideId,
   data: GameData,
 ): Partial<Record<GuideTold, { say: string; nudge?: string }>> {
