@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectSeen, watchTag } from './seen';
 import { stickers } from '../src/data/stickers';
+import { wardrobe } from '../src/data/wardrobe';
 import { save } from '../src/data/walk';
 
 /** Collects console errors and uncaught exceptions. */
@@ -181,7 +182,7 @@ test("row 5's prize is the hearts shirt and row 6's the space buns, each picture
           }
         ).prizes().closet,
     );
-  expect((await closet()).shirts).toEqual(['rainbow', 'sunny', 'hearts']);
+  expect((await closet()).shirts).toEqual([...wardrobe.starters.shirts, 'sunny', 'hearts']);
   await page.getByRole('button', { name: 'Yours!' }).click();
   // Row 6: the space buns, pictured on her head (not a stand-in emoji).
   for (let i = 0; i < stickers.perRow - 1; i++) await call(page, 'stickFirst');
@@ -190,7 +191,7 @@ test("row 5's prize is the hearts shirt and row 6's the space buns, each picture
   await dragIn(page, 1 - 0.5 / stickers.perRow);
   await expect(body).toHaveAttribute('data-prize', 'hair:buns');
   await expect(page.locator('#book .prize .picture.hair svg ellipse').first()).toBeVisible();
-  expect((await closet()).hair).toEqual(['pigtails', 'loose', 'buns']);
+  expect((await closet()).hair).toEqual([...wardrobe.starters.hair, 'loose', 'buns']);
   expect(errors).toEqual([]);
 });
 
