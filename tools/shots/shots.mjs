@@ -385,10 +385,36 @@ const views = {
       await settle(page, 1200);
     },
   },
+  // The bench before and after the sticker book's seeds (queue 41): bare in a fresh game, the
+  // carrots' basket (row 2's prize), then the strawberries' beside it (row 5's).
+  'greenhouse-bare': {
+    at: '/?named&new&test',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+    },
+  },
+  'greenhouse-carrot-seeds': {
+    at: '/?named&new&test&cropseeds=carrot',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+    },
+  },
+  'greenhouse-both-seeds': {
+    at: '/?named&new&test&cropseeds',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+    },
+  },
   // Growing at the normal pace (so the rings hold still for the shot): a thirsty seed, one just
   // watered (its ring nearly full), one halfway (half), and leaves three quarters there.
   'greenhouse-growing': {
-    at: '/?named&new&test',
+    at: '/?named&new&test&cropseeds',
     go: async (page) => {
       await call(page, 'atGreenhouse');
       await has(page, 'room', 'greenhouse');
@@ -417,7 +443,7 @@ const views = {
   // The strawberry jars growing at the normal pace, each with its ring: sprouts in the top and the
   // pockets a while after its watering, and one in flower nearly ripe; carrots growing beside them.
   'strawberries-growing': {
-    at: '/?named&new&test',
+    at: '/?named&new&test&cropseeds',
     go: async (page) => {
       await call(page, 'atGreenhouse');
       await has(page, 'room', 'greenhouse');
@@ -591,6 +617,33 @@ const views = {
         await settle(page, 600);
       }
       await has(page, 'prize');
+      await settle(page, 1800);
+    },
+  },
+  // A crop's seeds in the prize box (queue 41): row 2's carrot packet, row 5's strawberry one.
+  'prize-carrot': {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'giveStars', 6);
+      await call(page, 'atSchool');
+      await has(page, 'lesson', 'ask');
+      await call(page, 'openBook');
+      await has(page, 'book', 'pick');
+      for (let i = 0; i < 6; i++) await call(page, 'stickFirst');
+      await has(page, 'prize', 'crop:carrot');
+      await settle(page, 1800);
+    },
+  },
+  'prize-strawberry': {
+    at: '/?named&new&test&quick',
+    go: async (page) => {
+      await call(page, 'giveStars', 15);
+      await call(page, 'atSchool');
+      await has(page, 'lesson', 'ask');
+      await call(page, 'openBook');
+      await has(page, 'book', 'pick');
+      for (let i = 0; i < 15; i++) await call(page, 'stickFirst');
+      await has(page, 'prize', 'crop:strawberry');
       await settle(page, 1800);
     },
   },

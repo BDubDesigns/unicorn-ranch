@@ -58,7 +58,7 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await watchTag(page, 'holding');
-    await inside(page, '/?named&new&test');
+    await inside(page, '/?named&new&test&cropseeds');
     await expect(body).toHaveAttribute('data-beds', '------,--');
     // What to touch: the seed baskets (every spot's empty), nothing glowing in the beds yet.
     await expect(body).toHaveAttribute('data-cues', 'seeds');
@@ -93,7 +93,7 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await watchTag(page, 'holding');
-    await inside(page, '/?named&new&test');
+    await inside(page, '/?named&new&test&cropseeds');
     await call(page, 'plantAt', 0, 1);
     await expect(body).toHaveAttribute('data-beds', '-S----,--');
     await expect(body).toHaveAttribute('data-cues', 'seeds can');
@@ -118,7 +118,7 @@ test(
     await watchTag(page, 'beds');
     await watchTag(page, 'spot-timer');
     // Crops grow in a few seconds (?quickgrow); time passes only while she plays.
-    await inside(page, '/?named&new&test&quickgrow');
+    await inside(page, '/?named&new&test&quickgrow&cropseeds');
     await call(page, 'plantAt', 0, 0);
     const cdp = await page.context().newCDPSession(page);
     await water(cdp, page, 0);
@@ -174,8 +174,9 @@ test(
     await watchTag(page, 'holding');
     await inside(page, '/?named&new&test&carrots');
     await expect(body).toHaveAttribute('data-beds', 'rrrrrr,--');
-    // Every ready carrot glows and hops: tug me.
-    await expect(body).toHaveAttribute('data-cues', 'seeds tug');
+    // Every ready carrot glows and hops: tug me. (No strawberry seeds won, so no basket of them
+    // on the bench to glow: queue 41.)
+    await expect(body).toHaveAttribute('data-cues', 'tug');
     await expect(body).toHaveAttribute('data-spot-glow', 'OOOOOO--');
     const cdp = await page.context().newCDPSession(page);
     const viewport = page.viewportSize() ?? { width: 360, height: 640 };
