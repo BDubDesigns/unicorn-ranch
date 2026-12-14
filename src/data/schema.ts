@@ -3131,10 +3131,12 @@ export const prizeSchema = z.discriminatedUnion('kind', [
  * go elsewhere floats back over `backS`. A full row's prize box comes `prizeAfterS` after its last
  * sticker sticks.
  *
- * Its `unbox` (queue 42): the ribbon's tail pulled `pullPx` (the page's px) unties it (let go
- * sooner, it springs back over `backS`; waiting, it wiggles over `wiggleS`, `wiggleAfterS` after
- * the box comes and every `wiggleEveryS`); from then (s), the ribbon slides off over `ribbonS`, the
- * lid pops at `lidAtS` over `lidS`, the sides fall open at `sidesAtS` over `sidesS`, the prize
+ * Its `unbox` (queue 42): the bow's loose end (`end.across` the page's px right of the middle,
+ * down the box's front) pulled `pullPx` (the page's px) unties it (let go sooner, it springs back
+ * over `backS`; waiting, it wiggles over `wiggleS`, `wiggleAfterS` after the box comes and every
+ * `wiggleEveryS`); from then (s), the bow comes undone over `bowS`, the bands slide off at
+ * `bandsAtS` over `bandsS`, the lid pops at `lidAtS` over `lidS`, the sides fall open at `sidesAtS`
+ * over `sidesS`, the prize
  * rises at `riseAtS` over `riseS` with `sparkles` sparkles over `sparkleS`, Dad names it at
  * `sayAfterS`, and the ✓ comes at `takeAtS`. The box's `size` (the page's px) and the `tilt` it's
  * seen at (degrees).
@@ -3185,7 +3187,10 @@ export const stickersSchema = z.object({
     wiggleAfterS: z.number().min(0),
     wiggleEveryS: positive,
     wiggleS: positive,
-    ribbonS: positive,
+    end: z.object({ across: z.number() }),
+    bowS: positive,
+    bandsAtS: z.number().min(0),
+    bandsS: positive,
     lidAtS: z.number().min(0),
     lidS: positive,
     sidesAtS: z.number().min(0),

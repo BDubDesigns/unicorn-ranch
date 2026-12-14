@@ -116,35 +116,44 @@ export const stickers = {
   },
   // Unboxing a prize (queue 42; Brandon, Dec 14: "can we give a little pizazz to the unboxing? Can
   // we let her pull a ribbon to untie the box and it falls open and reveals the item inside?", then
-  // "Yes your defaults"). The box comes closed, a bow on its lid and one ribbon tail hanging down
-  // its front, glowing. She drags the tail (as she drags a sticker): the bow shrinks as she pulls,
-  // and once her finger's gone `pullPx` (the page's px) it pulls loose. Let go sooner, the tail
-  // springs back over `backS`. Waiting, the tail wiggles over `wiggleS`, `wiggleAfterS` after the
-  // box comes and every `wiggleEveryS`. Pulled loose (times from then, s): the ribbon slides off
-  // over `ribbonS`; the lid pops at `lidAtS` (over `lidS`); the four sides fall open flat at
-  // `sidesAtS` (over `sidesS`); the prize rises at `riseAtS` (over `riseS`) with `sparkles`
-  // sparkles flying out over `sparkleS` and the chime; Dad names it at `sayAfterS` (its `prize`
-  // line); the ✓ comes at `takeAtS`. The box is `size` (the page's px: across, tall, deep), seen
-  // from `tilt` (degrees: looking down on it, and turned). Every number's a guess for his feel test.
+  // "Yes your defaults"; round 2: "Im imagining like in cartoons, someone gets a present and it's a
+  // box with a ribbon wrapped around. They pull one end of the ribbon, the ribbon unties, each edge
+  // of the box falls open"). The box comes closed, wrapped: a ribbon round it both ways, over the
+  // lid and down every side, tied in a bow on top. One of the bow's loose ends (`end`: `across` the
+  // page's px right of the middle) runs from the knot over the lid's front edge and down the front,
+  // glowing. She drags it, down and away (as she drags a sticker): it follows her finger, and the
+  // bow's loop on its side pulls through and shrinks; once her finger's gone `pullPx` (the page's
+  // px) the bow comes undone. Let go sooner, the end springs back over `backS`. Waiting, the end
+  // wiggles over `wiggleS`, `wiggleAfterS` after the box comes and every `wiggleEveryS`. Undone
+  // (times from then, s): the bow's loops pull through and its ends go limp and slide away over
+  // `bowS`; the bands slip off the lid and slide down off the sides at `bandsAtS` (over `bandsS`);
+  // then the lid pops at `lidAtS` (over `lidS`); the four sides fall open flat at `sidesAtS` (over
+  // `sidesS`); the prize rises at `riseAtS` (over `riseS`) with `sparkles` sparkles flying out over
+  // `sparkleS` and the chime; Dad names it at `sayAfterS` (its `prize` line); the ✓ comes at
+  // `takeAtS`. The box is `size` (the page's px: across, tall, deep), seen from `tilt` (degrees:
+  // looking down on it, and turned). Every number's a guess for his feel test.
   unbox: {
     pullPx: 90,
     backS: 0.3,
     wiggleAfterS: 4,
     wiggleEveryS: 4,
     wiggleS: 0.7,
-    ribbonS: 0.4,
-    lidAtS: 0.2,
+    end: { across: 26 },
+    bowS: 0.45,
+    bandsAtS: 0.3,
+    bandsS: 0.45,
+    lidAtS: 0.75,
     lidS: 0.45,
-    sidesAtS: 0.45,
+    sidesAtS: 0.9,
     sidesS: 0.55,
-    riseAtS: 0.8,
+    riseAtS: 1.25,
     riseS: 0.6,
     sparkles: 8,
     sparkleS: 0.9,
-    sayAfterS: 1.4,
-    takeAtS: 1.9,
+    sayAfterS: 1.85,
+    takeAtS: 2.3,
     size: { across: 118, tall: 88, deep: 104 },
-    tilt: { down: 16, turn: 24 },
+    tilt: { down: 26, turn: 24 },
   },
   // The peel as she takes a sticker off its backing, the squish as it presses down (with a soft
   // thud) and the prize box's jingle: recorded sounds (`sample`, src/data/sounds.ts, queue 37),

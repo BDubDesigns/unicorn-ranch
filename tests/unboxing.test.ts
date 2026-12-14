@@ -106,6 +106,20 @@ describe('the unboxing data', () => {
     expect(() => parseGameData(withUnbox({ lidAtS: 1, sidesAtS: 0.5 }))).toThrow(
       /The sides fall before the lid pops/,
     );
+    // The ribbon's off before the box opens (round 2: "the ribbon unties, each edge of the box
+    // falls open"), and its loose end lies on the front beside the band.
+    expect(() => parseGameData(withUnbox({ bandsS: 2 }))).toThrow(
+      /The lid pops before the ribbon is off/,
+    );
+    expect(() =>
+      parseGameData({
+        ...rawGameData,
+        stickers: {
+          ...rawGameData.stickers,
+          unbox: { ...rawGameData.stickers.unbox, end: { across: 2 } },
+        },
+      }),
+    ).toThrow(/Not on the box’s front beside its band/);
     expect(() => parseGameData(withUnbox({ riseAtS: 0.2 }))).toThrow(
       /It rises before the sides fall/,
     );

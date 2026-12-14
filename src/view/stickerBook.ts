@@ -144,7 +144,13 @@ export class StickerBook {
       '--box-turn': `${String(unbox.tilt.turn)}deg`,
       '--tail-back': s(unbox.backS),
       '--wiggle': s(unbox.wiggleS),
-      '--ribbon-off': s(unbox.ribbonS),
+      '--bow': s(unbox.bowS),
+      '--bands-at': s(unbox.bandsAtS),
+      '--bands': s(unbox.bandsS),
+      '--end-across': px(unbox.end.across),
+      // The end's run over the lid, from the knot to the lid's front edge (its lip 6 px out).
+      '--end-turn': `${String((Math.atan2(unbox.end.across, unbox.size.deep / 2 + 6) * 180) / Math.PI)}deg`,
+      '--end-long': px(Math.hypot(unbox.end.across, unbox.size.deep / 2 + 6)),
       '--lid-at': s(unbox.lidAtS),
       '--lid': s(unbox.lidS),
       '--sides-at': s(unbox.sidesAtS),
@@ -176,8 +182,11 @@ export class StickerBook {
     });
 
     // The prize box (queue 42): a present, seen from a little above, its four sides hinged at the
-    // floor and its lid on top, tied with a ribbon (a band down each side and across the lid), a
-    // bow on top and one tail of it hanging down the front. The bow and the tail always face her.
+    // floor and its lid on top, wrapped in a ribbon both ways (a band down the middle of each side,
+    // crossing on the lid), tied in a bow on top (it always faces her). One of the bow's loose ends
+    // runs from the knot over the lid's front edge and down the front: the one she pulls (round 2,
+    // Brandon, Dec 14: "a box with a ribbon wrapped around. They pull one end of the ribbon, the
+    // ribbon unties").
     this.#prize = document.createElement('div');
     this.#prize.className = 'prize';
     this.#prize.hidden = true;
@@ -197,22 +206,27 @@ export class StickerBook {
       return el;
     };
     part('floor', false);
-    for (const side of ['back', 'left', 'right', 'front']) part(`side ${side}`);
+    for (const side of ['back', 'left', 'right']) part(`side ${side}`);
+    const front = part('side front');
     const lid = part('lid');
     const across = document.createElement('span');
     across.className = 'band across';
-    lid.append(across);
+    // The loose end's run over the lid, from under the knot to the front edge.
+    const overLid = document.createElement('span');
+    overLid.className = 'end-top';
+    lid.append(across, overLid);
     const bow = document.createElement('div');
     bow.className = 'bow';
     bow.innerHTML = bowPicture();
     cube.append(bow);
-    // (A button: a thing she touches, laid out and checked as one, upright and sideways.)
+    // The end down the front, lying on it (a button: a thing she touches, laid out and checked as
+    // one, upright and sideways).
     this.#tail = document.createElement('button');
     this.#tail.type = 'button';
     this.#tail.className = 'tail';
     this.#tail.setAttribute('aria-label', 'Pull the ribbon');
     this.#tail.innerHTML = tailPicture();
-    cube.append(this.#tail);
+    front.append(this.#tail);
     this.#gift = document.createElement('div');
     this.#gift.className = 'gift';
     const sparkles = document.createElement('div');
@@ -566,8 +580,8 @@ export class StickerBook {
     this.#pull = null;
     this.#prize.classList.remove('untied', 'wiggle');
     this.#tail.classList.remove('held');
-    this.#tail.style.removeProperty('--pull-x');
-    this.#tail.style.removeProperty('--pull-y');
+    this.#tail.style.removeProperty('--pull-turn');
+    this.#tail.style.removeProperty('--pull-stretch');
     this.#prize.style.removeProperty('--pulled');
     const take = this.#prize.querySelector<HTMLElement>('.take');
     if (take) take.hidden = true;
@@ -610,8 +624,9 @@ export class StickerBook {
   }
 
   /**
-   * Her finger pulling the ribbon's tail: the tail follows it, the bow shrinking as she pulls; far
-   * enough (`unbox.pullPx`, the page's px), it comes loose.
+   * Her finger pulling the bow's loose end: still held at the lid's edge, the end swings and
+   * stretches toward her finger, and the bow's loop on its side pulls through and shrinks; far
+   * enough (`unbox.pullPx`, the page's px), the bow comes undone.
    */
   #pulling(x: number, y: number): void {
     const pull = this.#pull;
@@ -620,8 +635,12 @@ export class StickerBook {
     const dx = (x - pull.x) / u;
     const dy = (y - pull.y) / u;
     const share = Math.min(1, Math.hypot(dx, dy) / this.#data.stickers.unbox.pullPx);
-    this.#tail.style.setProperty('--pull-x', `calc(${String(dx)} * var(--u))`);
-    this.#tail.style.setProperty('--pull-y', `calc(${String(dy)} * var(--u))`);
+    // Its tip (where her finger took it, about its length down from the edge) follows her finger.
+    const long = this.#tail.offsetHeight / u || 80;
+    const turn = (Math.atan2(dx, long + dy) * 180) / Math.PI;
+    const stretch = Math.max(0.6, Math.hypot(dx, long + dy) / long);
+    this.#tail.style.setProperty('--pull-turn', `${String(turn)}deg`);
+    this.#tail.style.setProperty('--pull-stretch', String(stretch));
     this.#prize.style.setProperty('--pulled', String(share));
     if (share >= 1) {
       this.#pull = null;
@@ -635,8 +654,8 @@ export class StickerBook {
     this.#pull = null;
     if (this.#unbox === 'pulling') this.#unbox = 'tied';
     this.#tail.classList.remove('held');
-    this.#tail.style.removeProperty('--pull-x');
-    this.#tail.style.removeProperty('--pull-y');
+    this.#tail.style.removeProperty('--pull-turn');
+    this.#tail.style.removeProperty('--pull-stretch');
     this.#prize.style.removeProperty('--pulled');
   }
 
@@ -712,26 +731,33 @@ export class StickerBook {
 }
 
 /**
- * The ribbon's loose tail: a wavy band hanging down, its end cut in a V, glowing round its edge (the
- * guides' green, pulsing), the ribbon's colour (`currentColor`).
+ * The bow's loose end down the box's front: a band with a gentle wave, its end cut in a V, glowing
+ * round its edge (the guides' green, pulsing), the ribbon's colour (`currentColor`). Drawn to fill
+ * its button (stretched to it).
  */
 function tailPicture(): string {
   const band =
-    'M22,0 C15,30 35,50 27,80 C23,98 30,112 30,128 L38,120 L46,128 C46,110 40,97 43,80 C49,50 31,30 40,0 Z';
-  return `<svg viewBox="0 0 64 132" aria-hidden="true">
+    'M23,0 C20,24 30,40 27,62 C25,76 29,86 29,98 L36,91 L43,98 C43,85 39,75 41,62 C44,40 34,24 41,0 Z';
+  return `<svg viewBox="0 0 64 100" preserveAspectRatio="none" aria-hidden="true">
     <path class="glow" d="${band}" fill="none" stroke="var(--guide-glow)" stroke-width="12" stroke-linejoin="round"/>
     <path d="${band}" fill="currentColor" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
     <path d="M30,8 C26,32 40,52 34,78" stroke="#fff" stroke-opacity="0.45" stroke-width="3" fill="none" stroke-linecap="round"/>
   </svg>`;
 }
 
-/** The bow on the box's lid: two ribbon loops and a knot (the ribbon's colour, `currentColor`). */
+/**
+ * The bow tied on the lid: two ribbon loops, a knot, and its other loose end lying back over the
+ * lid (the ribbon's colour, `currentColor`). Each part a group of its own, so pulling the end can
+ * draw its loop through (the right one, the end's side) and untying can undo the rest.
+ */
 function bowPicture(): string {
+  const edge = 'stroke="#fff" stroke-width="4" stroke-linejoin="round"';
   return `<svg viewBox="-50 -30 100 60" aria-hidden="true">
-    <path d="M-4,0 C-30,-34 -50,-20 -44,-2 C-40,12 -18,10 -4,0 Z" fill="currentColor" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M4,0 C30,-34 50,-20 44,-2 C40,12 18,10 4,0 Z" fill="currentColor" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M-26,-6 C-30,-14 -36,-12 -36,-6" stroke="#fff" stroke-opacity="0.5" stroke-width="3" fill="none"/>
-    <circle r="9" fill="currentColor" stroke="#fff" stroke-width="4"/>
+    <g class="other-end"><path d="M-3,2 C-10,12 -22,16 -30,24 L-24,26 L-26,32 C-16,24 -6,18 3,6 Z" fill="currentColor" ${edge}/></g>
+    <g class="loop left"><path d="M-4,0 C-30,-34 -50,-20 -44,-2 C-40,12 -18,10 -4,0 Z" fill="currentColor" ${edge}/>
+      <path d="M-26,-6 C-30,-14 -36,-12 -36,-6" stroke="#fff" stroke-opacity="0.5" stroke-width="3" fill="none"/></g>
+    <g class="loop right"><path d="M4,0 C30,-34 50,-20 44,-2 C40,12 18,10 4,0 Z" fill="currentColor" ${edge}/></g>
+    <g class="knot"><circle r="9" fill="currentColor" stroke="#fff" stroke-width="4"/></g>
   </svg>`;
 }
 

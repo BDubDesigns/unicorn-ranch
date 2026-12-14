@@ -1654,8 +1654,19 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // rising), Dad names it once it's up, and the ✓ comes after.
   const { unbox } = stickers;
   const unboxAt = (...path: Path): Path => ['stickers', 'unbox', ...path];
-  if (unbox.lidAtS > unbox.sidesAtS)
+  // (The ribbon comes off before the box opens: Brandon, Dec 14, "the ribbon unties, each edge of
+  // the box falls open".)
+  if (unbox.bandsAtS + unbox.bandsS > unbox.lidAtS) {
+    issue(unboxAt('lidAtS'), 'The lid pops before the ribbon is off');
+  }
+  if (unbox.lidAtS > unbox.sidesAtS) {
     issue(unboxAt('sidesAtS'), 'The sides fall before the lid pops');
+  }
+  // Its loose end hangs on the box's front, clear of the band down its middle.
+  const halfBand = (unbox.size.across * 0.18) / 2;
+  if (Math.abs(unbox.end.across) < halfBand || Math.abs(unbox.end.across) > unbox.size.across / 2) {
+    issue(unboxAt('end', 'across'), 'Not on the box’s front beside its band');
+  }
   if (unbox.sidesAtS > unbox.riseAtS) issue(unboxAt('riseAtS'), 'It rises before the sides fall');
   if (unbox.sayAfterS < unbox.riseAtS) issue(unboxAt('sayAfterS'), 'Named before it rises');
   if (unbox.takeAtS < unbox.riseAtS + unbox.riseS) {

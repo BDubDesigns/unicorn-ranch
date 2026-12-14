@@ -2435,14 +2435,23 @@
       #book .prize.untied .side {
         transform: var(--at) rotateX(-90deg);
       }
+      /*
+       * The ribbon (round 2, Brandon, Dec 14: "a box with a ribbon wrapped around"): a band down the
+       * middle of each side, the two crossing on the lid, so it reads as one ribbon round the box
+       * both ways. Untied, the bands slip off: down off the sides, out to the lid's edges.
+       */
       #book .prize .band {
         position: absolute;
-        top: 0;
-        bottom: 0;
+        top: calc(-4 * var(--u));
+        bottom: calc(-4 * var(--u));
         left: 41%;
         width: 18%;
         background: var(--prize-ribbon);
-        transition: opacity var(--ribbon-off) ease-in;
+        box-shadow: inset calc(2 * var(--u)) 0 0 rgb(255 255 255 / 45%);
+      }
+      #book .prize .lid .band {
+        top: 0;
+        bottom: 0;
       }
       #book .prize .band.across {
         top: 41%;
@@ -2450,9 +2459,34 @@
         left: 0;
         width: 100%;
         height: 18%;
+        box-shadow: inset 0 calc(2 * var(--u)) 0 rgb(255 255 255 / 45%);
       }
-      #book .prize.untied .band {
-        opacity: 0;
+      #book .prize.untied .side .band {
+        animation: band-down var(--bands) ease-in var(--bands-at) forwards;
+      }
+      @keyframes band-down {
+        to {
+          translate: 0 calc(var(--box-tall) * 0.8);
+          opacity: 0;
+        }
+      }
+      #book .prize.untied .lid .band {
+        animation: band-off-lid var(--bands) ease-in var(--bands-at) forwards;
+      }
+      @keyframes band-off-lid {
+        to {
+          translate: 0 45%;
+          opacity: 0;
+        }
+      }
+      #book .prize.untied .lid .band.across {
+        animation-name: band-off-lid-across;
+      }
+      @keyframes band-off-lid-across {
+        to {
+          translate: 45% 0;
+          opacity: 0;
+        }
       }
       #book .prize .lid {
         left: calc(var(--box-across) / -2 - 6 * var(--u));
@@ -2478,42 +2512,95 @@
           opacity: 0;
         }
       }
-      /* The bow and the tail face her whatever the box's turn: its turn and tilt undone. */
+      /* The bow faces her whatever the box's turn: its turn and tilt undone. */
       #book .prize .bow {
-        left: calc(-42 * var(--u));
-        top: calc(-40 * var(--u));
-        width: calc(84 * var(--u));
-        height: calc(50 * var(--u));
+        left: calc(-50 * var(--u));
+        top: calc(-46 * var(--u));
+        width: calc(100 * var(--u));
+        height: calc(60 * var(--u));
         color: var(--prize-ribbon);
         transform: translate3d(0, calc(-1 * var(--box-tall)), 0) rotateY(calc(-1 * var(--box-turn)))
-          rotateX(var(--box-down)) scale(calc(1 - 0.45 * var(--pulled, 0)));
-        transition: transform 0.12s ease-out;
+          rotateX(var(--box-down));
       }
       #book .prize .bow svg {
         width: 100%;
         height: 100%;
         overflow: visible;
       }
+      #book .prize .bow g {
+        transform-box: view-box;
+        transform-origin: 50% 50%;
+        transition: transform 0.12s ease-out;
+      }
+      /* Pulling the end draws its loop (the right one) through the knot; the other gives a little. */
+      #book .prize .bow .loop.right {
+        transform: scale(calc(1 - 0.8 * var(--pulled, 0)), calc(1 - 0.4 * var(--pulled, 0)));
+      }
+      #book .prize .bow .loop.left {
+        transform: scale(calc(1 - 0.15 * var(--pulled, 0)));
+      }
+      /* Undone: the loops pull through, the knot opens, the ends go limp and slide away. */
+      #book .prize.untied .bow .loop {
+        animation: undo calc(var(--bow) * 0.5) ease-in forwards;
+      }
+      #book .prize.untied .bow .knot {
+        animation: undo calc(var(--bow) * 0.4) ease-in calc(var(--bow) * 0.3) forwards;
+      }
+      @keyframes undo {
+        to {
+          transform: scale(0);
+          opacity: 0;
+        }
+      }
+      #book .prize.untied .bow .other-end {
+        animation: limp var(--bow) ease-in calc(var(--bow) * 0.2) forwards;
+      }
+      @keyframes limp {
+        to {
+          transform: translate(-14%, 50%) rotate(25deg);
+          opacity: 0;
+        }
+      }
+      /*
+       * The bow's loose end: from under the knot over the lid to its front edge (.end-top, lying on
+       * the lid), then down the front (.tail, lying on it: the one she pulls), glowing.
+       */
+      #book .prize .end-top {
+        position: absolute;
+        left: calc(50% - 9 * var(--u));
+        top: 50%;
+        width: calc(18 * var(--u));
+        height: var(--end-long);
+        transform-origin: 50% 0;
+        rotate: calc(-1 * var(--end-turn));
+        background: var(--prize-ribbon);
+        box-shadow:
+          0 0 0 calc(2.5 * var(--u)) #fff,
+          0 0 0 calc(5 * var(--u)) var(--guide-glow);
+        animation: end-glow 1.1s ease-in-out infinite;
+      }
+      @keyframes end-glow {
+        50% {
+          box-shadow:
+            0 0 0 calc(2.5 * var(--u)) #fff,
+            0 0 0 calc(5 * var(--u)) color-mix(in srgb, var(--guide-glow) 35%, transparent);
+        }
+      }
       #book .prize .tail {
-        left: calc(-32 * var(--u));
-        top: 0;
+        position: absolute;
+        left: calc(50% + var(--end-across) - 32 * var(--u));
+        top: calc(-5 * var(--u));
         width: calc(64 * var(--u));
-        height: calc(132 * var(--u));
+        height: calc(var(--box-tall) - 6 * var(--u));
         padding: 0;
         border: 0;
         background: none;
         color: var(--prize-ribbon);
         touch-action: none;
         cursor: grab;
-        /* Hung from its top: it tips toward her, never back through the box's front. */
+        /* Held at the lid's edge, it swings and stretches toward her finger. */
         transform-origin: 50% 0;
-        transform: translate3d(
-            calc(var(--box-across) * 0.3),
-            calc(-1 * var(--box-tall) + 2 * var(--u)),
-            calc(var(--box-deep) / 2 + 16 * var(--u))
-          )
-          rotateY(calc(-1 * var(--box-turn))) rotateX(var(--box-down))
-          translate(var(--pull-x, 0px), var(--pull-y, 0px));
+        transform: rotate(calc(-1 * var(--pull-turn, 0deg))) scaleY(var(--pull-stretch, 1));
         transition: transform var(--tail-back) cubic-bezier(0.3, 1.6, 0.5, 1);
       }
       #book .prize .tail.held {
@@ -2540,23 +2627,24 @@
       }
       @keyframes tail-wiggle {
         25% {
-          rotate: 14deg;
+          rotate: 9deg;
         }
         50% {
-          rotate: -10deg;
+          rotate: -7deg;
         }
         75% {
-          rotate: 6deg;
+          rotate: 4deg;
         }
       }
-      #book .prize.untied .bow,
-      #book .prize.untied .tail {
+      /* Undone, the end goes limp and slides off the box with the bow. */
+      #book .prize.untied .tail,
+      #book .prize.untied .end-top {
         pointer-events: none;
-        animation: ribbon-off var(--ribbon-off) ease-in forwards;
+        animation: end-off var(--bow) ease-in forwards;
       }
-      @keyframes ribbon-off {
+      @keyframes end-off {
         to {
-          translate: calc(70 * var(--u)) calc(-60 * var(--u));
+          translate: calc(8 * var(--u)) calc(50 * var(--u));
           opacity: 0;
         }
       }

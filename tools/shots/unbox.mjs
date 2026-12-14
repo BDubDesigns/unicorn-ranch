@@ -57,24 +57,41 @@ const unit = await page.evaluate(
 const pullPx = Number(arg('pull', '90')) * unit;
 await page.mouse.move(x, y);
 await page.mouse.down();
-for (let i = 1; i <= 6; i++) {
-  await page.mouse.move(x + (pullPx * 0.5 * i) / 6, y + (pullPx * 0.15 * i) / 6);
+// Down and away from the knot (the end's natural pull), most of the way: the bow's loop drawn in.
+for (let i = 1; i <= 8; i++) {
+  await page.mouse.move(x + (pullPx * 0.45 * i) / 8, y + (pullPx * 0.6 * i) / 8);
   await page.waitForTimeout(30);
 }
 await shot('pulling');
-for (let i = 1; i <= 8; i++) {
-  await page.mouse.move(x + pullPx * (0.5 + (0.7 * i) / 8), y + pullPx * 0.2);
+for (let i = 1; i <= 6; i++) {
+  await page.mouse.move(x + pullPx * (0.45 + (0.3 * i) / 6), y + pullPx * (0.6 + (0.5 * i) / 6));
   await page.waitForTimeout(30);
 }
 await page.mouse.up();
 await has('body[data-unbox="open"]');
-await page.waitForTimeout(450);
-await shot('opening');
-await page.waitForTimeout(700);
-await shot('rising');
+/** The box's animations held at `s` seconds after the bow came undone, for an exact frame. */
+const at = (s) =>
+  page.evaluate((ms) => {
+    for (const a of document.getAnimations()) {
+      const target = a.effect?.target;
+      if (!(target instanceof Element) || !target.closest('#book .prize .box')) continue;
+      if (a.effect?.getComputedTiming().iterations === Infinity) continue;
+      a.pause();
+      a.currentTime = ms;
+    }
+  }, s * 1000);
+// (`stickers.unbox`'s times: the bow undoing, the bands sliding off, the sides down.)
+const steps = (arg('steps', '0.1,0.6,1.6') || '').split(',').map(Number);
+await at(steps[0]);
+await shot('bow undoing');
+await at(steps[1]);
+await shot('bands sliding off');
+await at(steps[2]);
+await shot('fallen open');
 await has('body[data-unbox="shown"]');
-await page.waitForTimeout(500);
-await shot('take');
+await at(4);
+await page.waitForTimeout(300);
+await shot('risen, its ✓');
 
 // The strip: every step side by side, labelled.
 const tiles = await Promise.all(
