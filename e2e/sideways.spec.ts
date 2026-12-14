@@ -84,7 +84,13 @@ async function buttons(page: Page): Promise<Box[]> {
   });
 }
 
-/** Checks a screen's buttons: all on the screen, none overlapping another, none under `least` px. */
+/** The ⏸ button's size (index.html's #pause, 56 px drawn for an upright phone): small and quiet. */
+const pauseLeast = 56;
+
+/**
+ * Checks a screen's buttons: all on the screen, none overlapping another, none under `least` px
+ * (the ⏸ button, quiet, under its own size).
+ */
 async function expectLaidOut(page: Page, view: string, least: number): Promise<Box[]> {
   const boxes = await buttons(page);
   const { width, height } = page.viewportSize() ?? sideways;
@@ -95,7 +101,8 @@ async function expectLaidOut(page: Page, view: string, least: number): Promise<B
     expect(box.y, where).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, where).toBeLessThanOrEqual(width + 0.5);
     expect(box.y + box.height, where).toBeLessThanOrEqual(height + 0.5);
-    expect(Math.min(box.width, box.height), where).toBeGreaterThanOrEqual(least);
+    const floor = box.name === 'Pause' ? Math.min(least, pauseLeast) : least;
+    expect(Math.min(box.width, box.height), where).toBeGreaterThanOrEqual(floor);
   }
   for (const [i, a] of boxes.entries()) {
     for (const b of boxes.slice(i + 1)) {
@@ -388,7 +395,18 @@ for (const screen of screens) {
       await expect(body(page)).toHaveAttribute('data-view', 'ready');
       await expectSideways(page);
       await screen.go(page);
-      await expectLaidOut(page, screen.name, screen.least);
+      const boxes = await expectLaidOut(page, screen.name, screen.least);
+      // The ⏸ button: never on a screen the data hides it on (its corner's taken there); anywhere
+      // else it's checked whole and clear of the rest with them.
+      const on = await page.evaluate(() =>
+        (window as unknown as { screenName: () => string }).screenName(),
+      );
+      if (scene.pause.hideOn.some((name) => name === on)) {
+        expect(
+          boxes.map((box) => box.name),
+          `${screen.name} (${on})`,
+        ).not.toContain('Pause');
+      }
     },
   );
 }

@@ -66,6 +66,7 @@ export const foals = {
   // behind or beside it: it's small, often right beside its parent, and her finger is wide.
   tapPx: 48,
   squeak: {
+    sample: 'squeak',
     wave: 'sine',
     notes: [1568, 2093],
     noteS: 0.07,

@@ -42,6 +42,7 @@ export const levels = {
     ],
     // A bright music-box run up (C6 E6 G6 C7): a placeholder until there's a real sound.
     chime: {
+      sample: 'levelUp',
       wave: 'sine',
       notes: [1047, 1319, 1568, 2093],
       noteS: 0.09,

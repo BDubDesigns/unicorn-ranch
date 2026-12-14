@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { guideIds, subjects, type GameData } from '../data';
 import type { GameState, UnicornState } from './state';
 import { earned, levelOf, topLevel } from './levels';
-import { bookProblem } from './stickers';
+import { bookProblem, withStarters } from './stickers';
 import { bareHand, isTreat } from './treats';
 import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
@@ -490,7 +490,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     stickers: saved.stickers,
     // Saved with the book open, it opens shut (a star not placed yet is still hers).
     book: null,
-    closet: saved.closet,
+    closet: withStarters(saved.closet, data),
     paused: false,
   };
   const befriended = wild !== null && wild.fed >= befriendOf(wild.look, data);

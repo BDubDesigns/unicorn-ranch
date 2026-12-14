@@ -45,6 +45,22 @@ export function hairLayout(style: HairStyle): Strand[] {
       return { from: [side * style.at[0], style.at[1], style.at[2]], lean: 0, puffs };
     });
   }
+  if (style.kind === 'ponytail') {
+    // A tie high on the back of her head, then a chain of puffs springing back from it and
+    // curling down (a pigtail's curl, going back instead of out to the side).
+    const puffs: Puff[] = [round(0, 0, style.tie, true)];
+    let angle = style.out;
+    let y = 0;
+    let z = 0;
+    for (const [index, r] of style.puffs.entries()) {
+      const step = index === 0 ? style.tie + r * 0.6 : style.step;
+      z -= Math.sin(angle) * step;
+      y -= Math.cos(angle) * step;
+      puffs.push({ ...round(0, y, r), z, scale: [1, 1.05, 1.1] });
+      angle = Math.max(0, angle - style.curl);
+    }
+    return [{ from: style.at, lean: 0, puffs }];
+  }
   if (style.kind === 'braid') {
     // Puffs stepping down, each to one side and then the other and tipped the same way, wider
     // than tall, so they lock together like a braid's twists; then a tie and a tuft.

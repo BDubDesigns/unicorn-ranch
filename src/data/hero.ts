@@ -36,5 +36,8 @@ export const hero = {
     // A mark sewn on instead (the hearts, stars and snowflake shirts): a guess, sized to read on a
     // phone from the ranch's camera.
     patch: { size: 0.14, centreY: 0.42 },
+    // Her name printed on the front (the name tee): the lettering's box, `width` by `height` m, its
+    // middle `centreY` up; the name shrinks to fit a long one.
+    name: { width: 0.2, height: 0.088, centreY: 0.41 },
   },
 } satisfies GameDataInput['hero'];

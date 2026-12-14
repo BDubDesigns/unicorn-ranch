@@ -14,6 +14,7 @@ import { isFoal } from '../core/barn';
 import { recordingFor, wantedFiles, type Fill } from '../core/recordings';
 import type { GameState } from '../core/state';
 import type { Chime, GameData, Noise, Speaker, VoiceLine, VoiceTrigger } from '../data';
+import { Sounds } from './sounds';
 import { Speech } from './speech';
 
 /**
@@ -75,6 +76,11 @@ export class VoicePlayer {
    * as a browser can lose a line without saying so).
    */
   private voicing: { who: Speaker; untilS: number } | null = null;
+  /**
+   * The game's recorded sounds (queue 37), started on this context with its first tap: a stand-in
+   * naming one (its `sample`) plays it instead, once it's loaded.
+   */
+  sounds: Sounds | null = null;
 
   constructor(
     private readonly data: GameData,
@@ -109,6 +115,7 @@ export class VoicePlayer {
       this.log.log('voice.soundNotStarted', { error: String(error) });
     }
     if (first) this.loadAll();
+    if (this.context.state === 'running') this.sounds?.start(this.context);
     return this.context.state === 'running';
   }
 
@@ -298,6 +305,7 @@ export class VoicePlayer {
   /** A sound of its own (a level-up's chime), alongside whatever line is playing. */
   ring(sound: Chime): void {
     const context = this.context;
+    if (sound.sample !== undefined && this.sounds?.play(sound.sample)) return;
     if (context?.state === 'running') this.notes(context, sound, 1);
   }
 
@@ -307,6 +315,7 @@ export class VoicePlayer {
    */
   rustle(sound: Noise): void {
     const context = this.context;
+    if (sound.sample !== undefined && this.sounds?.play(sound.sample)) return;
     if (context?.state !== 'running') return;
     const { seconds, attackS, from, to, q, volume } = sound;
     const start = context.currentTime;
@@ -343,6 +352,7 @@ export class VoicePlayer {
    */
   creak(sound: Creak): void {
     const context = this.context;
+    if (sound.sample !== undefined && this.sounds?.play(sound.sample)) return;
     if (context?.state !== 'running') return;
     const { wave, hz, bend, wobbleHz, wobble, filterHz, q, attackS, lengthS, volume } = sound;
     const start = context.currentTime;
@@ -407,6 +417,8 @@ export class VoicePlayer {
 export class Voice {
   private rules: VoiceState = newVoice();
   private readonly player: VoicePlayer;
+  /** The game's recorded sounds and the ranch's music (see `Sounds`). */
+  readonly sounds: Sounds;
   /** Every line said so far, oldest first. */
   readonly said: Said[] = [];
 
@@ -423,6 +435,8 @@ export class Voice {
       fetchBytes,
       log,
     );
+    this.sounds = new Sounds(data, import.meta.env.BASE_URL);
+    this.player.sounds = this.sounds;
     this.player.foalOf = (look) => isFoal(this.last, look);
     this.player.listen(window);
   }

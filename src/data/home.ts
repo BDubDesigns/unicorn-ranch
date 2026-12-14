@@ -174,6 +174,7 @@ export const home = {
     stepS: 0.7,
     sounds: {
       open: {
+        sample: 'doorOpen',
         wave: 'sawtooth',
         hz: 230,
         bend: 1.3,
@@ -186,6 +187,7 @@ export const home = {
         volume: 0.16,
       },
       shut: {
+        sample: 'doorShut',
         wave: 'sawtooth',
         hz: 205,
         bend: 0.8,
@@ -198,6 +200,7 @@ export const home = {
         volume: 0.1,
       },
       bump: {
+        sample: 'doorBump',
         wave: 'sine',
         hz: 120,
         bend: 0.55,

@@ -23,6 +23,9 @@ export const palette = {
   // and paler than her pants, so the two don't run together) with a gold star, and an icy blue
   // sweater with a white snowflake.
   shirtPink: 0xffc4dc,
+  // The starter tees: a bolder pink than the prize's, and mint (her name on it in patchRose).
+  shirtBubblegum: 0xff94c2,
+  shirtMint: 0xc6f0dc,
   patchRose: 0xf2508a,
   shirtLilac: 0xe8d2ff,
   patchGold: 0xffd23d,
