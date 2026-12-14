@@ -100,14 +100,20 @@ test('at the real pace: the gate opens, she walks in, it shuts behind her, and h
   await watchTag(page, 'exclaim');
   await page.goto('/?new&test');
   await expect(body(page)).toHaveAttribute('data-view', 'ready');
-  await expect(body(page)).toHaveAttribute('data-opening', 'arrive');
-  // Up to the gate (still shut), then it opens.
-  await expect(body(page)).toHaveAttribute('data-opening', 'gate', { timeout: 10_000 });
-  await expect(body(page)).toHaveAttribute('data-gate', 'shut');
-  // Walking in, a tap does nothing (she isn't sent anywhere).
-  await expect(body(page)).toHaveAttribute('data-opening', 'walk', { timeout: 10_000 });
+  // (Each of these steps lasts a second or two: on a slow machine one can be over before a poll
+  // sees it, so they're checked in the tag's history. That the gate stays shut till she's at it is
+  // the unit tests'.)
+  await expectSeen(page, 'opening', 'arrive');
+  // Walking in, a tap does nothing (she isn't sent anywhere): it lands while she's still only
+  // watching.
   const box = await page.locator('#app canvas').boundingBox();
   await page.mouse.click((box?.width ?? 0) / 2, (box?.height ?? 0) * 0.75);
+  expect(['arrive', 'gate', 'walk', 'look', 'trot', 'greet']).toContain(
+    await body(page).getAttribute('data-opening'),
+  );
+  // Up to the gate, it opens, and she walks in.
+  await expectSeen(page, 'opening', 'gate', { timeout: 10_000 });
+  await expectSeen(page, 'opening', 'walk', { timeout: 10_000 });
   // Greeted, then asked for a pet, the green cue on her unicorn.
   await expect(body(page)).toHaveAttribute('data-cue', 'unicorn', { timeout: 20_000 });
   await expect(body(page)).toHaveAttribute('data-cue-strength', String(opening.cue.strength));
@@ -258,7 +264,7 @@ test('?opening plays it again on a save with her unicorn named, with no naming c
   await expect(body(page)).toHaveAttribute('data-view', 'ready');
   await expect(body(page)).not.toHaveAttribute('data-opening');
   await page.goto('/?test&opening&quick');
-  await expect(body(page)).toHaveAttribute('data-opening', 'arrive');
+  await expectSeen(page, 'opening', 'arrive');
   await expect(body(page)).toHaveAttribute('data-cue', 'unicorn', { timeout: 20_000 });
   await petIt(page);
   await expectSeen(page, 'opening', 'care', { timeout: 10_000 });
