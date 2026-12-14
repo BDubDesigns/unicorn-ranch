@@ -1292,11 +1292,13 @@ export class GreenhouseRoom {
         else if (dry) strength = cues.faint;
       } else if (free && stage === 'ready') strength = 1;
       else if (free && dry) strength = cues.faint;
-      // (Ripe berries bob in turn as their cue: a glowing ring round the plant read as a wreath,
-      // Brandon, Dec 13: "It looks like a ring around a leaf".)
-      const bobbing = stage === 'ready' && view.crop.pick === 'tap';
-      view.glow.show(strength > 0 && !bobbing, dtS, strength);
-      spots.push(strength === 0 ? '-' : strength === 1 ? 'O' : 'o');
+      // A ripe jar glows on its lip like a ready carrot's spot (Brandon, Dec 13: "I don't think
+      // it's highlighting the strawberries when they are done like it does with the carrots"), its
+      // berries bobbing in turn as well.
+      view.glow.show(strength > 0, dtS, strength);
+      // The hook reads the glow as drawn, so a cue hidden on screen can't pass as shown.
+      const drawn = view.glow.group.visible ? strength : 0;
+      spots.push(drawn === 0 ? '-' : drawn === 1 ? 'O' : 'o');
     }
     // The seed baskets and the can swell like the wedding's garland, glowing round their feet.
     const swell = 1 + cues.pulse * Math.max(0, Math.sin((this.#timeS * Math.PI * 2) / cues.pulseS));

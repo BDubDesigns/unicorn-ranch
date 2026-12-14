@@ -87,8 +87,9 @@ test(
     await expectSeen(page, 'beds', '------,f-');
     await expect(body).toHaveAttribute('data-beds', '------,r-', { timeout: 20_000 });
     await expect(body).toHaveAttribute('data-ready', '1');
-    // Ripe: its berries are there to tap, and the jar glows (tap me).
+    // Ripe: its berries are there to tap, and the jar glows on its lip like a ready carrot's spot.
     await expect(body).toHaveAttribute('data-cues', 'seeds tap');
+    await expect(body).toHaveAttribute('data-spot-glow', '------O-');
     await room(page, 'berry', bed, 0, 2);
     expect(errors).toEqual([]);
   },
@@ -128,6 +129,8 @@ test(
     await expect(body).toHaveAttribute('data-beds', '------,rL');
     expect((await cropAt(page, 1))?.picked).toBe(0);
     await expect(body).toHaveAttribute('data-cues', 'seeds can tap');
+    // Its ripe glow goes off: only the faint "water me" one, the other jar still ripe.
+    await expect(body).toHaveAttribute('data-spot-glow', '------Oo');
     // A tap with no berry near it (on her basket) picks nothing.
     await tap(cdp, page, await room(page, 'basket'));
     await page.waitForTimeout(200);
