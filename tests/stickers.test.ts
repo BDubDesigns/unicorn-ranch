@@ -140,15 +140,20 @@ describe('the rows', () => {
 });
 
 describe('the prizes', () => {
-  it('are green seed, a hair style, a shirt, golden seed, in that order, 3 stickers a row', () => {
+  it('are green seed, carrot seeds, a hair style, golden seed, strawberry seeds, 3 stickers a row', () => {
     expect(perRow).toBe(3);
-    expect(prizes.slice(0, 4).map((p) => p.kind)).toEqual(['seed', 'hair', 'shirt', 'seed']);
-    expect(prizes[0]).toEqual({ kind: 'seed', apple: 'green' });
-    expect(prizes[3]).toEqual({ kind: 'seed', apple: 'golden' });
+    expect(prizes.slice(0, 5)).toEqual([
+      { kind: 'seed', apple: 'green' },
+      { kind: 'crop', crop: 'carrot' },
+      { kind: 'hair', hair: 'loose' },
+      { kind: 'seed', apple: 'golden' },
+      { kind: 'crop', crop: 'strawberry' },
+    ]);
   });
 
-  it('then rows 5 to 9: hearts shirt, space buns, stars shirt, braid, snowflake sweater', () => {
-    expect(prizes.slice(4)).toEqual([
+  it('then rows 6 to 11: sunny shirt, hearts shirt, space buns, stars shirt, braid, snowflake sweater', () => {
+    expect(prizes.slice(5)).toEqual([
+      { kind: 'shirt', shirt: 'sunny' },
       { kind: 'shirt', shirt: 'hearts' },
       { kind: 'hair', hair: 'buns' },
       { kind: 'shirt', shirt: 'stars' },
@@ -173,6 +178,7 @@ describe('the prizes', () => {
     }
     expect(given).toEqual(prizes);
     expect(state.seeds).toEqual({ green: 1, golden: 1 });
+    expect(state.cropSeeds).toEqual(['carrot', 'strawberry']);
     const { starters } = data.wardrobe;
     expect(state.closet.hair).toEqual([...starters.hair, 'loose', 'buns', 'braid']);
     expect(state.closet.shirts).toEqual([
@@ -190,6 +196,7 @@ describe('the prizes', () => {
   it('unlocks clothes once, whatever comes again, and leaves seeds to planting', () => {
     const closet = newCloset(data);
     expect(award(closet, { kind: 'seed', apple: 'green' })).toBe(closet);
+    expect(award(closet, { kind: 'crop', crop: 'carrot' })).toBe(closet);
     const hair = award(closet, { kind: 'hair', hair: 'loose' });
     const again = award(hair, { kind: 'hair', hair: 'loose' });
     expect(again.hair).toEqual([...data.wardrobe.starters.hair, 'loose']);

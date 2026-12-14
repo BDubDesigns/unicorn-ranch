@@ -156,18 +156,21 @@ test(
   },
 );
 
-test("row 5's prize is the hearts shirt and row 6's the space buns, each pictured, in her closet", async ({
+test("row 7's prize is the hearts shirt and row 8's the space buns, each pictured, in her closet", async ({
   page,
 }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  const fifth = stickers.perRow * 5;
+  // (Rows 2 and 5 are the greenhouse's seeds since queue 41: the clothes come a row later.)
+  const rows = stickers.prizes.findIndex((p) => p.kind === 'shirt' && p.shirt === 'hearts') + 1;
+  const fifth = stickers.perRow * rows;
   await openBook(page, fifth + stickers.perRow);
-  // Rows 1 to 4 and all but the last of row 5 stuck by the test hook; the last dragged in.
+  // The rows before and all but the last of the hearts shirt's stuck by the test hook; the last
+  // dragged in.
   for (let i = 0; i < fifth - 1; i++) await call(page, 'stickFirst');
   await expect(body).toHaveAttribute('data-placed', String(fifth - 1));
-  await expect(body).toHaveAttribute('data-rows', '5');
+  await expect(body).toHaveAttribute('data-rows', String(rows));
   await dragIn(page, 1 - 0.5 / stickers.perRow);
   await expect(body).toHaveAttribute('data-book', 'prize');
   await expect(body).toHaveAttribute('data-prize', 'shirt:hearts');
@@ -184,7 +187,7 @@ test("row 5's prize is the hearts shirt and row 6's the space buns, each picture
     );
   expect((await closet()).shirts).toEqual([...wardrobe.starters.shirts, 'sunny', 'hearts']);
   await page.getByRole('button', { name: 'Yours!' }).click();
-  // Row 6: the space buns, pictured on her head (not a stand-in emoji).
+  // The next row: the space buns, pictured on her head (not a stand-in emoji).
   for (let i = 0; i < stickers.perRow - 1; i++) await call(page, 'stickFirst');
   // (Till the book's drawn them, data-offer still names the stickers offered before the last.)
   await expect(body).toHaveAttribute('data-placed', String(fifth + stickers.perRow - 1));

@@ -52,7 +52,7 @@ export interface Moment {
   line?: string;
   /** A treat moment's treat: what she fed (an apple's colour, a carrot). */
   fed?: string;
-  /** A crop-ready moment's crop: the one that's just got something ready (queue 35). */
+  /** A crop moment's crop: the one just ready (queue 35), or whose seeds she's won (queue 41). */
   crop?: string;
   subject?: Subject;
   fill?: Fill;
@@ -112,12 +112,17 @@ const eating = (unicorn: UnicornState | undefined, state: GameState): boolean =>
 export function moments(before: GameState, after: GameState, data: GameData): Moment[] {
   if (after.lesson) {
     const classmate = after.lesson.classmate;
-    return lessonMoments(before.lesson, after.lesson, data).map(({ on, subject, fill }) => ({
-      on,
-      by: on === 'sumMunch' ? classmate : null,
-      subject,
-      ...(fill !== undefined && { fill }),
-    }));
+    const said: Moment[] = lessonMoments(before.lesson, after.lesson, data).map(
+      ({ on, subject, fill }) => ({
+        on,
+        by: on === 'sumMunch' ? classmate : null,
+        subject,
+        ...(fill !== undefined && { fill }),
+      }),
+    );
+    // (The sticker book opens in class, after a lesson's gold star.)
+    const seeds = cropSeedsMoment(before, after, data);
+    return seeds ? [...said, seeds] : said;
   }
   const found = new Map<VoiceTrigger, Moment>();
   const add = (on: VoiceTrigger, by: string | null = null, line?: string): void => {
@@ -150,6 +155,8 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
     if (found.has('cropReady') || (readyCount(before, data, crop) > 0 && !lessonOver)) continue;
     found.set('cropReady', { on: 'cropReady', by: null, crop });
   }
+  const seeds = cropSeedsMoment(before, after, data);
+  if (seeds) found.set('cropSeeds', seeds);
   // The wild one at the fence is one of hers now (not just one more out, from the barn).
   const friend = before.wild?.look;
   if (friend !== undefined && !after.wild && after.unicorns.some((u) => u.look === friend)) {
@@ -183,6 +190,19 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
     add('orchard');
   }
   return [...found.values()];
+}
+
+/**
+ * A sticker book row's prize is a crop's seeds (queue 41): Dad says so once its box is open
+ * (`stickers.feel.sayAfterS` after the row filled), or as she shuts it, if she's quicker. Or null.
+ */
+function cropSeedsMoment(before: GameState, after: GameState, data: GameData): Moment | null {
+  const won = before.book?.prize;
+  if (!before.book || won?.kind !== 'crop') return null;
+  const sayS = before.book.prizeS + data.stickers.feel.sayAfterS;
+  const shut = after.book?.prize !== won;
+  if (before.elapsedS >= sayS || (after.elapsedS < sayS && !shut)) return null;
+  return { on: 'cropSeeds', by: null, crop: won.crop };
 }
 
 /** Whether she'd hear a unicorn standing here: near her, or on the screen (`seen`, by name). */

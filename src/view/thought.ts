@@ -305,7 +305,11 @@ function hayTexture(colour: number, twine: number): THREE.Texture {
  * draws it: an apple of its colour, a carrot, or a strawberry. The picture for the treat a wild unicorn loves
  * best, and for the greenhouse's bubble while its crops are ready.
  */
-export function treatTexture(treat: string, data: GameData, materials: Materials): THREE.Texture {
+export function treatTexture(
+  treat: string,
+  data: GameData,
+  materials: Pick<Materials, 'colour'>,
+): THREE.Texture {
   const crop = data.crops[treat];
   if (crop?.model === 'strawberry') {
     return strawberryTexture(crop, (key) => materials.colour(key));

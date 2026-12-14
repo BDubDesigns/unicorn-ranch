@@ -25,6 +25,7 @@ import {
   closePrize,
   coverPlot,
   digPlot,
+  giveCropSeeds,
   giveSeed,
   holdShovel,
   newGame,
@@ -251,7 +252,8 @@ describe('first-time guides: the places', () => {
   });
 
   it('the greenhouse, inside: the seeds, then the can; watered, praise', () => {
-    const inside = insideGreenhouse(firstGame('greenhouse', 'greenhouse'));
+    const won = giveCropSeeds(firstGame('greenhouse', 'greenhouse'), 'carrot', data);
+    const inside = insideGreenhouse(won);
     const asked = run(inside, (s) => s.guide?.told.includes('seeds') === true, 5);
     expect(asked.said).toEqual([line('greenhouse', 'seeds')]);
     expect(guideCue(asked.state, data)?.on).toBe('seeds');

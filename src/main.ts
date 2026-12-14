@@ -36,6 +36,7 @@ import {
   doorOf,
   doorSoundsOf,
   dress,
+  giveCropSeeds,
   giveSeed,
   ripeTree,
   pickingColour,
@@ -374,10 +375,26 @@ if (basketLink !== null) {
 // ?carrots: every spot in the greenhouse's carrot bed planted and ready to tug (queue 34), to try
 // tugging, her basket of carrots and Sunnysnap at the fence without growing them first; and
 // ?strawberries the same for the strawberry bed (queue 35): bushes of ripe berries to tap off, and
-// Berrybelle.
-if (params.has('carrots')) state = { ...state, beds: readyBeds(data, 'carrot', state.beds) };
+// Berrybelle. Each gives her that crop's seeds too, as if won in the sticker book (queue 41).
+if (params.has('carrots')) {
+  state = { ...giveCropSeeds(state, 'carrot', data), beds: readyBeds(data, 'carrot', state.beds) };
+}
 if (params.has('strawberries')) {
+  state = giveCropSeeds(state, 'strawberry', data);
   state = { ...state, beds: readyBeds(data, 'strawberry', state.beds) };
+}
+// ?cropseeds: every crop's seeds won, their baskets on the greenhouse's bench (queue 41: a fresh
+// game's bench is bare till the sticker book gives them), to plant without filling rows first;
+// ?cropseeds=carrot only those. Crops with no seed basket are left out with a warning.
+const cropSeedsLink = params.get('cropseeds');
+if (cropSeedsLink !== null) {
+  const all = data.greenhouse.beds.map((bed) => bed.crop);
+  const named = cropSeedsLink.split(',').filter((c) => c !== '');
+  for (const crop of named.length > 0 ? named : all) {
+    const was = state;
+    state = giveCropSeeds(state, crop, data);
+    if (state === was && !was.cropSeeds.includes(crop)) console.warn(`No seeds of ${crop}`);
+  }
 }
 
 // ?seed=green (or ?seed=green,golden) gives her those seeds to plant, as the sticker book's row
@@ -422,6 +439,13 @@ if (params.has('hearts') && Number.isInteger(heartsLink) && heartsLink >= 0) {
     ...state,
     unicorns: state.unicorns.map((u, i) => (i === 0 ? withHearts(u, heartsLink, data) : u)),
   };
+}
+
+// ?stars=6: that many gold stars waiting to go in her sticker book (opened from the 📖 in class), to
+// reach a row's prize without that many lessons first (queue 41: row 2's carrot seeds at 6).
+const starsLink = Number(params.get('stars'));
+if (params.has('stars') && Number.isInteger(starsLink) && starsLink >= 0) {
+  state = { ...state, school: { ...state.school, stars: state.school.stars + starsLink } };
 }
 
 // ?lesson=spelling (any rung's id: first-sounds, reading, spelling, add-5…): her next lesson is
@@ -1953,7 +1977,7 @@ if (params.has('test')) {
       state = placeSticker(state, [(inRow + 0.5) / data.stickers.perRow, 0.5], data);
     },
     stickers: () => state.stickers,
-    prizes: () => ({ seeds: state.seeds, closet: state.closet }),
+    prizes: () => ({ seeds: state.seeds, cropSeeds: state.cropSeeds, closet: state.closet }),
     // Her next lesson on this rung (its id, on either ladder: 'spelling', 'add-5'…), that
     // subject's turn next; and straight into class for it, if `go`.
     nextLesson: (id: string, go = false) => {
@@ -2481,6 +2505,7 @@ function tourTo(screen: Screen): void {
     case 'greenhouse':
       // Every spot grown ready: the most it ever draws.
       state = { ...insideGreenhouse(put(standPoint('greenhouse', data))), beds: readyBeds(data) };
+      for (const bed of data.greenhouse.beds) state = giveCropSeeds(state, bed.crop, data);
       return;
     case 'school':
       state = startLesson(put(standPoint('school', data)), data);

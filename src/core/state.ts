@@ -269,6 +269,11 @@ export interface GameState {
   greenhouse: GreenhouseVisit | null;
   /** The greenhouse's beds (queue 34): each spot's crop growing, or empty. */
   beds: BedState[];
+  /**
+   * The crops whose seeds she's won in the sticker book (queue 41), in the order she won them:
+   * each one's seed basket is on the greenhouse's bench for good.
+   */
+  cropSeeds: string[];
   /** Whether she's at the fence feeding the wild one, in the care view (the rail in front). */
   befriending: boolean;
   /** A lesson in the schoolhouse she's in (through its door, with her unicorn), or null. */
@@ -389,6 +394,7 @@ export function newGame(data: GameData): GameState {
     home: null,
     greenhouse: null,
     beds: newBeds(data),
+    cropSeeds: [],
     befriending: false,
     lesson: null,
     school: newSchool(data),
@@ -1340,6 +1346,19 @@ export function giveSeed(state: GameState, seed: string, data: GameData): GameSt
 }
 
 /**
+ * A crop's seeds won (a sticker book prize, or the ?carrots, ?strawberries and ?cropseeds links):
+ * its seed basket's on the greenhouse's bench from now on, endless (queue 41). Once: a crop she
+ * has already, or one with no basket to plant from, changes nothing.
+ */
+export function giveCropSeeds(state: GameState, crop: string, data: GameData): GameState {
+  if (state.cropSeeds.includes(crop)) return state;
+  if (!data.greenhouse.beds.some((bed) => bed.crop === crop && bed.seeds !== undefined)) {
+    return state;
+  }
+  return { ...state, cropSeeds: [...state.cropSeeds, crop] };
+}
+
+/**
  * A tree of this colour grown in the first bare plot, its first apples ripe (the ?tree= link: to
  * try what a first pick of that colour brings without planting and waiting). Not a colour she can
  * plant, one she's planted already, or no bare plot left: nothing changes.
@@ -1768,7 +1787,7 @@ export function openBook(state: GameState, data: GameData): GameState {
   if (phase === 'star') return tapStar(state, data);
   if (state.book || !phase || phase === 'in' || phase === 'out' || phase === 'swoop') return state;
   return withOffer(
-    { ...state, book: { offer: [], chosen: null, moving: null, prize: null } },
+    { ...state, book: { offer: [], chosen: null, moving: null, prize: null, prizeS: 0 } },
     data,
   );
 }
@@ -1833,10 +1852,13 @@ export function placeSticker(state: GameState, at: [number, number], data: GameD
     stickers: stuck.placed,
     closet: award(state.closet, prize),
     rng: rng.state,
-    book: { ...book, chosen: null, prize },
+    book: { ...book, chosen: null, prize, prizeS: prize ? state.elapsedS : book.prizeS },
   };
-  // A seed: hers to plant in the orchard (planting's rule: one of each colour).
-  return withOffer(prize?.kind === 'seed' ? giveSeed(next, prize.apple, data) : next, data);
+  // A seed: hers to plant in the orchard (planting's rule: one of each colour); a crop's seeds, its
+  // basket on the greenhouse's bench.
+  if (prize?.kind === 'seed') return withOffer(giveSeed(next, prize.apple, data), data);
+  if (prize?.kind === 'crop') return withOffer(giveCropSeeds(next, prize.crop, data), data);
+  return withOffer(next, data);
 }
 
 /**

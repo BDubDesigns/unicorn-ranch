@@ -19,7 +19,7 @@ import {
 } from '../src/core/greenhouse';
 import { thoughts, wildThoughts } from '../src/core/mood';
 import { fromSave, toSave } from '../src/core/save';
-import { newGame, step, type GameState } from '../src/core/state';
+import { giveCropSeeds, newGame, step, type GameState } from '../src/core/state';
 import { feedTreat, holdTreat } from '../src/core/treats';
 import { moments, newVoice, pickLine } from '../src/core/voice';
 import { arrive, callToFence, comeToFence, feedWild, join } from '../src/core/wild';
@@ -41,9 +41,10 @@ const bed = data.greenhouse.beds.findIndex((b) => b.crop === 'strawberry');
 const carrotBed = data.greenhouse.beds.findIndex((b) => b.crop === 'carrot');
 const spots = (data.greenhouse.beds[bed]?.cols ?? 0) * (data.greenhouse.beds[bed]?.rows ?? 0);
 
-/** A new game, inside the greenhouse. */
+/** A new game with both crops' seeds won (queue 41), inside the greenhouse. */
 function inside(base: GameState = newGame(data)): GameState {
-  return insideGreenhouse(base);
+  const won = giveCropSeeds(giveCropSeeds(base, 'carrot', data), 'strawberry', data);
+  return insideGreenhouse(won);
 }
 
 /** Inside with every bush in the strawberry bed ripe. */
@@ -448,7 +449,17 @@ describe('the data is checked', () => {
     expect(() => parseGameData(beds({ seeds: undefined }, carrotBed))).toThrow(
       /Its seeds go on the bench/,
     );
-    expect(() => parseGameData(beds({ planted: true, seeds: undefined }, bed))).not.toThrow();
+    // (Planted from the start, its seeds are no prize: queue 41.)
+    const noPrize = rawGameData.stickers.prizes.filter(
+      (p) => !(p.kind === 'crop' && p.crop === 'strawberry'),
+    );
+    const plantedJars = beds({ planted: true, seeds: undefined }, bed) as typeof rawGameData;
+    expect(() =>
+      parseGameData({ ...plantedJars, stickers: { ...rawGameData.stickers, prizes: noPrize } }),
+    ).not.toThrow();
+    expect(() => parseGameData(plantedJars)).toThrow(
+      /No greenhouse bed of strawberry with a seed basket to win/,
+    );
     expect(() => parseGameData(beds({ apart: 0.2 }, bed))).toThrow(/closer than they are wide/);
     expect(() => parseGameData(beds({ stagger: 0.2 }, carrotBed))).toThrow(/rows stand square/);
     expect(() => parseGameData(withCrop({ picks: 2 }))).toThrow(
@@ -462,7 +473,7 @@ describe('the data is checked', () => {
       l.id === 'treat' ? { ...l, crop: 'strawberry' } : l,
     );
     expect(() => parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines } })).toThrow(
-      /Only a crop-ready line is about a crop/,
+      /Only a crop-ready or crop-seeds line is about a crop/,
     );
   });
 });

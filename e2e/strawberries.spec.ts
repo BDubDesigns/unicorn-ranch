@@ -47,7 +47,7 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await watchTag(page, 'holding');
-    await inside(page, '/?named&new&test');
+    await inside(page, '/?named&new&test&cropseeds');
     await expect(body).toHaveAttribute('data-cues', 'seeds');
     const cdp = await page.context().newCDPSession(page);
     await touch(cdp, page, await room(page, 'seeds', bed), await room(page, 'sow', bed, 1), {
@@ -77,7 +77,7 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await watchTag(page, 'beds');
-    await inside(page, '/?named&new&test&quickgrow');
+    await inside(page, '/?named&new&test&quickgrow&cropseeds');
     await call(page, 'plantAt', bed, 0);
     await expect(body).toHaveAttribute('data-beds', '------,S-');
     const cdp = await page.context().newCDPSession(page);
@@ -103,7 +103,8 @@ test(
     const body = page.locator('body');
     await inside(page, '/?named&new&test&strawberries');
     await expect(body).toHaveAttribute('data-beds', '------,rr');
-    await expect(body).toHaveAttribute('data-cues', 'seeds tap');
+    // (No carrot seeds won, so no basket of them on the bench to glow: queue 41.)
+    await expect(body).toHaveAttribute('data-cues', 'tap');
     await expect(body).toHaveAttribute('data-spot-glow', '------OO');
     const cdp = await page.context().newCDPSession(page);
     await tap(cdp, page, await room(page, 'berry', bed, 1, 1));
@@ -128,7 +129,7 @@ test(
     await expect(body).toHaveAttribute('data-treats', 'strawberry:3');
     await expect(body).toHaveAttribute('data-beds', '------,rL');
     expect((await cropAt(page, 1))?.picked).toBe(0);
-    await expect(body).toHaveAttribute('data-cues', 'seeds can tap');
+    await expect(body).toHaveAttribute('data-cues', 'can tap');
     // Its ripe glow goes off: only the faint "water me" one, the other jar still ripe.
     await expect(body).toHaveAttribute('data-spot-glow', '------Oo');
     // A tap with no berry near it (on her basket) picks nothing.

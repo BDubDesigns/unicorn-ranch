@@ -137,7 +137,7 @@ test('her house: the mirror glows; at it, her choices; tried on and back, the do
 test('the greenhouse: inside, the seeds glow; one planted, the can; out part way, it drops', async ({
   page,
 }) => {
-  await openWith(page, 'greenhouse');
+  await openWith(page, 'greenhouse', '&cropseeds=carrot');
   await call(page, 'atGreenhouse');
   await expect(body(page)).toHaveAttribute('data-guide-cue', 'seeds', { timeout: 10_000 });
   await call(page, 'plantAt', 0, 0);

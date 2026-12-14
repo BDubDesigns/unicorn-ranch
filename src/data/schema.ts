@@ -2040,6 +2040,8 @@ export type Speaker = (typeof speakers)[number];
  * - orchard: Lara gets to the orchard, at the end of the lane
  * - joins: a wild unicorn she's befriended lands in the yard, one of hers now
  * - wildArrives: a wild unicorn arrives at the fence, and its introduction begins
+ * - cropSeeds: a sticker book row's prize is a crop's seeds, its box open (`stickers.feel.sayAfterS`
+ *   after the row filled, or as she shuts it if that's sooner)
  * - levelUp: one of her unicorns goes up a level, its celebration beginning
  * - offer: a level-up's celebration is over, and its reward is offered (✓ keep, ✗ put back)
  * - nameAsk / name: the naming card has come up (said as soon as there's sound) / she taps a name
@@ -2078,6 +2080,7 @@ export const voiceTriggers = [
   'joins',
   'wildArrives',
   'cropReady',
+  'cropSeeds',
   'lessonHello',
   'sumHave',
   'sumMore',
@@ -2237,7 +2240,10 @@ const lineSchema = z.object({
   subject: z.enum(subjects).optional(),
   /** A `treat` line said only when what she fed was this treat ("Crunch! Yum, a carrot!"). */
   fed: z.string().min(1).optional(),
-  /** A `cropReady` line said only when it's this crop that's ready ("The strawberries are ready!"). */
+  /**
+   * A `cropReady` line said only when it's this crop that's ready ("The strawberries are ready!"),
+   * or a `cropSeeds` line only when it's this crop's seeds she's won.
+   */
   crop: z.string().min(1).optional(),
 });
 
@@ -3092,9 +3098,14 @@ const stickerSchema = z.object({
   }),
 });
 
-/** A full row's prize: an apple tree's seed (a name in the apples), a hair style or a shirt. */
+/**
+ * A full row's prize: an apple tree's seed (a name in the apples), a greenhouse crop's seeds (a
+ * name in the crops: its seed basket goes on the bench for good, queue 41), a hair style or a
+ * shirt.
+ */
 export const prizeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('seed'), apple: name }),
+  z.object({ kind: z.literal('crop'), crop: name }),
   z.object({ kind: z.literal('hair'), hair: name }),
   z.object({ kind: z.literal('shirt'), shirt: name }),
 ]);
@@ -3113,7 +3124,7 @@ export const prizeSchema = z.discriminatedUnion('kind', [
  * Its `feel` (s): the three float up over `floatS`, `floatGapS` apart, then bob every `bobS`; one
  * let go in the row squishes (`squish.wide` times as wide, `flat` as tall) over `squishS`, one let
  * go elsewhere floats back over `backS`. A full row's prize box opens `prizeAfterS` after its last
- * sticker sticks, its lid popping off over `openS`.
+ * sticker sticks, its lid popping off over `openS`; a crop's seeds, Dad says so `sayAfterS` after.
  *
  * Its `sounds`: the `peel` as she takes one, the `squish` (a pat and a thud) as it sticks, and the
  * `prize` box's chime.
@@ -3141,6 +3152,7 @@ export const stickersSchema = z.object({
       box: paletteKey,
       ribbon: paletteKey,
       seed: paletteKey,
+      packet: paletteKey,
       dim: paletteKey,
     }),
     dimShare: share,
@@ -3154,6 +3166,7 @@ export const stickersSchema = z.object({
     backS: positive,
     prizeAfterS: z.number().min(0),
     openS: positive,
+    sayAfterS: positive,
   }),
   sounds: z.object({
     peel: noiseSchema,
