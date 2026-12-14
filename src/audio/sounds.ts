@@ -1,0 +1,241 @@
+import type { GameData } from '../data';
+
+/**
+ * The game's recorded sounds and the ranch's music (queue 37; src/data/sounds.ts). Nothing loads or
+ * plays till the first tap (phones only let a page make sound after one): then every short sound
+ * is fetched and decoded (they're tiny), on the voice's own audio context. A sound not decoded yet
+ * says so (`play` is false) and its synthesized stand-in plays instead, so a sound is never
+ * missing. The music streams (an <audio> element: decoding two minutes of it would cost a budget
+ * phone tens of MB), quiet, ducking under the voice.
+ */
+
+type Fetch = (url: string) => Promise<ArrayBuffer>;
+
+/** The pattern a sound's pitch is nudged by, in turn (shares of its `vary`): fixed, never random. */
+const nudges = [0, 0.7, -0.5, 1, -0.9, 0.3, -0.2];
+
+/** How far a sound's `turn`th play is nudged up or down (a share of its `vary`, -1 to 1). */
+export function nudge(turn: number): number {
+  return nudges[turn % nudges.length] ?? 0;
+}
+
+/**
+ * How loud a hoof sounds `metres` from her: full beside her, fading to nothing at `nearM`, a foal's
+ * `foal` as loud.
+ */
+export function hoofLevel(metres: number, nearM: number, foal: boolean, foalShare: number): number {
+  const level = Math.max(0, 1 - metres / nearM);
+  return foal ? level * foalShare : level;
+}
+
+const fetchBytes: Fetch = async (url) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${String(response.status)} ${url}`);
+  return response.arrayBuffer();
+};
+
+interface Loop {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  lastS: number;
+}
+
+export class Sounds {
+  readonly #config: GameData['sounds'];
+  readonly #base: string;
+  readonly #fetch: Fetch;
+  #context: AudioContext | null = null;
+  #out: GainNode | null = null;
+  /** Each file, decoded (once it is). */
+  readonly #buffers = new Map<string, AudioBuffer>();
+  /** How many times each sound has played (which of its files is next, and its nudge). */
+  readonly #turns = new Map<string, number>();
+  readonly #loops = new Map<string, Loop>();
+  /** How far each unicorn has walked since its last hoof step (m), and where it was. */
+  readonly #strides = new Map<string, { at: readonly [number, number]; walked: number }>();
+  #music: { audio: HTMLAudioElement; gain: GainNode; on: boolean; target: number } | null = null;
+  /** The last sound it played (by name), for the test hook <body data-sound>. */
+  last: string | null = null;
+
+  constructor(data: GameData, base: string, fetchFile: Fetch = fetchBytes) {
+    this.#config = data.sounds;
+    this.#base = base;
+    this.#fetch = fetchFile;
+  }
+
+  /** Starts it on the voice's audio context, once it's running: every short sound starts loading. */
+  start(context: AudioContext): void {
+    if (this.#context) return;
+    this.#context = context;
+    const out = context.createGain();
+    out.gain.value = this.#config.master;
+    out.connect(context.destination);
+    this.#out = out;
+    const files = new Set(Object.values(this.#config.samples).flatMap((s) => s.files));
+    for (const file of files) void this.#load(context, file);
+  }
+
+  async #load(context: AudioContext, file: string): Promise<void> {
+    try {
+      const bytes = await this.#fetch(this.#url(file));
+      this.#buffers.set(file, await context.decodeAudioData(bytes));
+    } catch {
+      // (Its stand-in plays instead: nothing to tell her.)
+    }
+  }
+
+  #url(file: string): string {
+    return `${this.#base}${this.#config.dir}/${file}.${this.#config.ext}`;
+  }
+
+  /** Whether it can play a sound now (started, the sound decoded). */
+  ready(name: string): boolean {
+    const sample = this.#config.samples[name];
+    return !!this.#context && !!sample && sample.files.every((f) => this.#buffers.has(f));
+  }
+
+  /**
+   * Plays a sound once, `level` as loud as its own volume: its next file, nudged in pitch. False if
+   * it can't yet (not started, or its file isn't decoded), so a stand-in can play instead.
+   */
+  play(name: string, level = 1): boolean {
+    const context = this.#context;
+    const out = this.#out;
+    const sample = this.#config.samples[name];
+    if (!context || !out || !sample || context.state !== 'running') return false;
+    const turn = this.#turns.get(name) ?? 0;
+    const buffer = this.#buffers.get(sample.files[turn % sample.files.length] ?? '');
+    if (!buffer) return false;
+    this.#turns.set(name, turn + 1);
+    this.last = name;
+    if (level <= 0) return true;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 1 + sample.vary * nudge(turn);
+    const gain = context.createGain();
+    gain.gain.value = sample.volume * level;
+    source.connect(gain).connect(out);
+    source.start();
+    return true;
+  }
+
+  /**
+   * A looping sound kept going (the hose's water, the can's pour): call it every moment it runs; it
+   * fades in, and out once `loops.holdS` passes without a call (see `update`). Its first moment
+   * plays `start` too (`loops.start`, the water's first splash), if asked.
+   */
+  hold(name: string, start = false): void {
+    const context = this.#context;
+    const out = this.#out;
+    const sample = this.#config.samples[name];
+    if (!context || !out || !sample || context.state !== 'running') return;
+    const now = context.currentTime;
+    const playing = this.#loops.get(name);
+    if (playing) {
+      playing.lastS = now;
+      return;
+    }
+    const buffer = this.#buffers.get(sample.files[0] ?? '');
+    if (!buffer) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(sample.volume, now + this.#config.loops.fadeS);
+    source.connect(gain).connect(out);
+    source.start();
+    this.#loops.set(name, { source, gain, lastS: now });
+    this.last = name;
+    if (start) this.play(this.#config.loops.start);
+  }
+
+  /**
+   * Hooves: each unicorn's (by `look`) step every `hooves.strideM` m it walks, heard by how near her
+   * it is. A jump (put somewhere, out of the barn) isn't a walk.
+   */
+  walk(
+    unicorns: readonly { look: string; at: readonly [number, number]; foal: boolean }[],
+    her: readonly [number, number],
+  ): void {
+    const { strideM, nearM, foal, sample } = this.#config.hooves;
+    const here = new Set<string>();
+    for (const u of unicorns) {
+      here.add(u.look);
+      const was = this.#strides.get(u.look);
+      const moved = was ? Math.hypot(u.at[0] - was.at[0], u.at[1] - was.at[1]) : 0;
+      let walked = (was?.walked ?? 0) + (moved < strideM * 2 ? moved : 0);
+      if (walked >= strideM) {
+        walked -= strideM;
+        const near = Math.hypot(u.at[0] - her[0], u.at[1] - her[1]);
+        const level = hoofLevel(near, nearM, u.foal, foal);
+        if (level > 0) this.play(sample, level);
+      }
+      this.#strides.set(u.look, { at: u.at, walked });
+    }
+    for (const look of this.#strides.keys()) if (!here.has(look)) this.#strides.delete(look);
+  }
+
+  /**
+   * A moment of sound: loops nobody's kept going fade out; the ranch's music plays (`music`, over
+   * `music.fadeS`) or not, ducked while anyone speaks.
+   */
+  update(music: boolean, speaking: boolean): void {
+    const context = this.#context;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    const { fadeS, holdS } = this.#config.loops;
+    for (const [name, loop] of this.#loops) {
+      if (now - loop.lastS < holdS) continue;
+      loop.gain.gain.cancelScheduledValues(now);
+      loop.gain.gain.setValueAtTime(loop.gain.gain.value, now);
+      loop.gain.gain.linearRampToValueAtTime(0.0001, now + fadeS);
+      loop.source.stop(now + fadeS);
+      this.#loops.delete(name);
+    }
+    this.#playMusic(context, music, speaking);
+  }
+
+  #playMusic(context: AudioContext, on: boolean, speaking: boolean): void {
+    const config = this.#config.music;
+    let music = this.#music;
+    if (!music) {
+      if (!on || !this.#out) return;
+      const audio = new Audio(this.#url(config.file));
+      audio.loop = true;
+      const gain = context.createGain();
+      gain.gain.value = 0.0001;
+      context.createMediaElementSource(audio).connect(gain).connect(this.#out);
+      music = this.#music = { audio, gain, on: false, target: 0.0001 };
+      // Quiet while the game's in the background, on again after.
+      document.addEventListener('visibilitychange', () => {
+        if (!this.#music?.on) return;
+        if (document.visibilityState === 'hidden') audio.pause();
+        else void audio.play().catch(() => undefined);
+      });
+    }
+    const now = context.currentTime;
+    if (on !== music.on) {
+      music.on = on;
+      if (on) void music.audio.play().catch(() => undefined);
+      else {
+        // (Paused once it's faded out, unless it's been asked back on meanwhile.)
+        window.setTimeout(() => {
+          if (this.#music?.on === false) music.audio.pause();
+        }, config.fadeS * 1000);
+      }
+    }
+    const target = on ? config.volume * (speaking ? config.duck : 1) : 0.0001;
+    if (target === music.target) return;
+    // (Fading in or out takes `fadeS`; a duck, `duckS`: the gain eases toward it.)
+    const easeS = on && music.target > 0.001 ? config.duckS : config.fadeS;
+    music.target = target;
+    music.gain.gain.cancelScheduledValues(now);
+    music.gain.gain.setTargetAtTime(target, now, easeS / 3);
+  }
+
+  /** Whether the music's playing (for the test hook <body data-music>). */
+  get music(): boolean {
+    return this.#music?.on ?? false;
+  }
+}

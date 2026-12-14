@@ -19,6 +19,7 @@ export const school = {
     stepS: 0.7,
     sounds: {
       open: {
+        sample: 'doorOpen',
         wave: 'sawtooth',
         hz: 210,
         bend: 1.3,
@@ -31,6 +32,7 @@ export const school = {
         volume: 0.18,
       },
       shut: {
+        sample: 'doorShut',
         wave: 'sawtooth',
         hz: 190,
         bend: 0.8,
@@ -43,6 +45,7 @@ export const school = {
         volume: 0.1,
       },
       bump: {
+        sample: 'doorBump',
         wave: 'sine',
         hz: 130,
         bend: 0.5,
@@ -167,6 +170,7 @@ export const school = {
     },
     // A tile dropping into its slot: a soft wooden "tock" (E6 to A6).
     placed: {
+      sample: 'letter',
       wave: 'triangle',
       notes: [1319, 1760],
       noteS: 0.06,
@@ -214,6 +218,7 @@ export const school = {
     },
     // Up an arpeggio as it flies (G5, B5, D6, G6): a music box's sparkle.
     chime: {
+      sample: 'star',
       wave: 'triangle',
       notes: [784, 988, 1175, 1568],
       noteS: 0.12,
