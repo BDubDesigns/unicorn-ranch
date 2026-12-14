@@ -110,14 +110,31 @@ export const stickers = {
     prizeAfterS: 0.75,
     openS: 0.6,
   },
-  // Synthesized stand-ins (Brandon may record real ones): the peel as she takes a sticker off its
-  // backing, a soft rising rasp; the squish as it presses down, a muffled pat with a low thud; and
-  // the prize box's chime.
+  // The peel as she takes a sticker off its backing, the squish as it presses down (with a soft
+  // thud) and the prize box's jingle: recorded sounds (`sample`, src/data/sounds.ts, queue 37),
+  // each with the synthesized stand-in it replaced, for while it loads.
   sounds: {
-    peel: { seconds: 0.26, attackS: 0.03, from: 1800, to: 5200, q: 1.4, volume: 0.35 },
+    peel: {
+      sample: 'stickerPeel',
+      seconds: 0.26,
+      attackS: 0.03,
+      from: 1800,
+      to: 5200,
+      q: 1.4,
+      volume: 0.35,
+    },
     squish: {
-      noise: { seconds: 0.14, attackS: 0.008, from: 900, to: 260, q: 0.9, volume: 0.45 },
+      noise: {
+        sample: 'stickerSquish',
+        seconds: 0.14,
+        attackS: 0.008,
+        from: 900,
+        to: 260,
+        q: 0.9,
+        volume: 0.45,
+      },
       thud: {
+        sample: 'doorBump',
         wave: 'sine',
         notes: [170],
         noteS: 0.12,
@@ -128,6 +145,7 @@ export const stickers = {
       },
     },
     prize: {
+      sample: 'prize',
       wave: 'triangle',
       notes: [784, 988, 1175, 1568],
       noteS: 0.1,
