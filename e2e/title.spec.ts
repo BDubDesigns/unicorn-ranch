@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { loadGameData } from '../src/data';
+import { expectSeen, watchTag } from './seen';
 
 /**
  * The title screen (queue 30): every launch opens on it (?test skips it for every other test;
@@ -151,6 +152,8 @@ test(
       if (message.type() === 'error') errors.push(message.text());
     });
     page.on('pageerror', (error) => errors.push(error.message));
+    await watchTag(page, 'opening');
+    await watchTag(page, 'gate');
     await page.goto('/?new&test&title');
     await expect(body(page)).toHaveAttribute('data-title', 'ready', { timeout: 30_000 });
     await pressPlay(page);
@@ -159,10 +162,11 @@ test(
     // The title fades as she goes in, out on the lane (queue 31: the opening); she walks up to the
     // gate, it opens once the camera's down, and the naming card waits for its turn, after her
     // first pet.
-    await expect(body(page)).toHaveAttribute('data-opening', 'arrive');
+    // (A step lasts a second or two: checked in the tag's history, so a slow poll can't miss it.)
+    await expectSeen(page, 'opening', 'arrive');
     await expect(body(page)).not.toHaveAttribute('data-title', /./, { timeout: 10_000 });
     await expect(page.locator('#title')).toBeHidden();
-    await expect(body(page)).toHaveAttribute('data-gate', 'open', { timeout: 10_000 });
+    await expectSeen(page, 'gate', 'open', { timeout: 10_000 });
     await expect(body(page)).not.toHaveAttribute('data-naming');
     await expect(page.locator('#naming')).toBeHidden();
     expect(errors).toEqual([]);
