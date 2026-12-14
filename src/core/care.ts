@@ -21,6 +21,26 @@ export function sideOf(pose: Pose, p: Point): 1 | -1 {
   return x >= 0 ? 1 : -1;
 }
 
+/**
+ * Petting's timer, which brushing shares (Brandon, Dec 13: brushing "should use whatever petting
+ * uses, that's a good timer"): her hand at it for `seconds` more, on top of `carriedS` already
+ * toward the next beat. Each `care.pet.everyS` of it is a beat (a heart's worth), `most` of them at
+ * most; what's over carries toward the next. Time, not distance: frantic rubbing earns no faster
+ * than gentle strokes.
+ */
+export function careBeats(
+  carriedS: number,
+  seconds: number,
+  most: number,
+  data: GameData,
+): { beats: number; carriedS: number } {
+  const { everyS } = data.care.pet;
+  const totalS = carriedS + Math.max(0, seconds);
+  // (A hair of rounding counts: three thirds of a second's frames are a whole beat.)
+  const beats = Math.max(0, Math.min(most, Math.floor(totalS / everyS + 1e-9)));
+  return { beats, carriedS: Math.max(0, totalS - beats * everyS) };
+}
+
 /** The two places Lara can stand to care for a unicorn: at its shoulder, one each side. */
 export function petSpots(pose: Pose, data: GameData): [Point, Point] {
   const { side, forward } = data.care.spots;

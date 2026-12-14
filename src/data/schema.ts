@@ -1972,18 +1972,13 @@ export const attentionSchema = z.object({
  * Tangles build `tangles.perS` a second (not while she's with it), and at `tangles.messy` it wants
  * brushing: its bubble and card show it and it asks, but it never droops, walks anywhere or follows
  * her for it. In the care view, with the brush, she brushes it anywhere on it; what she sees is
- * what counts, so only strokes on the unicorn as drawn. Her brush travelling `fullM` over it
- * smooths its whole bar of tangles (less, a share of it). One frame's brushing counts at most
- * `jumpM` (her hand can jump, from its neck to the mane behind it, say). Hearts come as its bar
- * fills, as petting's do: one for every `heartEvery` (a share of the bar) she brushes; once it's
- * full, none.
+ * what counts, so only strokes on the unicorn as drawn. It's timed as petting is (`care.pet`,
+ * Brandon, Dec 13): a heart every `pet.everyS` her brush moves on it, and from `tangles.messy` to
+ * smooth in `pet.fill` of them; once it's smooth, none.
  */
 export const brushSchema = z.object({
   start: z.object({ tangles: share }),
-  tangles: z.object({ perS: positive, messy: share }),
-  fullM: positive,
-  jumpM: positive,
-  heartEvery: positive.max(1),
+  tangles: z.object({ perS: positive, messy: positive.max(1) }),
 });
 
 export const waterSchema = z.object({
@@ -2347,8 +2342,9 @@ export const soundMoments = [
  * The game's recorded sounds (src/data/sounds.ts): each in `samples` (its `files`, in
  * public/<dir>/<file>.<ext>, played in turn; at `volume`; its pitch nudged by up to `vary` a
  * time), all under `master`. What plays at each of her moments (`on`), a stroke's every `strokeM`
- * m (brushing, digging, pushing dirt back); the hose's and the can's water while they run (`loops`, fading `fadeS`, off once
- * `holdS` passes with none); hooves (`hooves`); and the ranch's `music`.
+ * m (brushing, digging, pushing dirt back); the hose's water by what it lands on, and the can's,
+ * while they run (`loops`, fading `fadeS`, off once `holdS` passes with none; the trough's water
+ * rising in pitch as it fills, `filling`); hooves (`hooves`); and the ranch's `music`.
  */
 export const soundsSchema = z.object({
   dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
@@ -2364,8 +2360,16 @@ export const soundsSchema = z.object({
   ),
   on: z.record(z.enum(soundMoments), z.string().min(1)),
   strokeM: positive,
+  brushEveryS: positive,
   loops: z.object({
-    hose: z.string().min(1),
+    hose: z.object({
+      grass: z.string().min(1),
+      water: z.string().min(1),
+      full: z.string().min(1),
+      soil: z.string().min(1),
+    }),
+    filling: z.object({ from: positive, to: positive, curve: positive }),
+    overflow: z.string().min(1),
     pour: z.string().min(1),
     start: z.string().min(1),
     fadeS: positive,

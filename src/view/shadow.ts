@@ -40,5 +40,8 @@ export function blobShadow(
   // Nor in the unicorn's portrait, nor over its introduction card.
   shadow.userData['portrait'] = false;
   shadow.userData['card'] = false;
+  // Nor part of its body when measuring how close two figures come (a test hook's: two shadows on
+  // the grass can nearly meet while their bodies are well apart).
+  shadow.userData['shadow'] = true;
   return shadow;
 }

@@ -32,6 +32,13 @@ export const sounds = {
     leaves: { files: ['leaves-1', 'leaves-2', 'leaves-3'], volume: 0.35, vary: 0.06 },
     hose: { files: ['hose'], volume: 0.3, vary: 0 },
     splash: { files: ['splash'], volume: 0.3, vary: 0.05 },
+    // The hose's water into the trough, the trough full (a slosh, or the other try, an overflow's
+    // trickle), and on soil. Each about as loud as the hose on the grass (their files' loudness
+    // measured), the low slosh a touch more (low sounds seem quieter), the soil's soft.
+    intoWater: { files: ['into-water'], volume: 0.42, vary: 0 },
+    fullSlosh: { files: ['full-slosh'], volume: 0.5, vary: 0 },
+    overflow: { files: ['overflow'], volume: 0.45, vary: 0 },
+    onSoil: { files: ['on-soil'], volume: 0.16, vary: 0 },
     hay: { files: ['hay'], volume: 0.35, vary: 0.08 },
     brush: { files: ['brush'], volume: 0.3, vary: 0.1 },
     dig: { files: ['dig'], volume: 0.35, vary: 0.08 },
@@ -42,9 +49,9 @@ export const sounds = {
     hoof: { files: ['hoof-1', 'hoof-2', 'hoof-3'], volume: 0.18, vary: 0.08 },
   },
   // What plays when: an apple picked off the tree (a tap or a shake), the leaves as she shakes it;
-  // a forkful of hay tossed; a brush stroke, a spade's bite and dirt pushed back, each every
-  // `strokeM` m her finger strokes; a seed sown; in the greenhouse, a seed planted, a crop watered
-  // (a splash) and one pulled or picked.
+  // a forkful of hay tossed; a brush's swish (see `brushEveryS`); a spade's bite and dirt pushed
+  // back, each every `strokeM` m her finger strokes; a seed sown; in the greenhouse, a seed
+  // planted, a crop watered (a splash) and one pulled or picked.
   on: {
     pick: 'applePick',
     shake: 'leaves',
@@ -58,10 +65,29 @@ export const sounds = {
     harvest: 'cropPop',
   },
   strokeM: 0.35,
+  // Brushing's swish: one every `brushEveryS` of brushing (it's timed as petting is, Dec 13).
+  brushEveryS: 0.4,
   // The hose's water and the watering can's pour, playing while they run: on within `fadeS`, and
   // off `fadeS` after they stop (`holdS` without a fresh moment of it). The hose's first touch of
-  // the water splashes.
-  loops: { hose: 'hose', pour: 'pour', start: 'splash', fadeS: 0.12, holdS: 0.2 },
+  // the water splashes, and so does its first touch of the trough's.
+  //
+  // The hose's water sounds of what it lands on (Brandon, Dec 13: "it sounds the same whether it's
+  // hitting water or grass or whatever. It should sound like water hitting water when it's filling
+  // the trough ... And then when full it sounds different maybe deeper"): the grass (the hose as
+  // it was), the trough's water, the trough full, soil (the tree's roots, a plot). Moving from one
+  // to the next crossfades them. Into the trough, it plays faster and higher as it fills, from
+  // `filling.from` to `filling.to` times its own, rising faster near the top (`curve`), as a
+  // filling bucket's note does. Full, it drops to the deeper slosh. `overflow` is the other try for
+  // full (a trickle over its rim), heard with ?overflow.
+  loops: {
+    hose: { grass: 'hose', water: 'intoWater', full: 'fullSlosh', soil: 'onSoil' },
+    filling: { from: 0.9, to: 1.18, curve: 1.6 },
+    overflow: 'overflow',
+    pour: 'pour',
+    start: 'splash',
+    fadeS: 0.12,
+    holdS: 0.2,
+  },
   // A unicorn's hooves on the grass: a step every `strideM` m it walks, heard within `nearM` m of
   // her (quieter further off, and a foal's lighter, `foal` as loud).
   hooves: { sample: 'hoof', strideM: 0.75, nearM: 7, foal: 0.6 },

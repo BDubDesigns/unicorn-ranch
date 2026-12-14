@@ -3,6 +3,7 @@ import { buildLabel } from '@qcfailed/kit/logs';
 import { startLogger } from '@qcfailed/kit/logs/browser';
 import { FrameRecorder } from '@qcfailed/kit/perf';
 import { Voice } from './audio/voice';
+import { fillRate } from './audio/sounds';
 import { startHomeApp } from './offline/register';
 import { EventWatcher, screenOf } from './core/events';
 import { inTrough } from './core/water';
@@ -64,6 +65,7 @@ import {
   tapStar,
   pour,
   salt,
+  sprayOn,
   stroke,
   tossHay,
   pickApple,
@@ -326,6 +328,20 @@ if (params.has('tangled')) {
   const { messy } = data.brush.tangles;
   state = { ...state, unicorns: state.unicorns.map((u) => ({ ...u, tangles: messy })) };
 }
+/** She's at the trough, in the water view, its valve shut (the ?trough link and the test hook). */
+function atTrough(s: GameState): GameState {
+  const there = { ...leave(s, data), watering: true, valve: 0 };
+  return { ...there, hero: { ...there.hero, at: standPoint('trough', data), goal: null } };
+}
+// ?trough: straight to the trough, nearly empty, her unicorns not thirsty (to hear the hose's water
+// on the grass, into the trough as it fills, and full, without walking there or a unicorn drinking).
+if (params.has('trough')) {
+  state = atTrough({
+    ...state,
+    trough: 0.05,
+    unicorns: state.unicorns.map((u) => ({ ...u, thirst: 0 })),
+  });
+}
 // ?closet=loose,sunny puts those hair styles and shirts in her closet, as the sticker book's rows
 // would (to try her mirror at home without filling rows first); write hair:name or shirt:name if a
 // name is both. Names that aren't in the wardrobe are left out with a warning.
@@ -559,8 +575,22 @@ const strokeSound = (name: string, metres: number): void => {
   stroked %= data.sounds.strokeM;
   effects.play(name);
 };
+let brushedS = 0;
 const changed = (before: typeof state, name: string): void => {
   if (state !== before) effects.play(name);
+};
+/**
+ * The hose's water, sounding of what it lands on at `at` (the rules say: see `sprayOn`), into the
+ * trough rising in pitch as it fills. Its first moment splashes, and so does its first moment in
+ * the trough's water. ?overflow plays the other try for a full trough (a trickle over the rim).
+ */
+const hoseSound = (at: Parameters<typeof sprayOn>[1]): void => {
+  const { loops } = data.sounds;
+  const on = sprayOn(state, at, data);
+  const name = on === 'full' && params.has('overflow') ? loops.overflow : loops.hose[on];
+  const running = [...Object.values(loops.hose), loops.overflow].some((n) => effects.holding(n));
+  const rate = on === 'water' ? fillRate(state.trough, loops.filling) : 1;
+  effects.hold(name, !running || on === 'water', rate);
 };
 
 view.listen({
@@ -620,7 +650,7 @@ view.listen({
   },
   pour: (at, seconds: number) => {
     state = pour(state, at, seconds, data);
-    effects.hold(data.sounds.loops.hose, true);
+    hoseSound(at);
   },
   toss: (at) => {
     const before = state;
@@ -629,7 +659,7 @@ view.listen({
   },
   waterTree: (at, seconds: number) => {
     state = waterTree(state, at, seconds, data);
-    effects.hold(data.sounds.loops.hose, true);
+    hoseSound(at);
   },
   pick: () => {
     const before = state;
@@ -647,10 +677,15 @@ view.listen({
   feed: () => {
     state = state.befriending ? feedWild(state, data) : feedTreat(state, data);
   },
-  // Her brush went this far over the unicorn she's caring for.
-  brush: (metres: number) => {
-    state = brush(state, metres, data);
-    strokeSound(soundOf.brush, metres);
+  // Her brush moved on the unicorn she's caring for, for this long: a swish every `brushEveryS` of
+  // it (timed as the brushing is, so a leaping finger can't rattle them off every frame).
+  brush: (seconds: number) => {
+    state = brush(state, seconds, data);
+    brushedS += seconds;
+    if (brushedS >= data.sounds.brushEveryS) {
+      brushedS %= data.sounds.brushEveryS;
+      effects.play(soundOf.brush);
+    }
   },
   // At a seed plot: the shovel's blade through the soil, a seed let go over the hole, her hand
   // pushing the dug dirt back in.
@@ -2049,8 +2084,7 @@ if (params.has('test')) {
     },
     // Straight to the trough, in the water view (so a test of the valve needn't walk there).
     atTrough: () => {
-      state = { ...leave(state, data), watering: true, valve: 0 };
-      state = { ...state, hero: { ...state.hero, at: standPoint('trough', data), goal: null } };
+      state = atTrough(state);
     },
     // Straight to the manger, in the hay view (so a test of forking needn't walk there).
     atManger: () => {
@@ -2092,6 +2126,8 @@ if (params.has('test')) {
     greenhouseHolding: () => view.greenhouseHolding,
     // Whether a recorded sound (by its name in `sounds.samples`) is loaded and ready to play.
     soundReady: (name: string) => voice.sounds.ready(name),
+    // The looping sounds playing now (the hose's water, by what it lands on), each with its rate.
+    soundsHeld: () => voice.sounds.held(),
     // The crop in a bed's spot (its name, how long it's grown, how far its water lasts), or null.
     cropAt: (bed: number, spot: number) => state.beds[bed]?.[spot] ?? null,
     // A seed planted in a bed's spot, as a drag from the basket would (inside the greenhouse).

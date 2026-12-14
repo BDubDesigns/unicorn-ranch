@@ -194,7 +194,7 @@ export function toSave(state: GameState): string {
     ...unicorn,
     ...still,
     strokeS: 0,
-    combed: undefined,
+    brushS: undefined,
   });
   return JSON.stringify({
     version,
@@ -421,7 +421,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     drunk: 0,
     eating: false,
     eaten: 0,
-    combed: 0,
+    brushS: 0,
   });
   const loaded: GameState = {
     elapsedS: saved.elapsedS,

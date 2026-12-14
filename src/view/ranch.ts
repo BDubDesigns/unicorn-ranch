@@ -216,8 +216,11 @@ export interface Input {
   shake: () => void;
   /** Up close: she let go of the apple in her hand at the unicorn's mouth, to feed it. */
   feed: () => void;
-  /** Up close, with the brush: it travelled `metres` over the unicorn, anywhere on it. */
-  brush: (metres: number) => void;
+  /**
+   * Up close, with the brush: it moved on the unicorn, anywhere on it, for `seconds` (timed as
+   * petting is: see `#rubbing`).
+   */
+  brush: (seconds: number) => void;
   /**
    * At a seed plot, with the shovel: its blade moved from `from` to `to` (m from the plot's middle:
    * x across, z toward the path), through the soil.
@@ -471,11 +474,7 @@ export class RanchView {
   /** The colour of the last wisps of hair brushing threw, and the part they came off (for the tests). */
   #tuftColour: string | null = null;
   #tuftPart: BrushPart | null = null;
-  /**
-   * Brushing: where her brush touched it last frame, and where her finger was (null when it wasn't
-   * on it).
-   */
-  #brushFrom: THREE.Vector3 | null = null;
+  /** Brushing: where her finger was last frame (null when it wasn't on it). */
   #brushFinger: { x: number; y: number } | null = null;
   /** Brushing: how long since its last sparkles (s). */
   #brushS = 0;
@@ -3868,13 +3867,7 @@ export class RanchView {
    * hearts), and a unicorn that's full of love sparkles instead, and leans into it all the same.
    */
   #stroking(state: GameState, dtS: number): void {
-    const gapMs = this.#data.care.pet.gapS * 1000;
-    const stroking =
-      this.#mode === 'care' &&
-      this.#onUnicorn &&
-      performance.now() - this.#movedAtMs < gapMs &&
-      state.caring !== null;
-    if (!stroking || state.caring === null) return;
+    if (!this.#rubbing(state) || state.caring === null) return;
     this.#input?.stroke(dtS);
     const near = this.#near(state);
     near?.model.content();
@@ -3887,21 +3880,32 @@ export class RanchView {
   }
 
   /**
-   * Her brush moving on the unicorn is brushing: how far it went over it, anywhere on it, is handed to
-   * the rules (which smooth its tangles and give the hearts), and where it touches
-   * wisps of hair flick off while it's tangled (every `brush.tufts.everyS`), its sparkles once
-   * it's smooth (every `brush.sparkles.everyS`: brushing it is fun even then). It
-   * leans into it, eyes happily shut. Only where she sees it touching counts, and a frame counts
-   * at most `brush.jumpM` (a hand that jumped didn't stroke the coat between). Brushing is how far it went
-   * from one frame to the next, however long that frame took (on a slow phone, or drawn in
-   * software, a third of a second), so a slow phone brushes as much for the same strokes.
+   * Her hand (or her brush) rubbing the unicorn she's caring for: on it as drawn, her finger moved
+   * within `care.pet.gapS`. Petting and brushing both count this time (Brandon, Dec 13: brushing
+   * "should use whatever petting uses, that's a good timer"), however far or wildly her hand went.
+   */
+  #rubbing(state: GameState): boolean {
+    const gapMs = this.#data.care.pet.gapS * 1000;
+    return (
+      this.#mode === 'care' &&
+      this.#onUnicorn &&
+      performance.now() - this.#movedAtMs < gapMs &&
+      state.caring !== null
+    );
+  }
+
+  /**
+   * Her brush moving on the unicorn is brushing: the time is handed to the rules (which smooth its
+   * tangles and give the hearts, on petting's timer: see `#rubbing`), and where it touches wisps of
+   * hair flick off while it's tangled (every `brush.tufts.everyS`), its sparkles once it's smooth
+   * (every `brush.sparkles.everyS`: brushing it is fun even then). It leans into it, eyes happily
+   * shut. Only where she sees it touching counts.
    */
   #brushing(state: GameState, dtS: number): void {
+    if (this.#rubbing(state)) this.#input?.brush(dtS);
     const finger = this.#finger;
     const on = this.#mode === 'care' && this.#onUnicorn && state.caring !== null ? finger : null;
-    const from = this.#brushFrom;
     const was = this.#brushFinger;
-    this.#brushFrom = on ? this.#touched.clone() : null;
     this.#brushFinger = on ? { ...on } : null;
     // Her finger moved on it since the last frame (a finger held still isn't brushing, even as it
     // breathes under it).
@@ -3939,9 +3943,6 @@ export class RanchView {
         this.#brushBursts++;
       }
     }
-    if (!from) return;
-    const metres = from.distanceTo(this.#touched);
-    this.#input?.brush(Math.min(metres, this.#data.brush.jumpM));
   }
 
   /**
@@ -4621,12 +4622,16 @@ function groundShape(
   return new THREE.ShapeGeometry(shape, 48);
 }
 
-/** Every vertex of every mesh shown under `root`, in the world, as drawn now (skinned, posed). */
+/**
+ * Every vertex of every mesh shown under `root`, in the world, as drawn now (skinned, posed): its
+ * body, not the shadow on the grass under it (two shadows can nearly meet while the bodies are
+ * well apart: a foal beside its parent read as 1.4 mm off it on CI, Dec 13).
+ */
 function meshPoints(root: THREE.Object3D): THREE.Vector3[] {
   root.updateMatrixWorld(true);
   const points: THREE.Vector3[] = [];
   root.traverseVisible((object) => {
-    if (!(object instanceof THREE.Mesh)) return;
+    if (!(object instanceof THREE.Mesh) || object.userData['shadow'] === true) return;
     const mesh = object as THREE.Mesh;
     const count = mesh.geometry.getAttribute('position').count;
     for (let i = 0; i < count; i++) {
