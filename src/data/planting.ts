@@ -1,3 +1,4 @@
+import { growS } from './growing';
 import type { GameDataInput } from './schema';
 
 // Planting the green and golden trees (Brandon, Dec 9: "That's great."): a seed from the sticker
@@ -21,10 +22,10 @@ export const planting = {
   // 0.6 m of the plot's middle (its soil; the plot is 1.6 m across).
   fillPerS: 0.25,
   roots: 0.6,
-  // About five minutes of play from watered to ripe apples (Brandon: "about 5 minutes", a guess
-  // in data): two and a half from seed to a grown tree, through these looks, then its first
-  // harvest grows as the red tree's do (orchard.growS).
-  growS: 150,
+  // From watered to a grown tree through these looks, a minute of play as everything that grows
+  // (src/data/growing.ts; Brandon, Dec 13: "1 minute grow times everywhere"; it was two and a
+  // half), then its first harvest grows as the red tree's do (orchard.growS).
+  growS,
   stages: [
     { name: 'sprout', from: 0 },
     { name: 'sapling', from: 0.35 },

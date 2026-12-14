@@ -10,7 +10,8 @@ import {
   wordsOf,
   type VoiceState,
 } from '../core/voice';
-import { fillsOf, recordingOf, type Fill } from '../core/recordings';
+import { isFoal } from '../core/barn';
+import { recordingFor, wantedFiles, type Fill } from '../core/recordings';
 import type { GameState } from '../core/state';
 import type { Chime, GameData, Noise, Speaker, VoiceLine, VoiceTrigger } from '../data';
 import { Sounds } from './sounds';
@@ -118,21 +119,34 @@ export class VoicePlayer {
     return this.context.state === 'running';
   }
 
-  /** Starts loading every recorded file a line plays, so none waits on the network when it's said. */
+  /**
+   * Starts loading every recorded file some line plays (each cast unicorn's own takes too) that the
+   * game ships, so none waits on the network when it's said.
+   */
   private loadAll(): void {
-    for (const line of this.data.voice.lines) {
-      // A line with a blank: its files for each thing it says.
-      const takes = fillsOf(line, this.data) ?? [undefined];
-      for (const fill of takes) {
-        for (const file of recordingOf(line, this.files, this.data, fill) ?? [])
-          void this.bytes(file);
-      }
-    }
+    for (const file of wantedFiles(this.data)) if (this.files.has(file)) void this.bytes(file);
   }
 
-  /** The files a line plays, recorded; null if it has none (its stand-in plays). */
-  filesOf(line: VoiceLine, fill?: Fill): string[] | null {
-    return recordingOf(line, this.files, this.data, fill);
+  /** Whether a unicorn (by name) is a foal: told by the voice, which knows the game's state. */
+  foalOf: (look: string) => boolean = () => false;
+
+  /**
+   * What a line plays, recorded, said by a unicorn (`by`) or its speaker: the files and how fast
+   * (a unicorn with no takes of its own plays her first's, pitched to it); null if none (its
+   * stand-in plays).
+   */
+  private takeOf(
+    line: VoiceLine,
+    by: string | null,
+    fill?: Fill,
+  ): { files: string[]; rate: number } | null {
+    const who = by === null ? null : { look: by, foal: this.foalOf(by) };
+    return recordingFor(line, this.files, this.data, fill, who);
+  }
+
+  /** The files a line plays, recorded (said by `by`); null if it has none (its stand-in plays). */
+  filesOf(line: VoiceLine, fill?: Fill, by: string | null = null): string[] | null {
+    return this.takeOf(line, by, fill)?.files ?? null;
   }
 
   /** A recorded file's bytes, fetched once (null if it can't be). */
@@ -213,23 +227,25 @@ export class VoicePlayer {
     if (!context || context.state !== 'running') return 'silent';
     this.hush();
     this.turn += 1;
-    const files = this.filesOf(line, fill);
-    if (!files) return this.standIn(context, line, by, fill);
-    void this.playFiles(context, files, this.turn, line.who).then((started) => {
+    const take = this.takeOf(line, by, fill);
+    if (!take) return this.standIn(context, line, by, fill);
+    void this.playFiles(context, take.files, this.turn, line.who, take.rate).then((started) => {
       if (started !== null) heard(started ? 'recording' : this.standIn(context, line, by, fill));
     });
     return 'recording';
   }
 
   /**
-   * Plays recorded files one after another, `nameGapS` apart, once all are decoded: true once they
-   * start, false if any can't load, null if a newer line started meanwhile (they stay quiet).
+   * Plays recorded files one after another, `nameGapS` apart, once all are decoded, at `rate` (a
+   * unicorn's pitch, for one playing another's takes): true once they start, false if any can't
+   * load, null if a newer line started meanwhile (they stay quiet).
    */
   private async playFiles(
     context: AudioContext,
     files: readonly string[],
     turn: number,
     who: Speaker,
+    rate = 1,
   ): Promise<boolean | null> {
     const buffers = await Promise.all(files.map((file) => this.decode(context, file)));
     if (turn !== this.turn) return null;
@@ -239,9 +255,10 @@ export class VoicePlayer {
       if (!buffer) return false;
       const source = context.createBufferSource();
       source.buffer = buffer;
+      if (rate !== 1) source.playbackRate.value = rate;
       source.connect(context.destination);
       source.start(at);
-      at += buffer.duration + this.data.voice.recordings.nameGapS;
+      at += buffer.duration / rate + this.data.voice.recordings.nameGapS;
       sources.push(source);
     }
     this.playing = sources;
@@ -420,6 +437,7 @@ export class Voice {
     );
     this.sounds = new Sounds(data, import.meta.env.BASE_URL);
     this.player.sounds = this.sounds;
+    this.player.foalOf = (look) => isFoal(this.last, look);
     this.player.listen(window);
   }
 
@@ -503,7 +521,7 @@ export class Voice {
       fill,
     );
     if (entry.sound === 'recording') {
-      entry.files = this.player.filesOf(line, fill) ?? [];
+      entry.files = this.player.filesOf(line, fill, by) ?? [];
       entry.started = false;
     }
     this.said.push(entry);

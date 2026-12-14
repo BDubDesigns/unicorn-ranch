@@ -234,8 +234,8 @@ const screens: Screen[] = [
     },
   },
   {
-    name: 'the greenhouse, its 🚪 clear of the bench, the beds and her basket',
-    at: '/?named&new&test&carrots',
+    name: 'the greenhouse, its 🚪 clear of the bench, the carrot bed, both strawberry jars and her basket',
+    at: '/?named&new&test&carrots&strawberries',
     least: 72,
     go: async (page) => {
       await call(page, 'atGreenhouse');

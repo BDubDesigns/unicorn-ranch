@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { GameData } from '../data';
-import { carrotModel } from './carrot';
+import { pickedModel } from './crop';
 import { RimGlow } from './glow';
 import type { Materials } from './materials';
 
 /**
  * A treat in her hand in the care view: a round plush apple of its colour with a stem and a leaf,
- * or a carrot (queue 34: any crop), held where the view puts it. Over the unicorn's mouth, a ring glows round its muzzle, as big as
+ * or a crop (queue 34: a carrot; queue 35: a strawberry), held where the view puts it. Over the unicorn's mouth, a ring glows round its muzzle, as big as
  * the rules' reach for it (a yes, never a no). Fed, it goes the last of the way into its mouth and
  * is gone.
  */
@@ -58,10 +58,11 @@ export class TreatView {
     this.#apple = make();
     this.#gulped = make();
     this.#eating = this.#gulped;
-    // A carrot the length of an apple and a half, its leaves up (held as she'd hold one).
+    // A crop: a carrot the length of an apple and a half, its leaves up (held as she'd hold one),
+    // or a strawberry a little smaller than an apple.
     for (const [name, crop] of Object.entries(data.crops)) {
-      const held = carrotModel(apple * 1.5, crop, materials, apple * 1.2);
-      const gulped = carrotModel(apple * 1.5, crop, materials, apple * 1.2);
+      const held = pickedModel(crop, apple * 1.5, materials, apple * 1.2);
+      const gulped = pickedModel(crop, apple * 1.5, materials, apple * 1.2);
       for (const carrot of [held, gulped]) {
         carrot.visible = false;
         carrot.traverse((o) => {

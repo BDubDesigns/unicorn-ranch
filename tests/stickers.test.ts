@@ -173,8 +173,15 @@ describe('the prizes', () => {
     }
     expect(given).toEqual(prizes);
     expect(state.seeds).toEqual({ green: 1, golden: 1 });
-    expect(state.closet.hair).toEqual([data.hero.hair, 'loose', 'buns', 'braid']);
-    expect(state.closet.shirts).toEqual([data.hero.shirt, 'sunny', 'hearts', 'stars', 'snowflake']);
+    const { starters } = data.wardrobe;
+    expect(state.closet.hair).toEqual([...starters.hair, 'loose', 'buns', 'braid']);
+    expect(state.closet.shirts).toEqual([
+      ...starters.shirts,
+      'sunny',
+      'hearts',
+      'stars',
+      'snowflake',
+    ]);
     // The row after the list ran out filled with stickers and gave nothing.
     expect(state.stickers).toHaveLength(perRow * (prizes.length + 1));
     expect(prizeFor(prizes.length, data)).toBeNull();
@@ -185,7 +192,7 @@ describe('the prizes', () => {
     expect(award(closet, { kind: 'seed', apple: 'green' })).toBe(closet);
     const hair = award(closet, { kind: 'hair', hair: 'loose' });
     const again = award(hair, { kind: 'hair', hair: 'loose' });
-    expect(again.hair).toEqual([data.hero.hair, 'loose']);
+    expect(again.hair).toEqual([...data.wardrobe.starters.hair, 'loose']);
     expect(award(closet, null)).toBe(closet);
   });
 

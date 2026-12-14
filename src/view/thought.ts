@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Thought } from '../core/mood';
 import type { GameData } from '../data';
 import { brushTexture } from './brush';
+import { strawberryTexture } from './strawberryPicture';
 import { acrossScreen } from './fit';
 import type { Materials } from './materials';
 
@@ -93,6 +94,14 @@ export class ThoughtBubble {
     this.#icon.renderOrder = 1;
     this.#cloud.add(this.#icon);
     this.group.visible = false;
+  }
+
+  /** The treat's picture it shows from now on (the greenhouse's, as a different crop's ready). */
+  treatPicture(map: THREE.Texture): void {
+    const material = this.#pictures.treat;
+    if (material.map === map) return;
+    material.map = map;
+    material.needsUpdate = true;
   }
 
   /**
@@ -293,13 +302,16 @@ function hayTexture(colour: number, twine: number): THREE.Texture {
 
 /**
  * The picture of a treat (a name in the apples or the crops), drawn once on a canvas as the tray
- * draws it: an apple of its colour, or a carrot. The picture for the treat a wild unicorn loves
+ * draws it: an apple of its colour, a carrot, or a strawberry. The picture for the treat a wild unicorn loves
  * best, and for the greenhouse's bubble while its crops are ready.
  */
 export function treatTexture(treat: string, data: GameData, materials: Materials): THREE.Texture {
   const crop = data.crops[treat];
+  if (crop?.model === 'strawberry') {
+    return strawberryTexture(crop, (key) => materials.colour(key));
+  }
   if (crop) {
-    const { root, deep, leaf, light } = crop.colours;
+    const { fruit: root, deep, leaf, light } = crop.colours;
     return carrotTexture(
       materials.colour(root),
       materials.colour(deep),

@@ -71,9 +71,22 @@ const swingSchema = z.object({ amount: z.number().min(0), hz: positive });
  *   leaning `lean` radians in toward her back; then a tie (its size) and a little tuft below it.
  *   (Not the loose style as one column: a straight column of round puffs read as a string of
  *   beads, Dec 9.)
- * Each pigtail, column or braid swings from its top, a beat behind her head.
+ * - ponytail: one tail tied high on the back of her head (`at`): the tie (its size), then its puffs
+ *   (radii, m) the gap between them apart, the first pointing `out` radians back from straight down
+ *   (past level, so it springs up and back), each next one curling `curl` back down.
+ * Each pigtail, column, braid or ponytail swings from its top, a beat behind her head.
  */
 export const hairStyleSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('ponytail'),
+    at: vec3,
+    puffs: z.array(positive).min(1),
+    step: positive,
+    out: z.number(),
+    curl: z.number(),
+    tie: positive,
+    swing: swingSchema,
+  }),
   z.object({
     kind: z.literal('pigtails'),
     at: vec3,
@@ -108,12 +121,17 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * A shirt: its colour (the sleeves too) and what's sewn on the front: her rainbow, nothing, or a
- * mark (a shape from the marks, the same drawing the unicorns wear on their flanks) in a colour.
+ * A shirt: its colour (the sleeves too) and what's sewn on the front: her rainbow, nothing, a mark
+ * (a shape from the marks, the same drawing the unicorns wear on their flanks) in a colour, or her
+ * own name printed in a colour (`text: 'name'`: the hero's, from hero.ts).
  */
 export const shirtLookSchema = z.object({
   colour: paletteKey,
-  patch: z.union([z.enum(['rainbow', 'none']), z.object({ mark: name, colour: paletteKey })]),
+  patch: z.union([
+    z.enum(['rainbow', 'none']),
+    z.object({ mark: name, colour: paletteKey }),
+    z.object({ text: z.literal('name'), colour: paletteKey }),
+  ]),
 });
 
 /** Everything that can be worn: the tables unlocks hand out from. Lists keep their order. */
@@ -433,6 +451,8 @@ export const wardrobeSchema = z.object({
   hair: z.record(z.string(), hairStyleSchema),
   /** Every shirt there is. */
   shirts: z.record(z.string(), shirtLookSchema),
+  /** What's in her closet at a new game (and every saved one): never sticker prizes. */
+  starters: z.object({ hair: z.array(name).min(1), shirts: z.array(name).min(1) }),
 });
 
 /**
@@ -501,6 +521,8 @@ export const heroSchema = z.object({
      * middle (m up from her feet).
      */
     patch: z.object({ size: positive, centreY: positive }),
+    /** Her name printed on the front instead: its lettering's box (m) and the height of its middle. */
+    name: z.object({ width: positive, height: positive, centreY: positive }),
   }),
 });
 
@@ -1923,6 +1945,8 @@ const lineSchema = z.object({
   subject: z.enum(subjects).optional(),
   /** A `treat` line said only when what she fed was this treat ("Crunch! Yum, a carrot!"). */
   fed: z.string().min(1).optional(),
+  /** A `cropReady` line said only when it's this crop that's ready ("The strawberries are ready!"). */
+  crop: z.string().min(1).optional(),
 });
 
 /**
@@ -1944,7 +1968,9 @@ const askingSchema = z.object({
  * letters and digits), played `nameGapS` (s) apart. A words lesson's line ending in a word or a
  * letter's sound likewise: the word `<words>/<speaker>-<word>.<ext>`, the sound
  * `<sounds>/<speaker>-<letter>.<ext>`. Only the last `keepDecoded` files said stay
- * decoded (ready to play); the rest are kept as their small files.
+ * decoded (ready to play); the rest are kept as their small files. Each unicorn in `cast` (herd
+ * names, not her first) has its own takes of the everyday lines; one without plays her first's,
+ * `pitched` to it (see src/data/voice.ts).
  */
 const recordingsSchema = z.object({
   dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
@@ -1954,6 +1980,13 @@ const recordingsSchema = z.object({
   ext: z.string().regex(/^[a-z0-9]+$/),
   nameGapS: z.number().min(0),
   keepDecoded: z.int().min(1),
+  cast: z.array(name),
+  pitched: z.object({
+    share: z.number().min(0).max(1),
+    min: z.number().min(0.5).max(1),
+    max: z.number().min(1).max(2),
+    foal: z.number().min(0.5).max(2),
+  }),
 });
 
 /**
@@ -3335,21 +3368,39 @@ export const titleSchema = z.object({
 /**
  * A crop (queue 34): a treat grown in the greenhouse's beds (its name is a treat, as the apples'
  * are: in her basket, a unicorn's favourite, what brings a wild one). Planted (a seed, `seed` its
- * colour) it's thirsty; watered (the can's first drop waters it), it grows for `growS` of play in
- * all, each watering lasting `drinkS` of that (then it's thirsty again, its water drop over it,
- * and waits). Its `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it
- * grows; grown all the way it's ready, picked as `pick` says (carrots are tugged). `colours` are its
- * look's palette names.
+ * colour) it's thirsty; watered once (the can's first drop waters it all the way: Brandon, Dec 12,
+ * "only require watering once per growth cycle"), it's ready `growS` of play later (wherever it was
+ * watered: a bush back at its leaves fruits again in `growS` too; one time for all, Dec 13). Its
+ * `stages` (ids, from `at` that share of `growS` grown, in order) pop in as it grows; grown all
+ * the way it's ready, picked as `pick` says (carrots are tugged up by their leaves, strawberries
+ * tapped off the bush: queue 35), `picks` times (a carrot once, a bush's berries one tap each).
+ * Then its spot's empty again; or, with `regrows` (a stage's id: a strawberry bush stays, Brandon,
+ * Dec 12), it goes back to that stage, thirsty, and a watering grows it on to ready again.
+ * `model` is the plush model that draws it,
+ * and `colours` its look's palette names: its `fruit` (a carrot's root, a berry) and a `deep`
+ * shade of it, its `leaf` and a `light` green; a strawberry's `flower` and `speck` (its seeds).
  */
 export const cropSchema = z.object({
-  colours: z.object({ root: paletteKey, deep: paletteKey, leaf: paletteKey, light: paletteKey }),
+  model: z.enum(['carrot', 'strawberry']),
+  colours: z.object({
+    fruit: paletteKey,
+    deep: paletteKey,
+    leaf: paletteKey,
+    light: paletteKey,
+    flower: paletteKey.optional(),
+    speck: paletteKey.optional(),
+  }),
   seed: paletteKey,
   growS: positive,
-  drinkS: positive,
   stages: z
     .array(z.object({ id: z.string().regex(/^[a-z]+$/), at: z.number().min(0).lt(1) }))
     .min(1),
-  pick: z.enum(['tug']),
+  pick: z.enum(['tug', 'tap']),
+  picks: z.int().min(1).max(8),
+  regrows: z
+    .string()
+    .regex(/^[a-z]+$/)
+    .optional(),
 });
 
 /**
@@ -3361,23 +3412,32 @@ export const cropSchema = z.object({
  * (`floor`) is grass in the `grass` colour, with the ranch path's stepping stones (`ranch.paths`:
  * their size, gap, colour and look) along each of `stones` (from, to: x, z).
  *
- * The potting bench along the back (`bench`: its middle, its top's size) holds the seed basket
- * (`seeds`: x along it; endless seeds) and the watering can (`can.x`). Her basket stands by the
- * beds (`basket`). Each of the `beds` grows one `crop` (a name in the crops), `cols` × `rows`
- * spots `apart` m apart in a raised bed `height` tall round its middle `at`.
+ * The potting bench along the back (`bench`: its middle, its top's size) holds a seed basket for
+ * each bed (endless seeds, `seeds` their size; each bed's at `seeds` along the bench) and the
+ * watering can (`can.x`). Her basket stands by the beds (`basket`). Each of the `beds` grows one
+ * `crop` (a name in the crops), `cols` × `rows` spots `apart` m apart round its middle `at`: in a
+ * raised wooden bed `height` tall (`look: 'bed'`), or each in a raised terracotta strawberry jar
+ * that tall (`look: 'jar'`, queue 35: `jar` its shape). A `planted` bed has its crop in every spot
+ * at a new game (at its `regrows` stage, thirsty) and no seed basket; otherwise she plants it from
+ * its basket at `seeds` along the bench.
  *
- * Planting: a seed dragged from the basket rides `seed.lift` over the soil, `seed.aboveUp` of the
- * screen above her finger; let go within `seed.reach` of an empty spot, it's planted there.
+ * Planting: a seed dragged from a basket rides `seed.lift` over the soil, `seed.aboveUp` of the
+ * screen above her finger; let go within `seed.reach` of an empty spot of its crop's, it's planted
+ * there.
  * Watering: the can, picked up, rides `can.lift` over the soil (`can.aboveUp` above her finger);
  * over a bed it tips `tipDeg` over `tipS` and pours from its rose onto the crop within `reach`,
  * `drops` drops falling; let go, it's back on the bench over `homeS`. Tugging: a finger within
  * `tug.grabPx` of a ready carrot's leaves pulls it up; pulled `pullShare` of the screen's short
  * side, it's out (rising `rise` m and wobbling `wobbleDeg` till then), and it arcs into her basket
- * over `flyS`. `plant` is how crops look (sizes in m, a stage's share of `ready`, a ready root
- * `carrot` long), `quick` the share
+ * over `flyS`, `arc` m up at the top. Tapping (queue 35): a tap within `tap.grabPx` of a ripe
+ * berry picks it: it swells `popScale` over `popS` with a `burst` of sparkles and a `pop` (a
+ * stand-in chime), then arcs into her basket as a tugged carrot does. `plant` is how crops look
+ * (sizes in m, a stage's share of `ready`, a ready root `carrot` long; `bush`: a strawberry bush's
+ * leaves, flowers and berries), `quick` the share
  * of their times ?quickgrow grows them in, `camera.inside` the view (held upright, its own), `door`
  * its door, and `bubble.above` how far over its ridge the bubble floats on the ranch while a crop's
- * ready (`size` times a unicorn's following her, `mapSize` on the map).
+ * ready (`size` times a unicorn's following her, `mapSize` on the map; with more than one crop
+ * ready, each crop's picture for `turnS` in turn).
  */
 export const greenhouseSchema = z.object({
   at: vec3,
@@ -3418,21 +3478,48 @@ export const greenhouseSchema = z.object({
     stones: z.array(z.object({ from: vec2, to: vec2 })).min(1),
   }),
   bench: z.object({ at: vec2, size: vec3 }),
-  seeds: z.object({ x: z.number(), radius: positive, height: positive }),
+  seeds: z.object({ radius: positive, height: positive }),
   pots: z.array(z.number()),
-  basket: z.object({ at: vec2, radius: positive, height: positive, shown: z.int().min(0) }),
+  basket: z.object({
+    at: vec2,
+    radius: positive,
+    height: positive,
+    wall: positive,
+    floor: share,
+    shown: z.int().min(0),
+  }),
   beds: z
     .array(
       z.object({
         crop: name,
+        look: z.enum(['bed', 'jar']),
         at: vec2,
+        planted: z.boolean(),
+        seeds: z.number().optional(),
         cols: z.int().min(1).max(6),
         rows: z.int().min(1).max(4),
         apart: positive,
+        stagger: z.number(),
         height: positive,
       }),
     )
     .min(1),
+  // A strawberry jar (queue 35): a tall terracotta pot `radius` round its belly (`foot` and
+  // `mouth` round its foot and mouth, its lip `lip` thick, its soil `soil` below it), with `pockets` cupped pockets
+  // `pocket` across round its sides (their heights shares of its height), in `colour` and a
+  // `deep` shade inside its pockets and mouth.
+  jar: z.object({
+    radius: positive,
+    foot: positive,
+    mouth: positive,
+    lip: positive,
+    soil: positive,
+    pocket: positive,
+    pockets: z.array(z.object({ deg: z.number(), up: share })),
+    mirrorRows: z.boolean(),
+    colour: paletteKey,
+    deep: paletteKey,
+  }),
   can: z.object({
     x: z.number(),
     size: positive,
@@ -3469,6 +3556,15 @@ export const greenhouseSchema = z.object({
     rise: positive,
     wobbleDeg: z.number().min(0),
     flyS: positive,
+    arc: z.number().min(0),
+  }),
+  tap: z.object({
+    grabPx: positive,
+    popS: positive,
+    popScale: z.number().min(1),
+    burst: z.int().min(0).max(12),
+    flyS: positive,
+    pop: z.lazy(() => chimeSchema),
   }),
   plant: z.object({
     mound: positive,
@@ -3477,6 +3573,20 @@ export const greenhouseSchema = z.object({
     root: positive,
     sprout: share,
     leaves: share,
+    bush: z.object({
+      size: positive,
+      leaves: z.int().min(2).max(9),
+      stem: positive,
+      leaflet: positive,
+      teeth: z.int().min(0).max(12),
+      droopDeg: z.number().min(0).max(80),
+      flower: positive,
+      berry: positive,
+      stalk: positive,
+      topDeg: z.number().min(-90).max(90),
+      pocket: share,
+      lollDeg: z.number().min(0).max(90),
+    }),
     popS: positive,
     drop: z.object({ size: positive, above: positive, bob: z.number().min(0) }),
     sparkles: z.object({ count: z.int().min(0).max(24), size: positive, s: positive }),
@@ -3486,7 +3596,7 @@ export const greenhouseSchema = z.object({
     inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
   }),
   door: doorSchema,
-  bubble: z.object({ above: positive, size: positive, mapSize: positive }),
+  bubble: z.object({ above: positive, size: positive, mapSize: positive, turnS: positive }),
 });
 
 export const gameDataShape = z.object({

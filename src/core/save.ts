@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { subjects, type GameData } from '../data';
 import type { GameState, UnicornState } from './state';
 import { earned, levelOf, topLevel } from './levels';
-import { bookProblem } from './stickers';
+import { bookProblem, withStarters } from './stickers';
 import { bareHand, isTreat } from './treats';
 import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
@@ -15,12 +15,13 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 23: the greenhouse (queue 34, Brandon, Dec 12): its beds and what grows in them; a basket
-// holds any treat. 22 is the naming card's new names (Brandon, Dec 12: Moontwinkle and the
+// 24: strawberries (queue 35, Brandon, Dec 12): two strawberry jars beside the carrot bed, how
+// many berries each bush has had picked, and when each crop was watered (once a growing). 23: the greenhouse (queue 34, Brandon, Dec 12): its beds and what grows in them; a
+// basket holds any treat. 22 is the naming card's new names (Brandon, Dec 12: Moontwinkle and the
 // rest), so a name kept before is no longer in the list. 21 is family photos (Brandon, Dec 11),
 // one per wedding (20 is growing up: each foal's age; 19 is foals: their own looks, parents and
 // the parent each is with).
-const version = 23;
+const version = 24;
 /** The save's version now (the playtest log names it in `session.start`). */
 export const saveVersion = version;
 
@@ -126,7 +127,8 @@ const savedSchema = z.object({
           .object({
             crop: z.string(),
             grownS: z.number().min(0),
-            wateredToS: z.number().min(0),
+            wateredS: z.number().min(0).nullable(),
+            picked: z.int().min(0),
           })
           .nullable(),
       ),
@@ -473,7 +475,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     stickers: saved.stickers,
     // Saved with the book open, it opens shut (a star not placed yet is still hers).
     book: null,
-    closet: saved.closet,
+    closet: withStarters(saved.closet, data),
     paused: false,
   };
   const befriended = wild !== null && wild.fed >= befriendOf(wild.look, data);
