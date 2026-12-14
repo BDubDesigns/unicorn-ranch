@@ -21,6 +21,15 @@ export const voice = {
     ext: 'mp3',
     nameGapS: 0.05,
     keepDecoded: 6,
+    // Each unicorn in its own voice (queue 39; Brandon, Dec 13, "Yeah go for it"): a unicorn's
+    // everyday lines (any unicorn's: "I'm thirsty!") are her first unicorn's recordings, and each
+    // unicorn in `cast` records its own takes of them too (`thirsty.midnight.mp3`, its name clip
+    // `names/unicorn-lara.midnight.mp3`), played when it says them. One with no takes of its own
+    // (not cast, or not recorded yet) plays her first's, pitched to it (`pitched`: a foal at
+    // `foal`; any other `share` of the way from her first's text-to-speech pitch to its own, within
+    // `min` and `max`; speed and pitch move together), so every unicorn still sounds like itself.
+    cast: ['midnight', 'honeydrop'],
+    pitched: { share: 0.6, min: 0.8, max: 1.3, foal: 1.2 },
   },
   // Who says each speaker's lines, for the recording list (npm run voice:list).
   cast: { narrator: 'Dad', owl: 'John Owliver, the owl', unicorn: 'A unicorn' },

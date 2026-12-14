@@ -8,6 +8,7 @@ import {
   gateSwing,
   lessonTriggers,
   lookParts,
+  spotNames,
   stallPartitions,
   stallX,
   type GameData,
@@ -37,6 +38,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const crop of Object.keys(data.crops)) {
     if (crop in data.apples) issue(['crops', crop], `"${crop}" is an apple and a crop`);
   }
+
+  // Each cast unicorn voice is a unicorn in the herd, never her first (hers are the shared takes).
+  data.voice.recordings.cast.forEach((look, i) => {
+    const at: Path = ['voice', 'recordings', 'cast', i];
+    known(data.herd, look, at, 'unicorn');
+    if (look === data.unicorn.start) issue(at, 'Her first unicorn’s takes are the shared ones');
+  });
 
   // What she and the unicorns start wearing must be in the wardrobe.
   const { wardrobe } = data;
@@ -1118,6 +1126,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.foals.follow.tight > data.foals.follow.side) {
     issue(['foals', 'follow', 'tight'], 'Closer in than `side`, where there’s no room for that');
   }
+  data.foals.follow.corner.buildings.forEach((spot, i) => {
+    if (!(spotNames as readonly string[]).includes(spot)) {
+      issue(['foals', 'follow', 'corner', 'buildings', i], `No spot "${spot}" on the ranch`);
+    }
+  });
 
   // Growing up: three sizes from the smallest, each bigger, a sensible switch, and Dad's line.
   const { foals } = data;

@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "voice:list": "node tools/voice/list.mjs"
+    "voice:list": "node tools/voice/list.mjs",
+    "voice:record": "node tools/voice/record.mjs",
+    "voice:pick": "node tools/voice/record.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

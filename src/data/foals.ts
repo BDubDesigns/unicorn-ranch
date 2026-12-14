@@ -29,7 +29,12 @@ export const foals = {
   // back from its parent's rump. It walks faster than its parent the further off it is, up to
   // `catchUp` times a unicorn's walk; when it can't walk straight to its spot, it goes the way its
   // parent went (kept as points `step` m apart). Guesses, checked on the meshes with
-  // tools/shots/beats.mjs.
+  // tools/shots/beats.mjs. Rounding a building (`corner`; Brandon, Dec 13: "Let it trail"): where
+  // a building's wall cuts it off from its side as its parent walks along it, it falls in behind its
+  // parent to get round, for up to `maxS` s from when it was within `near` m of the wall of one of
+  // `buildings`. Anywhere else it's never at its parent's heel. (A guess: getting round the
+  // greenhouse's corner took about 3 s, Dec 13. That it crosses behind before the wall cuts it off
+  // is in the Idea Inbox.)
   small: 0.5,
   follow: {
     side: 1.05,
@@ -42,6 +47,7 @@ export const foals = {
     behind: 0.45,
     catchUp: 1.8,
     step: 0.15,
+    corner: { near: 0.5, maxS: 4, buildings: ['stable', 'house', 'school', 'greenhouse'] },
   },
   // Growing up (queue 26; Brandon, Dec 9: "it grows with time", then "Yes to all"): it grows while
   // it's out with her, over `grownS` of play (about 10 minutes), in three visible sizes (`sizes`,

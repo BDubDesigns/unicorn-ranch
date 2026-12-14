@@ -16,6 +16,7 @@ import { palette } from './palette';
 import { photos } from './photos';
 import { planting } from './planting';
 import { ranch } from './ranch';
+import { recorder } from './recorder';
 import { scene, timing } from './scene';
 import { school } from './school';
 import { stickers } from './stickers';
@@ -73,6 +74,7 @@ export const rawGameData: GameDataInput = {
   title,
   logs,
   app,
+  recorder,
 };
 
 /** The validated game data. Throws a GameDataError if anything in src/data is wrong. */
