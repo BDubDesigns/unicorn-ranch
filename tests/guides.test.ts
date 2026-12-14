@@ -3,7 +3,9 @@ import { brush, holdBrush, isSmooth } from '../src/core/brush';
 import {
   guideCue,
   guideLines,
+  guideParts,
   lessonRunning,
+  linesOf,
   needBuilds,
   quickGuides,
   seeing,
@@ -151,6 +153,52 @@ describe('first-time guides', () => {
     const over = run(s, (x) => x.guide === null, 30).state;
     expect(over.taught).toContain('hay');
     expect(over.freeS).toBeLessThan(1);
+  });
+
+  it('every part she can be waited on in has a nudge, and Dad keeps on nudging there', () => {
+    for (const id of data.guides.order) {
+      const lines = linesOf(id, data);
+      for (const part of guideParts[id]) {
+        const nudge = lines[part]?.nudge;
+        expect(nudge, `${id}'s ${part}`).toBeDefined();
+        expect(data.voice.lines.some((l) => l.id === nudge)).toBe(true);
+      }
+    }
+    // At the manger after the first forkful (it eaten, she waits): the nudges keep coming, every
+    // `againS`, at the pile and with hay on her fork.
+    const on = run(afterOpening(), (s) => s.guide !== null).state;
+    const there = run(sendToSpot(on, 'feed', data), (s) => s.haying, 30).state;
+    const landed = run(forkful(there), () => false, 0.1).state;
+    const waiting = run(landed, () => false, guides.nudge.afterS + guides.nudge.againS * 2 + 0.5);
+    expect(waiting.said).toEqual(Array(3).fill(guides.lines.hay.scoopNudge));
+    const loaded = seeing(landed, { ...landed.sees, forked: true });
+    const holding = run(loaded, () => false, guides.nudge.afterS + guides.nudge.againS + 0.5);
+    // (Its line was told for the first forkful: now only its nudges.)
+    expect(holding.said).toEqual(Array(2).fill(guides.lines.hay.dropNudge));
+  });
+
+  it("hay's over once its unicorn has eaten its fill, the manger full or not: Dad's praise", () => {
+    const on = run(afterOpening(), (s) => s.guide !== null).state;
+    let s = run(sendToSpot(on, 'feed', data), (x) => x.haying, 30).state;
+    s = step(forkful(s), frame, data);
+    const said: string[] = [];
+    const look = s.guide?.look;
+    const fed = (x: GameState): boolean => {
+      const u = x.unicorns.find((v) => v.look === look);
+      return u !== undefined && u.hunger <= 0 && !u.eating;
+    };
+    // One more forkful whenever the manger's emptied, till it's fed.
+    for (let i = 0; i < 60 && !fed(s) && s.guide?.step === 'on'; i++) {
+      const r = run(s, (x) => x.guide?.step !== 'on', 2);
+      said.push(...r.said);
+      s = r.state.manger < 0.3 ? step(forkful(r.state), frame, data) : r.state;
+    }
+    const praised = run(s, (x) => x.guide?.step === 'praise', 5);
+    said.push(...praised.said);
+    expect(praised.state.guide?.step).toBe('praise');
+    expect(praised.state.manger).toBeLessThan(1);
+    expect(said).toContain(guides.lines.hay.praise);
+    expect(run(praised.state, (x) => x.guide === null, 30).state.taught).toContain('hay');
   });
 
   it('brushing comes next: tap it, the brush glows, brush it smooth; then no more guides', () => {

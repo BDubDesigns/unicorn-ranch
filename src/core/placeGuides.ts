@@ -50,6 +50,22 @@ export type PlacePart =
   | 'stick'
   | 'take';
 
+/**
+ * The parts of each place's guide she can be waited on in (`placeNow`'s `waiting`), each with a
+ * nudge (tested): Dad never goes quiet while she's stuck on one. The rest she's busy in, or they
+ * pass by themselves.
+ */
+export const placeWaits: Readonly<Record<PlaceId, readonly PlacePart[]>> = {
+  orchard: ['tree', 'apples'],
+  treeWater: ['tap'],
+  plant: ['dig'],
+  greenhouse: ['seeds', 'can'],
+  carrot: [],
+  house: ['mirror'],
+  book: ['pick', 'stick'],
+  prize: [],
+};
+
 /** Where a place guide began (what "done" is measured from). */
 export interface PlaceFrom {
   /** A count as it started: apples or carrots in her basket, crops in the beds, stickers placed. */

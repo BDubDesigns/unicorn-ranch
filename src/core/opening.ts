@@ -26,8 +26,8 @@ import { goToGround, headingTo, type Point } from './walk';
  *   swings shut behind her.
  * - look: her unicorn, grazing in the yard, looks up.
  * - trot: it trots over to her (she's looking the other way, up the yard).
- * - greet: once it's with her and the gate's shut, it says hello; she turns to it, surprised (a
- *   little hop, a "!" over her head: `openingSurprise`), a moment.
+ * - greet: once it's with her and the gate's shut, it says hello; she turns to it, surprised (her
+ *   hands to her cheeks, a "!" over her head: `openingSurprise`), a moment.
  * - pet: it glows (the green cue) and Dad tells her to tap it; up close, to rub it, and after its
  *   first heart to keep on till it sparkles (no ✓: she stays till then). Done once it's full of
  *   love.
@@ -433,30 +433,30 @@ function smooth(t: number): number {
 
 /** Her surprise as her unicorn says hello (`openingSurprise`). */
 export interface Surprise {
-  /** How high (m) she is off the ground, hopping. */
-  lift: number;
+  /** How far her arms are into the surprise's pose (0 as they hang, 1 hands to her cheeks). */
+  pose: number;
   /** The "!" over her head: its size (a share of `pop.size`), how far it's risen (m), how solid. */
   pop: { scale: number; rise: number; opacity: number };
 }
 
 /**
- * Her surprise while her unicorn says hello (the greet step's first moments), or null: a little
- * startled hop, and the "!" pops up (growing past its size by `overshoot` and settling), rises a
- * little, and fades. Looks only: the view draws it.
+ * Her surprise while her unicorn says hello (the greet step's first moments), or null: her hands
+ * fly to her cheeks and back down, and the "!" pops up (growing past its size by `overshoot` and
+ * settling), rises a little, and fades. Looks only: the view draws it.
  */
 export function openingSurprise(state: GameState, data: GameData): Surprise | null {
   const o = state.opening;
   if (o?.step !== 'greet') return null;
-  const { hop, pop } = data.opening.surprise;
+  const { inS, holdS, outS, pop } = data.opening.surprise;
   const s = o.s;
   const popEnd = pop.inS + pop.holdS + pop.outS;
-  if (s >= Math.max(hop.s, popEnd)) return null;
-  const lift = s < hop.s ? hop.height * Math.sin((Math.PI * s) / hop.s) : 0;
+  if (s >= Math.max(inS + holdS + outS, popEnd)) return null;
+  const pose = smooth(Math.min(s / inS, 1 - (s - inS - holdS) / outS));
   const grow = Math.min(1, s / pop.inS);
   // Up past its size and back: a pop.
   const scale = grow < 1 ? smooth(grow) * (1 + pop.overshoot * Math.sin(grow * Math.PI)) : 1;
   const opacity = s >= popEnd ? 0 : 1 - smooth((s - pop.inS - pop.holdS) / pop.outS);
-  return { lift, pop: { scale, rise: pop.rise * smooth(s / (pop.inS + pop.holdS)), opacity } };
+  return { pose, pop: { scale, rise: pop.rise * smooth(s / (pop.inS + pop.holdS)), opacity } };
 }
 
 /** How far open the gate is (0 shut, 1 all the way): shut but in the opening. */

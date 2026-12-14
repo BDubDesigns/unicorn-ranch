@@ -8,7 +8,15 @@ import {
   stepOutOfGreenhouse,
   waterSpot,
 } from '../src/core/greenhouse';
-import { guideCue, guideLines, lessonRunning, needBuilds, seeing } from '../src/core/guides';
+import {
+  guideCue,
+  guideLines,
+  lessonRunning,
+  linesOf,
+  needBuilds,
+  seeing,
+} from '../src/core/guides';
+import { placeWaits } from '../src/core/placeGuides';
 import { insideHome, lookInMirror, stepOutOfHome, wearAtHome } from '../src/core/home';
 import { inviteCue, inviteLines } from '../src/core/invites';
 import { treeThirsty } from '../src/core/orchard';
@@ -34,7 +42,14 @@ import {
   type GameState,
 } from '../src/core/state';
 import { standPoint } from '../src/core/walk';
-import { guideIds, loadGameData, type GuideId, type InviteId, type PlaceId } from '../src/data';
+import {
+  guideIds,
+  loadGameData,
+  placeIds,
+  type GuideId,
+  type InviteId,
+  type PlaceId,
+} from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 60;
@@ -88,6 +103,17 @@ function moves(from: PlotPoint, to: PlotPoint): [PlotPoint, PlotPoint][] {
 }
 
 describe('first-time guides: the places', () => {
+  it('every part of a place she can be waited on in has a nudge', () => {
+    for (const id of placeIds) {
+      const lines = linesOf(id, data);
+      for (const part of placeWaits[id]) {
+        const nudge = lines[part]?.nudge;
+        expect(nudge, `${id}'s ${part}`).toBeDefined();
+        expect(data.voice.lines.some((l) => l.id === nudge)).toBe(true);
+      }
+    }
+  });
+
   it('the orchard: as she arrives the tree glows; at it, the apples; one picked, praise', () => {
     const arrived = run(firstGame('orchard', 'tap'), (s) => s.guide !== null, 1);
     expect(arrived.state.guide?.id).toBe('orchard');

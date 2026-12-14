@@ -42,6 +42,7 @@ import { atMouth, declines, loves, type Point3 } from '../core/treats';
 import {
   pickPose,
   poseNamed,
+  blendJoints,
   restJoints,
   twirlJoints,
   twirlLengthS,
@@ -3117,7 +3118,8 @@ export class RanchView {
    * a dance pose each time she puts something on. Returns how far she walked (m): none, in her
    * room. Test hook: <body>'s data-pose is the pose's name from the frame her arms and legs start
    * into it until the frame they're back as they hang. In the opening, as her first unicorn says
-   * hello, her surprise: a little hop, and the "!" over her head (data-exclaim while it shows).
+   * hello, her surprise: her hands to her cheeks, and the "!" over her head (data-exclaim while
+   * it shows).
    */
   #placeHero(state: GameState, dtS: number): number {
     if (this.#atHome) this.#twirlS += dtS;
@@ -3128,11 +3130,14 @@ export class RanchView {
     const surprise = this.#atHome ? null : openingSurprise(state, this.#data);
     this.#exclaim.show(surprise?.pop ?? null);
     this.#hero.pose(
-      twirling && this.#pose ? twirlJoints(this.#twirlS, this.#pose, this.#data) : this.#rest,
+      twirling && this.#pose
+        ? twirlJoints(this.#twirlS, this.#pose, this.#data)
+        : surprise
+          ? blendJoints(this.#rest, this.#data.opening.surprise.pose, surprise.pose)
+          : this.#rest,
     );
     if (!this.#atHome) {
-      const lift = surprise?.lift ?? 0;
-      const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS, lift);
+      const moved = this.#heroBody.place(state.hero.at, state.hero.heading, dtS);
       // Back from her room, she's put at her door: that's no step.
       const back = this.#heroAtHome;
       this.#heroAtHome = false;
