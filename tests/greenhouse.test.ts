@@ -26,7 +26,7 @@ import {
 } from '../src/core/greenhouse';
 import { thoughts, wildThoughts } from '../src/core/mood';
 import { fromSave, toSave } from '../src/core/save';
-import { leave, newGame, sendToSpot, step, type GameState } from '../src/core/state';
+import { giveCropSeeds, leave, newGame, sendToSpot, step, type GameState } from '../src/core/state';
 import { feedTreat, fillBasket, holdTreat, isTreat, treatNames } from '../src/core/treats';
 import { moments, newVoice, pickLine } from '../src/core/voice';
 import { standPoint } from '../src/core/walk';
@@ -46,9 +46,9 @@ function run(state: GameState, seconds: number): GameState {
   return s;
 }
 
-/** A new game, inside the greenhouse. */
+/** A new game with the carrot seeds won (queue 41), inside the greenhouse. */
 function inside(): GameState {
-  return insideGreenhouse(newGame(data));
+  return insideGreenhouse(giveCropSeeds(newGame(data), 'carrot', data));
 }
 
 /** A carrot planted, grown this long, watered when it had grown this far (null: thirsty). */

@@ -16,7 +16,10 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 26: first-time guides (queue 39, Brandon, Dec 13): the needs she's been taught. 25: the opening
+// 27: crop seeds earned at school (queue 41, Brandon, Dec 14): the crops whose seed baskets she's
+// won for the greenhouse's bench (a game saved before had them from the start, and none of the
+// sticker book's rows past the first in their new order). 26: first-time guides (queue 39,
+// Brandon, Dec 13): the needs she's been taught. 25: the opening
 // (queue 31, Brandon, Dec 12): whether she's played it through. 24: strawberries (queue 35, Brandon,
 // Dec 12): two strawberry jars beside the carrot bed, how many berries each bush has had picked, and
 // when each crop was watered (once a growing). 23: the greenhouse (queue 34, Brandon, Dec 12): its
@@ -24,7 +27,7 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
 // (Brandon, Dec 12: Moontwinkle and the rest), so a name kept before is no longer in the list. 21
 // is family photos (Brandon, Dec 11), one per wedding (20 is growing up: each foal's age; 19 is
 // foals: their own looks, parents and the parent each is with).
-const version = 26;
+const version = 27;
 /** The save's version now (the playtest log names it in `session.start`). */
 export const saveVersion = version;
 
@@ -123,6 +126,8 @@ const savedSchema = z.object({
     plots: z.array(plotSchema),
     seeds: z.record(z.string(), z.int().min(0)),
     basket: z.record(z.string(), z.int().min(0)),
+    // The crops whose seeds she's won (queue 41): each one's basket on the greenhouse's bench.
+    cropSeeds: z.array(z.string()),
     // The greenhouse's beds (queue 34): each spot's crop and how it's growing, or empty.
     beds: z.array(
       z.array(
@@ -208,6 +213,7 @@ export function toSave(state: GameState): string {
       seeds: state.seeds,
       basket: state.basket,
       beds: state.beds,
+      cropSeeds: state.cropSeeds,
       hero: { ...state.hero, ...still, held: undefined },
       frame: state.frame,
       // (Left undefined, what she's brushed toward its next heart isn't written.)
@@ -278,6 +284,13 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     }
     const wrong = spots.find((crop) => crop !== null && crop.crop !== bed.crop);
     if (wrong) return { problem: `${wrong.crop} in the ${bed.crop} bed` };
+  }
+  // Crop seeds she's won: each once, of a bed she plants from a basket.
+  for (const [index, crop] of saved.cropSeeds.entries()) {
+    if (!beds.some((bed) => bed.crop === crop && bed.seeds !== undefined)) {
+      return { problem: `no seed basket of ${crop}` };
+    }
+    if (saved.cropSeeds.indexOf(crop) !== index) return { problem: `${crop} seeds won twice` };
   }
   // One plot each for the orchard's seed plots as they are now, and seeds there are.
   if (saved.plots.length !== seedPlots(data).length) {
@@ -438,6 +451,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     tree: saved.tree,
     plots: saved.plots,
     beds: saved.beds,
+    cropSeeds: saved.cropSeeds,
     greenhouse: null,
     seeds: saved.seeds,
     planting: false,

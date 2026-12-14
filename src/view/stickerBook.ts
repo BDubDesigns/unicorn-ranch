@@ -1,9 +1,10 @@
 import type { GameState } from '../core/state';
-import { inRowNow, rowsOf } from '../core/stickers';
+import { inRowNow, prizeName, rowsOf } from '../core/stickers';
 import type { GameData, Prize, Sticker } from '../data';
 import { cssColour } from './frameArt';
 import { hairPicture } from './hairArt';
 import { markPath } from './markShape';
+import { treatTexture } from './thought';
 
 /** What the sticker book hands back: her taps and drags, and the sounds they make. */
 export interface StickerBookInput {
@@ -468,18 +469,16 @@ export class StickerBook {
     this.#prizeOpen = true;
     this.#gift.replaceChildren(this.#picture(prize));
     this.#prize.hidden = false;
-    const what =
-      prize.kind === 'seed' ? prize.apple : prize.kind === 'hair' ? prize.hair : prize.shirt;
-    document.body.dataset['prize'] = `${prize.kind}:${what}`;
+    document.body.dataset['prize'] = `${prize.kind}:${prizeName(prize)}`;
     this.#input.sound('prize');
   }
 
   /**
-   * The prize's picture: a seed in its apple's colour, her head with the hair style (as the doll
-   * wears it), the shirt itself with what's sewn on it.
+   * The prize's picture: a seed in its apple's colour, a crop's seed packet, her head with the hair
+   * style (as the doll wears it), the shirt itself with what's sewn on it.
    */
   #picture(prize: Prize): HTMLElement {
-    const { palette, stickers, apples, wardrobe, hero } = this.#data;
+    const { palette, stickers, apples, crops, wardrobe, hero } = this.#data;
     const el = document.createElement('span');
     el.className = `picture ${prize.kind}`;
     if (prize.kind === 'hair') {
@@ -504,6 +503,12 @@ export class StickerBook {
       el.innerHTML = seedPicture(seed, apple);
       return el;
     }
+    if (prize.kind === 'crop') {
+      const packet = cssColour(palette, stickers.look.colours.packet);
+      const seed = cssColour(palette, crops[prize.crop]?.seed ?? stickers.look.colours.seed);
+      el.innerHTML = packetPicture(packet, seed, this.#cropPicture(prize.crop));
+      return el;
+    }
     const shirt = wardrobe.shirts[prize.shirt];
     const cloth = cssColour(palette, shirt?.colour ?? stickers.look.colours.page);
     const patch = shirt?.patch ?? 'none';
@@ -516,6 +521,20 @@ export class StickerBook {
         : null;
     el.innerHTML = shirtPicture(cloth, arcs, mark);
     return el;
+  }
+
+  /**
+   * A crop's picture as an image (the same drawing as the greenhouse's bubble and its seed basket's
+   * stick: `treatTexture`), for the front of its seed packet.
+   */
+  #cropPicture(crop: string): string {
+    const { palette } = this.#data;
+    const colour = (key: string | number): number =>
+      typeof key === 'number' ? key : (palette[key] ?? 0);
+    const texture = treatTexture(crop, this.#data, { colour });
+    const url = texture.image instanceof HTMLCanvasElement ? texture.image.toDataURL() : '';
+    texture.dispose();
+    return url;
   }
 
   /** One of the page's px in screen px (`--u`, which shrinks on a short screen). */
@@ -533,6 +552,29 @@ function seedPicture(seed: string, apple: string): string {
     <circle cx="26" cy="22" r="15" fill="${apple}" stroke="#fff" stroke-width="4"/>
     <path d="M26,8 q2,-8 9,-10" stroke="#7a5236" stroke-width="3" fill="none" stroke-linecap="round"/>
     <path d="M0,-34 q-4,-12 -16,-14 q6,12 16,14 q4,-12 16,-14 q-6,12 -16,14" fill="#7fd48a"/>
+  </svg>`;
+}
+
+/**
+ * A crop's seed packet (queue 41): a paper packet with a crimped top, its crop's picture in a white
+ * window on its front, and three of its seeds under it.
+ */
+function packetPicture(paper: string, seed: string, picture: string): string {
+  const seeds = [-12, 0, 12]
+    .map(
+      (x, i) =>
+        `<ellipse cx="${String(x)}" cy="31" rx="3.2" ry="4.6" transform="rotate(${String(-20 + i * 20)} ${String(x)} 31)" fill="${seed}"/>`,
+    )
+    .join('');
+  // Its top crimped in a zigzag of 11 teeth across its 66 width.
+  const crimp = Array.from({ length: 11 }, () => 'l3,-4 l3,4').join(' ');
+  return `<svg viewBox="-50 -50 100 100" aria-hidden="true">
+    <path d="M-33,-32 ${crimp} L33,40 Q33,44 29,44 L-29,44 Q-33,44 -33,40 Z"
+      fill="${paper}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M-31,-28 L31,-28" stroke="#000" stroke-opacity="0.12" stroke-width="2"/>
+    <rect x="-24" y="-23" width="48" height="44" rx="9" fill="#fff"/>
+    <image href="${picture}" x="-22" y="-23" width="44" height="44"/>
+    ${seeds}
   </svg>`;
 }
 

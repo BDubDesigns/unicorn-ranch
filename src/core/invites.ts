@@ -1,4 +1,5 @@
 import { inviteIds, type GameData, type InviteId, type VisitId } from '../data';
+import { hasCropSeeds } from './greenhouse';
 import { busy, lessonRunning } from './guides';
 import { crossing, type GameState } from './state';
 
@@ -10,7 +11,8 @@ import { crossing, type GameState } from './state';
  * playing, not busy, nothing said just now) with the building on the screen, it glows round its
  * foot for `showS` and Dad says its line; ignored, it comes again `againS` after it was shown, with
  * the nudge. Not a lesson: her unicorns' needs carry on through it. Once she's inside, the place's
- * own guide takes over (core/placeGuides.ts).
+ * own guide takes over (core/placeGuides.ts). The greenhouse waits till she's won a crop's seeds
+ * (queue 41): before that it's only a room, and going in doesn't count as her visit.
  */
 export interface Invites {
   /** The building glowing for her now, and how long (s) it has; or null. */
@@ -36,9 +38,15 @@ function inside(state: GameState, id: InviteId): boolean {
   return state.greenhouse !== null;
 }
 
-/** The building whose turn it is to invite her (the first she hasn't been in), or null. */
+/** Whether a building has something for her yet: the greenhouse once she has seeds to plant. */
+function welcoming(state: GameState, id: InviteId): boolean {
+  return id !== 'greenhouse' || hasCropSeeds(state);
+}
+
+/** The building whose turn it is to invite her (the first she hasn't been in, open), or null. */
 export function nextInvite(state: GameState, data: GameData): InviteId | null {
-  return data.guides.invites.order.find((id) => !state.taught.includes(visitOf(id))) ?? null;
+  const { order } = data.guides.invites;
+  return order.find((id) => !state.taught.includes(visitOf(id)) && welcoming(state, id)) ?? null;
 }
 
 /**
@@ -48,7 +56,9 @@ export function nextInvite(state: GameState, data: GameData): InviteId | null {
  * starts again as it ends).
  */
 export function stepInvites(state: GameState, dt: number, data: GameData): GameState {
-  const visits = inviteIds.filter((id) => inside(state, id) && !state.taught.includes(visitOf(id)));
+  const visits = inviteIds.filter(
+    (id) => inside(state, id) && welcoming(state, id) && !state.taught.includes(visitOf(id)),
+  );
   const taught = visits.length > 0 ? [...state.taught, ...visits.map(visitOf)] : state.taught;
   const was = state.invites;
   const done = (invites: Invites): GameState =>

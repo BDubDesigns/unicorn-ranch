@@ -185,7 +185,7 @@ export const palette = {
   classDark: 0x6b4a36,
   // The sticker book: a cream page in a soft raspberry cover with faint ruled rows, the row she's
   // filling glowing butter yellow; pastel blobs behind the stand-in stickers (till the felt art);
-  // the prize box a pink present with a gold ribbon.
+  // the prize box a pink present with a gold ribbon, a crop's seed packet in it light brown paper.
   bookPage: 0xfffaf0,
   bookCover: 0xe58fb0,
   bookLine: 0xf1dcc8,
@@ -198,6 +198,7 @@ export const palette = {
   stickerLemon: 0xfff2b8,
   prizeBox: 0xff9ec4,
   prizeRibbon: 0xffcf40,
+  seedPacket: 0xf2dcae,
   // Lara's room: soft pink walls over cream painted planks, a honey board floor, a lilac wardrobe
   // with white trim, a pink quilt with pastel patches, a sky-blue rug, and the warm dusky rose
   // behind everything (it only shows past the window's frame, never as sky).

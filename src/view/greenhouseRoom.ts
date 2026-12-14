@@ -4,6 +4,7 @@ import {
   cropThirsty,
   cropTimer,
   cropWater,
+  hasCropSeeds,
   spotIn,
   spotNear,
   type BedState,
@@ -1131,7 +1132,7 @@ export class GreenhouseRoom {
     this.#timeS += dtS;
     this.#drawBeds(state.beds, dtS);
     this.#drawHeld(dtS, screen, input);
-    this.#drawCues(state.beds, dtS, screen);
+    this.#drawCues(state, dtS, screen);
     this.#drawFlyers(dtS);
     this.#drawBasket(state.basket);
     this.#sparkles.update(dtS, screen.camera);
@@ -1260,7 +1261,8 @@ export class GreenhouseRoom {
    * faint and the one it'll go in full; carrying the can, the thirsty ones faint and the one under
    * it full.
    */
-  #drawCues(beds: BedState[], dtS: number, screen: Screen): void {
+  #drawCues(state: GameState, dtS: number, screen: Screen): void {
+    const { beds } = state;
     const holding = this.#holding;
     const { cues, can } = this.#config;
     const free = holding === null && this.#canBack === null;
@@ -1304,13 +1306,15 @@ export class GreenhouseRoom {
     const swell = 1 + cues.pulse * Math.max(0, Math.sin((this.#timeS * Math.PI * 2) / cues.pulseS));
     let seeds = false;
     for (const basket of this.#seedBaskets) {
-      const on = free && emptyBeds.has(basket.bed);
+      // On the bench once she's won its seeds in the sticker book (queue 41), for good.
+      const won = hasCropSeeds(state, basket.crop);
+      const on = won && free && emptyBeds.has(basket.bed);
       seeds ||= on;
       basket.group.scale.setScalar(on ? swell : 1);
       basket.glow.show(on, dtS);
       // A crop that stays (strawberry bushes) is planted once: with its bed full, its seeds go.
       const stays = this.#cropOf(basket.crop).regrows !== undefined;
-      basket.group.visible = !stays || emptyBeds.has(basket.bed);
+      basket.group.visible = won && (!stays || emptyBeds.has(basket.bed));
     }
     const water = free && thirsty;
     this.#canBody.scale.setScalar(water ? swell : 1);

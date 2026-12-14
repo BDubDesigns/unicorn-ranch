@@ -131,6 +131,10 @@ export class EventWatcher {
 
     // The greenhouse's beds (queue 34): planted, watered, grown a stage, picked.
     if (after.beds !== before.beds) this.#beds(before, after, log);
+    // A crop's seeds won in the sticker book (queue 41): its basket's on the greenhouse's bench.
+    for (const crop of after.cropSeeds) {
+      if (!before.cropSeeds.includes(crop)) log('crop.seedsWon', { crop });
+    }
 
     // Going in and out: the barn, her house, the greenhouse, the schoolhouse.
     const from = placeOf(before);

@@ -50,13 +50,18 @@ export const stickers = {
   ],
   // The row prizes, in order (agreed Dec 9): a green apple seed, a hair style, a shirt, a golden
   // apple seed, then shirts and hair in turn (rows 5 to 9, queue item 23: Brandon, Dec 9, "Yes
-  // please"). Past the end, rows still fill with stickers but give no prize, and no box opens
-  // (Claude's reading, easy to change).
+  // please"). The greenhouse's seeds are prizes too (queue 41; Brandon, Dec 14: "the carrots and
+  // strawberries where supposed to be earned from the school", then "Yes that order"): carrot seeds
+  // second, strawberry seeds fifth, each putting its seed basket on the greenhouse's bench for good,
+  // and the rest one row later. Past the end, rows still fill with stickers but give no prize, and
+  // no box opens (Claude's reading, easy to change).
   prizes: [
     { kind: 'seed', apple: 'green' },
+    { kind: 'crop', crop: 'carrot' },
     { kind: 'hair', hair: 'loose' },
-    { kind: 'shirt', shirt: 'sunny' },
     { kind: 'seed', apple: 'golden' },
+    { kind: 'crop', crop: 'strawberry' },
+    { kind: 'shirt', shirt: 'sunny' },
     { kind: 'shirt', shirt: 'hearts' },
     { kind: 'hair', hair: 'buns' },
     { kind: 'shirt', shirt: 'stars' },
@@ -91,6 +96,7 @@ export const stickers = {
       box: 'prizeBox',
       ribbon: 'prizeRibbon',
       seed: 'bark',
+      packet: 'seedPacket',
       dim: 'cardInk',
     },
     dimShare: 0.45,
@@ -109,6 +115,9 @@ export const stickers = {
     // lid popping off over `openS`.
     prizeAfterS: 0.75,
     openS: 0.6,
+    // A crop's seeds: Dad says so (its `cropSeeds` line) this long after the row filled, once the
+    // box is open and its jingle's rung (or as she shuts it, if she's quicker).
+    sayAfterS: 1.5,
   },
   // The peel as she takes a sticker off its backing, the squish as it presses down (with a soft
   // thud) and the prize box's jingle: recorded sounds (`sample`, src/data/sounds.ts, queue 37),

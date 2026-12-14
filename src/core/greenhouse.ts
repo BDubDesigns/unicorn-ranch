@@ -194,14 +194,24 @@ function withCrop(state: GameState, bed: number, spot: number, crop: CropState |
 }
 
 /**
+ * Whether she's won a crop's seeds in the sticker book (its basket's on the bench: queue 41), or
+ * with no crop named, any crop's. Till then the greenhouse is only a room: nothing to plant, so it
+ * neither invites her nor guides her.
+ */
+export function hasCropSeeds(state: GameState, crop?: string): boolean {
+  return crop === undefined ? state.cropSeeds.length > 0 : state.cropSeeds.includes(crop);
+}
+
+/**
  * She lets go of a seed over an empty spot in a bed: it's planted there (the bed's crop), thirsty.
- * Not inside, or the spot's taken: nothing changes.
+ * Not inside, the spot's taken, or she hasn't won that crop's seeds: nothing changes.
  */
 export function plantSeed(state: GameState, bed: number, spot: number, data: GameData): GameState {
   const crop = data.greenhouse.beds[bed]?.crop;
   if (!isInGreenhouse(state) || crop === undefined || spotIn(bed, spot, data) === null) {
     return state;
   }
+  if (!hasCropSeeds(state, crop)) return state;
   if (cropAt(state, bed, spot) !== null) return state;
   return withCrop(state, bed, spot, { crop, grownS: 0, wateredS: null, picked: 0 });
 }

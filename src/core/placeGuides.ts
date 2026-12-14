@@ -1,6 +1,6 @@
 import type { GameData, PlaceId } from '../data';
 import { dugShare } from './farm';
-import { cropThirsty, isInGreenhouse, isReady } from './greenhouse';
+import { cropThirsty, hasCropSeeds, isInGreenhouse, isReady } from './greenhouse';
 import { isHome } from './home';
 import { plotThirsty, treeThirsty } from './orchard';
 import { crossing, hasSeed, type GameState } from './state';
@@ -22,7 +22,8 @@ import { areaAt } from './walk';
  * - plant: her first seed, in the orchard. "plot" (a bare plot glows), at it "dig" (the shovel),
  *   "seed" (her seed in the tray), "cover", then "water" (the tap; the plot as she waters it); done
  *   once it's watered.
- * - greenhouse: her first time inside. "seeds" (the seed basket), then "can"; done once it's watered.
+ * - greenhouse: her first time inside with seeds to plant (won in the sticker book: queue 41).
+ *   "seeds" (the seed basket), then "can"; done once it's watered.
  * - carrot: her first ready carrot, inside. "pull"; done once one's in her basket.
  * - strawberry: her first ripe strawberries, inside (their jar glows). "berry"; done once one's in
  *   her basket.
@@ -129,7 +130,7 @@ export function placeStarts(state: GameState, id: PlaceId, data: GameData): bool
     case 'plant':
       return inOrchard(state, data) && hasSeed(state) && openPlot(state) >= 0;
     case 'greenhouse':
-      return isInGreenhouse(state);
+      return isInGreenhouse(state) && hasCropSeeds(state);
     case 'carrot':
     case 'strawberry':
       return isInGreenhouse(state) && readyIn(state, cropOf(id, data), data);
@@ -232,8 +233,9 @@ export function placeNow(
       if (state.beds.flat().some((crop) => crop !== null && cropThirsty(crop, data))) {
         return part('can', true);
       }
-      const empty = data.greenhouse.beds.some((_, b) =>
-        (state.beds[b] ?? []).some((crop) => crop === null),
+      const empty = data.greenhouse.beds.some(
+        (bed, b) =>
+          hasCropSeeds(state, bed.crop) && (state.beds[b] ?? []).some((crop) => crop === null),
       );
       if (planted(state) > at.from || !empty) return part('can', false, true);
       return part('seeds', true);

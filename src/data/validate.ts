@@ -933,7 +933,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     if (line.crop !== undefined) {
       known(data.crops, line.crop, [...at, 'crop'], 'crop');
-      if (line.on !== 'cropReady') issue([...at, 'crop'], 'Only a crop-ready line is about a crop');
+      if (line.on !== 'cropReady' && line.on !== 'cropSeeds') {
+        issue([...at, 'crop'], 'Only a crop-ready or crop-seeds line is about a crop');
+      }
     }
     if (line.about !== undefined) {
       known(data.herd, line.about, [...at, 'about'], 'unicorn in the herd');
@@ -1604,7 +1606,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   for (const [index, prize] of stickers.prizes.entries()) {
     const at = (...path: Path): Path => ['stickers', 'prizes', index, ...path];
     const what =
-      prize.kind === 'seed' ? prize.apple : prize.kind === 'hair' ? prize.hair : prize.shirt;
+      prize.kind === 'seed'
+        ? prize.apple
+        : prize.kind === 'crop'
+          ? prize.crop
+          : prize.kind === 'hair'
+            ? prize.hair
+            : prize.shirt;
     const key = `${prize.kind}:${what}`;
     if (prizesSeen.has(key)) issue(at(), `The ${prize.kind} "${what}" is a prize twice`);
     prizesSeen.add(key);
@@ -1615,6 +1623,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         issue(at('apple'), `There's no planting a ${prize.apple} seed (planting.seeds)`);
       }
     }
+    if (prize.kind === 'crop') {
+      known(data.crops, prize.crop, at('crop'), 'crop');
+      // Hers to plant: a bed of it with a seed basket for the bench, and Dad's line to say so.
+      const bed = data.greenhouse.beds.find((b) => b.crop === prize.crop);
+      if (bed?.seeds === undefined) {
+        issue(at('crop'), `No greenhouse bed of ${prize.crop} with a seed basket to win`);
+      }
+      const said = data.voice.lines.some((l) => l.on === 'cropSeeds' && l.crop === prize.crop);
+      if (!said) issue(at('crop'), `No cropSeeds line for ${prize.crop}`);
+    }
     if (prize.kind === 'hair') {
       known(wardrobe.hair, prize.hair, at('hair'), 'hairstyle');
       if (prize.hair === data.hero.hair) issue(at('hair'), 'She starts with that hair style');
@@ -1623,6 +1641,18 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       known(wardrobe.shirts, prize.shirt, at('shirt'), 'shirt');
       if (prize.shirt === data.hero.shirt) issue(at('shirt'), 'She starts in that shirt');
     }
+  }
+  // Every seed basket on the greenhouse's bench is a prize (queue 41: the bench starts bare, so a
+  // crop no row gives could never be planted).
+  for (const [index, bed] of data.greenhouse.beds.entries()) {
+    if (bed.seeds === undefined) continue;
+    if (!prizesSeen.has(`crop:${bed.crop}`)) {
+      issue(['greenhouse', 'beds', index, 'crop'], `No sticker book row gives ${bed.crop} seeds`);
+    }
+  }
+  // Dad's crop-seeds line waits for its box to open.
+  if (stickers.feel.sayAfterS < stickers.feel.prizeAfterS + stickers.feel.openS) {
+    issue(['stickers', 'feel', 'sayAfterS'], 'Said before its box has opened');
   }
   for (const [part, key] of Object.entries(stickers.look.colours)) {
     colour(key, ['stickers', 'look', 'colours', part]);

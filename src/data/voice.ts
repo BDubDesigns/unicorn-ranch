@@ -47,6 +47,7 @@ export const voice = {
     joins: 'A wild unicorn hops the fence and joins her',
     wildArrives: 'A wild unicorn arrives at the fence',
     cropReady: 'Crops in the greenhouse are ready (its bubble pops up over the roof)',
+    cropSeeds: 'A sticker book row’s prize is a crop’s seeds (its box has opened)',
     nameAsk: 'The naming card comes up (the first time the game opens)',
     opening: 'The opening, first game only: each step as it comes, or a nudge if she waits',
     guide:
@@ -1004,6 +1005,24 @@ export const voice = {
       who: 'narrator',
       words: 'A prize for you! Tap the tick to keep it!',
       on: 'guide',
+      cooldownS: 0,
+    },
+    // A row's prize is a crop's seeds (queue 41; Dec 14): its basket's on the greenhouse's bench
+    // now. Text-to-speech till Brandon records them.
+    {
+      id: 'prize-carrot-seeds',
+      who: 'narrator',
+      words: 'Carrot seeds! Let’s plant them in the greenhouse!',
+      on: 'cropSeeds',
+      crop: 'carrot',
+      cooldownS: 0,
+    },
+    {
+      id: 'prize-strawberry-seeds',
+      who: 'narrator',
+      words: 'Strawberry seeds! Let’s plant them in the greenhouse!',
+      on: 'cropSeeds',
+      crop: 'strawberry',
       cooldownS: 0,
     },
     // The "who goes to rest?" card (queue 10): Dad asks which goes in, and what to do (she can't

@@ -36,13 +36,15 @@ export interface Closet {
  * The book open (in the schoolhouse): the stickers offered to pick from (none when she has no star
  * to place: she's looking), the one she's taken (or null), the one in her row she's picked up
  * again to move (its index in the book, or null), and the prize of a row she's just filled, its
- * box open (or null). Never saved: a game opens with the book shut.
+ * box open (or null), and when (s of play) that prize was given. Never saved: a game opens with
+ * the book shut.
  */
 export interface Book {
   offer: string[];
   chosen: string | null;
   moving: number | null;
   prize: Prize | null;
+  prizeS: number;
 }
 
 /** Her first closet: what she starts in. */
@@ -108,6 +110,20 @@ export function offerFor(placed: readonly Placed[], rng: Rng, data: GameData): s
   return free.filter((id) => picked.has(id));
 }
 
+/** What a prize is, by its own name: 'green', 'carrot', 'loose', 'sunny'… */
+export function prizeName(prize: Prize): string {
+  switch (prize.kind) {
+    case 'seed':
+      return prize.apple;
+    case 'crop':
+      return prize.crop;
+    case 'hair':
+      return prize.hair;
+    case 'shirt':
+      return prize.shirt;
+  }
+}
+
 /** The prize for filling a row (from 0), or null once the list's run out. */
 export function prizeFor(row: number, data: GameData): Prize | null {
   return data.stickers.prizes[row] ?? null;
@@ -167,10 +183,11 @@ export function moveSticker(
 
 /**
  * Her closet with a prize given: a hair style or shirt unlocked (once: never twice in it). A seed
- * prize isn't for the closet: it goes in her seeds to plant, by planting's rule (`giveSeed`).
+ * prize isn't for the closet: it goes in her seeds to plant, by planting's rule (`giveSeed`), and
+ * a crop's seeds on the greenhouse's bench (`giveCropSeeds`).
  */
 export function award(closet: Closet, prize: Prize | null): Closet {
-  if (!prize || prize.kind === 'seed') return closet;
+  if (!prize || prize.kind === 'seed' || prize.kind === 'crop') return closet;
   const add = (list: string[], item: string): string[] =>
     list.includes(item) ? list : [...list, item];
   if (prize.kind === 'hair') return { ...closet, hair: add(closet.hair, prize.hair) };
