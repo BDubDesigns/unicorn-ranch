@@ -1,0 +1,71 @@
+#!/bin/sh
+# The game's sounds and the ranch's music (queue 37), made from the CC0 packs in
+# ../unicorn-ranch-assets/ (see its MANIFEST.md; credits in public/sounds/CREDITS.md): each source
+# below becomes public/sounds/<name>.mp3, mono, peaks evened to -1 dB (so src/data/sounds.ts's
+# volumes do all the mixing), short sounds at 64 kbps, the music at 56 kbps. The packs are
+# downloaded files: this only reads their audio, through ffmpeg.
+#
+#   sh tools/audio/sounds.sh            (from the repo root; the assets beside the main checkout)
+set -e
+cd "$(dirname "$0")/../.."
+assets="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/../unicorn-ranch-assets"
+out=public/sounds
+mkdir -p "$out"
+
+rpg="$assets/kenney-rpg-audio/OGG"
+ui="$assets/kenney-interface-sounds/Audio"
+jingles="$assets/kenney-music-jingles/OGG"
+water="$assets/rubberduck-water-sfx"
+
+# make <name> <source> [kbps]: peak-normalised to -1 dB, mono, 44.1 kHz.
+make() {
+  peak=$(ffmpeg -hide_banner -nostats -i "$2" -af volumedetect -f null - 2>&1 |
+    sed -n 's/.*max_volume: \(-*[0-9.]*\) dB.*/\1/p')
+  gain=$(awk -v p="$peak" 'BEGIN { print -1 - p }')
+  ffmpeg -hide_banner -loglevel error -y -i "$2" -af "volume=${gain}dB" -ac 1 -ar 44100 \
+    -codec:a libmp3lame -b:a "${3:-64}k" "$out/$1.mp3"
+}
+
+# Doors: a wooden door's creak, its shut and a soft bump; the greenhouse's glass door lighter.
+make door-open "$rpg/doorOpen_1.ogg"
+make door-shut "$rpg/doorClose_1.ogg"
+make door-bump "$rpg/bookPlace2.ogg"
+make glass-open "$rpg/creak2.ogg"
+make glass-shut "$rpg/doorClose_2.ogg"
+make glass-bump "$ui/glass_001.ogg"
+# A foal's squeak, the wedding photo's click, a letter tile set down.
+make squeak "$water/bubble_02.ogg"
+make camera-click "$rpg/metalClick.ogg"
+make letter "$ui/drop_002.ogg"
+# Jingles that rise (the pack's even-numbered, cheerful ones): a level-up, the gold star, a prize.
+make level-up "$jingles/jingles_STEEL/jingles_STEEL10.ogg"
+make star "$jingles/jingles_PIZZA/jingles_PIZZA02.ogg"
+make prize "$jingles/jingles_PIZZA/jingles_PIZZA16.ogg"
+# The sticker book: a sticker peeled, and squished down.
+make sticker-peel "$ui/scratch_001.ogg"
+make sticker-squish "$water/slime_02.ogg"
+# The orchard: an apple picked, the tree's leaves shaken (three, taking turns), the hose's water
+# (a loop) and its first splash.
+make apple-pick "$ui/pluck_001.ogg"
+make leaves-1 "$rpg/cloth1.ogg"
+make leaves-2 "$rpg/cloth2.ogg"
+make leaves-3 "$rpg/cloth3.ogg"
+make hose "$water/loop_water_01.ogg"
+make splash "$water/splash_04.ogg"
+# The manger: a forkful of hay landing. Brushing: a soft swish.
+make hay "$rpg/dropLeather.ogg"
+make brush "$rpg/cloth4.ogg"
+# Planting: a spade's bite, a seed dropped in, the dirt pushed back. The greenhouse: the can's pour
+# (a loop), a carrot popping up.
+make dig "$rpg/chop.ogg"
+make seed "$ui/drop_001.ogg"
+make cover "$rpg/cloth3.ogg"
+make pour "$water/loop_water_03.ogg"
+make crop-pop "$ui/maximize_002.ogg"
+# Hooves on grass: soft wooden knocks, three taking turns.
+make hoof-1 "$rpg/bookPlace1.ogg"
+make hoof-2 "$rpg/bookPlace3.ogg"
+make hoof-3 "$rpg/bookPlace2.ogg"
+# The ranch's music: a gentle nylon-guitar loop.
+make ranch-music "$assets/kistol-etirwer/Etirwer (Looped).ogg" 56
+ls -l "$out"

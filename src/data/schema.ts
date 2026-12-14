@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { logsSchema } from './logs';
+import { logsSchema, screens } from './logs';
 
 const positive = z.number().positive();
 const share = z.number().min(0).max(1);
@@ -71,9 +71,22 @@ const swingSchema = z.object({ amount: z.number().min(0), hz: positive });
  *   leaning `lean` radians in toward her back; then a tie (its size) and a little tuft below it.
  *   (Not the loose style as one column: a straight column of round puffs read as a string of
  *   beads, Dec 9.)
- * Each pigtail, column or braid swings from its top, a beat behind her head.
+ * - ponytail: one tail tied high on the back of her head (`at`): the tie (its size), then its puffs
+ *   (radii, m) the gap between them apart, the first pointing `out` radians back from straight down
+ *   (past level, so it springs up and back), each next one curling `curl` back down.
+ * Each pigtail, column, braid or ponytail swings from its top, a beat behind her head.
  */
 export const hairStyleSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('ponytail'),
+    at: vec3,
+    puffs: z.array(positive).min(1),
+    step: positive,
+    out: z.number(),
+    curl: z.number(),
+    tie: positive,
+    swing: swingSchema,
+  }),
   z.object({
     kind: z.literal('pigtails'),
     at: vec3,
@@ -108,12 +121,17 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
 ]);
 
 /**
- * A shirt: its colour (the sleeves too) and what's sewn on the front: her rainbow, nothing, or a
- * mark (a shape from the marks, the same drawing the unicorns wear on their flanks) in a colour.
+ * A shirt: its colour (the sleeves too) and what's sewn on the front: her rainbow, nothing, a mark
+ * (a shape from the marks, the same drawing the unicorns wear on their flanks) in a colour, or her
+ * own name printed in a colour (`text: 'name'`: the hero's, from hero.ts).
  */
 export const shirtLookSchema = z.object({
   colour: paletteKey,
-  patch: z.union([z.enum(['rainbow', 'none']), z.object({ mark: name, colour: paletteKey })]),
+  patch: z.union([
+    z.enum(['rainbow', 'none']),
+    z.object({ mark: name, colour: paletteKey }),
+    z.object({ text: z.literal('name'), colour: paletteKey }),
+  ]),
 });
 
 /** Everything that can be worn: the tables unlocks hand out from. Lists keep their order. */
@@ -433,6 +451,8 @@ export const wardrobeSchema = z.object({
   hair: z.record(z.string(), hairStyleSchema),
   /** Every shirt there is. */
   shirts: z.record(z.string(), shirtLookSchema),
+  /** What's in her closet at a new game (and every saved one): never sticker prizes. */
+  starters: z.object({ hair: z.array(name).min(1), shirts: z.array(name).min(1) }),
 });
 
 /**
@@ -501,6 +521,8 @@ export const heroSchema = z.object({
      * middle (m up from her feet).
      */
     patch: z.object({ size: positive, centreY: positive }),
+    /** Her name printed on the front instead: its lettering's box (m) and the height of its middle. */
+    name: z.object({ width: positive, height: positive, centreY: positive }),
   }),
 });
 
@@ -508,9 +530,11 @@ export const heroSchema = z.object({
  * A stand-in sound made on the spot (a door's creak, its bump): a `wave` at `hz` sliding to `bend`
  * times that, its pitch wobbling `wobble` (a share of it) `wobbleHz` times a second, through a
  * low-pass filter at `filterHz` with resonance `q`; swelling in over `attackS` and dying away by
- * `lengthS`, at `volume`.
+ * `lengthS`, at `volume`. With a `sample` (a name in `sounds.samples`), that recorded sound plays
+ * instead, and this one only if it can't (not loaded yet, or failed).
  */
 export const creakSchema = z.object({
+  sample: z.string().min(1).optional(),
   wave: z.enum(['sine', 'triangle', 'sawtooth', 'square']),
   hz: positive,
   bend: positive,
@@ -1115,10 +1139,18 @@ export const sceneSchema = z.object({
    * where a phone held upright puts it: as far from the middle, by the subject, on any screen.
    */
   /**
-   * Paused (the phone's back gesture or button): the game dimmed behind its ▶ by `dim` (a palette
-   * colour) at `dimShare`.
+   * Paused (the phone's back gesture or the ⏸ button): the game dimmed behind its ▶ by `dim` (a
+   * palette colour) at `dimShare`. The ⏸ button (bottom left) hides on the screens in `hideOn`
+   * (logs.ts's screens: core/events.ts's `screenOf`), where that corner holds the screen's own
+   * buttons; and under every card, while paused, and on the title.
    */
-  pause: z.object({ dim: paletteKey, dimShare: share }),
+  pause: z.object({
+    dim: paletteKey,
+    dimShare: share,
+    hideOn: z.array(z.enum(screens)).refine((list) => new Set(list).size === list.length, {
+      message: 'A screen listed twice',
+    }),
+  }),
   fit: fitShape,
   /**
    * The page's buttons and cards: every size of theirs is in px as drawn for a phone held upright
@@ -2160,10 +2192,63 @@ export const recorderSchema = z.object({
   }),
 });
 
+/** The moments of hers that make a sound of their own (see `sounds.on`). */
+export const soundMoments = [
+  'pick',
+  'shake',
+  'toss',
+  'brush',
+  'dig',
+  'sow',
+  'cover',
+  'plantSeed',
+  'waterCrop',
+  'harvest',
+] as const;
+
+/**
+ * The game's recorded sounds (src/data/sounds.ts): each in `samples` (its `files`, in
+ * public/<dir>/<file>.<ext>, played in turn; at `volume`; its pitch nudged by up to `vary` a
+ * time), all under `master`. What plays at each of her moments (`on`), a stroke's every `strokeM`
+ * m (brushing, digging, pushing dirt back); the hose's and the can's water while they run (`loops`, fading `fadeS`, off once
+ * `holdS` passes with none); hooves (`hooves`); and the ranch's `music`.
+ */
+export const soundsSchema = z.object({
+  dir: z.string().regex(/^[a-z0-9-]+$/, 'one folder: lower case, digits and dashes'),
+  ext: z.string().regex(/^[a-z0-9]+$/),
+  master: share,
+  samples: z.record(
+    z.string().regex(/^[a-zA-Z]+$/),
+    z.object({
+      files: z.array(z.string().regex(/^[a-z0-9-]+$/)).min(1),
+      volume: share,
+      vary: z.number().min(0).max(0.5),
+    }),
+  ),
+  on: z.record(z.enum(soundMoments), z.string().min(1)),
+  strokeM: positive,
+  loops: z.object({
+    hose: z.string().min(1),
+    pour: z.string().min(1),
+    start: z.string().min(1),
+    fadeS: positive,
+    holdS: positive,
+  }),
+  hooves: z.object({ sample: z.string().min(1), strideM: positive, nearM: positive, foal: share }),
+  music: z.object({
+    file: z.string().regex(/^[a-z0-9-]+$/),
+    volume: share,
+    fadeS: positive,
+    duck: share,
+    duckS: positive,
+  }),
+});
+
 /** The kinds of story sum: adding (more apples come) and taking away (her unicorn eats some). */
 export const sumKinds = ['add', 'take'] as const;
 export type SumKind = (typeof sumKinds)[number];
 
+/**
 /**
  * Going in and out of a building by its door (the stable's barn doors, the schoolhouse's door:
  * Brandon, Dec 9, "the door opening and fade we reuse"). At the door it swings in over `swingS`
@@ -2215,9 +2300,11 @@ const mathsSchema = z.object({
 /**
  * A synthesized sound, a short run of notes (a placeholder till a recording): each of `notes` (Hz)
  * `noteS` after the last, in a `wave`, swelling in over `attackS` and ringing away over `ringS`,
- * its pitch bending by `bend` (times) over the note; all at `volume`.
+ * its pitch bending by `bend` (times) over the note; all at `volume`. With a `sample` (a name in
+ * `sounds.samples`), that recorded sound plays instead, and this one only if it can't.
  */
 export const chimeSchema = z.object({
+  sample: z.string().min(1).optional(),
   wave: z.enum(['sine', 'triangle']),
   notes: z.array(positive).min(1),
   noteS: positive,
@@ -2230,9 +2317,11 @@ export const chimeSchema = z.object({
 /**
  * A synthesized rasp or pat (a placeholder till a recording): a burst of noise `seconds` long,
  * swelling in over `attackS`, through a filter that sweeps from `from` to `to` (Hz) with
- * sharpness `q`; at `volume`.
+ * sharpness `q`; at `volume`. With a `sample` (a name in `sounds.samples`), that recorded sound
+ * plays instead, and this one only if it can't.
  */
 export const noiseSchema = z.object({
+  sample: z.string().min(1).optional(),
   seconds: positive,
   attackS: positive,
   from: positive,
@@ -3697,6 +3786,8 @@ export const gameDataShape = z.object({
   logs: logsSchema,
   /** The home-screen app: its manifest, icons and offline cache (src/data/app.ts). */
   app: appSchema,
+  /** The game's recorded sounds and the ranch's music (src/data/sounds.ts). */
+  sounds: soundsSchema,
   /** The voice recorder tool (src/data/recorder.ts): never part of the game itself. */
   recorder: recorderSchema,
 });

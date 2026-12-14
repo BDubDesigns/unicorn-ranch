@@ -50,6 +50,26 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const { wardrobe } = data;
   known(wardrobe.hair, data.hero.hair, ['hero', 'hair'], 'hairstyle');
   known(wardrobe.shirts, data.hero.shirt, ['hero', 'shirt'], 'shirt');
+  // Her starters: each in the wardrobe, hers among them, and never a sticker prize (a prize she
+  // already has would be no prize).
+  const prizes = new Set(
+    data.stickers.prizes.flatMap((p) =>
+      p.kind === 'hair' ? [`hair:${p.hair}`] : p.kind === 'shirt' ? [`shirt:${p.shirt}`] : [],
+    ),
+  );
+  for (const [kind, list, own, table] of [
+    ['hair', wardrobe.starters.hair, data.hero.hair, wardrobe.hair],
+    ['shirts', wardrobe.starters.shirts, data.hero.shirt, wardrobe.shirts],
+  ] as const) {
+    const at: Path = ['wardrobe', 'starters', kind];
+    list.forEach((item, i) => {
+      known(table, item, [...at, i], kind === 'hair' ? 'hairstyle' : 'shirt');
+      if (prizes.has(`${kind === 'hair' ? 'hair' : 'shirt'}:${item}`)) {
+        issue([...at, i], `"${item}" is a sticker prize, not a starter`);
+      }
+    });
+    if (!list.includes(own)) issue(at, `Her own (${own}) is one of her starters`);
+  }
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
   known(data.apples, data.ranch.spots.tree.apple, ['ranch', 'spots', 'tree', 'apple'], 'apple');
@@ -614,8 +634,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   for (const [shirtName, look] of Object.entries(wardrobe.shirts)) {
     colour(look.colour, ['wardrobe', 'shirts', shirtName, 'colour']);
-    // A mark sewn on the front is one of the marks (the unicorns' drawings), in a palette colour.
-    if (typeof look.patch === 'object') {
+    // A mark sewn on the front is one of the marks (the unicorns' drawings), in a palette colour;
+    // her printed name's colour is one too.
+    if (typeof look.patch === 'object' && 'text' in look.patch) {
+      colour(look.patch.colour, ['wardrobe', 'shirts', shirtName, 'patch', 'colour']);
+    } else if (typeof look.patch === 'object') {
       const at: Path = ['wardrobe', 'shirts', shirtName, 'patch'];
       known(
         Object.fromEntries(data.marks.map((m) => [m, true])),
@@ -1589,6 +1612,33 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (horn.face <= horn.at) {
     issue(['unicorn', 'horn', 'face'], `face (${horn.face}) must be past at (${horn.at})`);
   }
+
+  // Sounds: every sample a sound names is one there is, wherever it's named (a stand-in's
+  // `sample` anywhere in the data, the moments', the loops', the hooves').
+  const { samples } = data.sounds;
+  const sampled = (name: string, path: Path): void => {
+    if (!(name in samples)) issue(path, `No sound "${name}" in sounds.samples`);
+  };
+  const walk = (value: unknown, path: Path): void => {
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => {
+        walk(item, [...path, i]);
+      });
+    } else if (value && typeof value === 'object') {
+      for (const [key, inner] of Object.entries(value)) {
+        if (key === 'sample' && typeof inner === 'string' && path[0] !== 'sounds') {
+          sampled(inner, [...path, key]);
+        } else walk(inner, [...path, key]);
+      }
+    }
+  };
+  walk(data, []);
+  for (const [moment, name] of Object.entries(data.sounds.on))
+    sampled(name, ['sounds', 'on', moment]);
+  for (const key of ['hose', 'pour', 'start'] as const) {
+    sampled(data.sounds.loops[key], ['sounds', 'loops', key]);
+  }
+  sampled(data.sounds.hooves.sample, ['sounds', 'hooves', 'sample']);
 }
 
 const gameDataSchema = gameDataShape.superRefine(checkConsistency);
