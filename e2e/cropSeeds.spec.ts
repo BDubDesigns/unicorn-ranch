@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { standPoint } from '../src/core/walk';
 import { loadGameData } from '../src/data';
+import { unwrap } from './prize';
 
 /**
  * Crop seeds are earned at school (queue 41; Brandon, Dec 14: "the carrots and strawberries where
@@ -69,6 +70,7 @@ async function fillRows(page: Page, rows: number): Promise<void> {
 async function outOfClass(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Yours!' }).click();
   await expect(body(page)).not.toHaveAttribute('data-book', 'prize');
+  await expect(body(page)).not.toHaveAttribute('data-book', 'prize');
   // (Nothing left to place, the ✓ pulses, so it's never still: a tap lands anyway.)
   await page.getByRole('button', { name: 'Close the book' }).click({ force: true });
   await expect(body(page)).not.toHaveAttribute('data-book');
@@ -123,6 +125,7 @@ test(
     // The packet, its carrot's picture on its front.
     const picture = page.locator('#book .prize .picture.crop svg image');
     await expect(picture).toHaveAttribute('href', /^data:image\/png/);
+    await unwrap(page);
     await expect.poll(() => said(page), { timeout: 10_000 }).toContain('prize-carrot-seeds');
     const won = (await call(page, 'prizes')) as { cropSeeds: string[] };
     expect(won.cropSeeds).toEqual(['carrot']);
@@ -156,6 +159,7 @@ test(
       'href',
       /^data:image\/png/,
     );
+    await unwrap(page);
     await expect.poll(() => said(page), { timeout: 10_000 }).toContain('prize-strawberry-seeds');
     await outOfClass(page);
     await call(page, 'atGreenhouse');

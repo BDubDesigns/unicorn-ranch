@@ -36,15 +36,15 @@ export interface Closet {
  * The book open (in the schoolhouse): the stickers offered to pick from (none when she has no star
  * to place: she's looking), the one she's taken (or null), the one in her row she's picked up
  * again to move (its index in the book, or null), and the prize of a row she's just filled, its
- * box open (or null), and when (s of play) that prize was given. Never saved: a game opens with
- * the book shut.
+ * box come (or null), and when (s of play) she pulled its ribbon loose, or null while it's still
+ * tied (queue 42). Never saved: a game opens with the book shut.
  */
 export interface Book {
   offer: string[];
   chosen: string | null;
   moving: number | null;
   prize: Prize | null;
-  prizeS: number;
+  untiedS: number | null;
 }
 
 /** Her first closet: what she starts in. */
@@ -122,6 +122,11 @@ export function prizeName(prize: Prize): string {
     case 'shirt':
       return prize.shirt;
   }
+}
+
+/** A prize as 'kind:name' ('seed:green', 'crop:carrot', 'hair:loose'): what its line names. */
+export function prizeKey(prize: Prize): string {
+  return `${prize.kind}:${prizeName(prize)}`;
 }
 
 /** The prize for filling a row (from 0), or null once the list's run out. */

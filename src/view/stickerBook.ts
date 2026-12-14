@@ -16,6 +16,8 @@ export interface StickerBookInput {
   stick: (at: [number, number]) => void;
   /** She let go of one she was moving away from the row: it goes back where it was. */
   putBack: () => void;
+  /** She's pulled the prize box's ribbon loose (queue 42): it falls open. */
+  untie: () => void;
   /** She tapped ✓ on the prize box (it's hers already). */
   closePrize: () => void;
   /** She tapped ✓ to shut the book. */
@@ -44,17 +46,22 @@ interface Carry {
  * glowing row it presses down with a squish, slightly tilted, and stays where she put it; let go
  * anywhere else it floats back to be taken again. A sticker already in the glowing row she can
  * pick up again the same way (it peels up) and press down somewhere else in it, or let go away
- * from the row and it floats back where it was; a full row stays as it is. The row's last one opens the prize box, a
- * moment after its squish: the lid pops off and the prize rises out, with ✓ to take it. A big ✓
- * shuts the book.
+ * from the row and it floats back where it was; a full row stays as it is. The row's last one brings
+ * the prize box, a moment after its squish (queue 42): a present, tied with a bow, one ribbon tail
+ * hanging down its front, glowing (and wiggling now and then while she waits). She drags the tail:
+ * the bow shrinks as she pulls, and pulled far enough it comes loose (let go sooner, it springs
+ * back). The ribbon slides off, the lid pops, the four sides fall open flat, and the prize rises
+ * out with a sparkle and a chime; Dad names it (the rules' `prize` moment), then ✓ to take it. A
+ * big ✓ shuts the book.
  *
  * Plain DOM over the canvas, its sizes from the data in the page's px (`calc(N * var(--u))`): it
  * shows the state and hands her taps back, never changing the state itself. Test hooks: <body>'s
  * data-book is what the book's doing ('pick': three to pick from, 'hold': she's taken one, 'move':
  * she's picked one in her row up again, 'look':
- * nothing to place, 'prize': the prize box is open), data-placed how many stickers are in it,
- * data-offer the ids offered, data-prize the prize showing ('seed:green', 'hair:loose'…) and
- * data-rows how many rows the page shows, each from the frame it changes; each sticker on the page
+ * nothing to place, 'prize': the prize box is showing), data-unbox where the box is ('tied',
+ * 'pulling', 'open', 'shown': its ✓ in), data-placed how many stickers are in it, data-offer the
+ * ids offered, data-prize the prize in the box ('seed:green', 'hair:loose'…) and data-rows how
+ * many rows the page shows, each from the frame it changes; each sticker on the page
  * has data-sticker (its id), each in the row she's filling data-index (its place in the book),
  * and each offered one data-pick (its id).
  */
@@ -79,10 +86,18 @@ export class StickerBook {
   #canMove = false;
   /** The sticker she's just moved (its index in the book), to squish as it's drawn. */
   #moved: number | null = null;
-  /** The prize box: the prize waiting for it to open (from `prizeAtS`, s of play), and if it has. */
+  /**
+   * The prize box: the prize it holds, when (s of play) it comes, whether it's showing, and how far
+   * its unboxing has got (as drawn: the chime rung once).
+   */
   #prizeFor: Prize | null = null;
   #prizeAtS = 0;
-  #prizeOpen = false;
+  #prizeShown = false;
+  #unbox: 'tied' | 'pulling' | 'open' | 'shown' = 'tied';
+  #chimed = false;
+  readonly #tail: HTMLButtonElement;
+  /** Her finger on the ribbon's tail: its pointer and where it went down (screen px). */
+  #pull: { pointer: number; x: number; y: number } | null = null;
   #carry: Carry | null = null;
   /** The sticker she's just stuck (its index in the book), to squish as it's drawn. */
   #squish = -1;
@@ -118,8 +133,26 @@ export class StickerBook {
       '--squish-wide': String(feel.squish.wide),
       '--squish-flat': String(feel.squish.flat),
       '--back': `${String(feel.backS)}s`,
-      '--open': `${String(feel.openS)}s`,
     };
+    const { unbox } = data.stickers;
+    const s = (n: number): string => `${String(n)}s`;
+    Object.assign(vars, {
+      '--box-across': px(unbox.size.across),
+      '--box-tall': px(unbox.size.tall),
+      '--box-deep': px(unbox.size.deep),
+      '--box-down': `${String(unbox.tilt.down)}deg`,
+      '--box-turn': `${String(unbox.tilt.turn)}deg`,
+      '--tail-back': s(unbox.backS),
+      '--wiggle': s(unbox.wiggleS),
+      '--ribbon-off': s(unbox.ribbonS),
+      '--lid-at': s(unbox.lidAtS),
+      '--lid': s(unbox.lidS),
+      '--sides-at': s(unbox.sidesAtS),
+      '--sides': s(unbox.sidesS),
+      '--rise-at': s(unbox.riseAtS),
+      '--rise': s(unbox.riseS),
+      '--sparkle': s(unbox.sparkleS),
+    });
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
 
     const spread = document.createElement('div');
@@ -142,24 +175,74 @@ export class StickerBook {
       input.close();
     });
 
-    // The prize box: a present whose lid pops off, the prize rising out of it.
+    // The prize box (queue 42): a present, seen from a little above, its four sides hinged at the
+    // floor and its lid on top, tied with a ribbon (a band down each side and across the lid), a
+    // bow on top and one tail of it hanging down the front. The bow and the tail always face her.
     this.#prize = document.createElement('div');
     this.#prize.className = 'prize';
     this.#prize.hidden = true;
     const box = document.createElement('div');
     box.className = 'box';
+    const cube = document.createElement('div');
+    cube.className = 'cube';
+    const part = (name: string, band = true): HTMLElement => {
+      const el = document.createElement('div');
+      el.className = name;
+      if (band) {
+        const stripe = document.createElement('span');
+        stripe.className = 'band';
+        el.append(stripe);
+      }
+      cube.append(el);
+      return el;
+    };
+    part('floor', false);
+    for (const side of ['back', 'left', 'right', 'front']) part(`side ${side}`);
+    const lid = part('lid');
+    const across = document.createElement('span');
+    across.className = 'band across';
+    lid.append(across);
+    const bow = document.createElement('div');
+    bow.className = 'bow';
+    bow.innerHTML = bowPicture();
+    cube.append(bow);
+    // (A button: a thing she touches, laid out and checked as one, upright and sideways.)
+    this.#tail = document.createElement('button');
+    this.#tail.type = 'button';
+    this.#tail.className = 'tail';
+    this.#tail.setAttribute('aria-label', 'Pull the ribbon');
+    this.#tail.innerHTML = tailPicture();
+    cube.append(this.#tail);
     this.#gift = document.createElement('div');
     this.#gift.className = 'gift';
-    const base = document.createElement('div');
-    base.className = 'base';
-    const lid = document.createElement('div');
-    lid.className = 'lid';
-    box.append(this.#gift, base, lid);
+    const sparkles = document.createElement('div');
+    sparkles.className = 'sparkles';
+    for (let i = 0; i < unbox.sparkles; i++) {
+      const sparkle = document.createElement('span');
+      const turn = (i / Math.max(1, unbox.sparkles)) * Math.PI * 2;
+      // Out round the prize, every other one further (a fixed pattern: nothing's random here).
+      const far = i % 2 === 0 ? 110 : 80;
+      sparkle.style.setProperty('--dx', px(Math.cos(turn) * far));
+      sparkle.style.setProperty('--dy', px(Math.sin(turn) * far * 0.8 - 30));
+      sparkle.textContent = '✦';
+      sparkles.append(sparkle);
+    }
+    box.append(cube, this.#gift, sparkles);
+    // Her finger on the tail takes hold of it, to pull.
+    this.#tail.addEventListener('pointerdown', (event) => {
+      if (this.#unbox !== 'tied' || this.#pull) return;
+      event.preventDefault();
+      this.#tail.setPointerCapture(event.pointerId);
+      this.#pull = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+      this.#tail.classList.add('held');
+      this.#unbox = 'pulling';
+    });
     const take = document.createElement('button');
     take.type = 'button';
     take.className = 'take';
     take.setAttribute('aria-label', 'Yours!');
     take.textContent = '✓';
+    take.hidden = true;
     take.addEventListener('click', () => {
       input.closePrize();
     });
@@ -194,23 +277,27 @@ export class StickerBook {
     });
     root.addEventListener('pointermove', (event) => {
       if (this.#carry?.pointer === event.pointerId) this.#follow(event.clientX, event.clientY);
+      if (this.#pull?.pointer === event.pointerId) this.#pulling(event.clientX, event.clientY);
     });
     root.addEventListener('pointerup', (event) => {
       if (this.#carry?.pointer === event.pointerId) this.#letGo(event.clientX, event.clientY);
+      if (this.#pull?.pointer === event.pointerId) this.#springBack();
     });
     root.addEventListener('pointercancel', (event) => {
       if (this.#carry?.pointer === event.pointerId) this.#floatBack();
+      if (this.#pull?.pointer === event.pointerId) this.#springBack();
     });
   }
 
   /**
-   * The guides' green cue (queue 40): round the stickers to pick from, or on a prize's ✓, pulsing
-   * at `strength`; or none.
+   * The guides' green cue (queue 40): round the stickers to pick from, on a prize box's ribbon or
+   * on its ✓, pulsing at `strength`; or none.
    */
-  cue(on: 'picks' | 'take' | null, strength: number): void {
+  cue(on: 'picks' | 'ribbon' | 'take' | null, strength: number): void {
     const take = this.#prize.querySelector<HTMLElement>('.take');
     for (const [el, cued] of [
       [this.#picks, on === 'picks'],
+      [this.#tail, on === 'ribbon'],
       [take, on === 'take'],
     ] as const) {
       if (!el) continue;
@@ -233,31 +320,29 @@ export class StickerBook {
         this.#root.hidden = true;
         this.#dropCarry();
         this.#prizeFor = null;
-        this.#prizeOpen = false;
-        this.#prize.hidden = true;
+        this.#hidePrize();
         this.#shown = '';
         // Drawn afresh when it opens again (scrolled to her row, nothing squishing).
         this.#placedShown = -1;
         this.#rowsShown = '';
         this.#moved = null;
-        for (const tag of ['book', 'offer', 'prize', 'rows']) {
+        for (const tag of ['book', 'offer', 'prize', 'rows', 'unbox']) {
           document.body.removeAttribute(`data-${tag}`);
         }
       }
       return;
     }
     this.#root.hidden = false;
-    // A new prize: its box opens a moment after the row's last sticker squishes.
+    // A new prize: its box comes a moment after the row's last sticker squishes.
     if (book.prize !== this.#prizeFor) {
       this.#prizeFor = book.prize;
       this.#prizeAtS = state.elapsedS + this.#data.stickers.feel.prizeAfterS;
-      this.#prizeOpen = false;
-      this.#prize.hidden = true;
-      delete tags['prize'];
+      this.#hidePrize();
     }
-    if (book.prize && !this.#prizeOpen && state.elapsedS >= this.#prizeAtS) {
-      this.#openPrize(book.prize);
+    if (book.prize && !this.#prizeShown && state.elapsedS >= this.#prizeAtS) {
+      this.#showPrize(book.prize);
     }
+    if (book.prize && this.#prizeShown) this.#unboxing(state, book.untiedS);
     this.#canMove = book.chosen === null && book.prize === null;
     const inRow = inRowNow(state.stickers, this.#data);
     const rows = `${String(state.stickers.length)} ${inRow.map((p) => `${p.at.join(',')},${String(p.tilt)}`).join(' ')}`;
@@ -270,7 +355,7 @@ export class StickerBook {
       this.#shown = now;
       this.#drawPicks(book.offer, book.chosen);
     }
-    const doing = this.#prizeOpen
+    const doing = this.#prizeShown
       ? 'prize'
       : book.moving !== null
         ? 'move'
@@ -464,13 +549,95 @@ export class StickerBook {
     this.#carry = null;
   }
 
-  /** The prize box opens: the lid pops off and the prize rises out, with a chime. */
-  #openPrize(prize: Prize): void {
-    this.#prizeOpen = true;
+  /** The prize box comes: closed and tied, its ribbon's tail glowing, the prize inside. */
+  #showPrize(prize: Prize): void {
+    this.#prizeShown = true;
     this.#gift.replaceChildren(this.#picture(prize));
     this.#prize.hidden = false;
     document.body.dataset['prize'] = `${prize.kind}:${prizeName(prize)}`;
-    this.#input.sound('prize');
+  }
+
+  /** No box (or a fresh one coming): tied again, its ✓ hidden, the tail let go. */
+  #hidePrize(): void {
+    this.#prizeShown = false;
+    this.#prize.hidden = true;
+    this.#unbox = 'tied';
+    this.#chimed = false;
+    this.#pull = null;
+    this.#prize.classList.remove('untied', 'wiggle');
+    this.#tail.classList.remove('held');
+    this.#tail.style.removeProperty('--pull-x');
+    this.#tail.style.removeProperty('--pull-y');
+    this.#prize.style.removeProperty('--pulled');
+    const take = this.#prize.querySelector<HTMLElement>('.take');
+    if (take) take.hidden = true;
+    delete document.body.dataset['prize'];
+  }
+
+  /**
+   * The box as the unboxing has it: tied (the tail wiggling now and then while she waits), or
+   * untied (`untiedS`, s of play) and falling open, the prize rising with its chime, then its ✓.
+   */
+  #unboxing(state: GameState, untiedS: number | null): void {
+    const { unbox } = this.#data.stickers;
+    if (untiedS === null) {
+      const waitS = state.elapsedS - this.#prizeAtS - unbox.wiggleAfterS;
+      const wiggle =
+        this.#unbox === 'tied' && waitS >= 0 && waitS % unbox.wiggleEveryS < unbox.wiggleS;
+      if (this.#prize.classList.contains('wiggle') !== wiggle) {
+        this.#prize.classList.toggle('wiggle', wiggle);
+      }
+    } else {
+      if (this.#unbox === 'tied' || this.#unbox === 'pulling') {
+        this.#unbox = 'open';
+        this.#pull = null;
+        this.#prize.classList.remove('wiggle');
+        this.#prize.classList.add('untied');
+      }
+      const sinceS = state.elapsedS - untiedS;
+      if (!this.#chimed && sinceS >= unbox.riseAtS) {
+        this.#chimed = true;
+        this.#input.sound('prize');
+      }
+      if (this.#unbox === 'open' && sinceS >= unbox.takeAtS) {
+        this.#unbox = 'shown';
+        const take = this.#prize.querySelector<HTMLElement>('.take');
+        if (take) take.hidden = false;
+      }
+    }
+    const tags = document.body.dataset;
+    if (tags['unbox'] !== this.#unbox) tags['unbox'] = this.#unbox;
+  }
+
+  /**
+   * Her finger pulling the ribbon's tail: the tail follows it, the bow shrinking as she pulls; far
+   * enough (`unbox.pullPx`, the page's px), it comes loose.
+   */
+  #pulling(x: number, y: number): void {
+    const pull = this.#pull;
+    if (!pull) return;
+    const u = this.#unit();
+    const dx = (x - pull.x) / u;
+    const dy = (y - pull.y) / u;
+    const share = Math.min(1, Math.hypot(dx, dy) / this.#data.stickers.unbox.pullPx);
+    this.#tail.style.setProperty('--pull-x', `calc(${String(dx)} * var(--u))`);
+    this.#tail.style.setProperty('--pull-y', `calc(${String(dy)} * var(--u))`);
+    this.#prize.style.setProperty('--pulled', String(share));
+    if (share >= 1) {
+      this.#pull = null;
+      this.#tail.classList.remove('held');
+      this.#input.untie();
+    }
+  }
+
+  /** She let go of the tail before it came loose: it springs back, the bow as it was. */
+  #springBack(): void {
+    this.#pull = null;
+    if (this.#unbox === 'pulling') this.#unbox = 'tied';
+    this.#tail.classList.remove('held');
+    this.#tail.style.removeProperty('--pull-x');
+    this.#tail.style.removeProperty('--pull-y');
+    this.#prize.style.removeProperty('--pulled');
   }
 
   /**
@@ -542,6 +709,30 @@ export class StickerBook {
     const across = this.#probe.getBoundingClientRect().width / 100;
     return across > 0 ? across : 1;
   }
+}
+
+/**
+ * The ribbon's loose tail: a wavy band hanging down, its end cut in a V, glowing round its edge (the
+ * guides' green, pulsing), the ribbon's colour (`currentColor`).
+ */
+function tailPicture(): string {
+  const band =
+    'M22,0 C15,30 35,50 27,80 C23,98 30,112 30,128 L38,120 L46,128 C46,110 40,97 43,80 C49,50 31,30 40,0 Z';
+  return `<svg viewBox="0 0 64 132" aria-hidden="true">
+    <path class="glow" d="${band}" fill="none" stroke="var(--guide-glow)" stroke-width="12" stroke-linejoin="round"/>
+    <path d="${band}" fill="currentColor" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M30,8 C26,32 40,52 34,78" stroke="#fff" stroke-opacity="0.45" stroke-width="3" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+
+/** The bow on the box's lid: two ribbon loops and a knot (the ribbon's colour, `currentColor`). */
+function bowPicture(): string {
+  return `<svg viewBox="-50 -30 100 60" aria-hidden="true">
+    <path d="M-4,0 C-30,-34 -50,-20 -44,-2 C-40,12 -18,10 -4,0 Z" fill="currentColor" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M4,0 C30,-34 50,-20 44,-2 C40,12 18,10 4,0 Z" fill="currentColor" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-26,-6 C-30,-14 -36,-12 -36,-6" stroke="#fff" stroke-opacity="0.5" stroke-width="3" fill="none"/>
+    <circle r="9" fill="currentColor" stroke="#fff" stroke-width="4"/>
+  </svg>`;
 }
 
 /** A seed: a plump brown teardrop with a little apple of its colour beside it, and a sprout. */

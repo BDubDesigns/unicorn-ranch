@@ -47,7 +47,7 @@ export const voice = {
     joins: 'A wild unicorn hops the fence and joins her',
     wildArrives: 'A wild unicorn arrives at the fence',
     cropReady: 'Crops in the greenhouse are ready (its bubble pops up over the roof)',
-    cropSeeds: 'A sticker book row’s prize is a crop’s seeds (its box has opened)',
+    prize: 'A sticker book row’s prize comes out of its box (she pulled the ribbon): Dad names it',
     nameAsk: 'The naming card comes up (the first time the game opens)',
     opening: 'The opening, first game only: each step as it comes, or a nudge if she waits',
     guide:
@@ -1000,29 +1000,71 @@ export const voice = {
       on: 'guide',
       cooldownS: 0,
     },
+    // Her first prize box (queue 42): pull its ribbon (the ✓'s line, "A prize for you! Tap the tick
+    // to keep it!", went: Dad names the prize instead, and the ✓ glows).
     {
-      id: 'guide-prize',
+      id: 'guide-ribbon',
       who: 'narrator',
-      words: 'A prize for you! Tap the tick to keep it!',
+      words: 'A present for you! Pull the ribbon to open it!',
       on: 'guide',
       cooldownS: 0,
     },
-    // A row's prize is a crop's seeds (queue 41; Dec 14): its basket's on the greenhouse's bench
-    // now. Text-to-speech till Brandon records them.
+    {
+      id: 'guide-ribbon-nudge',
+      who: 'narrator',
+      words: 'Pull the ribbon!',
+      on: 'guide',
+      cooldownS: 0,
+    },
+    // Dad names every prize as it comes out of its box (queue 42; Brandon, Dec 14: "it seems like
+    // she didn't earn anything"): one prize's line (`prize: 'seed:green'`) above its kind's
+    // (`prize: 'hair'`). A crop's seeds since queue 41. Text-to-speech till Brandon records them.
+    {
+      id: 'prize-green-seed',
+      who: 'narrator',
+      words: 'A green apple seed! Let’s plant it in the orchard!',
+      on: 'prize',
+      prize: 'seed:green',
+      cooldownS: 0,
+    },
+    {
+      id: 'prize-golden-seed',
+      who: 'narrator',
+      words: 'A golden apple seed! Let’s plant it in the orchard!',
+      on: 'prize',
+      prize: 'seed:golden',
+      cooldownS: 0,
+    },
     {
       id: 'prize-carrot-seeds',
       who: 'narrator',
       words: 'Carrot seeds! Let’s plant them in the greenhouse!',
-      on: 'cropSeeds',
-      crop: 'carrot',
+      on: 'prize',
+      prize: 'crop:carrot',
       cooldownS: 0,
     },
     {
       id: 'prize-strawberry-seeds',
       who: 'narrator',
       words: 'Strawberry seeds! Let’s plant them in the greenhouse!',
-      on: 'cropSeeds',
-      crop: 'strawberry',
+      on: 'prize',
+      prize: 'crop:strawberry',
+      cooldownS: 0,
+    },
+    {
+      id: 'prize-hair',
+      who: 'narrator',
+      words: 'A new hairstyle! Try it on at your mirror!',
+      on: 'prize',
+      prize: 'hair',
+      cooldownS: 0,
+    },
+    {
+      id: 'prize-shirt',
+      who: 'narrator',
+      words: 'A new shirt! Try it on at your mirror!',
+      on: 'prize',
+      prize: 'shirt',
       cooldownS: 0,
     },
     // The "who goes to rest?" card (queue 10): Dad asks which goes in, and what to do (she can't

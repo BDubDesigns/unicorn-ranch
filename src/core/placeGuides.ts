@@ -31,7 +31,8 @@ import { areaAt } from './walk';
  *   line: she plays); back from the mirror, done (the praise names the door, which glows).
  * - book: her first time in the sticker book with one to pick. "pick", then "stick"; done once it's
  *   on the page.
- * - prize: her first full row's prize. "take" (its ✓); done once she has.
+ * - prize: her first full row's prize (queue 42). "ribbon" (its box's ribbon tail: pull it);
+ *   untied, "take" (no line: Dad names the prize, then its ✓ glows); done once she has.
  */
 export type PlacePart =
   | 'tree'
@@ -52,6 +53,7 @@ export type PlacePart =
   | 'tried'
   | 'pick'
   | 'stick'
+  | 'ribbon'
   | 'take';
 
 /**
@@ -68,7 +70,7 @@ export const placeWaits: Readonly<Record<PlaceId, readonly PlacePart[]>> = {
   strawberry: ['berry'],
   house: ['mirror'],
   book: ['pick', 'stick'],
-  prize: [],
+  prize: ['ribbon'],
 };
 
 /** Where a place guide began (what "done" is measured from). */
@@ -254,8 +256,11 @@ export function placeNow(
       if (state.stickers.length > at.from) return part('stick', false, true);
       return part(state.book?.chosen ? 'stick' : 'pick', true);
     }
-    case 'prize':
-      return part('take', false, !state.book?.prize);
+    case 'prize': {
+      const book = state.book;
+      if (!book?.prize) return part('take', false, true);
+      return book.untiedS === null ? part('ribbon', true) : part('take', false);
+    }
   }
 }
 

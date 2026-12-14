@@ -111,13 +111,40 @@ export const stickers = {
     squish: { wide: 1.22, flat: 0.74 },
     // Let go anywhere else, it floats back to where she took it from.
     backS: 0.3,
-    // The prize box opens this long after the row's last sticker sticks (after its squish), its
-    // lid popping off over `openS`.
+    // The prize box comes this long after the row's last sticker sticks (after its squish).
     prizeAfterS: 0.75,
-    openS: 0.6,
-    // A crop's seeds: Dad says so (its `cropSeeds` line) this long after the row filled, once the
-    // box is open and its jingle's rung (or as she shuts it, if she's quicker).
-    sayAfterS: 1.5,
+  },
+  // Unboxing a prize (queue 42; Brandon, Dec 14: "can we give a little pizazz to the unboxing? Can
+  // we let her pull a ribbon to untie the box and it falls open and reveals the item inside?", then
+  // "Yes your defaults"). The box comes closed, a bow on its lid and one ribbon tail hanging down
+  // its front, glowing. She drags the tail (as she drags a sticker): the bow shrinks as she pulls,
+  // and once her finger's gone `pullPx` (the page's px) it pulls loose. Let go sooner, the tail
+  // springs back over `backS`. Waiting, the tail wiggles over `wiggleS`, `wiggleAfterS` after the
+  // box comes and every `wiggleEveryS`. Pulled loose (times from then, s): the ribbon slides off
+  // over `ribbonS`; the lid pops at `lidAtS` (over `lidS`); the four sides fall open flat at
+  // `sidesAtS` (over `sidesS`); the prize rises at `riseAtS` (over `riseS`) with `sparkles`
+  // sparkles flying out over `sparkleS` and the chime; Dad names it at `sayAfterS` (its `prize`
+  // line); the ✓ comes at `takeAtS`. The box is `size` (the page's px: across, tall, deep), seen
+  // from `tilt` (degrees: looking down on it, and turned). Every number's a guess for his feel test.
+  unbox: {
+    pullPx: 90,
+    backS: 0.3,
+    wiggleAfterS: 4,
+    wiggleEveryS: 4,
+    wiggleS: 0.7,
+    ribbonS: 0.4,
+    lidAtS: 0.2,
+    lidS: 0.45,
+    sidesAtS: 0.45,
+    sidesS: 0.55,
+    riseAtS: 0.8,
+    riseS: 0.6,
+    sparkles: 8,
+    sparkleS: 0.9,
+    sayAfterS: 1.4,
+    takeAtS: 1.9,
+    size: { across: 118, tall: 88, deep: 104 },
+    tilt: { down: 16, turn: 24 },
   },
   // The peel as she takes a sticker off its backing, the squish as it presses down (with a soft
   // thud) and the prize box's jingle: recorded sounds (`sample`, src/data/sounds.ts, queue 37),

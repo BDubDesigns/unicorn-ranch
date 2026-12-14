@@ -933,8 +933,14 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     if (line.crop !== undefined) {
       known(data.crops, line.crop, [...at, 'crop'], 'crop');
-      if (line.on !== 'cropReady' && line.on !== 'cropSeeds') {
-        issue([...at, 'crop'], 'Only a crop-ready or crop-seeds line is about a crop');
+      if (line.on !== 'cropReady') issue([...at, 'crop'], 'Only a crop-ready line is about a crop');
+    }
+    if (line.prize !== undefined) {
+      if (line.on !== 'prize') issue([...at, 'prize'], 'Only a prize line is about a prize');
+      const given = data.stickers.prizes.map(prizeKey);
+      const kinds = data.stickers.prizes.map((p) => p.kind as string);
+      if (!given.includes(line.prize) && !kinds.includes(line.prize)) {
+        issue([...at, 'prize'], `No sticker book row gives "${line.prize}"`);
       }
     }
     if (line.about !== undefined) {
@@ -1166,10 +1172,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (invites.againS <= invites.showS) {
     issue(['guides', 'invites', 'againS'], 'Comes again before it has stopped glowing (showS)');
   }
-  // A prize's line waits for its box to open.
-  const { feel } = data.stickers;
-  if (guides.places.prize.sayAfterS < feel.prizeAfterS + feel.openS) {
-    issue(['guides', 'places', 'prize', 'sayAfterS'], 'Said before its box has opened');
+  // A prize's ribbon line waits for its box to come.
+  if (guides.places.prize.sayAfterS < data.stickers.feel.prizeAfterS) {
+    issue(['guides', 'places', 'prize', 'sayAfterS'], 'Said before its box has come');
   }
   // A crop's first-ready guide is about a crop the greenhouse grows.
   for (const place of ['carrot', 'strawberry'] as const) {
@@ -1605,16 +1610,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   const prizesSeen = new Set<string>();
   for (const [index, prize] of stickers.prizes.entries()) {
     const at = (...path: Path): Path => ['stickers', 'prizes', index, ...path];
-    const what =
-      prize.kind === 'seed'
-        ? prize.apple
-        : prize.kind === 'crop'
-          ? prize.crop
-          : prize.kind === 'hair'
-            ? prize.hair
-            : prize.shirt;
-    const key = `${prize.kind}:${what}`;
-    if (prizesSeen.has(key)) issue(at(), `The ${prize.kind} "${what}" is a prize twice`);
+    const key = prizeKey(prize);
+    if (prizesSeen.has(key)) issue(at(), `The prize "${key}" is given twice`);
     prizesSeen.add(key);
     if (prize.kind === 'seed') {
       known(data.apples, prize.apple, at('apple'), 'apple');
@@ -1630,8 +1627,6 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       if (bed?.seeds === undefined) {
         issue(at('crop'), `No greenhouse bed of ${prize.crop} with a seed basket to win`);
       }
-      const said = data.voice.lines.some((l) => l.on === 'cropSeeds' && l.crop === prize.crop);
-      if (!said) issue(at('crop'), `No cropSeeds line for ${prize.crop}`);
     }
     if (prize.kind === 'hair') {
       known(wardrobe.hair, prize.hair, at('hair'), 'hairstyle');
@@ -1641,6 +1636,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       known(wardrobe.shirts, prize.shirt, at('shirt'), 'shirt');
       if (prize.shirt === data.hero.shirt) issue(at('shirt'), 'She starts in that shirt');
     }
+    // Dad names every prize as it comes out of its box (queue 42): a line for it, or its kind.
+    const named = data.voice.lines.some(
+      (l) => l.on === 'prize' && (l.prize === key || l.prize === prize.kind),
+    );
+    if (!named) issue(at(), `No prize line for ${key} (or its kind)`);
   }
   // Every seed basket on the greenhouse's bench is a prize (queue 41: the bench starts bare, so a
   // crop no row gives could never be planted).
@@ -1650,9 +1650,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue(['greenhouse', 'beds', index, 'crop'], `No sticker book row gives ${bed.crop} seeds`);
     }
   }
-  // Dad's crop-seeds line waits for its box to open.
-  if (stickers.feel.sayAfterS < stickers.feel.prizeAfterS + stickers.feel.openS) {
-    issue(['stickers', 'feel', 'sayAfterS'], 'Said before its box has opened');
+  // Unboxing (queue 42): the box opens in order (the ribbon off, the lid, the sides, the prize
+  // rising), Dad names it once it's up, and the ✓ comes after.
+  const { unbox } = stickers;
+  const unboxAt = (...path: Path): Path => ['stickers', 'unbox', ...path];
+  if (unbox.lidAtS > unbox.sidesAtS)
+    issue(unboxAt('sidesAtS'), 'The sides fall before the lid pops');
+  if (unbox.sidesAtS > unbox.riseAtS) issue(unboxAt('riseAtS'), 'It rises before the sides fall');
+  if (unbox.sayAfterS < unbox.riseAtS) issue(unboxAt('sayAfterS'), 'Named before it rises');
+  if (unbox.takeAtS < unbox.riseAtS + unbox.riseS) {
+    issue(unboxAt('takeAtS'), 'The ✓ comes before the prize has risen');
   }
   for (const [part, key] of Object.entries(stickers.look.colours)) {
     colour(key, ['stickers', 'look', 'colours', part]);
@@ -1756,6 +1763,20 @@ export class GameDataError extends Error {
 }
 
 /** Validates raw game data. Bad data throws with every problem listed, so it fails loudly at startup. */
+/** A prize as 'kind:name' ('seed:green', 'crop:carrot', 'hair:loose'). */
+function prizeKey(prize: GameData['stickers']['prizes'][number]): string {
+  switch (prize.kind) {
+    case 'seed':
+      return `seed:${prize.apple}`;
+    case 'crop':
+      return `crop:${prize.crop}`;
+    case 'hair':
+      return `hair:${prize.hair}`;
+    case 'shirt':
+      return `shirt:${prize.shirt}`;
+  }
+}
+
 export function parseGameData(raw: unknown): GameData {
   const result = gameDataSchema.safeParse(raw);
   if (!result.success) {
