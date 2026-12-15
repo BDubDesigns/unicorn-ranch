@@ -2935,12 +2935,14 @@ export const cameraSchema = z.object({
     rest: vec3,
     /**
      * At the trough: where her hand holds the hose (camera frame, m), the nozzle `nozzle` m long
-     * and `nozzleColour` (brass, like a real hose's), and how near (CSS px) the valve wheel's middle a finger has to land to turn it (a big target).
+     * and `nozzleColour` (brass, like a real hose's). A finger landing within `wheelGrab` times the
+     * valve wheel's radius as drawn (at least `wheelLeastPx` CSS px) of its middle turns it.
      */
     hold: vec3,
     nozzle: positive,
     nozzleColour: paletteKey,
-    wheelPx: positive,
+    wheelGrab: z.number().min(1),
+    wheelLeastPx: positive,
     size: positive,
     sleeve: positive,
     tilt: z.number(),

@@ -118,10 +118,13 @@ export const camera = {
     hold: [0.16, -0.36, -1.05],
     nozzle: 0.12,
     nozzleColour: 'brass',
-    // A finger landing this near the valve wheel's middle turns it (about twice the wheel drawn:
-    // still a big target). 70 px until queue 43: with every tool landing 10% above her finger,
-    // the finger for the orchard tree's near roots came down 64 px from its wheel, and turned it.
-    wheelPx: 50,
+    // A finger landing within `wheelGrab` times the valve wheel's radius as drawn (and at least
+    // `wheelLeastPx`) of its middle turns it: still a big target. Until queue 43 it was a fixed
+    // 70 px; with every tool landing 10% above her finger, the finger for the orchard tree's
+    // near roots came down beside the wheel and turned it (upright 64 px away; sideways, where
+    // it's drawn smaller, 53).
+    wheelGrab: 1.6,
+    wheelLeastPx: 30,
     size: 0.13,
     sleeve: 1.1,
     tilt: 0.8,

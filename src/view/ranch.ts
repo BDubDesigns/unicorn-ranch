@@ -1120,7 +1120,7 @@ export class RanchView {
       const wheel = this.#hoseTap ? this.#wheelOnScreen() : null;
       const off = wheel ? Math.hypot(event.clientX - wheel.x, event.clientY - wheel.y) : Infinity;
       this.#turning =
-        wheel && off <= this.#data.camera.hand.wheelPx
+        wheel && off <= this.wheelGrabPx
           ? { angle: Math.atan2(event.clientY - wheel.y, event.clientX - wheel.x) }
           : null;
     });
@@ -1507,6 +1507,21 @@ export class RanchView {
     const hose = this.#hoseTap?.hose ?? this.#trough.hose;
     const [x, y] = this.#screenOfPoint(hose.wheel(new THREE.Vector3()).at);
     return { x, y };
+  }
+
+  /**
+   * How near the valve wheel's middle (CSS px) a finger has to land to turn it: `wheelGrab` times
+   * the wheel's radius as drawn on this screen, at least `wheelLeastPx` (what you see is what
+   * counts: a fixed px grab reached past a small wheel sideways onto the tree's roots beside it).
+   */
+  get wheelGrabPx(): number {
+    const hose = this.#hoseTap?.hose ?? this.#trough.hose;
+    const { at, radius } = hose.wheel(new THREE.Vector3());
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.#camera.quaternion);
+    const [x0, y0] = this.#screenOfPoint(at);
+    const [x1, y1] = this.#screenOfPoint(at.clone().addScaledVector(right, radius));
+    const { wheelGrab, wheelLeastPx } = this.#data.camera.hand;
+    return Math.max(wheelLeastPx, Math.hypot(x1 - x0, y1 - y0) * wheelGrab);
   }
 
   /** Where a point in the world is on the screen, in CSS pixels. */
