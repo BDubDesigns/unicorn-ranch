@@ -29,16 +29,12 @@ export const foals = {
   // back from its parent's rump. It walks faster than its parent the further off it is, up to
   // `catchUp` times a unicorn's walk; when it can't walk straight to its spot, it goes the way its
   // parent went (kept as points `step` m apart). Guesses, checked on the meshes with
-  // tools/shots/beats.mjs. Rounding a building (`corner`): walking, it looks `lookM` m ahead along
-  // its parent's way (every `everyM` m), and where a wall's coming that will leave it no room on its
-  // side, with room on the other the whole way, it crosses to the other now, round its parent's
-  // back, before it's cut off (queue 46; Idea Inbox, Dec 13: on the greenhouse's side, it was
-  // squeezed in behind its parent for about 3 s). It keeps to that side while the side it left is
-  // walled off ahead, and `keepS` more, so a sharp turn or a post doesn't send it back. Where
-  // there's no room on either side (the walk home squeezes between the wedding arch and the
-  // greenhouse) it falls in behind its parent (Brandon, Dec 13: "Let it trail"), for up to `maxS` s
-  // from when it was within `near` m of one of `buildings` (the tests hold it to that). Anywhere
-  // else it's never at its parent's heel. (`lookM` and `keepS` are guesses.)
+  // tools/shots/beats.mjs. Rounding a building (`corner`; Brandon, Dec 13: "Let it trail"): where
+  // a building's wall cuts it off from its side as its parent walks along it, it falls in behind its
+  // parent to get round, for up to `maxS` s from when it was within `near` m of the wall of one of
+  // `buildings`. Anywhere else it's never at its parent's heel. (A guess: getting round the
+  // greenhouse's corner took about 3 s, Dec 13; since the arch moved, queue 46, a unicorn and its
+  // foal fit side by side there, and on the walk home it never trails.)
   small: 0.5,
   follow: {
     side: 1.05,
@@ -51,14 +47,7 @@ export const foals = {
     behind: 0.45,
     catchUp: 1.8,
     step: 0.15,
-    corner: {
-      near: 0.5,
-      maxS: 2.5,
-      buildings: ['stable', 'house', 'school', 'greenhouse', 'arch'],
-      lookM: 3,
-      everyM: 0.25,
-      keepS: 1.5,
-    },
+    corner: { near: 0.5, maxS: 4, buildings: ['stable', 'house', 'school', 'greenhouse'] },
   },
   // Growing up (queue 26; Brandon, Dec 9: "it grows with time", then "Yes to all"): it grows while
   // it's out with her, over `grownS` of play (about 10 minutes), in three visible sizes (`sizes`,

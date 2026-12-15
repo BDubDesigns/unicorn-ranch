@@ -194,9 +194,13 @@ export const ranch = {
     // The wedding arch (queue 24, Brandon's garden idea: "at the orchard's edge by the plots"),
     // on the lawn below the path, facing the way she comes in: white posts with a round top,
     // twined with flowers. A tap walks her to stand in front of it (`wedding.places.hero`), and the
-    // picker comes up. Its look and spot are guesses.
+    // picker comes up. Its look is a guess. Its spot: 0.9 m further from the greenhouse and 0.15 m
+    // nearer the plots than it first stood (queue 46, Brandon's pick, Dec 14), so a unicorn and its
+    // foal walking home fit side by side between it and the greenhouse (the foal was squeezed in
+    // behind its parent there for about 3 s), with both of the couple's places still inside the
+    // orchard.
     arch: {
-      at: [19.8, 2.3],
+      at: [20.7, 2.15],
       yaw: 0,
       size: [1.7, 2.2, 0.3],
       post: 0.07,
@@ -383,14 +387,15 @@ export const ranch = {
     // The orchard's lawn, below and right of the plots (Dec 8 playtest: it was a big empty lawn),
     // clear of the plots, the path, the tap and the sign: an old stump, a log, a rock, mushrooms,
     // tufts of long grass and patches of flowers.
-    { model: 'log', at: [23.2, 3.9], yaw: 1.3, scale: 2.0 },
-    { model: 'stone_largeA', at: [22.4, 2.5], yaw: 0.8, scale: 1.3 },
+    // (The log and the big stone a little further out since the arch moved east, queue 46, clear
+    // of where the couple stand.)
+    { model: 'log', at: [23.5, 4.55], yaw: 1.3, scale: 2.0 },
+    { model: 'stone_largeA', at: [23.4, 1.9], yaw: 0.8, scale: 1.3 },
     // (The greenhouse stands where an old stump, mushrooms and a tuft of grass were.)
     { model: 'mushroom_redGroup', at: [23.6, 2.6], yaw: 2.3, scale: 2 },
     { model: 'flower_purpleB', at: [18.2, 1.3], yaw: 0.5, scale: 2.2 },
-    // (Two more flowers framing her apple crates, either side of them: they stand where the
-    // flowers did.)
-    { model: 'flower_yellowB', at: [20.15, 1.25], yaw: 2.0, scale: 2.2 },
+    // (A flower beside her apple crates, and one out on the lawn where the crates first stood.)
+    { model: 'flower_yellowB', at: [20.05, 0.7], yaw: 2.0, scale: 2.2 },
     { model: 'flower_purpleB', at: [22.85, 0.95], yaw: 1.4, scale: 2.2 },
     { model: 'flower_yellowB', at: [24.2, -2.0], yaw: 0.6, scale: 2.2 },
   ],
@@ -485,15 +490,15 @@ export const ranch = {
   orchardFence: { model: 'fence_simple', scale: 1.3, radius: 5.5, gap: 2.6, toward: [13.9, 1.3] },
   // Her apple crates (queue 47), out on the orchard's lawn (Brandon, Dec 14, trying them at the
   // tree's foot: "I thought the whole point was to add apple crates around the yard so it looked
-  // less empty not crowd the tree?"): on the bare lawn in front of the third plot, between the
-  // path along the plots and the big stone, right of the arch (so it never hides them from the
+  // less empty not crowd the tree?"): on the bare lawn in front of the first two plots, between
+  // the path along them and the back of the arch (left of it, so it never hides them from the
   // map), a step clear of each (room for her between, or none, so she never wedges in a gap). A
   // column of two crates for each colour, red, green and golden from the left (each column fills
   // front first), so every tree's apples have their own and picking one colour never moves
   // another. Clear of the path's stones and where the wedding's couple stand. Its spot and sizes
   // are guesses for Brandon to judge.
   appleCrates: {
-    at: [21.62, 0.54],
+    at: [19.0, 0.55],
     yaw: 0,
     kinds: ['red', 'green', 'golden'],
     apart: 0.06,

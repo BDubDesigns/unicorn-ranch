@@ -503,18 +503,9 @@ function stepRules(state: GameState, dt: number, data: GameData): GameState {
     if (!record || !parent || inWedding(state, parent.look)) continue;
     // (As big as it's grown: further out from its parent as it grows wider.)
     const size = foalSize(record, data);
-    const followed = followParent(
-      unicorn,
-      parent,
-      record.way,
-      dt,
-      data,
-      hero.at,
-      size,
-      record.keep,
-    );
+    const followed = followParent(unicorn, parent, record.way, dt, data, hero.at, size);
     moved[index] = followed.foal;
-    foals = foals.map((f) => (f === record ? { ...f, way: followed.way, keep: followed.keep } : f));
+    foals = foals.map((f) => (f === record ? { ...f, way: followed.way } : f));
   }
   // Thirst and hunger build; a unicorn at the trough drinks from it, at the manger eats from it.
   // Loneliness builds too, but not while she's with it or it's still full of love; and tangles,

@@ -5,7 +5,15 @@ import { keepName, pickName } from '../src/core/naming';
 import { fromSave, toSave } from '../src/core/save';
 import { newGame, step, touchUnicorn, type GameState } from '../src/core/state';
 import { bodyOf, fits, inFrame } from '../src/core/care';
-import { obstacles, onGround, pushOut, spotAt, standPoint, type Point } from '../src/core/walk';
+import {
+  obstacles,
+  onGround,
+  pushOut,
+  spotAt,
+  standPoint,
+  type Obstacle,
+  type Point,
+} from '../src/core/walk';
 import {
   archPoint,
   brides,
@@ -284,7 +292,7 @@ describe('a foal', () => {
     expect(s.unicorns.find((u) => u.look === look)?.at).toEqual(popped);
   });
 
-  it('walks home beside its parent, never in it or behind it (but where there’s no room either side), clear of the greenhouse’s wall, and is never left behind', () => {
+  it('walks home beside its parent, never in it or behind it, clear of the greenhouse’s wall, and is never left behind', () => {
     let s = wed(twoOut(), first, midnight);
     const look = s.foals[0]?.look ?? '';
     const radius = data.foals.follow.footprint * data.foals.small;
@@ -300,7 +308,8 @@ describe('a foal', () => {
       run = { s: 0, byWall: false };
     };
     let inside = 0;
-    // (Queue 46: it crosses to the open side before the greenhouse's wall can squeeze it.)
+    // (Queue 46: with the arch moved, it fits beside its parent between the arch and the
+    // greenhouse, so it's never squeezed against the greenhouse's wall.)
     let byGreenhouseS = 0;
     const greenhouse = obstacles(data).find((o) => o.spot === 'greenhouse');
     if (!greenhouse) throw new Error('no greenhouse');
@@ -313,8 +322,9 @@ describe('a foal', () => {
       if (pushOut(bodyOf(parent, data), foal.at, radius)) inside += frame;
       if (pushOut(greenhouse, foal.at, data.foals.follow.corner.near)) byGreenhouseS += frame;
       // Never following right behind it, its head at its rump (only passing round its back to its
-      // other side, where there's no room on this one), but where a building (or the arch) leaves
-      // no room either side (Brandon, Dec 13: "Let it trail"), by that wall on the way.
+      // other side, where there's no room on this one), and on this walk never trailing to get
+      // round a building either (Brandon, Dec 13: "Let it trail" was for the greenhouse's corner,
+      // which the arch's move, queue 46, left room at).
       const [x, z] = local(parent, foal.at);
       // (Within `arrive` of its tight spot it's at its side, as it stands at the end: catching up
       // along its parent's flank there isn't at its heel.)
@@ -325,9 +335,9 @@ describe('a foal', () => {
     ended();
     expect(most).toBeLessThan(side * 3);
     expect(longest).toBeLessThan(1.5);
-    expect(roundingS).toBeLessThan(data.foals.follow.corner.maxS);
-    expect(inside).toBe(0);
+    expect(roundingS).toBe(0);
     expect(byGreenhouseS).toBe(0);
+    expect(inside).toBe(0);
     // Home on the ranch, standing at its parent's shoulder, facing its way.
     const foal = s.unicorns.find((u) => u.look === look);
     const parent = s.unicorns.find((u) => u.look === s.foals[0]?.follows);
@@ -396,7 +406,7 @@ describe('a foal', () => {
     const s = wed(twoOut(), first, midnight);
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
-    const kept = (f: FoalState): Omit<FoalState, 'way' | 'keep' | 'switchS' | 'reactS'> => ({
+    const kept = (f: FoalState): Omit<FoalState, 'way' | 'switchS' | 'reactS'> => ({
       look: f.look,
       looks: f.looks,
       parents: f.parents,
@@ -417,6 +427,20 @@ describe('a foal', () => {
 });
 
 describe('the arch', () => {
+  it('leaves a unicorn and its foal room to walk side by side past the greenhouse', () => {
+    // (Queue 46: at 1.25 m apart, the foal was squeezed in behind its parent there.) Side by side
+    // they're the parent's half-width, the foal's place out from it, and the foal's half-width
+    // across; each box grown by half of that, as walking pushes out of things, mustn't meet.
+    const foal = data.foals.follow.footprint * data.foals.small;
+    const across = data.walk.unicorn.radius + data.foals.follow.side + foal;
+    const box = (spot: string): Obstacle => {
+      const o = obstacles(data).find((b) => b.spot === spot);
+      if (!o) throw new Error(`no ${spot}`);
+      return { ...o, half: [o.half[0] + across / 2, o.half[1] + across / 2] };
+    };
+    expect(boxesMeet(box('arch'), box('greenhouse'))).toBe(false);
+  });
+
   it('has everyone standing on the ground, clear of every spot', () => {
     const { places } = data.wedding;
     for (const p of [
@@ -435,6 +459,37 @@ describe('the arch', () => {
     for (const p of couplePlaces(data)) expect(clear(p, unicorn.radius), String(p)).toBe(true);
   });
 });
+
+/** Whether two boxes on the ground meet: no side of either separates them (exact for two boxes). */
+function boxesMeet(a: Obstacle, b: Obstacle): boolean {
+  const corners = (o: Obstacle): Point[] =>
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([sx = 0, sz = 0]): Point => {
+      const x = sx * o.half[0];
+      const z = sz * o.half[1];
+      return [
+        o.at[0] + x * Math.cos(o.yaw) + z * Math.sin(o.yaw),
+        o.at[1] - x * Math.sin(o.yaw) + z * Math.cos(o.yaw),
+      ];
+    });
+  const axes = [a.yaw, b.yaw].flatMap((yaw): Point[] => [
+    [Math.cos(yaw), -Math.sin(yaw)],
+    [Math.sin(yaw), Math.cos(yaw)],
+  ]);
+  return axes.every(([ax, az]) => {
+    const span = (o: Obstacle): [number, number] => {
+      const dots = corners(o).map(([x, z]) => x * ax + z * az);
+      return [Math.min(...dots), Math.max(...dots)];
+    };
+    const [a0, a1] = span(a);
+    const [b0, b1] = span(b);
+    return a0 < b1 && b0 < a1;
+  });
+}
 
 function sub(a: readonly number[] | undefined, b: readonly number[]): [number, number] {
   return [(a?.[0] ?? Infinity) - (b[0] ?? 0), (a?.[1] ?? Infinity) - (b[1] ?? 0)];

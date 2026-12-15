@@ -468,7 +468,6 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
       ...foal,
       ageS: Math.min(foal.ageS, data.foals.growth.grownS),
       way: [],
-      keep: null,
       switchS: data.foals.switchS.min,
       reactS: null,
     })),
