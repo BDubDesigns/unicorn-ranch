@@ -183,14 +183,14 @@ const views = {
       await settle(page);
     },
   },
-  // Crates (queue 47). The apple crates out on the orchard's lawn, from the map there (the whole
-  // orchard) empty, with a few and full, and from the follow camera at the tree; the greenhouse's
+  // Crates (queue 47). The apple crates, a farm stand behind the tap (queue 46), from the map there
+  // (the whole orchard) empty, with a few and full, and from the follow camera at the tree; the greenhouse's
   // crate for each crop with a few, just before and after a strawberry's picked, and full.
   ...Object.fromEntries(
     [
       ['empty', ''],
       ['few', '&basket=red:4,green:2'],
-      ['full', '&basket=red:18,green:18,golden:18'],
+      ['full', '&basket=red:9,green:9,golden:9'],
     ].map(([name, basket]) => [
       `orchard-crates-${name}`,
       {
