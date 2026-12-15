@@ -394,9 +394,8 @@ export const ranch = {
     // (The greenhouse stands where an old stump, mushrooms and a tuft of grass were.)
     { model: 'mushroom_redGroup', at: [23.6, 2.6], yaw: 2.3, scale: 2 },
     { model: 'flower_purpleB', at: [18.2, 1.3], yaw: 0.5, scale: 2.2 },
-    // (A flower beside her apple crates, and one out on the lawn where the crates first stood.)
-    { model: 'flower_yellowB', at: [20.05, 0.7], yaw: 2.0, scale: 2.2 },
-    { model: 'flower_purpleB', at: [22.85, 0.95], yaw: 1.4, scale: 2.2 },
+    { model: 'flower_yellowB', at: [21.4, 1.3], yaw: 2.0, scale: 2.2 },
+    { model: 'flower_purpleB', at: [21.9, 0.9], yaw: 1.4, scale: 2.2 },
     { model: 'flower_yellowB', at: [24.2, -2.0], yaw: 0.6, scale: 2.2 },
   ],
   // The gate she first came in by (queue 31, the opening; Brandon, Dec 12: "The gate opens and she
@@ -490,25 +489,28 @@ export const ranch = {
   orchardFence: { model: 'fence_simple', scale: 1.3, radius: 5.5, gap: 2.6, toward: [13.9, 1.3] },
   // Her apple crates (queue 47), out on the orchard's lawn (Brandon, Dec 14, trying them at the
   // tree's foot: "I thought the whole point was to add apple crates around the yard so it looked
-  // less empty not crowd the tree?"): on the bare lawn in front of the first two plots, between
-  // the path along them and the back of the arch (left of it, so it never hides them from the
-  // map), a step clear of each (room for her between, or none, so she never wedges in a gap). A
-  // column of two crates for each colour, red, green and golden from the left (each column fills
-  // front first), so every tree's apples have their own and picking one colour never moves
-  // another. Clear of the path's stones and where the wedding's couple stand. Its spot and sizes
-  // are guesses for Brandon to judge.
+  // less empty not crowd the tree?"): a farm stand on the open grass behind the tap, beside the
+  // sign home, where the orchard opens from the lane, turned along the fence. Off the wedding's
+  // way in and home (the lawn in front of the arch is its stage, and between the path and the arch
+  // a row this big turned the couple aside), and a step clear of every path, plot and trunk. One
+  // big crate for each colour, golden, green and red toward the tap, nine apples each, so every
+  // tree's apples have their own and picking one colour never moves another; and a stack of three
+  // empty ones at the sign's end (it peeks over the sign), for the look of a working orchard,
+  // tall enough to read from the map.
+  // Its spot and sizes are guesses for Brandon to judge.
   appleCrates: {
-    at: [19.0, 0.55],
-    yaw: 0,
+    at: [15.45, -1.9],
+    yaw: Math.PI + 0.45,
     kinds: ['red', 'green', 'golden'],
-    apart: 0.06,
-    count: 2,
-    gap: 0.04,
-    size: [0.44, 0.26, 0.32],
+    apart: 0.08,
+    count: 1,
+    gap: 0.05,
+    size: [0.56, 0.3, 0.5],
     slats: 3,
     cols: 3,
-    rows: 2,
-    item: 0.65,
+    rows: 3,
+    item: 0.75,
+    stack: 3,
     colours: { wood: 'wood', dark: 'woodDark' },
   },
 } satisfies GameDataInput['ranch'];

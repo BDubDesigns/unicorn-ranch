@@ -48,13 +48,23 @@ function fromGroup(crates: Crates, x: number, z: number): Point {
   return [crates.at[0] + x * c + z * s, crates.at[1] - x * s + z * c];
 }
 
+/** How many columns the group has: one for each kind, and one for its stack of spares, if any. */
+function columns(crates: Crates): number {
+  return crates.kinds.length + (crates.stack > 0 ? 1 : 0);
+}
+
+/** The column of spare crates (stacked up, empty), if the group has one: it's the last. */
+export function stackColumn(crates: Crates): number | null {
+  return crates.stack > 0 ? crates.kinds.length : null;
+}
+
 /**
  * The middle of crate `index` (0 the front one) in column `column`, in the group's own frame (x
  * across, the first column on the left; z toward the front).
  */
 export function crateMiddle(column: number, index: number, crates: Crates): Point {
   const [width, , depth] = crates.size;
-  const x = (column - (crates.kinds.length - 1) / 2) * (width + crates.apart);
+  const x = (column - (columns(crates) - 1) / 2) * (width + crates.apart);
   const z = ((crates.count - 1) / 2 - index) * (depth + crates.gap);
   return [x, z];
 }
@@ -79,9 +89,9 @@ export function crateSlot(column: number, index: number, crates: Crates): Point 
 /** The whole group's width and depth (m): its columns side by side, each its crates deep. */
 export function cratesSize(crates: Crates): [number, number] {
   const [width, , depth] = crates.size;
-  const columns = crates.kinds.length;
+  const count = columns(crates);
   return [
-    columns * width + (columns - 1) * crates.apart,
+    count * width + (count - 1) * crates.apart,
     crates.count * depth + (crates.count - 1) * crates.gap,
   ];
 }

@@ -625,7 +625,9 @@ const houseSchema = buildingSchema.extend({
  * (radians, as three.js turns things: 0 lines the columns up along x, facing +z). Each crate is
  * `size` m (across, tall, front to back), its sides of `slats` boards, and holds `cols` × `rows`
  * (across, front to back), what's in it drawn `item` of its size. A kind's crates fill one after
- * another, the front one first, each full before the next; past the last, they stay full.
+ * another, the front one first, each full before the next; past the last, they stay full. At the
+ * right end, `stack` spare crates stand empty, piled one on another (a column of their own, for
+ * the look of a working orchard; none in the greenhouse).
  */
 export const cratesSchema = z.object({
   at: z.tuple([z.number(), z.number()]),
@@ -639,6 +641,7 @@ export const cratesSchema = z.object({
   cols: z.int().min(1),
   rows: z.int().min(1),
   item: positive,
+  stack: z.int().min(0),
 });
 
 const fixtureSchema = z.object({

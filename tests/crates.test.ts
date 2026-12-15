@@ -33,14 +33,23 @@ const apples = data.ranch.appleCrates;
 const room = data.greenhouse.crates;
 
 describe('how they fill', () => {
-  it('holds six a crate, each full before the next, full past the last', () => {
-    expect(crateHolds(apples)).toBe(6);
-    expect(crateFill(0, apples)).toEqual([0, 0]);
-    expect(crateFill(4, apples)).toEqual([4, 0]);
-    expect(crateFill(6, apples)).toEqual([6, 0]);
-    expect(crateFill(7, apples)).toEqual([6, 1]);
-    expect(crateFill(12, apples)).toEqual([6, 6]);
-    expect(crateFill(40, apples)).toEqual([6, 6]);
+  // (Order checked on a column of three crates of six, whatever the data's sizes.)
+  const three = { ...apples, count: 3, cols: 3, rows: 2 };
+
+  it('fills each crate before the next, and stays full past the last', () => {
+    expect(crateHolds(three)).toBe(6);
+    expect(crateFill(0, three)).toEqual([0, 0, 0]);
+    expect(crateFill(4, three)).toEqual([4, 0, 0]);
+    expect(crateFill(6, three)).toEqual([6, 0, 0]);
+    expect(crateFill(7, three)).toEqual([6, 1, 0]);
+    expect(crateFill(18, three)).toEqual([6, 6, 6]);
+    expect(crateFill(40, three)).toEqual([6, 6, 6]);
+    // The data's own: about a harvest's worth or more each colour, and what shows adds up.
+    expect(crateRoom(apples)).toBeGreaterThanOrEqual(data.orchard.harvest);
+    for (const have of [0, 3, crateRoom(apples), crateRoom(apples) + 5]) {
+      const sum = crateFill(have, apples).reduce((a, b) => a + b, 0);
+      expect(sum).toBe(Math.min(have, crateRoom(apples)));
+    }
   });
 
   it('has a column for every colour of apple and a crate for every crop, each its own', () => {
@@ -60,21 +69,21 @@ describe('how they fill', () => {
   });
 
   it('shows the apples she has: picked in, fed out', () => {
-    // Up at the tree with six ripe apples: she picks seven over two harvests' worth.
+    // Up at the tree with three ripe apples: she picks two.
     let s: GameState = { ...newGame(data), basket: { red: 5 } };
-    const shown = (state: GameState): number[] => crateFill(state.basket['red'] ?? 0, apples);
-    expect(shown(s)).toEqual([5, 0]);
+    const shown = (state: GameState): number =>
+      crateFill(state.basket['red'] ?? 0, apples).reduce((a, b) => a + b, 0);
+    expect(shown(s)).toBe(5);
     s = { ...s, picking: true, tree: { ...s.tree, apples: 3, water: 1 } };
     s = pickApple(s, data);
     s = pickApple(s, data);
     expect(s.basket['red']).toBe(7);
-    expect(shown(s)).toEqual([6, 1]);
+    expect(shown(s)).toBe(7);
     // Fed one: it comes out of the crates.
     s = { ...s, picking: false, caring: 0 };
     const fed = feedTreat(holdTreat(s, 'red'), data);
     expect(fed.basket['red']).toBe(6);
-    expect(shown(fed)).toEqual([6, 0]);
-    expect(shown(fed).reduce((a, b) => a + b, 0)).toBe(fed.basket['red']);
+    expect(shown(fed)).toBe(6);
   });
 
   it('never moves one kind when she picks or feeds another', () => {
@@ -126,8 +135,8 @@ describe('how they fill', () => {
   });
 
   it('fills the front crate first', () => {
-    const [, front] = crateMiddle(0, 0, apples);
-    const [, back] = crateMiddle(0, apples.count - 1, apples);
+    const [, front] = crateMiddle(0, 0, three);
+    const [, back] = crateMiddle(0, three.count - 1, three);
     expect(front).toBeGreaterThan(back);
   });
 });
