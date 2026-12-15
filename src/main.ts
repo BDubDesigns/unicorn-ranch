@@ -157,7 +157,8 @@ import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
 import { SettingsCard } from './view/settingsCard';
-import { fromSettings, stepAim, toSettings, type Settings } from './core/settings';
+import { fromSettings, stepAim, toSettings, volumeLevels, type Settings } from './core/settings';
+import { mixer } from './audio/mixer';
 import { ArchCard } from './view/archCard';
 import { PhotoCard, SnapCard } from './view/photoCard';
 import { closePhoto, openPhoto, takePhoto } from './core/photos';
@@ -298,7 +299,10 @@ function load(): GameState {
  * not every few seconds after).
  */
 let saveFailed = false;
+/** Leaving for a fresh game or a restored one (queue 44): nothing's written over it on the way. */
+let leaving = false;
 function save(): void {
+  if (leaving) return;
   // (Nor behind the title: the game stands still till she presses Play. Nor while she's walking in
   // by the gate, off the ranch: the opening plays again from the start.)
   if (sandbox || behindTitle() || comingIn(state)) return;
@@ -329,8 +333,12 @@ function loadSettings(): Settings {
   if (problems.length > 0) logger.log('settings.discarded', { problems: problems.join(', ') });
   const aim = params.get('aim');
   if (aim !== null && aim !== '') settings.aim = stepAim(Number(aim), data);
-  logger.log('settings.loaded', { aim: settings.aim, kept: text !== null });
+  logger.log('settings.loaded', { ...settings, kept: text !== null });
   return settings;
+}
+/** Her volumes (queue 44) into the mixer: every sound of each kind plays through its slider. */
+function mixSettings(): void {
+  mixer.set(volumeLevels(settings), data.settings.volume.curve);
 }
 function keepSettings(): void {
   try {
@@ -340,6 +348,7 @@ function keepSettings(): void {
   }
 }
 let settings = loadSettings();
+mixSettings();
 // Try-on links: ?hair=, ?shirt=, ?horn=, ?frame= and ?look= (another unicorn from the herd, as her
 // first one: ?look=midnight) start in those, for screenshots, tests and showing off an unlock.
 // Names that aren't in the data are left out with a warning.
@@ -1925,15 +1934,88 @@ if (!settingsRoot || !gearButton) throw new Error('Missing #settings');
 const settingsCard = new SettingsCard(settingsRoot, pausedCard, data, {
   change: (changed, why) => {
     if (changed.aim !== settings.aim) logger.log('settings.aim', { aim: changed.aim, why });
+    const was = volumeLevels(settings);
+    const now = volumeLevels(changed);
+    if (Object.entries(now).some(([k, v]) => was[k as keyof typeof was] !== v)) {
+      logger.log('settings.volume', { ...now, why });
+    }
     settings = changed;
     view.settings = settings;
+    mixSettings();
     keepSettings();
   },
   close: () => {
     settingsCard.hide();
     logger.log('settings.closed', { by: 'done' });
   },
+  gate: (opened, heldS) => {
+    logger.log('settings.gate', { opened, heldS: Math.round(heldS * 10) / 10 });
+  },
+  startOver: () => {
+    logger.log('save.startedOver', { playedS: Math.round(state.elapsedS) });
+    try {
+      localStorage.removeItem(data.save.key);
+    } catch (error) {
+      logger.log('save.failed', { when: 'startOver', error: String(error) });
+    }
+    leaveFor();
+  },
+  backup: () => {
+    // The save as it is now (paused: nothing's moving), as a file to keep.
+    const text = toSave(state);
+    const day = new Date().toISOString().slice(0, 10);
+    const name = `${data.settings.grownUps.file}-${day}.json`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    link.download = name;
+    link.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(link.href);
+    }, 10_000);
+    settingsCard.note(`Saved as ${name}.`);
+    logger.log('save.backedUp', { bytes: text.length, playedS: Math.round(state.elapsedS) });
+  },
+  restore: (text, name) => {
+    // Checked as a save is when the game loads: one that doesn't fit is refused whole, and nothing
+    // here changes.
+    const loaded = fromSave(text, data);
+    if ('problem' in loaded) {
+      logger.log('save.restoreRefused', { problem: loaded.problem, bytes: text.length });
+      settingsCard.note(
+        `${name} isn't a ranch this game can load, so nothing was changed. (${loaded.problem})`,
+        true,
+      );
+      return;
+    }
+    settingsCard.askFirst(
+      `Load the ranch in ${name}? The ranch here now will be replaced. (Back it up first to keep it.)`,
+      'Cancel',
+      'Load it',
+      () => {
+        try {
+          localStorage.setItem(data.save.key, text);
+        } catch (error) {
+          logger.log('save.failed', { when: 'restore', error: String(error) });
+          settingsCard.note('This device would not keep it, so nothing was changed.', true);
+          return;
+        }
+        logger.log('save.restored', {
+          bytes: text.length,
+          playedS: Math.round(loaded.state.elapsedS),
+        });
+        leaveFor();
+      },
+    );
+  },
 });
+/**
+ * Starts the game again from what's in the storage now (a fresh game, or a restored one): nothing
+ * of this one is written on the way out. ?test is kept (its hooks), nothing else.
+ */
+function leaveFor(): void {
+  leaving = true;
+  location.replace(`${location.pathname}${params.has('test') ? '?test' : ''}`);
+}
 gearButton.addEventListener('click', () => {
   if (!state.paused) return;
   settingsCard.show(settings);
@@ -1968,6 +2050,8 @@ if (params.has('test')) {
       view.settings = settings;
       keepSettings();
     },
+    // The save as it'd be written now (queue 44's backup round trip compares it).
+    saveText: () => toSave(state),
     // Where the aim's ring is showing (CSS px), or null.
     aimRingAt: () => {
       const ring = document.getElementById('aim-ring');

@@ -22,12 +22,21 @@ export const settings = {
     // across, its line, its colour and how see-through (a guess, from screenshots).
     ring: { px: 64, linePx: 4, colour: 'trim', alpha: 0.9 },
   },
+  // Her volume sliders (queue 44): 🎵 music, 🔔 sounds, 🗣️ voices, each 0 to 1 in steps of
+  // `step`; a slider at `level` plays at `level ** curve` (the ear hears loudness roughly so: half
+  // way sounds about half as loud). Guesses.
+  volume: { step: 0.05, curve: 2 },
+  // Below them, for grown-ups only: pressed and held `holdS` to open (not a sum: the owl teaches
+  // her sums). Brandon, Dec 14: "Yes your picks". Start over (a confirm first) and Back up / Restore
+  // (the save as a file, named `file` and the date).
+  grownUps: { holdS: 3, file: 'unicorn-ranch' },
   card: {
     // The card's size and its parts' (the page's px, as drawn on an upright phone), its colours by
     // palette name, and the dimmed game round it.
     widthPx: 320,
     buttonPx: 72,
     sliderPx: 48,
+    volumePx: 40,
     thumbPx: 44,
     ink: 'cardInk',
     // The live picture: a fingertip and where things land (an apple), drawn at the real distance

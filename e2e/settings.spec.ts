@@ -22,7 +22,7 @@ async function openSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Pause' }).click();
   await expect(body).toHaveAttribute('data-paused', '');
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(body).toHaveAttribute('data-settings', '');
+  await expect(body).toHaveAttribute('data-settings', 'kid');
 }
 
 test('the ⚙️ card: its picture moves with the slider, ↺ resets it, and it outlives a reload and starting over', async ({
@@ -34,7 +34,7 @@ test('the ⚙️ card: its picture moves with the slider, ↺ resets it, and it 
   await expect(body).toHaveAttribute('data-view', 'ready');
   await openSettings(page);
   const card = page.locator('#settings');
-  const slider = page.getByRole('slider');
+  const slider = page.getByRole('slider', { name: 'How far above your finger things land' });
   const height = page.viewportSize()?.height ?? 640;
   const lift = (share: number): string => String(Math.round(share * height));
   // The default: 10% of the screen above her fingertip, no ring.
