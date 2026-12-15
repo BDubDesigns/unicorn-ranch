@@ -342,6 +342,11 @@ export const ranch = {
     { model: 'tree_pineRoundA', at: [-19.2, -4.2], yaw: 1.9, scale: 2.4 },
     { model: 'plant_bushLarge', at: [-13.0, -0.4], yaw: 0.4, scale: 2.2 },
     { model: 'tree_fat', at: [-20.0, -8.6], yaw: 2.8, scale: 2.6 },
+    // Out in the open field past the fence, well back (a family note on the fence's view, Dec 15:
+    // "Maybe bottom but w cpl trees"): either side of where a wild one waits at the rail, never
+    // behind it, and behind the map's camera and her follow camera (so in neither's way).
+    { model: 'tree_oak', at: [-3.0, 18.5], yaw: 1.3, scale: 2.7 },
+    { model: 'tree_fat', at: [4.2, 19.0], yaw: 0.5, scale: 2.5 },
     // Bushes by the buildings.
     { model: 'plant_bushLarge', at: [-3.75, -6.3], yaw: 0, scale: 2.8 },
     { model: 'plant_bush', at: [3.75, -6.45], yaw: 1, scale: 2.8 },

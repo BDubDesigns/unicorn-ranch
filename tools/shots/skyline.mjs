@@ -1,14 +1,14 @@
 // Screenshots for judging the skyline (the sky, clouds, hills and treeline past the ranch's
 // edges): the ranch's usual camera, the map, the orchard, the greenhouse and the opening's first
-// shot, upright and sideways, for each `?skyline=` version.
+// shot, and the eye-level close-ups, upright and sideways.
 //
 //   npx vite --port 4407 --strictPort
 //   timeout 1800 flock /tmp/unicorn-ranch-e2e.lock \
 //     node tools/shots/skyline.mjs --out <folder> [--url http://localhost:4407] \
-//       [--versions hills,mountains] [--sizes 360x640,568x320] [--views ranch,map] [--jpeg]
+//       [--label rainbow --extra rainbow=1] [--sizes 360x640,568x320] [--views ranch,map] [--jpeg]
 //
-// It writes <folder>/<version>-<view>-<size>.png (or .jpg with --jpeg) and, per version, a sheet
-// <folder>/<version>.jpg. A GPU browser: it takes the e2e lock like any Playwright run.
+// It writes <folder>/<label>-<view>-<size>.png (or .jpg with --jpeg) and a sheet
+// <folder>/<label>.jpg (label: "skyline" unless given; --extra adds to every view's address). A GPU browser: it takes the e2e lock like any Playwright run.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
@@ -21,7 +21,8 @@ const arg = (name, fallback) => {
 const origin = arg('url', 'http://localhost:4407');
 const out = arg('out');
 if (!out) throw new Error('--out <folder> is needed');
-const versions = arg('versions', 'hills,mountains').split(',');
+const versions = [arg('label', 'skyline')];
+const extra = arg('extra', '');
 const sizes = arg('sizes', '360x640,568x320')
   .split(',')
   .map((size) => size.split('x').map(Number));
@@ -179,7 +180,7 @@ for (const version of versions) {
       const page = await context.newPage();
       const file = path.join(out, `${version}-${name}-${size}.${ext}`);
       try {
-        await page.goto(`${origin}${view.at}${version === 'none' ? '' : `&skyline=${version}`}`);
+        await page.goto(`${origin}${view.at}${extra ? `&${extra}` : ''}`);
         await has(page, 'view', 'ready');
         await view.go(page);
       } catch (error) {
@@ -191,7 +192,7 @@ for (const version of versions) {
   };
   await Promise.all([worker(), worker(), worker()]);
 
-  // The sheet: every view of this version, upright in one row and sideways in the next.
+  // The sheet: every view, upright in one row and sideways in the next.
   const rows = sizes
     .map(([width, height]) => {
       const size = `${String(width)}x${String(height)}`;

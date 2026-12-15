@@ -4017,7 +4017,8 @@ export const greenhouseSchema = z.object({
 
 /**
  * The skyline (Brandon, Dec 15: "The sky is boring now and the space outside the farm"): what's
- * past the ranch's edges, there to frame it and never to compete with it. Looks only.
+ * past the ranch's edges, there to frame it and never to compete with it. Looks only. (He picked
+ * the snowy peaks over the hills alone: "B. I like the rainbow tho".)
  *
  * The backdrop (the sky, the clouds, the hills and any peaks) is drawn behind everything, centred
  * on the camera: its sizes are metres as if it were really that far off, shrunk to `fit` m round
@@ -4033,16 +4034,14 @@ export const greenhouseSchema = z.object({
  * `treeline`: clumps of the nature kit's `models` on the ground round the ranch, on an oval
  * (`radii` m across and deep, about `at`), `clumps` of `trees` each within `spread` m, sized
  * `scale`, merged in `sectors` so the phone skips those off screen; none within `radius` of each
- * `clear` spot (the lane she first comes in by). `versions`: what each adds (`peaks`: big rounded
- * mountains at `bearingDeg` round from north (−z) toward east, `widthDeg` across and `height` m
- * tall at `distance`, `colour` with `snow` over the top `snowShare` of it; `rainbow`: a faint arc
- * standing on the horizon at `bearingDeg`, `distance` m off past the clouds, `radius` m to its
- * outer edge and `width` m across its bands (`colours`, from the outside in), `strength` of the
- * way from the sky's colour to each band's); `version` is the one drawn, and `?skyline=` picks
- * another (the mockup).
+ * `clear` spot (the lane she first comes in by). `peaks`: big rounded mountains far behind the
+ * hills, each at `bearingDeg` round from north (−z) toward east, `widthDeg` across and `height` m
+ * tall at `distance`, `colour` with `snow` over the top `snowShare` of it. `rainbow`: a see-through
+ * arc standing on the horizon at `bearingDeg`, `distance` m off past the clouds, `radius` m to its
+ * outer edge and `width` m across its bands (`colours`, from the outside in), each `strength`
+ * solid at the arc's top; `show` is how much of it shows (0 none, 1 all: the view fades it between).
  */
 export const skylineSchema = z.object({
-  version: name,
   fit: positive,
   sky: z.object({
     high: paletteKey,
@@ -4084,33 +4083,27 @@ export const skylineSchema = z.object({
     sectors: z.number().int().positive(),
     clear: z.array(z.object({ at: vec2, radius: positive })),
   }),
-  versions: z.record(
-    z.string(),
+  peaks: z.array(
     z.object({
-      peaks: z.array(
-        z.object({
-          bearingDeg: z.number(),
-          widthDeg: positive.max(180),
-          distance: positive,
-          height: positive,
-          colour: paletteKey,
-          haze: share,
-          snow: paletteKey,
-          snowShare: share,
-        }),
-      ),
-      rainbow: z
-        .object({
-          bearingDeg: z.number(),
-          distance: positive,
-          radius: positive,
-          width: positive,
-          colours: z.array(paletteKey).min(2),
-          strength: share,
-        })
-        .optional(),
+      bearingDeg: z.number(),
+      widthDeg: positive.max(180),
+      distance: positive,
+      height: positive,
+      colour: paletteKey,
+      haze: share,
+      snow: paletteKey,
+      snowShare: share,
     }),
   ),
+  rainbow: z.object({
+    show: share,
+    bearingDeg: z.number(),
+    distance: positive,
+    radius: positive,
+    width: positive,
+    colours: z.array(paletteKey).min(2),
+    strength: share,
+  }),
 });
 
 export const gameDataShape = z.object({

@@ -8,13 +8,13 @@ import { Parts } from './parts';
 /**
  * The skyline (data/skyline.ts): what's past the ranch's edges. Two things:
  *
- * The backdrop: the sky (pale at the horizon, deeper overhead), any rainbow and peaks as one mesh,
+ * The backdrop: the sky (pale at the horizon, deeper overhead) and the peaks as one mesh,
  * the clouds as another (every puff an instance of one blob) and the hills as a third. It's
  * centred on the camera, so it's behind everything wherever the camera is (the greenhouse too, far
  * off the ranch's edge), and drawn at the very back of the view after everything solid, nearest
  * layer first: the phone paints each bit of sky once, and only where nothing on the ranch covers it. Nothing in it is lit or fogged: its
- * colours are the data's, painted on its corners. Three draws, and none while the camera looks
- * down past it.
+ * colours are the data's, painted on its corners. Three draws (and one more while the rainbow's
+ * out, see-through over the sky), and none while the camera looks down past it.
  *
  * The treeline: clumps of the nature kit's trees on the ground round the ranch, in the ranch's own
  * scene (lit and fogged as its other trees are), merged by sector.
@@ -30,11 +30,18 @@ export class SkylineView {
   readonly #right = new THREE.Vector3();
   /** How far the ground runs before the fog has hidden it (m): past there the backdrop shows. */
   readonly #reach: number;
+  readonly #rainbow: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-  constructor(data: GameData, materials: Materials, version: string) {
+  /** How much of the rainbow shows (0 none: not drawn at all; 1 all). Any value: it can fade. */
+  set rainbow(show: number) {
+    const shown = Math.min(1, Math.max(0, show));
+    this.#rainbow.material.uniforms['show'] = { value: shown };
+    this.#rainbow.visible = shown > 0;
+  }
+
+  constructor(data: GameData, materials: Materials) {
     const { skyline } = data;
-    const extra = skyline.versions[version] ?? skyline.versions[skyline.version];
-    const peaks = extra?.peaks ?? [];
+    const { peaks } = skyline;
     const horizon = rgb(materials.colour(skyline.sky.horizon));
     const high = rgb(materials.colour(skyline.sky.high));
     // What the far grass fades into (the fog's colour): the hills stand in it, with no paler
@@ -45,7 +52,7 @@ export class SkylineView {
       skyline.clouds.distance[1] + skyline.clouds.size[1],
       ...skyline.hills.map((hill) => hill.distance),
       ...peaks.map((peak) => peak.distance),
-      extra?.rainbow?.distance ?? 0,
+      skyline.rainbow.distance,
     );
     const dome = farthest * 1.25;
     this.#fit = skyline.fit / dome;
@@ -72,14 +79,19 @@ export class SkylineView {
     const sky = merged(
       [
         ...peaks.map((peak) => layer(peakShape(peak, horizon, materials), 3)),
-        ...(extra?.rainbow
-          ? [layer(rainbowArc(extra.rainbow, skyline.sky, horizon, high, materials), 2)]
-          : []),
         layer(skyDome(dome, skyline.sky, horizon, high, haze), 1),
       ],
       2,
     );
     this.group.add(this.#clouds, sky);
+    // The rainbow, see-through over the sky and the peaks: drawn after them (and before anything
+    // else see-through, like the greenhouse's glass), behind the clouds and the hills.
+    this.#rainbow = new THREE.Mesh(layer(rainbowArc(skyline.rainbow, materials), 2), faint());
+    this.#rainbow.frustumCulled = false;
+    this.#rainbow.renderOrder = -backdropOrder;
+    this.#rainbow.raycast = () => undefined;
+    this.group.add(this.#rainbow);
+    this.rainbow = skyline.rainbow.show;
     this.group.scale.setScalar(this.#fit);
   }
 
@@ -181,6 +193,38 @@ function painted(): THREE.ShaderMaterial {
 }
 
 /**
+ * The rainbow's material: as `painted`, but see-through (each corner `solid` of the way to its
+ * colour, times `show`: how much of the rainbow's out), behind the backdrop's nearer layers and
+ * hiding nothing itself.
+ */
+function faint(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { show: { value: 0 } },
+    vertexShader: `
+      attribute vec3 tint;
+      attribute float back;
+      attribute float solid;
+      uniform float show;
+      varying vec4 vTint;
+      void main() {
+        vTint = vec4(tint, solid * show);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w * (1.0 - back * ${String(backStep * 2)});
+      }`,
+    fragmentShader: `
+      varying vec4 vTint;
+      void main() {
+        gl_FragColor = vTint;
+      }`,
+    side: THREE.DoubleSide,
+    depthFunc: THREE.LessDepth,
+    depthWrite: false,
+    transparent: true,
+    fog: false,
+  });
+}
+
+/**
  * A step of the depth between the backdrop's layers: more than the coarsest depth a phone keeps
  * (16 bits: 0.000015), and few enough of them that the nearest layer is still behind everything
  * the camera can see (8 steps: as deep as something 250 m off, past its far plane).
@@ -266,37 +310,33 @@ function skyDome(
 }
 
 /**
- * A faint rainbow standing on the horizon: half a ring of flat bands, each painted its colour
- * mixed into the sky's behind it there (as if see-through: nothing but sky is ever behind it),
- * fainter toward its feet, where the mist is.
+ * The rainbow, standing on the horizon: half a ring of flat bands, each its colour, `strength`
+ * solid at the arc's top and fainter toward its feet, where the mist is (how solid is painted on
+ * its corners, for `faint` to draw it see-through).
  */
-function rainbowArc(
-  rainbow: NonNullable<Skyline['versions'][string]['rainbow']>,
-  sky: Skyline['sky'],
-  horizon: Rgb,
-  high: Rgb,
-  materials: Materials,
-): THREE.BufferGeometry {
+function rainbowArc(rainbow: Skyline['rainbow'], materials: Materials): THREE.BufferGeometry {
   const bearing = THREE.MathUtils.degToRad(rainbow.bearingDeg);
   const middle = out(bearing, rainbow.distance, 0);
   const across = new THREE.Vector3(Math.cos(bearing), 0, Math.sin(bearing));
   const steps = 40;
   const band = rainbow.width / rainbow.colours.length;
   const pieces = rainbow.colours.map((key, index) => {
-    const own = rgb(materials.colour(key));
+    const colour = rgb(materials.colour(key));
+    const solid: number[] = [];
     const rows = [rainbow.radius - band * index, rainbow.radius - band * (index + 1)].map((r) =>
       Array.from({ length: steps + 1 }, (_, i) => {
         const turn = (i / steps) * Math.PI;
+        solid.push(rainbow.strength * Math.min(1, 0.25 + Math.sin(turn) * 1.5));
         const at = middle
           .clone()
           .addScaledVector(across, Math.cos(turn) * r)
           .setY(Math.sin(turn) * r);
-        const deg = THREE.MathUtils.radToDeg(Math.atan2(at.y, Math.hypot(at.x, at.z)));
-        const strength = rainbow.strength * Math.min(1, 0.25 + Math.sin(turn) * 1.5);
-        return { at, colour: mix(skyAt(deg, sky, horizon, high), own, strength) };
+        return { at, colour };
       }),
     );
-    return grid(rows, false);
+    const piece = grid(rows, false);
+    piece.setAttribute('solid', new THREE.Float32BufferAttribute(solid, 1));
+    return piece;
   });
   const merged = mergeGeometries(pieces);
   for (const piece of pieces) piece.dispose();
@@ -346,7 +386,7 @@ function hillRing(
  * colour at its foot, its own above, and snow over its top down to a scalloped line.
  */
 function peakShape(
-  peak: Skyline['versions'][string]['peaks'][number],
+  peak: Skyline['peaks'][number],
   horizon: Rgb,
   materials: Materials,
 ): THREE.BufferGeometry {

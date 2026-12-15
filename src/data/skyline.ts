@@ -4,11 +4,10 @@ import type { GameDataInput } from './schema';
 // space outside the farm. The farm is now filled enough that it's noticeable how weird the skyline
 // is... We need prolly clouds and prolly mountains and/or trees in the background outside the
 // farm."). A cosy, finished-looking world round the ranch that frames it and never competes with
-// it: everything out here is paler and plainer than anything on the ranch. All of it is a first
-// guess from screenshots, for Brandon to pick from: two versions, `?skyline=hills` and
-// `?skyline=mountains`.
+// it: everything out here is paler and plainer than anything on the ranch. First guesses from
+// screenshots. (Two versions went to Brandon, Dec 15: hills alone, or hills with snowy peaks behind.
+// He picked the peaks.)
 export const skyline = {
-  version: 'hills',
   // The backdrop is drawn as if within 60 m of the camera.
   fit: 60,
   // Pale at the horizon, deeper overhead.
@@ -52,66 +51,60 @@ export const skyline = {
     sectors: 6,
     clear: [{ at: [-24, 3], radius: 12 }],
   },
-  versions: {
-    // A: the hills alone, and (Claude's own idea, to take or leave) a faint rainbow standing on
-    // them behind the field (south), where the fence's view looks: a wild one comes to the fence
-    // under it. Past the clouds,
-    // so they drift across it.
-    hills: {
-      peaks: [],
-      rainbow: {
-        bearingDeg: 190,
-        distance: 960,
-        radius: 245,
-        width: 34,
-        colours: [
-          'rainbowRed',
-          'rainbowOrange',
-          'rainbowYellow',
-          'rainbowGreen',
-          'rainbowBlue',
-          'rainbowPurple',
-        ],
-        strength: 0.5,
-      },
+  // Three big rounded peaks far behind the hills with snow on top (Brandon's pick, Dec 15: a
+  // Christmas present), one each way the close-up cameras look: behind the barn (north, as her apple
+  // tree's view looks), past the orchard (east) and behind the field (south, as the fence's looks).
+  // Low in the sky: most cameras look down, and show little above the horizon.
+  peaks: [
+    {
+      bearingDeg: 4,
+      widthDeg: 50,
+      distance: 900,
+      height: 235,
+      colour: 'peak',
+      haze: 0.3,
+      snow: 'snow',
+      snowShare: 0.2,
     },
-    // B: the same hills, and three big rounded peaks far behind them with snow on top (a Christmas
-    // present), one each way the close-up cameras look: behind the barn (north, as her apple tree's
-    // view looks), past the orchard (east) and behind the field (south, as the fence's looks). Low
-    // in the sky: most cameras look down, and show little above the horizon.
-    mountains: {
-      peaks: [
-        {
-          bearingDeg: 4,
-          widthDeg: 50,
-          distance: 900,
-          height: 235,
-          colour: 'peak',
-          haze: 0.3,
-          snow: 'snow',
-          snowShare: 0.2,
-        },
-        {
-          bearingDeg: 82,
-          widthDeg: 44,
-          distance: 1000,
-          height: 215,
-          colour: 'peakFar',
-          haze: 0.4,
-          snow: 'snow',
-          snowShare: 0.18,
-        },
-        {
-          bearingDeg: 186,
-          widthDeg: 56,
-          distance: 950,
-          height: 215,
-          colour: 'peak',
-          haze: 0.35,
-          snow: 'snow',
-          snowShare: 0.19,
-        },
-      ],
+    {
+      bearingDeg: 82,
+      widthDeg: 44,
+      distance: 1000,
+      height: 215,
+      colour: 'peakFar',
+      haze: 0.4,
+      snow: 'snow',
+      snowShare: 0.18,
     },
+    {
+      bearingDeg: 186,
+      widthDeg: 56,
+      distance: 950,
+      height: 215,
+      colour: 'peak',
+      haze: 0.35,
+      snow: 'snow',
+      snowShare: 0.19,
+    },
+  ],
+  // A rainbow (Claude's idea; Brandon, Dec 15: "I like the rainbow tho"), hidden for now (`show` 0):
+  // it's to come out after rain. Behind the ranch to the north, arching up over the barn's peak,
+  // never over the field to the south (that's between the camera and the ranch). Past the clouds,
+  // so they drift across it. `?rainbow=1` shows it, to look at.
+  rainbow: {
+    show: 0,
+    bearingDeg: 2,
+    distance: 1100,
+    radius: 400,
+    width: 44,
+    colours: [
+      'rainbowRed',
+      'rainbowOrange',
+      'rainbowYellow',
+      'rainbowGreen',
+      'rainbowBlue',
+      'rainbowPurple',
+    ],
+    strength: 0.55,
   },
 } satisfies GameDataInput['skyline'];

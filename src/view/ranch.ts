@@ -813,7 +813,6 @@ export class RanchView {
     data: GameData,
     looks: readonly { look: string; looks: Looks }[],
     onBytes?: OnBytes,
-    skylineVersion?: string,
   ): Promise<RanchView> {
     const herd = looks
       .filter((u, i) => looks.findIndex((v) => v.look === u.look) === i)
@@ -855,7 +854,7 @@ export class RanchView {
       .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
     const gate = new GateView(data.ranch.gate, nature, materials);
     const skyline = {
-      backdrop: new SkylineView(data, materials, skylineVersion ?? data.skyline.version),
+      backdrop: new SkylineView(data, materials),
       trees: treeline(data.skyline, nature, materials),
     };
     return new RanchView(
@@ -870,6 +869,11 @@ export class RanchView {
       gate,
       skyline,
     );
+  }
+
+  /** How much of the skyline's rainbow shows (0 none, 1 all). */
+  set rainbow(show: number) {
+    this.#skyline.rainbow = show;
   }
 
   /** The canvas, for listening to taps on. */

@@ -642,7 +642,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // Every colour named anywhere must be in the palette.
   for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);
   colour(data.scene.fog.colour, ['scene', 'fog', 'colour']);
-  // The skyline: its colours, its trees' models and a version to draw.
+  // The skyline: its colours and its trees' models.
   const { skyline } = data;
   colour(skyline.sky.high, ['skyline', 'sky', 'high']);
   colour(skyline.sky.horizon, ['skyline', 'sky', 'horizon']);
@@ -656,26 +656,20 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue(['skyline', 'treeline', 'models', index], `No model called "${model}"`);
     }
   }
-  if (!(skyline.version in skyline.versions)) {
-    issue(['skyline', 'version'], `No version "${skyline.version}"`);
+  for (const [index, peak] of skyline.peaks.entries()) {
+    colour(peak.colour, ['skyline', 'peaks', index, 'colour']);
+    colour(peak.snow, ['skyline', 'peaks', index, 'snow']);
   }
-  for (const [version, { rainbow }] of Object.entries(skyline.versions)) {
-    for (const [index, key] of (rainbow?.colours ?? []).entries()) {
-      colour(key, ['skyline', 'versions', version, 'rainbow', 'colours', index]);
-    }
-    // Past the clouds, so they pass in front of it (it's painted as if see-through over the sky).
-    if (rainbow && rainbow.distance <= skyline.clouds.distance[1] + skyline.clouds.size[1] / 2) {
-      issue(['skyline', 'versions', version, 'rainbow', 'distance'], 'Nearer than the clouds');
-    }
-    if (rainbow && rainbow.width >= rainbow.radius) {
-      issue(['skyline', 'versions', version, 'rainbow', 'width'], 'Wider than its arc');
-    }
+  const { rainbow } = skyline;
+  for (const [index, key] of rainbow.colours.entries()) {
+    colour(key, ['skyline', 'rainbow', 'colours', index]);
   }
-  for (const [version, { peaks }] of Object.entries(skyline.versions)) {
-    for (const [index, peak] of peaks.entries()) {
-      colour(peak.colour, ['skyline', 'versions', version, 'peaks', index, 'colour']);
-      colour(peak.snow, ['skyline', 'versions', version, 'peaks', index, 'snow']);
-    }
+  // Past the clouds, so they pass in front of it.
+  if (rainbow.distance <= skyline.clouds.distance[1] + skyline.clouds.size[1] / 2) {
+    issue(['skyline', 'rainbow', 'distance'], 'Nearer than the clouds');
+  }
+  if (rainbow.width >= rainbow.radius) {
+    issue(['skyline', 'rainbow', 'width'], 'Wider than its arc');
   }
   for (const key of ['distance', 'liftDeg', 'size', 'puffs'] as const) {
     if (skyline.clouds[key][1] < skyline.clouds[key][0]) {
