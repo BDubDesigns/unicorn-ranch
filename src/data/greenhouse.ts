@@ -198,8 +198,8 @@ export const greenhouse = {
     deep: 'terracottaDeep',
   },
   // The watering can (a pastel can with a rose on its spout): `size` across its body, waiting on
-  // the bench at `x`. Picked up, it rides `lift` m over the soil under her finger (aimed `aboveUp`
-  // of the screen above it, so her finger never hides the pour); over a bed it tips `tipDeg` over
+  // the bench at `x`. Picked up, it rides `lift` m over the soil under her finger (aimed where
+  // things land, settings.aim, so her finger never hides the pour); over a bed it tips `tipDeg` over
   // `tipS` and pours from its rose (`drops` falling), watering the crop under it (within `reach` m):
   // a thirsty one at its first drop, with a `burst` of sparkles, and a sparkle every `sparkleS` as
   // it pours on over a growing one. Let go, it goes back to the bench over `homeS`.
@@ -207,7 +207,6 @@ export const greenhouse = {
     x: 0.82,
     size: 0.27,
     lift: 0.42,
-    aboveUp: 0.1,
     tipDeg: 55,
     tipS: 0.18,
     reach: 0.22,
@@ -216,9 +215,9 @@ export const greenhouse = {
     sparkleS: 0.18,
     burst: 5,
   },
-  // A seed carried from a basket rides `aboveUp` of the screen above her finger, `lift` m over the
-  // soil; let go over an empty spot in its crop's bed (within `reach` m of it), it's planted there.
-  seed: { size: 0.05, lift: 0.08, aboveUp: 0.08, reach: 0.24 },
+  // A seed carried from a basket rides where things land above her finger (settings.aim), `lift` m
+  // over the soil; let go over an empty spot in its crop's bed (within `reach` m of it), it's planted there.
+  seed: { size: 0.05, lift: 0.08, reach: 0.24 },
   // What to touch next, always showing (Brandon, Dec 12: "nothing glows with the green pulse and
   // indicates what to do at all"), in her cues' own look: the shared green glow (`scene.glow`, as
   // round the manger's rim and a watered tree's roots) and the wedding garland's swell. With her

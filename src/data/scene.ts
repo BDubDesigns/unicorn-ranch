@@ -125,7 +125,7 @@ export const scene = {
   // from 55% of its size. A child's shovel in her fist, held as the brush is: a pink blade past her
   // fingertips on a short wooden handle (Brandon, Dec 9: "the shovel is a bit small and should be
   // larger": its blade half as big again, 16.5 × 19.5 cm, about a third of the hole across, its
-  // handle a little longer and thicker), its tip 9% of the screen above her finger, pointing on
+  // handle a little longer and thicker), its tip where things land (settings.aim), pointing on
   // from her shoulder (just right of and below her eyes) and held low, tipped down 12° (28° as it
   // digs, biting 4 cm in), her sleeve rising back toward her shoulder. First guesses, from
   // screenshots.
@@ -167,7 +167,6 @@ export const scene = {
       handle: 0.22,
       grip: 0.015,
       colours: { blade: 'valve', handle: 'wood' },
-      aimUp: 0.09,
       bite: 0.04,
       pitchDeg: [12, 28],
       shoulder: [0.3, -0.5, -0.1],
@@ -191,9 +190,10 @@ export const scene = {
   sparkles: { count: 4, size: 0.07, rise: 0.35, seconds: 0.8, everyS: 0.35 },
   // An apple in her hand up close: a little smaller than the tree's (her mitten is 0.13 m), so it
   // reads as held; fed, a quick gulp.
-  // Carried, it rides 12% of the screen's height above her fingertip (Brandon's Dec 8 playtest:
-  // her finger hid it and the mouth), rising there over the first half of that as she drags.
-  treat: { apple: 0.11, stem: 'bark', leaf: 'leaf', aboveUp: 0.12, riseShare: 0.5, gulpS: 0.22 },
+  // Carried, it rides where things land above her fingertip (settings.aim; Brandon's Dec 8
+  // playtest: her finger hid it and the mouth), rising there over the first half of that as she
+  // drags.
+  treat: { apple: 0.11, stem: 'bark', leaf: 'leaf', riseShare: 0.5, gulpS: 0.22 },
   // The tool tray along the bottom, clear of the ✓ (84 px across, and a gap): her hand, the brush
   // and the basket, 66 px across and 10 apart so all three fit beside the ✓ on a 360 px wide phone
   // (72 and 12 overflowed it once the brush joined). The basket's apples open in a row beside it,

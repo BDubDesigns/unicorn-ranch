@@ -19,6 +19,7 @@ import { planting } from './planting';
 import { ranch } from './ranch';
 import { recorder } from './recorder';
 import { scene, timing } from './scene';
+import { settings } from './settings';
 import { school } from './school';
 import { sounds } from './sounds';
 import { stickers } from './stickers';
@@ -71,6 +72,7 @@ export const rawGameData: GameDataInput = {
   guides,
   stickers,
   save,
+  settings,
   camera,
   scene,
   timing,
