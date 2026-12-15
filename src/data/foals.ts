@@ -33,9 +33,10 @@ export const foals = {
   // a building's wall cuts it off from its side as its parent walks along it, it falls in behind its
   // parent to get round, for up to `maxS` s from when it was within `near` m of the wall of one of
   // `buildings`. Anywhere else it's never at its parent's heel. (A guess: getting round the
-  // greenhouse's corner took about 3 s, Dec 13. Since the arch moved, queue 46, a unicorn and its
-  // foal fit side by side there; walking home along the arch's front, between its posts and where
-  // she stands, it still falls in behind for a moment, so the arch counts as a building.)
+  // greenhouse's corner took about 3 s, Dec 13. Since queue 46, the arch stands further off and
+  // the foal sets off home with the parent with the shorter way, on its side away from the
+  // greenhouse, so they pass it side by side; setting off from between the couple, it falls in
+  // behind for a moment to get round the arch's end, so the arch counts as a building.)
   small: 0.5,
   follow: {
     side: 1.05,

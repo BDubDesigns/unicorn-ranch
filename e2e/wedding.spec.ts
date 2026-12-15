@@ -105,13 +105,15 @@ test(
     await page.locator('#naming').getByRole('button', { name: 'Jellybean' }).click();
     await page.locator('#naming').getByRole('button', { name: 'Keep this name' }).click();
     await expect(body).not.toHaveAttribute('data-wedding');
-    // Saved with both parents; it has no tab (three grown out: the card asks who rests).
+    // Saved with both parents, following the one with the shorter way home (the second she
+    // picked, on the arch's left, nearer the lane: queue 46); it has no tab (three grown out: the
+    // card asks who rests).
     const foals = await call<Foal[]>(page, 'foals');
     expect(foals).toEqual([
       expect.objectContaining({
         look: 'foal1',
         parents: ['first', 'guest1'],
-        follows: 'first',
+        follows: 'guest1',
         grown: false,
       }),
     ]);
@@ -311,7 +313,7 @@ test('home from the wedding, the foal walks beside its parent: never touching it
 }) => {
   // (Brandon, Dec 10: its head was "constantly stuck at crotch level".) The wedding as it plays,
   // then the walk home on a frozen clock, how close their meshes come every 0.2 s.
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.clock.install();
@@ -331,6 +333,7 @@ test('home from the wedding, the foal walks beside its parent: never touching it
   // Never at its heel, but to get round a building whose wall cut it off from its side (Brandon,
   // Dec 13: "Let it trail"), by that wall on the way, for at most `corner.maxS`.
   const { maxS } = foals.follow.corner;
+  const walkS = 16;
   let closest = Infinity;
   let back = Infinity;
   let roundingS = 0;
@@ -341,7 +344,10 @@ test('home from the wedding, the foal walks beside its parent: never touching it
     else back = Math.min(back, run.back);
     run = { s: 0, back: Infinity, byWall: false };
   };
-  for (let t = 0; t < 8; t += 0.2) {
+  // The whole way out of the orchard and well up the lane: past the arch and the greenhouse, and
+  // long enough for any trail there to end. (Queue 46: 8 s hid the end of one, by the greenhouse,
+  // that lasted till 10.2 s.)
+  for (let t = 0; t < walkS; t += 0.2) {
     await frames(page, 200);
     const [beside] = await call<{ parent: number; ahead: number; byBuilding: boolean }[]>(
       page,

@@ -380,23 +380,35 @@ describe('a foal', () => {
     expect(toward[0] * went[0] + toward[1] * went[1]).toBeGreaterThan(0);
   });
 
+  it('sets off home with the parent with the shorter way home, whichever she picked first', () => {
+    // (Queue 46: the first she picks stands at the arch's right, further from the lane, so it's
+    // the other, either way round; from between them, the foal is then on its side away from the
+    // greenhouse.)
+    expect(wed(twoOut(), first, midnight).foals[0]?.follows).toBe(midnight);
+    expect(wed(twoOut(), midnight, first).foals[0]?.follows).toBe(first);
+  });
+
   it('goes into the barn with its parent, or stays out with the other', () => {
     const s = wed(twoOut(), first, midnight);
     const look = s.foals[0]?.look ?? '';
-    expect(foalOf(s, first)).toBe(look);
+    // (It's with the one it set off home with: Midnight, nearer the lane.)
+    const lead = s.foals[0]?.follows;
+    expect(lead).toBe(midnight);
+    const other = first;
+    expect(foalOf(s, midnight)).toBe(look);
     expect(isFoal(s, look)).toBe(true);
-    // Her first goes in: Midnight's still out, so it stays out, with Midnight.
+    // The one it's with goes in: her first's still out, so it stays out, with her first.
     const oneIn = intoBarn(
       s,
-      s.unicorns.findIndex((u) => u.look === first),
+      s.unicorns.findIndex((u) => u.look === lead),
       data,
     );
     expect(oneIn.unicorns.some((u) => u.look === look)).toBe(true);
-    expect(foalOf(oneIn, midnight)).toBe(look);
-    // Then Midnight: in it goes too.
+    expect(foalOf(oneIn, other)).toBe(look);
+    // Then her first: in it goes too.
     const bothIn = intoBarn(
       oneIn,
-      oneIn.unicorns.findIndex((u) => u.look === midnight),
+      oneIn.unicorns.findIndex((u) => u.look === other),
       data,
     );
     expect(bothIn.barn.some((u) => u.look === look)).toBe(true);
