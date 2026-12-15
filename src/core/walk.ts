@@ -1,3 +1,4 @@
+import { cratesFootprint } from './crates';
 import { areaNames, type Area, type GameData, type SpotName } from '../data';
 import {
   cornersOf,
@@ -145,6 +146,8 @@ export function obstacles(data: GameData): Obstacle[] {
         yaw: 0,
         half: [spots.tree.size[0] / 2, spots.tree.size[2] / 2],
       })),
+    // Her apple crates out on the orchard's lawn (queue 47): solid.
+    { spot: null, ...cratesFootprint(data.ranch.appleCrates) },
     ...solidScenery(data),
   ];
   cache.set(data, list);

@@ -39,6 +39,23 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (crop in data.apples) issue(['crops', crop], `"${crop}" is an apple and a crop`);
   }
 
+  // Her crates (queue 47): a column for every apple colour out on the orchard's lawn and every crop
+  // in the greenhouse, each once, and nothing else (what she picks always has crates of its own).
+  for (const [path, crates, table, what] of [
+    [['ranch', 'appleCrates', 'kinds'], data.ranch.appleCrates, data.apples, 'apple'],
+    [['greenhouse', 'crates', 'kinds'], data.greenhouse.crates, data.crops, 'crop'],
+  ] as const) {
+    crates.kinds.forEach((kind, i) => {
+      known(table, kind, [...path, i], what);
+      if (crates.kinds.indexOf(kind) !== i) issue([...path, i], `"${kind}" has two columns`);
+    });
+    for (const kind of Object.keys(table)) {
+      if (!crates.kinds.includes(kind)) issue([...path], `No crates for the ${what} "${kind}"`);
+    }
+  }
+  colour(data.ranch.appleCrates.colours.wood, ['ranch', 'appleCrates', 'colours', 'wood']);
+  colour(data.ranch.appleCrates.colours.dark, ['ranch', 'appleCrates', 'colours', 'dark']);
+
   // Each cast unicorn voice is a unicorn in the herd, never her first (hers are the shared takes).
   data.voice.recordings.cast.forEach((look, i) => {
     const at: Path = ['voice', 'recordings', 'cast', i];

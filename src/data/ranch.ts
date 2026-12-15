@@ -113,7 +113,6 @@ export const ranch = {
         leaf: 'leaf',
         soil: 'soil',
         soilWet: 'soilWet',
-        basket: 'wood',
       },
     },
     // The open field (Brandon's Dec 8 playtest: no pen): the front quarter of the ranch, beyond a
@@ -389,8 +388,10 @@ export const ranch = {
     // (The greenhouse stands where an old stump, mushrooms and a tuft of grass were.)
     { model: 'mushroom_redGroup', at: [23.6, 2.6], yaw: 2.3, scale: 2 },
     { model: 'flower_purpleB', at: [18.2, 1.3], yaw: 0.5, scale: 2.2 },
-    { model: 'flower_yellowB', at: [21.4, 1.3], yaw: 2.0, scale: 2.2 },
-    { model: 'flower_purpleB', at: [21.9, 0.9], yaw: 1.4, scale: 2.2 },
+    // (Two more flowers framing her apple crates, either side of them: they stand where the
+    // flowers did.)
+    { model: 'flower_yellowB', at: [20.15, 1.25], yaw: 2.0, scale: 2.2 },
+    { model: 'flower_purpleB', at: [22.85, 0.95], yaw: 1.4, scale: 2.2 },
     { model: 'flower_yellowB', at: [24.2, -2.0], yaw: 0.6, scale: 2.2 },
   ],
   // The gate she first came in by (queue 31, the opening; Brandon, Dec 12: "The gate opens and she
@@ -482,4 +483,27 @@ export const ranch = {
   },
   // A low fence round the orchard, just outside where she walks, open where the lane comes in.
   orchardFence: { model: 'fence_simple', scale: 1.3, radius: 5.5, gap: 2.6, toward: [13.9, 1.3] },
+  // Her apple crates (queue 47), out on the orchard's lawn (Brandon, Dec 14, trying them at the
+  // tree's foot: "I thought the whole point was to add apple crates around the yard so it looked
+  // less empty not crowd the tree?"): on the bare lawn in front of the third plot, between the
+  // path along the plots and the big stone, right of the arch (so it never hides them from the
+  // map), a step clear of each (room for her between, or none, so she never wedges in a gap). A
+  // column of two crates for each colour, red, green and golden from the left (each column fills
+  // front first), so every tree's apples have their own and picking one colour never moves
+  // another. Clear of the path's stones and where the wedding's couple stand. Its spot and sizes
+  // are guesses for Brandon to judge.
+  appleCrates: {
+    at: [21.62, 0.54],
+    yaw: 0,
+    kinds: ['red', 'green', 'golden'],
+    apart: 0.06,
+    count: 2,
+    gap: 0.04,
+    size: [0.44, 0.26, 0.32],
+    slats: 3,
+    cols: 3,
+    rows: 2,
+    item: 0.65,
+    colours: { wood: 'wood', dark: 'woodDark' },
+  },
 } satisfies GameDataInput['ranch'];
