@@ -102,7 +102,7 @@ export const greenhouse = {
   // How solid its glass looks, inside and out (0 clear, 1 solid).
   glass: 0.38,
   // Underfoot, grass as the ranch's (Brandon, Dec 12: "grass with stone for the floor yes"), with
-  // the ranch path's cream stepping stones from the door: up to her basket in front of the beds,
+  // the ranch path's cream stepping stones from the door: up to her crates in front of the beds,
   // and round the bed's left end to the bench by the seed baskets.
   floor: {
     grass: 'ground',
@@ -119,11 +119,21 @@ export const greenhouse = {
   seeds: { radius: 0.2, height: 0.16 },
   // A couple of pots of flowers along the bench between them, for the look.
   pots: [-0.15, 0.1],
-  // Her basket (the apple basket, holding treats), on the floor in front of the beds: where picked
-  // crops land (as many as she has drawn in it, up to `shown`). Open at the top, its sides `wall`
-  // thick, what's in it resting on its inside floor `floor` of the way up (Brandon, Dec 13: it had
-  // "a brown circle that covers whatever is in it", a solid lid at its rim).
-  basket: { at: [0, 0.98], radius: 0.22, height: 0.2, wall: 0.025, floor: 0.45, shown: 8 },
+  // Her crates (queue 47; they were her basket): three of six in a row on the floor in front of the
+  // beds, right of where the stones end, clear of the stones, the carrot bed and the jars. Picked
+  // crops land in them, and they show the carrots and strawberries she has now, carrots first.
+  // Guesses.
+  crates: {
+    at: [0.73, 0.98],
+    yaw: 0,
+    count: 3,
+    gap: 0.05,
+    size: [0.42, 0.14, 0.24],
+    slats: 2,
+    cols: 3,
+    rows: 2,
+    item: 0.8,
+  },
   // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart round its middle `at`
   // (x, z), each row further forward `stagger` m further right, `height` m tall: a raised wooden
   // bed, or a strawberry jar each. Its seed basket's on the

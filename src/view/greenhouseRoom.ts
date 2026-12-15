@@ -1,3 +1,5 @@
+import { crateSlots } from '../core/crates';
+import { crateParts, crateSpots, cratesTop } from './crates';
 import * as THREE from 'three';
 import {
   cropStage,
@@ -86,13 +88,15 @@ interface SeedBasket {
 }
 
 /**
- * Something just picked, on its way to her basket: a strawberry pops (swells, `popS`) where it was,
+ * Something just picked, on its way to her crates: a strawberry pops (swells, `popS`) where it was,
  * then it arcs over (`flyS`); a carrot arcs over from where it came out.
  */
 interface Flyer {
   crop: string;
   group: THREE.Group;
   from: THREE.Vector3;
+  /** The place in her crates it lands in. */
+  to: THREE.Vector3;
   s: number;
   popS: number;
   flyS: number;
@@ -111,14 +115,14 @@ function popIn(t: number): number {
  * The greenhouse inside (queue 34): a glass room in the plush look, built far off the ranch
  * (`greenhouse.at`). Mint glass walls and roof between white posts over a pink base, the sky and a
  * hedge outside, grass underfoot with the ranch's stepping stones, the potting bench along the back with the seed basket, three pots
- * of flowers and the watering can, the raised beds in front, and her basket on the floor.
+ * of flowers and the watering can, the raised beds in front, and her crates on the floor.
  *
  * It draws the beds as the rules say (each spot's soil darker the wetter, a mound, a sprout, leaves,
  * a ready carrot's orange shoulders, a strawberry bush's flowers and berries, each stage popping
  * in; a water drop over a thirsty one) and handles her finger here: a seed dragged from its basket
  * to a spot in its crop's bed (it glows where it'll go), the can dragged over a bed (it tips and
  * pours, sparkles where it waters), a ready carrot tugged up by its leaves (it pops out and arcs
- * into her basket), a ripe strawberry tapped off its bush (it pops and arcs in too). Whatever's
+ * into her crates), a ripe strawberry tapped off its bush (it pops and arcs in too). Whatever's
  * next always shows, in her cues' green glow (see #drawCues). It hands what she did back as
  * `GreenhouseInput`; it never changes the state.
  */
@@ -149,9 +153,11 @@ export class GreenhouseRoom {
   #timers = '';
   readonly #sparkles: Pops;
   #sparkleS = 0;
-  readonly #basketAt: THREE.Vector3;
-  /** What's drawn in her basket: a slot each, with a model for each crop (shown as she has them). */
-  readonly #inBasket: Map<string, THREE.Group>[] = [];
+  /** The top of her crates' middle (to aim at them). */
+  readonly #cratesTop: THREE.Vector3;
+  /** What's drawn in her crates: a place each, with a model for each crop (shown as she has them). */
+  readonly #inCrates: Map<string, THREE.Group>[] = [];
+  readonly #cratePlaces: THREE.Vector3[] = [];
   readonly #flyers: Flyer[] = [];
   #holding: Holding | null = null;
   #pouring = false;
@@ -313,67 +319,31 @@ export class GreenhouseRoom {
       }
     }
 
-    // Her basket on the floor by the beds, with what she's picked in it: open at the top (turned
-    // like a pot: up its outside, over the rim and down its inside to a floor `floor` of the way
-    // up), so what's in it shows from above. (It was a solid drum, its lid hiding all but specks.)
-    const basket = config.basket;
-    const [kx, kz] = basket.at;
-    const inside = basket.radius - basket.wall;
-    const floorY = basket.height * basket.floor;
-    const outline: [number, number][] = [
-      [0, 0],
-      [basket.radius * 0.8, 0],
-      [basket.radius, basket.height],
-      [inside, basket.height],
-      [inside * 0.92, floorY],
-      [0, floorY],
-    ];
-    parts.add(
-      new THREE.LatheGeometry(
-        outline.map(([r, y]) => new THREE.Vector2(r, y)),
-        20,
-      ),
-      colours.basket,
-      [kx, 0, kz],
-    );
-    // Its inside floor a shade darker, so the treats stand out on it.
-    parts.add(new THREE.CircleGeometry(inside * 0.92, 20).rotateX(-Math.PI / 2), colours.weave, [
-      kx,
-      floorY + 0.002,
-      kz,
-    ]);
-    parts.add(
-      new THREE.TorusGeometry(basket.radius, 0.025, 6, 20),
-      colours.weave,
-      [kx, basket.height, kz],
-      [Math.PI / 2, 0, 0],
-    );
-    parts.add(new THREE.TorusGeometry(basket.radius * 0.85, 0.02, 6, 20, Math.PI), colours.weave, [
-      kx,
-      basket.height,
-      kz,
-    ]);
-    this.#basketAt = new THREE.Vector3(kx, basket.height, kz);
-    for (let i = 0; i < basket.shown; i++) {
-      const a = i * 2.3;
-      const r = inside * 0.78 * Math.sqrt((i + 0.5) / basket.shown);
+    // Her crates on the floor by the beds (queue 47), with what she has in them: a place each, a
+    // model of each crop in it (the one she has there shown), lying on its floor.
+    const crates = config.crates;
+    parts.take(crateParts(crates, colours.basket, colours.weave));
+    this.#cratesTop = cratesTop(crates);
+    const inCrate = config.plant.carrot * crates.item;
+    for (const [i, at] of crateSpots(crates, 0.03).entries()) {
       const slot = new Map<string, THREE.Group>();
       for (const [name, crop] of Object.entries(data.crops)) {
-        const model = pickedModel(crop, config.plant.carrot * 0.8, materials);
-        // (Lying on its floor, every other one a little higher, heaped.)
-        model.position.set(
-          kx + Math.cos(a) * r,
-          floorY + 0.03 + (i % 2) * 0.025,
-          kz + Math.sin(a) * r,
+        const model = pickedModel(crop, inCrate, materials);
+        // (Each turned a little its own way, as if dropped in.)
+        model.position.copy(at);
+        model.rotation.set(
+          crop.model === 'carrot' ? 1.5 : 1.35,
+          crates.yaw + (i % 3) * 0.5 - 0.5,
+          0.3,
         );
-        model.rotation.set(crop.model === 'carrot' ? 1.1 : 1.35, a, 0.3);
         model.visible = false;
         slot.set(name, model);
         this.group.add(model);
       }
-      this.#inBasket.push(slot);
+      this.#inCrates.push(slot);
+      this.#cratePlaces.push(at);
     }
-    // What flies to her basket as it's picked: as many at once of each crop as a quick finger can
+    // What flies to her crates as it's picked: as many at once of each crop as a quick finger can
     // pick before the first lands (a bush's berries, and one more).
     for (const [name, crop] of Object.entries(data.crops)) {
       for (let i = 0; i <= crop.picks; i++) {
@@ -387,6 +357,7 @@ export class GreenhouseRoom {
           crop: name,
           group,
           from: new THREE.Vector3(),
+          to: new THREE.Vector3(),
           s: 0,
           popS: tapped ? config.tap.popS : 0,
           flyS: tapped ? config.tap.flyS : config.tug.flyS,
@@ -852,7 +823,7 @@ export class GreenhouseRoom {
   }
 
   basketOnScreen(screen: Screen): [number, number] {
-    return this.#toScreen(this.#basketAt, screen);
+    return this.#toScreen(this.#cratesTop, screen);
   }
 
   spotOnScreen(bed: number, spot: number, screen: Screen): [number, number] | null {
@@ -1053,6 +1024,15 @@ export class GreenhouseRoom {
     flyer.busy = true;
     flyer.s = 0;
     flyer.from.copy(from);
+    // (Into the place it'll show in: its crop's last, once it's counted in.)
+    const have = this.#state?.basket ?? {};
+    const slots = crateSlots(
+      { ...have, [flyer.crop]: (have[flyer.crop] ?? 0) + 1 },
+      Object.keys(this.#data.crops),
+      this.#config.crates,
+    );
+    const place = this.#cratePlaces[Math.max(0, slots.lastIndexOf(flyer.crop))];
+    flyer.to.copy(place ?? this.#cratesTop);
     flyer.group.position.copy(from);
     if (like) flyer.group.quaternion.copy(like.quaternion);
     else flyer.group.rotation.set(0, 0, 0);
@@ -1134,19 +1114,22 @@ export class GreenhouseRoom {
     this.#drawHeld(dtS, screen, input);
     this.#drawCues(state, dtS, screen);
     this.#drawFlyers(dtS);
-    this.#drawBasket(state.basket);
+    this.#drawCrates(state.basket);
     this.#sparkles.update(dtS, screen.camera);
   }
 
-  /** Her basket: what she's picked, crop by crop in the crops' order, as many as it shows. */
-  #drawBasket(basket: Readonly<Record<string, number>>): void {
-    const shown: string[] = [];
-    for (const name of Object.keys(this.#data.crops)) {
-      for (let i = 0; i < (basket[name] ?? 0) && shown.length < this.#inBasket.length; i++) {
-        shown.push(name);
-      }
+  /**
+   * Her crates: what she has now, crop by crop in the crops' order, each crate full before the
+   * next; what's still flying there (counted in already) shows as it lands.
+   */
+  #drawCrates(basket: Readonly<Record<string, number>>): void {
+    const shown = crateSlots(basket, Object.keys(this.#data.crops), this.#config.crates);
+    for (const flyer of this.#flyers) {
+      if (!flyer.busy) continue;
+      const last = shown.lastIndexOf(flyer.crop);
+      if (last >= 0) shown[last] = '';
     }
-    for (const [i, slot] of this.#inBasket.entries()) {
+    for (const [i, slot] of this.#inCrates.entries()) {
       for (const [name, model] of slot) model.visible = shown[i] === name;
     }
   }
@@ -1440,7 +1423,7 @@ export class GreenhouseRoom {
       }
       flyer.group.scale.setScalar(1);
       const t = Math.min(1, (flyer.s - flyer.popS) / flyer.flyS);
-      flyer.group.position.lerpVectors(flyer.from, this.#basketAt, t);
+      flyer.group.position.lerpVectors(flyer.from, flyer.to, t);
       flyer.group.position.y += Math.sin(t * Math.PI) * tug.arc;
       flyer.group.rotation.z = t * Math.PI * 1.5;
       if (t >= 1) {

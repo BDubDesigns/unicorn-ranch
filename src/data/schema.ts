@@ -615,6 +615,27 @@ const houseSchema = buildingSchema.extend({
 });
 
 /** A thing on its spot (a trough, a feed bin): its size (m) and a palette name for each part. */
+/**
+ * A row of wooden crates for what she's picked (queue 47; Brandon, Dec 14: "replace the basket(s)
+ * with more crates that fill one after another as she collects more", showing "what she has now",
+ * "solid and not in the way"): `count` crates side by side, `gap` m apart, the row's middle `at`
+ * (x, z) in its owner's frame (a tree's, or the greenhouse's), turned `yaw` (radians, as three.js
+ * turns things: 0 runs the row along x). Each crate is `size` m (along the row, tall, across), its
+ * sides of `slats` boards, and holds `cols` × `rows` (along, across), what's in it drawn `item` of
+ * its size. They fill one after another, each full before the next; past the last, it stays full.
+ */
+export const cratesSchema = z.object({
+  at: z.tuple([z.number(), z.number()]),
+  yaw: z.number(),
+  count: z.int().min(1),
+  gap: z.number().min(0),
+  size: vec3,
+  slats: z.int().min(1),
+  cols: z.int().min(1),
+  rows: z.int().min(1),
+  item: positive,
+});
+
 const fixtureSchema = z.object({
   at: vec2,
   yaw: z.number(),
@@ -665,7 +686,9 @@ export const ranchSchema = z.object({
      * `middle` of its radius, and a ring of `ring.count` smaller puffs, each `ring.size` of its
      * radius, `ring.out` of it out from the middle, taking turns going up or down by the `ring.up`
      * shares of it); the soil round its foot, `roots` m across from its middle, is where the hose
-     * waters it. It grows `apple` apples (a name in the apples).
+     * waters it. It grows `apple` apples (a name in the apples). At its foot, a row of `crates` (in
+     * its frame) holds the apples she has of its colour; the same at every tree grown in a plot.
+     * They're solid: she and the unicorns walk round them, wherever a tree stands or will.
      */
     tree: fixtureSchema.extend({
       trunk: z.object({ radius: positive, height: positive }),
@@ -682,6 +705,7 @@ export const ranchSchema = z.object({
       }),
       roots: positive,
       apple: name,
+      crates: cratesSchema,
     }),
     /**
      * The grove: a big cluster of trees at the ranch's right edge, the way to the orchard. The lane
@@ -1510,8 +1534,8 @@ export const sceneSchema = z.object({
    * spread out of `tries` picks for each. Growing, they `ripen` from `size` of their size and
    * `saturation` of their colour's saturation to full. Bare and thirsty, a water drop (`thirsty`:
    * `size` m, `colour`) floats `above` m clear of its canopy, bobbing `bob` m `hz` times a second. A
-   * picked apple drops into the basket at its foot (`basket`: where, in the tree's frame, its
-   * radius and height) with a bounce (`dropS`). Its soil darkens as it's watered. A tap within
+   * picked apple drops into the next place in the crates at its foot (`ranch.spots.tree.crates`)
+   * with a bounce (`dropS`). Its soil darkens as it's watered. A tap within
    * `tapPx` (CSS px) of a ripe apple picks it: a big target for small fingers (picking isn't
    * aiming).
    */
@@ -1533,7 +1557,6 @@ export const sceneSchema = z.object({
       hz: positive,
       colour: paletteKey,
     }),
-    basket: z.object({ at: vec3, radius: positive, height: positive }),
     dropS: positive,
     /**
      * Shaking it: her finger's travel across the screen (in shares of its shorter side) pushes its
@@ -3767,7 +3790,7 @@ export const cropSchema = z.object({
  *
  * The potting bench along the back (`bench`: its middle, its top's size) holds a seed basket for
  * each bed (endless seeds, `seeds` their size; each bed's at `seeds` along the bench) and the
- * watering can (`can.x`). Her basket stands by the beds (`basket`). Each of the `beds` grows one
+ * watering can (`can.x`). Her crates stand by the beds (`crates`), holding the crops she has. Each of the `beds` grows one
  * `crop` (a name in the crops), `cols` × `rows` spots `apart` m apart round its middle `at`: in a
  * raised wooden bed `height` tall (`look: 'bed'`), or each in a raised terracotta strawberry jar
  * that tall (`look: 'jar'`, queue 35: `jar` its shape). A `planted` bed has its crop in every spot
@@ -3833,14 +3856,7 @@ export const greenhouseSchema = z.object({
   bench: z.object({ at: vec2, size: vec3 }),
   seeds: z.object({ radius: positive, height: positive }),
   pots: z.array(z.number()),
-  basket: z.object({
-    at: vec2,
-    radius: positive,
-    height: positive,
-    wall: positive,
-    floor: share,
-    shown: z.int().min(0),
-  }),
+  crates: cratesSchema,
   beds: z
     .array(
       z.object({

@@ -108,12 +108,28 @@ export const ranch = {
       },
       roots: 0.5,
       apple: 'red',
+      // Three crates of six (queue 47), down the left side of its plot, front to back, inside its
+      // wooden edge: clear of where she stands to pick (in front), the trunk, the hose's aim at
+      // the roots, and the next plot. A little smaller apples in them, so six fit. Guesses.
+      crates: {
+        at: [-0.64, 0],
+        yaw: Math.PI / 2,
+        count: 3,
+        gap: 0.05,
+        size: [0.42, 0.14, 0.25],
+        slats: 2,
+        cols: 3,
+        rows: 2,
+        item: 0.65,
+      },
       colours: {
         bark: 'bark',
         leaf: 'leaf',
         soil: 'soil',
         soilWet: 'soilWet',
         basket: 'wood',
+        crate: 'wood',
+        crateDark: 'woodDark',
       },
     },
     // The open field (Brandon's Dec 8 playtest: no pen): the front quarter of the ranch, beyond a

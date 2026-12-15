@@ -1,3 +1,4 @@
+import { cratesFootprint } from './crates';
 import { areaNames, type Area, type GameData, type SpotName } from '../data';
 import {
   cornersOf,
@@ -144,6 +145,15 @@ export function obstacles(data: GameData): Obstacle[] {
         at,
         yaw: 0,
         half: [spots.tree.size[0] / 2, spots.tree.size[2] / 2],
+      })),
+    // Each tree's crates (queue 47): solid, at the red tree's foot and every plot's (where a tree
+    // will grow: as its trunk's box, there from the start).
+    ...data.ranch.plots.at
+      .filter(([x, z]) => Math.hypot(x - spots.tree.at[0], z - spots.tree.at[1]) >= 1e-6)
+      .concat([spots.tree.at])
+      .map((at): Obstacle => ({
+        spot: null,
+        ...cratesFootprint(spots.tree.crates, { at, yaw: spots.tree.yaw }),
       })),
     ...solidScenery(data),
   ];
