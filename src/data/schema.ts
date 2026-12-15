@@ -2390,6 +2390,29 @@ export const soundsSchema = z.object({
     holdS: positive,
   }),
   hooves: z.object({ sample: z.string().min(1), strideM: positive, nearM: positive, foal: share }),
+  /**
+   * A unicorn's whinny (queue 45): see src/data/sounds.ts. `pitch` has every unicorn in the herd
+   * (validated), each its own.
+   */
+  whinny: z.object({
+    sample: z.string().min(1),
+    nearM: positive,
+    farM: positive,
+    againS: positive,
+    everyS: z.object({ min: positive, max: positive }),
+    apartS: positive,
+    waitS: z.number().min(0),
+    pitch: z.record(z.string().min(1), z.number().min(0.5).max(2)),
+    foal: z.number().min(0.5).max(2),
+    toss: z.object({
+      liftDeg: z.number().min(0).max(60),
+      upS: positive,
+      holdS: z.number().min(0),
+      downS: positive,
+      shakeDeg: z.number().min(0).max(30),
+      shakes: z.int().min(0),
+    }),
+  }),
   music: z.object({
     file: z.string().regex(/^[a-z0-9-]+$/),
     volume: share,
