@@ -329,13 +329,16 @@ export class GreenhouseRoom {
       const slot = new Map<string, THREE.Group>();
       for (const [name, crop] of Object.entries(data.crops)) {
         const model = pickedModel(crop, inCrate, materials);
-        // (Each turned a little its own way, as if dropped in.)
         model.position.copy(at);
-        model.rotation.set(
-          crop.model === 'carrot' ? 1.5 : 1.35,
-          crates.yaw + (i % 3) * 0.5 - 0.5,
-          0.3,
-        );
+        if (crop.model === 'carrot') {
+          // Carrots stand in it, their leafy tops up out of it (as a harvest crate's), leaning a
+          // little each their own way.
+          model.position.y = crates.size[1] * 0.55;
+          model.rotation.set(0.18, crates.yaw + i * 1.3, 0);
+        } else {
+          // Strawberries lie on its floor, each turned a little its own way.
+          model.rotation.set(1.35, crates.yaw + ((i % 3) - 1) * 0.25, 0.3);
+        }
         model.visible = false;
         slot.set(name, model);
         this.group.add(model);

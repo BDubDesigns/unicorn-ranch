@@ -120,19 +120,19 @@ export const greenhouse = {
   // A couple of pots of flowers along the bench between them, for the look.
   pots: [-0.15, 0.1],
   // Her crates (queue 47; they were her basket): three of six in a row on the floor in front of the
-  // beds, right of where the stones end, clear of the stones, the carrot bed and the jars. Picked
-  // crops land in them, and they show the carrots and strawberries she has now, carrots first.
-  // Guesses.
+  // beds, right of where the stones end, clear of the stones, the carrot bed and the jars, and
+  // narrow enough that all three show on a phone held upright. Picked crops land in them, lying
+  // front to back, and they show the carrots and strawberries she has now, carrots first. Guesses.
   crates: {
-    at: [0.73, 0.98],
+    at: [0.5, 0.98],
     yaw: 0,
     count: 3,
-    gap: 0.05,
-    size: [0.42, 0.14, 0.24],
+    gap: 0.03,
+    size: [0.28, 0.13, 0.24],
     slats: 2,
     cols: 3,
     rows: 2,
-    item: 0.8,
+    item: 0.72,
   },
   // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart round its middle `at`
   // (x, z), each row further forward `stagger` m further right, `height` m tall: a raised wooden
