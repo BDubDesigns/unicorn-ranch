@@ -425,16 +425,41 @@ export function addFoal(
   };
 }
 
-/** The wedding's over: the couple go home up the lane to the ranch, their foal following. */
+/**
+ * The wedding's over: the couple go home up the lane to the ranch, their foal following the one
+ * with the shorter way home (queue 46). From between them, it's on that one's far side from the
+ * other, so they pass the greenhouse side by side; following the other, it set off on its
+ * greenhouse side, walked along the arch's front, and had to cross behind its parent to get past
+ * (about 4.6 s at its heel). It still trots over to the other every `foals.switchS`, as ever.
+ */
 function goHome(state: GameState, data: GameData): GameState {
   const w = state.wedding;
   const home = data.walk.lane.points[0] ?? data.walk.areas.ranch.at;
+  const ways = new Map<string, number>();
   const unicorns = state.unicorns.map((u) => {
     if (!w?.picked.includes(u.look)) return u;
     const via = tripVia(u.at, home, data);
+    ways.set(u.look, wayLength([u.at, ...via, home]));
     return { ...u, goal: { at: home, spot: null, face: null, pet: null, via }, restS: 0, pace: 1 };
   });
-  return { ...state, unicorns, wedding: null };
+  const foals = state.foals.map((f) => {
+    if (f.look !== w?.foal || f.grown) return f;
+    const [a, b] = f.parents;
+    const lead = (ways.get(b) ?? Infinity) < (ways.get(a) ?? Infinity) ? b : a;
+    return lead === f.follows ? f : { ...f, follows: lead, way: [] };
+  });
+  return { ...state, unicorns, foals, wedding: null };
+}
+
+/** How long a way is (m), through its points in turn. */
+function wayLength(points: Point[]): number {
+  let m = 0;
+  for (let i = 1; i < points.length; i++) {
+    const from = points[i - 1];
+    const to = points[i];
+    if (from && to) m += Math.hypot(to[0] - from[0], to[1] - from[1]);
+  }
+  return m;
 }
 
 /**

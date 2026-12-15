@@ -171,9 +171,13 @@ export class EventWatcher {
       log('wedding.phase', { phase: wedding.phase, couple: wedding.picked });
     }
     if (!wedding && before.wedding) {
+      // (Which parent their foal sets off home with, `leads`: the one with the shorter way home.)
+      const foal = before.wedding.foal;
+      const leads = after.foals.find((f) => f.look === foal)?.follows;
       log('wedding.end', {
         phase: before.wedding.phase,
         s: round2(after.elapsedS - this.#weddingFrom),
+        ...(leads === undefined ? {} : { leads }),
       });
     }
     if (after.photos.length > before.photos.length) {

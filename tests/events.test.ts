@@ -149,6 +149,24 @@ describe('the playtest log’s events', () => {
     expect(events[3]?.data['s']).toBe(30);
   });
 
+  it('logs which parent a wedding’s foal sets off home with', () => {
+    const { events, watch } = watching();
+    const state = newGame(data);
+    const wedding = {
+      phase: 'snap' as const,
+      picked: [first, midnight],
+      kin: null,
+      s: 0,
+      foal: 'foal1',
+      married: null,
+    };
+    const foal = { look: 'foal1', follows: midnight } as GameState['foals'][number];
+    const before = { ...state, wedding, foals: [foal] };
+    watch.watch(before, at({ ...before, wedding: null }, 5));
+    expect(events.at(-1)?.type).toBe('wedding.end');
+    expect(events.at(-1)?.data['leads']).toBe(midnight);
+  });
+
   it('logs a walk she gave up on, with where, and not one she finished', () => {
     const { events, watch } = watching();
     const state = newGame(data);
