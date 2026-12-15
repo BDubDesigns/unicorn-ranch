@@ -119,18 +119,21 @@ export const greenhouse = {
   seeds: { radius: 0.2, height: 0.16 },
   // A couple of pots of flowers along the bench between them, for the look.
   pots: [-0.15, 0.1],
-  // Her crates (queue 47; they were her basket): three of six in a row on the floor in front of the
-  // beds, right of where the stones end, clear of the stones, the carrot bed and the jars, and
-  // narrow enough that all three show on a phone held upright. Picked crops land in them, lying
-  // front to back, and they show the carrots and strawberries she has now, carrots first. Guesses.
+  // Her crates (queue 47; they were her basket): one for each crop, carrots on the left, side by
+  // side on the floor in front of the beds, right of where the stones end, clear of the stones,
+  // the carrot bed and the jars, and narrow enough that both show on a phone held upright. Picked
+  // crops land in their own crate (Brandon, Dec 14: picking one shouldn't move the others round),
+  // and each shows how many she has now. Guesses.
   crates: {
     at: [0.5, 0.98],
     yaw: 0,
-    count: 3,
-    gap: 0.03,
-    size: [0.28, 0.13, 0.24],
+    kinds: ['carrot', 'strawberry'],
+    apart: 0.04,
+    count: 1,
+    gap: 0,
+    size: [0.42, 0.13, 0.24],
     slats: 2,
-    cols: 3,
+    cols: 4,
     rows: 2,
     item: 0.72,
   },

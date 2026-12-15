@@ -1,4 +1,4 @@
-import { crateSlots } from '../core/crates';
+import { crateRoom } from '../core/crates';
 import { crateParts, crateSpots, cratesTop } from './crates';
 import * as THREE from 'three';
 import {
@@ -96,7 +96,8 @@ interface Flyer {
   crop: string;
   group: THREE.Group;
   from: THREE.Vector3;
-  /** The place in her crates it lands in. */
+  /** Where in its crop's crate it lands (the place, and where that is). */
+  place: number;
   to: THREE.Vector3;
   s: number;
   popS: number;
@@ -156,9 +157,9 @@ export class GreenhouseRoom {
   #sparkleS = 0;
   /** The top of her crates' middle (to aim at them). */
   readonly #cratesTop: THREE.Vector3;
-  /** What's drawn in her crates: a place each, with a model for each crop (shown as she has them). */
-  readonly #inCrates: Map<string, THREE.Group>[] = [];
-  readonly #cratePlaces: THREE.Vector3[] = [];
+  /** What's drawn in each crop's crate: a model in each place (shown as she has them), and where. */
+  readonly #inCrates = new Map<string, THREE.Group[]>();
+  readonly #cratePlaces = new Map<string, THREE.Vector3[]>();
   readonly #flyers: Flyer[] = [];
   #holding: Holding | null = null;
   #pouring = false;
@@ -322,15 +323,17 @@ export class GreenhouseRoom {
       }
     }
 
-    // Her crates on the floor by the beds (queue 47), with what she has in them: a place each, a
-    // model of each crop in it (the one she has there shown), lying on its floor.
+    // Her crates on the floor by the beds (queue 47), one for each crop, with what she has in
+    // them: a model of its crop in each place, lying (or standing) on its floor.
     const crates = config.crates;
     parts.take(crateParts(crates, colours.basket, colours.weave));
     this.#cratesTop = cratesTop(crates);
     const inCrate = config.plant.carrot * crates.item;
-    for (const [i, at] of crateSpots(crates, 0.03).entries()) {
-      const slot = new Map<string, THREE.Group>();
-      for (const [name, crop] of Object.entries(data.crops)) {
+    for (const [column, name] of crates.kinds.entries()) {
+      const crop = data.crops[name];
+      if (!crop) continue;
+      const places = crateSpots(column, crates, 0.03);
+      const models = places.map((at, i) => {
         const model = pickedModel(crop, inCrate, materials);
         model.position.copy(at);
         if (crop.model === 'carrot') {
@@ -343,11 +346,11 @@ export class GreenhouseRoom {
           model.rotation.set(1.35, crates.yaw + ((i % 3) - 1) * 0.25, 0.3);
         }
         model.visible = false;
-        slot.set(name, model);
         this.group.add(model);
-      }
-      this.#inCrates.push(slot);
-      this.#cratePlaces.push(at);
+        return model;
+      });
+      this.#inCrates.set(name, models);
+      this.#cratePlaces.set(name, places);
     }
     // What flies to her crates as it's picked: as many at once of each crop as a quick finger can
     // pick before the first lands (a bush's berries, and one more).
@@ -363,6 +366,7 @@ export class GreenhouseRoom {
           crop: name,
           group,
           from: new THREE.Vector3(),
+          place: 0,
           to: new THREE.Vector3(),
           s: 0,
           popS: tapped ? config.tap.popS : 0,
@@ -1042,14 +1046,13 @@ export class GreenhouseRoom {
     flyer.busy = true;
     flyer.s = 0;
     flyer.from.copy(from);
-    // (Into the place it'll show in: its crop's last, once it's counted in.)
-    const have = this.#state?.basket ?? {};
-    const slots = crateSlots(
-      { ...have, [flyer.crop]: (have[flyer.crop] ?? 0) + 1 },
-      Object.keys(this.#data.crops),
-      this.#config.crates,
-    );
-    const place = this.#cratePlaces[Math.max(0, slots.lastIndexOf(flyer.crop))];
+    // (Into the place it'll show in, in its own crop's crate: the next, once it's counted in, after
+    // any still flying there; past the last, the last.)
+    const have = this.#state?.basket[flyer.crop] ?? 0;
+    const flying = this.#flyers.filter((f) => f.busy && f !== flyer && f.crop === flyer.crop);
+    const next = Math.max(have, ...flying.map((f) => f.place + 1));
+    flyer.place = Math.min(next, crateRoom(this.#config.crates) - 1);
+    const place = this.#cratePlaces.get(flyer.crop)?.[flyer.place];
     flyer.to.copy(place ?? this.#cratesTop);
     flyer.group.position.copy(from);
     if (like) flyer.group.quaternion.copy(like.quaternion);
@@ -1137,18 +1140,16 @@ export class GreenhouseRoom {
   }
 
   /**
-   * Her crates: what she has now, crop by crop in the crops' order, each crate full before the
-   * next; what's still flying there (counted in already) shows as it lands.
+   * Her crates: what she has now of each crop in its own crate, the places filled in order; what's
+   * still flying there (counted in already) shows as it lands.
    */
   #drawCrates(basket: Readonly<Record<string, number>>): void {
-    const shown = crateSlots(basket, Object.keys(this.#data.crops), this.#config.crates);
-    for (const flyer of this.#flyers) {
-      if (!flyer.busy) continue;
-      const last = shown.lastIndexOf(flyer.crop);
-      if (last >= 0) shown[last] = '';
-    }
-    for (const [i, slot] of this.#inCrates.entries()) {
-      for (const [name, model] of slot) model.visible = shown[i] === name;
+    for (const [crop, models] of this.#inCrates) {
+      const have = basket[crop] ?? 0;
+      const coming = new Set(
+        this.#flyers.filter((f) => f.busy && f.crop === crop).map((f) => f.place),
+      );
+      for (const [i, model] of models.entries()) model.visible = i < have && !coming.has(i);
     }
   }
 

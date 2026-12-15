@@ -3,26 +3,12 @@ import type { TreeStage } from '../core/orchard';
 import type { Point } from '../core/walk';
 import type { GameData } from '../data';
 import { appleMiddle, appleSpots, canopyPuffs, type AppleSpot } from './canopy';
-import { crateParts, crateSpots } from './crates';
+import type { AppleCrates } from './appleCrates';
 import { RimGlow } from './glow';
 import type { Materials } from './materials';
 import { Pops } from './pops';
 import { ripeLook } from './ripen';
 import { dropTexture } from './thought';
-
-/**
- * An apple dropping from the tree into its crates: which, from where (in the tree's frame), and
- * how far through. Picked, it drops straight in, in an arc; shaken loose (`knock`), it falls to
- * the grass (`speed`, m/s down), bounces (`bounces` left), then hops in from where it landed.
- */
-interface Dropping {
-  mesh: THREE.Mesh;
-  from: THREE.Vector3;
-  /** The place in the crates it lands in (in the tree's frame). */
-  into: THREE.Vector3;
-  t: number;
-  knock: { speed: number; bounces: number; landed: THREE.Vector3 | null } | null;
-}
 
 /** The tree as the view shows it: what the rules say about it now. */
 export interface TreeLook {
@@ -31,7 +17,7 @@ export interface TreeLook {
   stage: TreeStage;
   /** Whether it needs watering (a water drop over it says so). */
   thirsty: boolean;
-  /** How many of its apples she has (its crates show them). */
+  /** How many of its apples she has (the next one she picks lands after them in its crates). */
   basket: number;
   /** The apple she just tapped, if she did. */
   picked: number | null;
@@ -46,10 +32,9 @@ export interface TreeLook {
  * green glow while the hose waters it), its crown (the trunk and leaves, set in here by the ranch,
  * and its apples: hanging on the front of its canopy, somewhere new each harvest, swelling and
  * colouring in as they grow), which sways when she shakes it and springs back, a water drop over
- * it while it's thirsty, and its crates at its foot, showing the apples she has (queue 47). A picked
- * apple drops into the next place in them with a bounce; one shaken loose falls to the grass,
- * bounces and hops in. In the
- * tree's own frame (x across, y up, z out its front).
+ * it while it's thirsty. A picked apple flies off to the next place in its colour's crates out on
+ * the lawn (queue 47; `AppleCrates`); one shaken loose falls to the grass, bounces and flies over
+ * from there. In the tree's own frame (x across, y up, z out its front).
  *
  * The red tree's, or (`at` and `apple` given) a tree grown from a seed in another plot: the same
  * tree, its apples of its seed's colour. Growing up (see `young`), only its crown shows, smaller.
@@ -76,10 +61,9 @@ export class TreeView {
   readonly #picked = new Set<number>();
   #apples = 0;
   #ripeNow = false;
-  /** The apples in its crates, a place each, and where each place is (in its frame). */
-  readonly #crateApples: THREE.Mesh[] = [];
-  readonly #cratePlaces: THREE.Vector3[];
-  readonly #dropping: Dropping[] = [];
+  /** Her crates out on the lawn, where its picked apples go, and its apples' colour (a name). */
+  readonly #crates: AppleCrates;
+  readonly #apple: string;
   readonly #sparkles: Pops;
   /** The water drop over it while it's thirsty, the top of its canopy, and the time (s) to bob. */
   readonly #thirsty: THREE.Sprite;
@@ -90,15 +74,17 @@ export class TreeView {
   #leanV = 0;
   /** The height of the ground its apples fall on (its plot's soil). */
   readonly #ground: number;
-  /** What shows only once it's grown: its soil, its crates and the apples in them. */
+  /** What shows only once it's grown: its soil. */
   readonly #grownParts: THREE.Object3D[] = [];
-  #grown = true;
 
   constructor(
     data: GameData,
     materials: Materials,
+    crates: AppleCrates,
     place: { at: Point; apple: string } = data.ranch.spots.tree,
   ) {
+    this.#crates = crates;
+    this.#apple = place.apple;
     const spot = data.ranch.spots.tree;
     const colour = (part: string): string => spot.colours[part] ?? 'trim';
     this.#config = data.scene.tree;
@@ -149,25 +135,7 @@ export class TreeView {
     this.group.add(this.#thirsty);
     this.#canopyTop = Math.max(...canopyPuffs(spot.canopy).map((p) => p.center.y + p.radius));
 
-    // Its crates at its foot (queue 47), and the apples in them: one in each place, shown as she
-    // has them (a little smaller, so six fit a crate).
-    const crates = spot.crates;
-    const holder = new THREE.Group();
-    for (const mesh of crateParts(crates, colour('crate'), colour('crateDark')).merge(materials)) {
-      holder.add(mesh);
-    }
-    this.group.add(holder);
-    this.#grownParts.push(this.#soil, holder);
-    const size = this.#config.apple * crates.item;
-    this.#cratePlaces = crateSpots(crates, size / 2);
-    for (const at of this.#cratePlaces) {
-      const mesh = new THREE.Mesh(geometry, this.#ripe);
-      mesh.scale.setScalar(size);
-      mesh.position.copy(at);
-      mesh.visible = false;
-      this.#crateApples.push(mesh);
-      this.group.add(mesh);
-    }
+    this.#grownParts.push(this.#soil);
     this.#sparkles = new Pops({ ...data.scene.sparkles, colour: 'sparkle' }, 'sparkle', materials);
   }
 
@@ -183,7 +151,7 @@ export class TreeView {
 
   /**
    * Shows the tree as the rules say (see TreeLook). A ripe apple that's gone since last time (she
-   * picked it) drops into its crates: the one she tapped, if she did; shaken loose, the lowest.
+   * picked it) flies off to her crates: the one she tapped, if she did; shaken loose, the lowest.
    */
   show(look: TreeLook, dtS: number): void {
     const { water, stage, thirsty, basket, knocked } = look;
@@ -231,22 +199,18 @@ export class TreeView {
       // The same share of it in the leaves, however big it's grown.
       appleMiddle(spot, size, this.#config.grow.sink, fruit.position);
     }
-    const shown = basket - this.#dropping.length;
-    for (const [i, mesh] of this.#crateApples.entries()) mesh.visible = this.#grown && i < shown;
     this.#showThirsty(thirsty);
-    this.#updateDrops(dtS);
   }
 
   /**
    * Growing up from a seed (`size`, a share of its full size), only its crown shows (its trunk and
    * leaves, no apples), that much smaller, standing in its plot's soil; null once it's grown (its
-   * soil, crates and apples show, full size). Hidden with nothing growing yet (`size` 0).
+   * soil and apples show, full size). Hidden with nothing growing yet (`size` 0).
    */
   young(size: number | null): void {
     this.group.visible = size !== 0;
     this.crown.scale.setScalar(size ?? 1);
     for (const part of this.#grownParts) part.visible = size === null;
-    this.#grown = size === null;
   }
 
   /**
@@ -322,65 +286,18 @@ export class TreeView {
     this.#thirsty.position.set(0, y + Math.sin(this.#timeS * hz * Math.PI * 2) * bob, 0);
   }
 
-  /** An apple comes off: dropping into the crates (at `place`), or (shaken loose) falling to the grass first. */
+  /**
+   * An apple comes off: flying to place `place` in her crates, or (shaken loose) falling to the
+   * grass first.
+   */
   #drop(index: number, knocked: boolean, place: number): void {
     const fruit = this.#fruit[index];
     if (!fruit) return;
-    const mesh = new THREE.Mesh(fruit.geometry, this.#ripe);
-    mesh.scale.setScalar(this.#config.apple);
-    // Where it hangs now, leaning with the crown.
-    this.crown.updateMatrix();
-    const from = fruit.position.clone().applyMatrix4(this.crown.matrix);
-    mesh.position.copy(from);
-    this.group.add(mesh);
-    const knock = knocked ? { speed: 0, bounces: this.#config.knock.bounces, landed: null } : null;
-    const into = (
-      this.#cratePlaces[Math.max(0, Math.min(place, this.#cratePlaces.length - 1))] ??
-      new THREE.Vector3()
-    ).clone();
-    this.#dropping.push({ mesh, from, into, t: 0, knock });
+    // Where it hangs now, leaning with the crown, in the world.
     this.group.updateMatrixWorld();
-    this.#sparkles.burst(this.group.localToWorld(from.clone()), 0.6, 3, 0.5);
-  }
-
-  /**
-   * Falling apples: picked, an arc down into their place in the crates; shaken loose, a fall to the grass, a
-   * bounce or two, and a hop in. A little bounce as they land in it.
-   */
-  #updateDrops(dtS: number): void {
-    const { knock } = this.#config;
-    for (let i = this.#dropping.length - 1; i >= 0; i--) {
-      const d = this.#dropping[i];
-      if (!d) continue;
-      if (d.knock && !d.knock.landed) {
-        // Falling and bouncing on the grass, then lying there for the hop in.
-        const floor = this.#ground + this.#config.apple / 2;
-        d.knock.speed += knock.fall * dtS;
-        d.mesh.position.y -= d.knock.speed * dtS;
-        if (d.mesh.position.y <= floor) {
-          d.mesh.position.y = floor;
-          if (d.knock.bounces > 0) {
-            d.knock.bounces -= 1;
-            d.knock.speed = -d.knock.speed * knock.bounce;
-          } else d.knock.landed = d.mesh.position.clone();
-        }
-        continue;
-      }
-      const from = d.knock?.landed ?? d.from;
-      const { into } = d;
-      d.t += dtS / (d.knock ? knock.hopS : this.#config.dropS);
-      const t = Math.min(1, d.t);
-      d.mesh.position.lerpVectors(from, into, t);
-      // Up, then down (an arc), and a bounce as it lands.
-      d.mesh.position.y += Math.sin(t * Math.PI) * (d.knock ? knock.hop : 0.15);
-      if (t >= 1) {
-        const bounce = Math.max(0, 1 - (d.t - 1) * 4);
-        d.mesh.position.y = into.y + Math.abs(Math.sin((d.t - 1) * 14)) * 0.08 * bounce;
-        if (d.t >= 1.25) {
-          d.mesh.removeFromParent();
-          this.#dropping.splice(i, 1);
-        }
-      }
-    }
+    const from = this.crown.localToWorld(fruit.position.clone());
+    const floor = this.group.localToWorld(new THREE.Vector3(0, this.#ground, 0)).y;
+    this.#crates.catch(this.#apple, from, place, knocked ? floor : null);
+    this.#sparkles.burst(from, 0.6, 3, 0.5);
   }
 }

@@ -91,7 +91,7 @@ export const scene = {
     // Where it'll land: its shadow (and the shared glow round the rim while it'd go in).
     shadow: 0.5,
   },
-  // The apple tree: its apples on the front of its canopy (its crates at its foot: ranch.ts).
+  // The apple tree: its apples on the front of its canopy (her crates for them: ranch.appleCrates).
   tree: {
     tapPx: 40,
     apple: 0.2,
@@ -104,12 +104,14 @@ export const scene = {
     ripen: { size: 0.4, saturation: 0.33 },
     // Bare and thirsty: a water drop bobbing over its canopy.
     thirsty: { size: 0.42, above: 0.1, bob: 0.06, hz: 0.7, colour: 'water' },
-    dropS: 0.45,
+    // Picked, it flies off to its crates out on the lawn (queue 47: a few metres, out of the tree
+    // view's frame toward them), its arc's top a quarter of the way it goes above the line there.
+    fly: { s: 1.0, arc: 0.25 },
     // Shaken, it leans with her finger (a swipe across the screen tips it about 10°) and springs
     // back, swaying a few times; never more than about 14°.
     sway: { push: 5, kick: 1, stiffness: 60, damping: 5, most: 0.24 },
-    // A shaken-loose apple drops to the grass, bounces twice, and hops into its crate.
-    knock: { fall: 9.8, bounce: 0.35, bounces: 2, hop: 0.35, hopS: 0.45 },
+    // A shaken-loose apple drops to the grass, bounces twice, and flies off to its crates.
+    knock: { fall: 9.8, bounce: 0.35, bounces: 2 },
   },
   // A seed plot as she plants it, redone after Brandon's Dec 9 playtest ("the hole doesn't look
   // like a hole... the dirt pile should be scattered around the hole like on Empty Your

@@ -2,10 +2,13 @@ import type { GameData } from '../data';
 import type { Point } from './walk';
 
 /**
- * Her crates (queue 47): a row of wooden crates for what she's picked, at the foot of each apple
- * tree (its colour's apples) and in the greenhouse (her carrots and strawberries). They show what
- * she has now, filling one after another (each full before the next), so a treat she feeds a
- * unicorn comes out of them. They're solid, so they stand clear of every way she walks.
+ * Her crates (queue 47): wooden crates for what she's picked, a column of them for each kind she
+ * keeps (`kinds`), the columns side by side. Out on the orchard's lawn, one for each colour of
+ * apple; in the greenhouse, one for each crop. Each kind has crates of its own, so picking one
+ * never moves another (Brandon's Dec 14 playtest: "it moves the other ones around depending what
+ * you pick"). A column shows what she has of its kind now, filling one crate after another (each
+ * full before the next, the front one first), so a treat she feeds a unicorn comes out of them.
+ * They're solid, so they stand clear of every way she walks.
  */
 export type Crates = GameData['greenhouse']['crates'];
 
@@ -14,14 +17,14 @@ export function crateHolds(crates: Crates): number {
   return crates.cols * crates.rows;
 }
 
-/** How many the whole row shows at most (past that, it stays full). */
+/** How many one kind's column shows at most (past that, it stays full). */
 export function crateRoom(crates: Crates): number {
   return crates.count * crateHolds(crates);
 }
 
 /**
- * How many show in each crate, with `have` to show: each full before the next, the rest empty;
- * more than they hold, all full.
+ * How many show in each of one kind's crates (front first), with `have` of it to show: each full
+ * before the next, the rest empty; more than they hold, all full.
  */
 export function crateFill(have: number, crates: Crates): number[] {
   const holds = crateHolds(crates);
@@ -33,67 +36,68 @@ export function crateFill(have: number, crates: Crates): number[] {
   });
 }
 
-/**
- * What's in each place in the crates, in order (the first crate's places, then the next's), with
- * these to show: each kind in turn, in the order `kinds` names them (the greenhouse's crops, carrots
- * first), as many as she has, as many as there's room for.
- */
-export function crateSlots(
-  have: Readonly<Record<string, number>>,
-  kinds: readonly string[],
-  crates: Crates,
-): string[] {
-  const room = crateRoom(crates);
-  const slots: string[] = [];
-  for (const kind of kinds) {
-    for (let i = 0; i < (have[kind] ?? 0) && slots.length < room; i++) slots.push(kind);
-  }
-  return slots;
+/** Which column a kind has (its place in `kinds`), or -1 if it has none. */
+export function crateColumn(kind: string, crates: Crates): number {
+  return crates.kinds.indexOf(kind);
 }
 
-/** A point in the row's owner's frame (a tree's, or the greenhouse's), from the row's own. */
-function fromRow(crates: Crates, along: number, across: number): Point {
+/** A point in the group's owner's frame (the world's, or the greenhouse's), from the group's own. */
+function fromGroup(crates: Crates, x: number, z: number): Point {
   const c = Math.cos(crates.yaw);
   const s = Math.sin(crates.yaw);
-  return [crates.at[0] + along * c + across * s, crates.at[1] - along * s + across * c];
-}
-
-/** Where crate `index`'s middle is along the row (m, from the row's middle). */
-export function crateAlong(index: number, crates: Crates): number {
-  const pitch = crates.size[0] + crates.gap;
-  return (index - (crates.count - 1) / 2) * pitch;
+  return [crates.at[0] + x * c + z * s, crates.at[1] - x * s + z * c];
 }
 
 /**
- * Where place `index` is in the crates (in order: the first crate's, then the next's), in the
- * row's owner's frame: a crate's places in `rows` rows of `cols` across it, evenly spaced.
+ * The middle of crate `index` (0 the front one) in column `column`, in the group's own frame (x
+ * across, the first column on the left; z toward the front).
  */
-export function crateSlot(index: number, crates: Crates): Point {
+export function crateMiddle(column: number, index: number, crates: Crates): Point {
+  const [width, , depth] = crates.size;
+  const x = (column - (crates.kinds.length - 1) / 2) * (width + crates.apart);
+  const z = ((crates.count - 1) / 2 - index) * (depth + crates.gap);
+  return [x, z];
+}
+
+/**
+ * Where place `index` of a kind's column is (in order: the front crate's places, then the next's),
+ * in the group's owner's frame: a crate's places in `rows` rows of `cols` across it, evenly spaced.
+ */
+export function crateSlot(column: number, index: number, crates: Crates): Point {
   const holds = crateHolds(crates);
-  const room = crateRoom(crates);
-  const i = Math.max(0, Math.min(index, room - 1));
-  const crate = Math.floor(i / holds);
+  const i = Math.max(0, Math.min(index, crateRoom(crates) - 1));
+  const [mx, mz] = crateMiddle(column, Math.floor(i / holds), crates);
   const place = i % holds;
   const col = place % crates.cols;
   const row = Math.floor(place / crates.cols);
-  const [along, , across] = crates.size;
-  const x = crateAlong(crate, crates) + ((col + 0.5) / crates.cols - 0.5) * along;
-  const z = ((row + 0.5) / crates.rows - 0.5) * across;
-  return fromRow(crates, x, z);
+  const [width, , depth] = crates.size;
+  const x = mx + ((col + 0.5) / crates.cols - 0.5) * width;
+  const z = mz + ((row + 0.5) / crates.rows - 0.5) * depth;
+  return fromGroup(crates, x, z);
+}
+
+/** The whole group's width and depth (m): its columns side by side, each its crates deep. */
+export function cratesSize(crates: Crates): [number, number] {
+  const [width, , depth] = crates.size;
+  const columns = crates.kinds.length;
+  return [
+    columns * width + (columns - 1) * crates.apart,
+    crates.count * depth + (crates.count - 1) * crates.gap,
+  ];
 }
 
 /**
- * The row's footprint in the world, for walking round it, with its owner standing at `at`, turned
- * `yaw`: its middle, its turn, and half its length and depth.
+ * The group's footprint, for walking round it, with its owner standing at `at`, turned `yaw` (the
+ * world's: at the origin, unturned): its middle, its turn, and half its width and depth.
  */
 export function cratesFootprint(
   crates: Crates,
-  owner: { at: Point; yaw: number },
+  owner: { at: Point; yaw: number } = { at: [0, 0], yaw: 0 },
 ): { at: Point; yaw: number; half: [number, number] } {
   const [x, z] = crates.at;
   const c = Math.cos(owner.yaw);
   const s = Math.sin(owner.yaw);
   const at: Point = [owner.at[0] + x * c + z * s, owner.at[1] - x * s + z * c];
-  const length = crates.count * crates.size[0] + (crates.count - 1) * crates.gap;
-  return { at, yaw: owner.yaw + crates.yaw, half: [length / 2, crates.size[2] / 2] };
+  const [width, depth] = cratesSize(crates);
+  return { at, yaw: owner.yaw + crates.yaw, half: [width / 2, depth / 2] };
 }

@@ -92,6 +92,7 @@ import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
 import { PlotView, total } from './plot';
 import { TreeView } from './tree';
+import { AppleCrates } from './appleCrates';
 import { Exclaim } from './exclaim';
 import { blobShadow } from './shadow';
 import { HeroDoll } from './hero';
@@ -283,6 +284,8 @@ export class RanchView {
   readonly #tapSpot: THREE.Group | undefined;
   /** The apple tree's changing parts, and its crown (trunk, leaves and apples: water hits them). */
   readonly #tree: TreeView;
+  /** Her apple crates out on the orchard's lawn, where every tree's picked apples fly (queue 47). */
+  readonly #appleCrates: AppleCrates;
   /** The orchard's tap and its hose (the trough's is the trough view's). */
   readonly #tapHose: Hose;
   /** The orchard's seed plots, as she plants them. */
@@ -614,7 +617,8 @@ export class RanchView {
     // Each spot merged on its own (one mesh per colour), so the phone skips drawing the ones off
     // screen; the trees and flowers all together, and the paths as one mesh. The apple tree's
     // trunk and leaves go in its crown, which sways when she shakes it.
-    this.#tree = new TreeView(data, materials);
+    this.#appleCrates = new AppleCrates(data, materials);
+    this.#tree = new TreeView(data, materials, this.#appleCrates);
     for (const [spot, parts] of spots) {
       const group = spot === 'tree' ? this.#tree.crown : new THREE.Group();
       group.userData['spot'] = spot;
@@ -718,7 +722,7 @@ export class RanchView {
     }
     this.#hay = new HayView(data, materials);
     this.#scene.add(...this.#hay.objects);
-    this.#scene.add(...this.#tree.objects);
+    this.#scene.add(...this.#tree.objects, this.#appleCrates.group);
     this.#scene.add(...this.#trough.objects);
     const tapSpot = data.ranch.spots.tap;
     this.#tapHose = new Hose(tapSpot, valveShape(0), data.camera.hose.hose, data, materials);
@@ -1599,7 +1603,7 @@ export class RanchView {
     const had = this.#plotTrees[index];
     if (had) return had;
     const at = seedPlots(this.#data)[index] ?? this.#data.ranch.spots.tree.at;
-    const tree = new TreeView(this.#data, this.#materials, { at, apple: seed });
+    const tree = new TreeView(this.#data, this.#materials, this.#appleCrates, { at, apple: seed });
     for (const mesh of appleTree(this.#data.ranch.spots.tree).merge(this.#materials)) {
       tree.crown.add(mesh);
     }
@@ -2803,6 +2807,8 @@ export class RanchView {
     );
     this.#tree.update(dtS, this.#camera);
     this.#showPlots(state, dtS);
+    // (After every tree: what they've just picked is on its way.)
+    this.#appleCrates.show(state.basket, dtS);
     this.#tapped = null;
     this.#knocked = false;
     // Each tap's wheel shows its valve while she's at it (it's shut whenever she isn't).

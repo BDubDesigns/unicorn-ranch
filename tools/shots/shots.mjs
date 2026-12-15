@@ -183,26 +183,32 @@ const views = {
       await settle(page);
     },
   },
-  // Crates (queue 47): the tree's three with a few apples and full, from the tree view and the
-  // orchard's follow camera; the greenhouse's with a few crops and full.
-  'tree-crates-few': {
-    at: '/?named&new&test&basket=red:4',
-    go: async (page) => {
-      await call(page, 'atTree');
-      await has(page, 'tree-ready');
-      await settle(page);
-    },
-  },
-  'tree-crates-full': {
-    at: '/?named&new&test&basket=red:18',
-    go: async (page) => {
-      await call(page, 'atTree');
-      await has(page, 'tree-ready');
-      await settle(page);
-    },
-  },
+  // Crates (queue 47). The apple crates out on the orchard's lawn, from the map there (the whole
+  // orchard) empty, with a few and full, and from the follow camera at the tree; the greenhouse's
+  // crate for each crop with a few, just before and after a strawberry's picked, and full.
+  ...Object.fromEntries(
+    [
+      ['empty', ''],
+      ['few', '&basket=red:4,green:2'],
+      ['full', '&basket=red:18,green:18,golden:18'],
+    ].map(([name, basket]) => [
+      `orchard-crates-${name}`,
+      {
+        at: `/?named&new&test${basket}`,
+        go: async (page) => {
+          await call(page, 'atTree');
+          await has(page, 'tree-ready');
+          await button(page, 'Done').click({ force: true });
+          await has(page, 'camera', 'follow');
+          await button(page, 'Map').click();
+          await has(page, 'map-ready');
+          await settle(page, 1200);
+        },
+      },
+    ]),
+  ),
   'orchard-crates': {
-    at: '/?named&new&test&basket=red:9',
+    at: '/?named&new&test&basket=red:9,green:3',
     go: async (page) => {
       await call(page, 'atTree');
       await has(page, 'tree-ready');
@@ -211,12 +217,23 @@ const views = {
       await settle(page, 1500);
     },
   },
-  'greenhouse-crates-few': {
+  'greenhouse-crates-before': {
     at: '/?named&new&test&carrots&strawberries&basket=carrot:3,strawberry:2',
     go: async (page) => {
       await call(page, 'atGreenhouse');
       await has(page, 'room', 'greenhouse');
       await settle(page, 1200);
+    },
+  },
+  'greenhouse-crates-after': {
+    at: '/?named&new&test&carrots&strawberries&basket=carrot:3,strawberry:2',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+      // A strawberry picked: it lands in its own crate, and the carrots stay put.
+      await tapAt(page, 'greenhouseOnScreen', 'berry', 1, 1, 0);
+      await settle(page, 1500);
     },
   },
   'greenhouse-crates-full': {
