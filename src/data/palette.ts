@@ -4,6 +4,15 @@ import type { GameDataInput } from './schema';
 // here, so a recolour is one edit.
 export const palette = {
   sky: 0xcfe9ff,
+  // The skyline (data/skyline.ts): the sky overhead, deeper than at the horizon (`sky`, the fog's
+  // colour); a cloud's faint lilac underside; the far hills' green, a little deeper and cooler than
+  // the ranch's grass so the ranch stays the brightest thing; and the far peaks' pastels.
+  skyHigh: 0x8cc4f4,
+  cloudUnder: 0xe4def6,
+  hill: 0x8ccf8e,
+  peak: 0xb7b3e8,
+  peakFar: 0xc3c9f3,
+  snow: 0xffffff,
   ground: 0xa8d98a,
   shadow: 0x2b4a2b,
   coat: 0xfdf6ee,

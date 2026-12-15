@@ -594,6 +594,8 @@ const view = await RanchView.create(
         title.bytes(path, bytes, total);
       }
     : undefined,
+  // ?skyline=<version>: the mockup's two skylines (data/skyline.ts), for Brandon to pick from.
+  params.get('skyline') ?? undefined,
 );
 view.settings = settings;
 // Behind the title, the rest of the load: the ranch built, then every shader compiled, so her first

@@ -129,6 +129,7 @@ import {
 import { StableRoom } from './stableRoom';
 import { HomeRoom } from './homeRoom';
 import { GreenhouseRoom, type Screen as RoomScreen } from './greenhouseRoom';
+import { SkylineView, treeline } from './skyline';
 import { ThoughtBubble, treatTexture } from './thought';
 import { OutfitPictures } from './outfits';
 import { Unicorn } from './unicorn';
@@ -568,6 +569,8 @@ export class RanchView {
   readonly #fromLens: Lens = { fov: 50, right: 0, up: 0 };
   readonly #toLens: Lens = { fov: 50, right: 0, up: 0 };
   readonly #materials: Materials;
+  /** The sky, clouds and hills behind everything outside (and through the greenhouse's glass). */
+  readonly #skyline: SkylineView;
   /** The frame round its portrait tab now (a name in the frames). */
   #framed = '';
 
@@ -581,8 +584,11 @@ export class RanchView {
     rest: Parts,
     looks: readonly { look: string; looks: Looks }[],
     gate: GateView,
+    skyline: { backdrop: SkylineView; trees: THREE.Group },
   ) {
     this.#materials = materials;
+    this.#skyline = skyline.backdrop;
+    this.#scene.add(skyline.trees);
     this.#gate = gate;
     for (const { look, looks: own } of looks) this.#looks.set(look, own);
     this.#host = host;
@@ -803,6 +809,7 @@ export class RanchView {
     data: GameData,
     looks: readonly { look: string; looks: Looks }[],
     onBytes?: OnBytes,
+    skylineVersion?: string,
   ): Promise<RanchView> {
     const herd = looks
       .filter((u, i) => looks.findIndex((v) => v.look === u.look) === i)
@@ -843,7 +850,22 @@ export class RanchView {
       .take(plots(data.ranch))
       .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
     const gate = new GateView(data.ranch.gate, nature, materials);
-    return new RanchView(host, data, renderer, materials, unicorns, built, rest, looks, gate);
+    const skyline = {
+      backdrop: new SkylineView(data, materials, skylineVersion ?? data.skyline.version),
+      trees: treeline(data.skyline, nature, materials),
+    };
+    return new RanchView(
+      host,
+      data,
+      renderer,
+      materials,
+      unicorns,
+      built,
+      rest,
+      looks,
+      gate,
+      skyline,
+    );
   }
 
   /** The canvas, for listening to taps on. */
@@ -3011,7 +3033,17 @@ export class RanchView {
     if (this.#inside) this.#drawPlates(state);
     // In her room, her mirror shows her and the room behind her.
     if (this.#atHome) this.#homeRoom.reflect(this.#renderer, this.#scene);
+    // Outside (and in the greenhouse, through its glass) the skyline's backdrop first, then the
+    // ranch over it.
+    const outside = this.#litInside === 'ranch' || this.#litInside === 'greenhouse';
+    if (outside) {
+      this.#skyline.update(this.#camera, dtS);
+      this.#renderer.render(this.#skyline.scene, this.#camera);
+      this.#renderer.autoClear = false;
+      this.#renderer.clearDepth();
+    }
     this.#renderer.render(this.#scene, this.#camera);
+    this.#renderer.autoClear = true;
     this.#drawCard(state);
     // Each of her unicorns' portraits, in its tab's window (not over an introduction's card, or the
     // "who goes to rest?" card: the tabs step aside for them).

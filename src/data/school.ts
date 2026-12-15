@@ -229,8 +229,8 @@ export const school = {
     },
   },
   room: {
-    // Far off past the field: the camera sees 72 m at most (fog.far + 10), and the ranch's ground
-    // ends 55 m from its middle.
+    // Far off past the field: the camera sees 106 m at most (fog.far + 10), and the ranch's ground
+    // ends 120 m from its middle.
     at: [0, 240],
     size: [5.2, 2.9, 4.8],
     eye: [0, 1.3, 2.15],
