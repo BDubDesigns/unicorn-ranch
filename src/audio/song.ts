@@ -1,4 +1,5 @@
 import type { GameData } from '../data';
+import { mixer } from './mixer';
 
 /** Where the song is: not asked yet, waiting for her first tap, or playing (and then fading out). */
 export type SongState = 'idle' | 'waiting' | 'playing' | 'off';
@@ -70,7 +71,8 @@ export class Song {
     const analyser = context.createAnalyser();
     analyser.fftSize = this.#title.beat.fftSize;
     analyser.smoothingTimeConstant = this.#title.beat.smoothing;
-    source.connect(gain).connect(analyser).connect(context.destination);
+    // On her 🎵 Music slider (queue 44), after the analyser: the logo bounces even turned down.
+    source.connect(gain).connect(analyser).connect(mixer.bus(context, 'titleSong'));
     this.#bins = new Uint8Array(analyser.frequencyBinCount);
     this.#context = context;
     this.#gain = gain;

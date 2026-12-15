@@ -1,5 +1,7 @@
 import publicBytes from 'virtual:public-bytes';
+import { mixer } from './audio/mixer';
 import { Song } from './audio/song';
+import { fromSettings, volumeLevels } from './core/settings';
 import { loadGameData } from './data';
 import { shapePage } from './view/page';
 import { showTitle, TitleScreen } from './view/title';
@@ -16,6 +18,13 @@ import { showTitle, TitleScreen } from './view/title';
 const params = new URLSearchParams(location.search);
 const data = loadGameData();
 shapePage(data.scene.page);
+// Her volumes (queue 44), before the title's song plays a note (main.ts reads them again, logged).
+try {
+  const { settings } = fromSettings(localStorage.getItem(data.settings.key), data);
+  mixer.set(volumeLevels(settings), data.settings.volume.curve);
+} catch {
+  // (No storage: full volume, as ever.)
+}
 const root = document.getElementById('title');
 if (!root) throw new Error('Missing #title');
 if ((params.has('test') || params.has('notitle') || params.has('perf')) && !params.has('title')) {

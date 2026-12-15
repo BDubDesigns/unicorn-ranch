@@ -1227,8 +1227,59 @@ const views = {
       await has(page, 'paused');
       await settle(page, 300);
     },
+  }, // The ⚙️ Settings card (queues 43 and 44): her part (the aim off, the volumes turned down), the
+  // 🔒 half held, the grown-ups' page and Start over's question.
+  settings: {
+    go: async (page) => {
+      await openSettings(page);
+      await page.locator('#settings .aim input').fill('0');
+      await page.getByRole('slider', { name: 'Music' }).fill('0.4');
+      await page.getByRole('slider', { name: 'Voices' }).fill('0.75');
+      await settle(page, 300);
+    },
+  },
+  'settings-hold': {
+    go: async (page) => {
+      await openSettings(page);
+      await holdLock(page, 1500, false);
+    },
+  },
+  'settings-grown': {
+    go: async (page) => {
+      await openSettings(page);
+      await holdLock(page, 3300, true);
+      await has(page, 'settings', 'grown');
+      await settle(page, 300);
+    },
+  },
+  'settings-confirm': {
+    go: async (page) => {
+      await openSettings(page);
+      await holdLock(page, 3300, true);
+      await button(page, 'Start over').click();
+      await has(page, 'settings', 'confirm');
+      await settle(page, 300);
+    },
   },
 };
+
+/** Paused from ⏸, then the ⚙️ card. */
+async function openSettings(page) {
+  await settle(page, 600);
+  await button(page, 'Pause').click();
+  await has(page, 'paused');
+  await button(page, 'Settings').click();
+  await has(page, 'settings', 'kid');
+  await settle(page, 300);
+}
+/** A finger on the grown-ups' 🔒 for `ms` (let go after, or held for the shot). */
+async function holdLock(page, ms, letGo) {
+  const box = await button(page, 'For grown-ups: press and hold').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  if (letGo) await page.mouse.up();
+}
 
 const launch = {
   args: [
