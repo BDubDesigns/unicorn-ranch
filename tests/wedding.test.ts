@@ -322,9 +322,9 @@ describe('a foal', () => {
       if (pushOut(bodyOf(parent, data), foal.at, radius)) inside += frame;
       if (pushOut(greenhouse, foal.at, data.foals.follow.corner.near)) byGreenhouseS += frame;
       // Never following right behind it, its head at its rump (only passing round its back to its
-      // other side, where there's no room on this one), and on this walk never trailing to get
-      // round a building either (Brandon, Dec 13: "Let it trail" was for the greenhouse's corner,
-      // which the arch's move, queue 46, left room at).
+      // other side, where there's no room on this one), but where a building (or the arch) leaves
+      // no room either side (Brandon, Dec 13: "Let it trail"), by that wall on the way, for less
+      // than `corner.maxS`.
       const [x, z] = local(parent, foal.at);
       // (Within `arrive` of its tight spot it's at its side, as it stands at the end: catching up
       // along its parent's flank there isn't at its heel.)
@@ -335,7 +335,7 @@ describe('a foal', () => {
     ended();
     expect(most).toBeLessThan(side * 3);
     expect(longest).toBeLessThan(1.5);
-    expect(roundingS).toBe(0);
+    expect(roundingS).toBeLessThan(data.foals.follow.corner.maxS);
     expect(byGreenhouseS).toBe(0);
     expect(inside).toBe(0);
     // Home on the ranch, standing at its parent's shoulder, facing its way.
@@ -406,7 +406,7 @@ describe('a foal', () => {
     const s = wed(twoOut(), first, midnight);
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
-    const kept = (f: FoalState): Omit<FoalState, 'way' | 'switchS' | 'reactS'> => ({
+    const kept = (f: FoalState): Omit<FoalState, 'way' | 'keep' | 'switchS' | 'reactS'> => ({
       look: f.look,
       looks: f.looks,
       parents: f.parents,
