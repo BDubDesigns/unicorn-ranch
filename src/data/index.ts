@@ -28,6 +28,7 @@ import { title } from './title';
 import type { GameData, GameDataInput } from './schema';
 import { unicorn } from './unicorn';
 import { voice } from './voice';
+import { weather } from './weather';
 import { wedding } from './wedding';
 import { parseGameData } from './validate';
 import { attention, brush, camera, care, hay, orchard, save, treats, walk, water } from './walk';
@@ -77,6 +78,7 @@ export const rawGameData: GameDataInput = {
   camera,
   scene,
   skyline,
+  weather,
   timing,
   title,
   logs,

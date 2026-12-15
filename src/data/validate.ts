@@ -642,6 +642,18 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // Every colour named anywhere must be in the palette.
   for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);
   colour(data.scene.fog.colour, ['scene', 'fog', 'colour']);
+  // The weather: its colours, its line, and a shower that fits between two.
+  const sky = data.weather;
+  for (const key of ['colour', 'sky', 'cloud', 'haze'] as const) {
+    colour(sky.look[key], ['weather', 'look', key]);
+  }
+  if (sky.everyS[1] < sky.everyS[0]) issue(['weather', 'everyS'], 'Its most is under its least');
+  if (sky.easeS * 2 > sky.rainS) issue(['weather', 'easeS'], 'Longer than half a shower');
+  if (sky.sound.highHz <= sky.sound.lowHz)
+    issue(['weather', 'sound'], 'Its top is under its bottom');
+  if (sky.rainbow.sayAtS > sky.rainbow.fadeInS + sky.rainbow.holdS) {
+    issue(['weather', 'rainbow', 'sayAtS'], 'After the rainbow has gone');
+  }
   // The skyline: its colours and its trees' models.
   const { skyline } = data;
   colour(skyline.sky.high, ['skyline', 'sky', 'high']);
@@ -1432,6 +1444,12 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
   }
   if (foals.switchS.min > foals.switchS.max) issue([...f, 'switchS'], 'min is more than max');
+  const rainbowLine = lineCalled(data.weather.rainbow.line);
+  if (!rainbowLine) {
+    issue(['weather', 'rainbow', 'line'], `No voice line called "${data.weather.rainbow.line}"`);
+  } else if (rainbowLine.on !== 'rainbow') {
+    issue(['weather', 'rainbow', 'line'], "Its line isn't said on rainbow");
+  }
   const grownLine = lineCalled(foals.growth.line);
   if (!grownLine) issue([...f, 'growth', 'line'], `No voice line called "${foals.growth.line}"`);
   else if (grownLine.on !== 'grownUp') {
