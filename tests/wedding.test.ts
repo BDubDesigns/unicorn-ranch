@@ -284,7 +284,7 @@ describe('a foal', () => {
     expect(s.unicorns.find((u) => u.look === look)?.at).toEqual(popped);
   });
 
-  it('walks home beside its parent, never in it or behind it (but to round a building), and is never left behind', () => {
+  it('walks home beside its parent, never in it or behind it (but where there’s no room either side), clear of the greenhouse’s wall, and is never left behind', () => {
     let s = wed(twoOut(), first, midnight);
     const look = s.foals[0]?.look ?? '';
     const radius = data.foals.follow.footprint * data.foals.small;
@@ -300,6 +300,10 @@ describe('a foal', () => {
       run = { s: 0, byWall: false };
     };
     let inside = 0;
+    // (Queue 46: it crosses to the open side before the greenhouse's wall can squeeze it.)
+    let byGreenhouseS = 0;
+    const greenhouse = obstacles(data).find((o) => o.spot === 'greenhouse');
+    if (!greenhouse) throw new Error('no greenhouse');
     for (let i = 0; i < 40 / frame; i++) {
       s = step(s, frame, data);
       const foal = s.unicorns.find((u) => u.look === look);
@@ -307,11 +311,14 @@ describe('a foal', () => {
       if (!foal || !parent) continue;
       most = Math.max(most, Math.hypot(...sub(foal.at, parent.at)));
       if (pushOut(bodyOf(parent, data), foal.at, radius)) inside += frame;
+      if (pushOut(greenhouse, foal.at, data.foals.follow.corner.near)) byGreenhouseS += frame;
       // Never following right behind it, its head at its rump (only passing round its back to its
-      // other side, where there's no room on this one), but to get round a building whose wall cut
-      // it off from its side (Brandon, Dec 13: "Let it trail"), by that wall on the way.
+      // other side, where there's no room on this one), but where a building (or the arch) leaves
+      // no room either side (Brandon, Dec 13: "Let it trail"), by that wall on the way.
       const [x, z] = local(parent, foal.at);
-      if (z < 0 && Math.abs(x) < data.foals.follow.tight) {
+      // (Within `arrive` of its tight spot it's at its side, as it stands at the end: catching up
+      // along its parent's flank there isn't at its heel.)
+      if (z < 0 && Math.abs(x) < data.foals.follow.tight - data.walk.arrive) {
         run = { s: run.s + frame, byWall: run.byWall || byBuilding(foal.at, data) };
       } else ended();
     }
@@ -320,6 +327,7 @@ describe('a foal', () => {
     expect(longest).toBeLessThan(1.5);
     expect(roundingS).toBeLessThan(data.foals.follow.corner.maxS);
     expect(inside).toBe(0);
+    expect(byGreenhouseS).toBe(0);
     // Home on the ranch, standing at its parent's shoulder, facing its way.
     const foal = s.unicorns.find((u) => u.look === look);
     const parent = s.unicorns.find((u) => u.look === s.foals[0]?.follows);
@@ -388,7 +396,7 @@ describe('a foal', () => {
     const s = wed(twoOut(), first, midnight);
     const loaded = fromSave(toSave(s), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
-    const kept = (f: FoalState): Omit<FoalState, 'way' | 'switchS' | 'reactS'> => ({
+    const kept = (f: FoalState): Omit<FoalState, 'way' | 'keep' | 'switchS' | 'reactS'> => ({
       look: f.look,
       looks: f.looks,
       parents: f.parents,
