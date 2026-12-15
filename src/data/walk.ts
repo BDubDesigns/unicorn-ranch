@@ -88,9 +88,10 @@ export const camera = {
   hay: {
     eye: [0.3, 3.1, 2.7],
     look: [0.3, 0.1, -0.1],
-    // Where a forkful lands sits 15% of the screen above her finger, the fork above that (Brandon's
-    // playtests: 60 px to the tines hid the shadow and fork under his finger; 18% was a hair far).
-    fork: { length: 1.1, carry: 0.95, aimUp: 0.15, lean: 0.35, pickS: 0.18 },
+    // Where a forkful lands is where everything lands (settings.aim), its tines `carry` m straight
+    // up from there (Brandon's playtests: 60 px to the tines hid the shadow and fork under his
+    // finger), so they show even with the aim off.
+    fork: { length: 1.1, carry: 0.95, lean: 0.35, pickS: 0.18 },
   },
   // A step back from the tree, a little above her eyes, its apples and the basket both in view.
   tree: { eye: [0.4, 2.0, 3.6], look: [0, 1.05, 0] },
@@ -117,11 +118,13 @@ export const camera = {
     hold: [0.16, -0.36, -1.05],
     nozzle: 0.12,
     nozzleColour: 'brass',
-    wheelPx: 70,
-    liftPx: 46,
-    // The hose's water lands well above her finger, as a real hose's does from a hand held low:
-    // 30% of the screen's height (75 px, an eighth, was too near her finger in the playtest).
-    aimUp: 0.3,
+    // A finger landing within `wheelGrab` times the valve wheel's radius as drawn (and at least
+    // `wheelLeastPx`) of its middle turns it: still a big target. Until queue 43 it was a fixed
+    // 70 px; with every tool landing 10% above her finger, the finger for the orchard tree's
+    // near roots came down beside the wheel and turned it (upright 64 px away; sideways, where
+    // it's drawn smaller, 53).
+    wheelGrab: 1.6,
+    wheelLeastPx: 30,
     size: 0.13,
     sleeve: 1.1,
     tilt: 0.8,

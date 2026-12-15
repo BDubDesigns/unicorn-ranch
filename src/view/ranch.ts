@@ -48,6 +48,7 @@ import {
   twirlLengthS,
   twirlTurn,
 } from '../core/twirl';
+import { aimOff, defaultSettings, landingPx, type AimTool, type Settings } from '../core/settings';
 import { inTrough, intoTrough } from '../core/water';
 import { areaAt, headingTo, spotPoint, type Point } from '../core/walk';
 import { leadStep, noLead, type Lead } from '../core/lead';
@@ -86,6 +87,7 @@ import { Classroom } from './classroom';
 import { DoorFade, SwingingDoor } from './door';
 import type { Shot, TourPlace } from '../core/tour';
 import { CareHand } from './hand';
+import { AimRing } from './aimRing';
 import { HayView } from './hay';
 import { Hose, type HoseRest } from './hose';
 import { PlotView, total } from './plot';
@@ -465,6 +467,10 @@ export class RanchView {
   /** Whether the unicorn she's with was full of love, as last drawn. */
   #fullSeen = true;
   readonly #hand: CareHand;
+  /** Her settings (queue 43): where every tool lands above her finger. */
+  #settings: Settings = defaultSettings();
+  /** With the aim off, the ring round where things land (under her finger). */
+  readonly #aimRing: AimRing;
   /** Where the finger is on the screen (CSS px) while it's down, in the care view. */
   #finger: { x: number; y: number } | null = null;
   /** Where her hand last touched the unicorn. */
@@ -756,6 +762,7 @@ export class RanchView {
     this.#homeRoom.group.add(this.#mirrorRing.group);
     this.#homeRoom.group.visible = false;
     this.#greenhouse = new GreenhouseRoom(data, materials);
+    this.#aimRing = new AimRing(data);
     this.#scene.add(this.#greenhouse.group);
     this.#greenhouse.group.visible = false;
     // Its bubble shows the crop that's ready (each in turn, if more than one is), as the unicorns'
@@ -1113,7 +1120,7 @@ export class RanchView {
       const wheel = this.#hoseTap ? this.#wheelOnScreen() : null;
       const off = wheel ? Math.hypot(event.clientX - wheel.x, event.clientY - wheel.y) : Infinity;
       this.#turning =
-        wheel && off <= this.#data.camera.hand.wheelPx
+        wheel && off <= this.wheelGrabPx
           ? { angle: Math.atan2(event.clientY - wheel.y, event.clientX - wheel.x) }
           : null;
     });
@@ -1235,10 +1242,10 @@ export class RanchView {
 
   /**
    * Where the seed she's carrying is: on the plot's soil plane, a little above it, where her finger
-   * points `treat.aboveUp` of the screen above it (so her finger never hides it or the hole).
+   * points where things land above it (settings.aim, so her finger never hides it or the hole).
    */
   #seedAt(finger: { x: number; y: number }, target: THREE.Vector3): THREE.Vector3 | null {
-    const ray = this.#handRay(finger.x, finger.y, this.#abovePx);
+    const ray = this.#handRay(finger.x, finger.y, this.#landingPx('treeSeed'));
     return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.12), target);
   }
 
@@ -1318,7 +1325,7 @@ export class RanchView {
 
   /**
    * Where the apple she's carrying is: as far away as the unicorn's mouth (so what she sees over
-   * its mouth is at its mouth), riding `treat.aboveUp` of the screen above her fingertip so her
+   * its mouth is at its mouth), riding where things land above her fingertip (settings.aim) so her
    * finger never hides it or the mouth; it starts under her finger, where it came out of the row,
    * and rises there over the first `treat.riseShare` of that distance she drags.
    */
@@ -1327,17 +1334,41 @@ export class RanchView {
     const mouth = this.#mouth();
     const forward = camera.getWorldDirection(new THREE.Vector3());
     const depth = new THREE.Plane().setFromNormalAndCoplanarPoint(forward, mouth);
-    const above = this.#abovePx;
+    const above = this.#landingPx('apple');
     const from = this.#carry ?? finger;
     const moved = Math.hypot(finger.x - from.x, finger.y - from.y);
-    const rise = Math.min(1, moved / (above * this.#data.scene.treat.riseShare));
+    // (With the aim off it rides under her finger from the start.)
+    const rise = above > 0 ? Math.min(1, moved / (above * this.#data.scene.treat.riseShare)) : 1;
     const ray = this.#handRay(finger.x, finger.y, above * rise);
     return ray.intersectPlane(depth, target) ?? ray.at(camera.position.distanceTo(mouth), target);
   }
 
-  /** How far above her fingertip (CSS px) a carried apple rides: a share of the screen's height. */
-  get #abovePx(): number {
-    return this.#data.scene.treat.aboveUp * this.canvas.getBoundingClientRect().height;
+  /**
+   * How far above her finger (CSS px) a tool lands: the one shared distance, a share of the screen's
+   * height times her setting (settings.aim; queue 43). No tool has a distance of its own.
+   */
+  #landingPx(tool: AimTool): number {
+    return landingPx(tool, this.canvas.getBoundingClientRect().height, this.#settings, this.#data);
+  }
+
+  /** Her settings (queue 43): every tool lands where they say; the greenhouse's too. */
+  set settings(settings: Settings) {
+    this.#settings = settings;
+    this.#greenhouse.settings = settings;
+  }
+
+  /**
+   * With the aim off, where the ring goes (CSS px): under her finger while it's holding a tool
+   * (the fork, the hose, an apple, a seed, the shovel, the brush or her hand, the can) and things
+   * land there; null otherwise.
+   */
+  #ringAt(): [number, number] | null {
+    if (!aimOff(this.#settings)) return null;
+    if (this.#inGreenhouse) return this.#greenhouse.carryingAt;
+    const finger = this.#finger;
+    if (!finger || this.#turning) return null;
+    const tools = ['care', 'water', 'hose', 'hay', 'plant'] as const;
+    return tools.some((m) => m === this.#mode) ? [finger.x, finger.y] : null;
   }
 
   /** How far the apple she's carrying sits above her mitten's middle (m): in her fingertips. */
@@ -1351,7 +1382,7 @@ export class RanchView {
    */
   mouthFinger(): [number, number] {
     const [x, y] = this.#screenOfPoint(this.#mouth());
-    return [x, y + this.#abovePx];
+    return [x, y + this.#landingPx('apple')];
   }
 
   /**
@@ -1400,9 +1431,14 @@ export class RanchView {
     return { coat: coat.at, mane: mane.at, clearPx: { coat: coat.clear, mane: mane.clear } };
   }
 
-  /** How far above her finger (CSS px) the hose's water lands: a share of the screen's height. */
+  /** How far above her finger (CSS px) the hose's water lands: where everything lands. */
   get aimPx(): number {
-    return this.#data.camera.hand.aimUp * this.canvas.getBoundingClientRect().height;
+    return this.#landingPx('hose');
+  }
+
+  /** How far above her finger (CSS px) her hand and the brush land on the unicorn, for the tests. */
+  get handPx(): number {
+    return this.#landingPx('brush');
   }
 
   /** A point on the screen (CSS px) in shares of its shorter side (so a swipe is the same on any phone). */
@@ -1471,6 +1507,21 @@ export class RanchView {
     const hose = this.#hoseTap?.hose ?? this.#trough.hose;
     const [x, y] = this.#screenOfPoint(hose.wheel(new THREE.Vector3()).at);
     return { x, y };
+  }
+
+  /**
+   * How near the valve wheel's middle (CSS px) a finger has to land to turn it: `wheelGrab` times
+   * the wheel's radius as drawn on this screen, at least `wheelLeastPx` (what you see is what
+   * counts: a fixed px grab reached past a small wheel sideways onto the tree's roots beside it).
+   */
+  get wheelGrabPx(): number {
+    const hose = this.#hoseTap?.hose ?? this.#trough.hose;
+    const { at, radius } = hose.wheel(new THREE.Vector3());
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.#camera.quaternion);
+    const [x0, y0] = this.#screenOfPoint(at);
+    const [x1, y1] = this.#screenOfPoint(at.clone().addScaledVector(right, radius));
+    const { wheelGrab, wheelLeastPx } = this.#data.camera.hand;
+    return Math.max(wheelLeastPx, Math.hypot(x1 - x0, y1 - y0) * wheelGrab);
   }
 
   /** Where a point in the world is on the screen, in CSS pixels. */
@@ -1578,7 +1629,7 @@ export class RanchView {
   holeFinger(index: number): [number, number] {
     const [x, z] = seedPlots(this.#data)[index] ?? [0, 0];
     const [sx, sy] = this.#screenOfPoint(new THREE.Vector3(x, 0.12, z));
-    return [sx, sy + this.#abovePx];
+    return [sx, sy + this.#landingPx('treeSeed')];
   }
 
   /**
@@ -1589,8 +1640,7 @@ export class RanchView {
     const [px, pz] = seedPlots(this.#data)[index] ?? [0, 0];
     const top = this.#data.scene.plot.soil.top;
     const [sx, sy] = this.#screenOfPoint(new THREE.Vector3(px + x, top, pz + z));
-    const lift = this.#data.scene.plot.shovel.aimUp * this.canvas.getBoundingClientRect().height;
-    return [sx, sy + lift];
+    return [sx, sy + this.#landingPx('shovel')];
   }
 
   /** Where heap `heap` round a seed plot's hole is now (m from the plot's middle), for the tests. */
@@ -1647,8 +1697,8 @@ export class RanchView {
   }
 
   /**
-   * At the manger, with her finger down: she points where a forkful would land, `fork.aimUp` of the
-   * screen above her finger, and her fork's tines are `fork.carry` m straight up from there (so a
+   * At the manger, with her finger down: she points where a forkful would land (where everything
+   * lands above her finger, settings.aim), and her fork's tines are `fork.carry` m straight up from there (so a
    * forkful drops straight down onto where she pointed, and neither it nor its shadow is under her
    * finger); its handle runs back toward her, her hand on it. Over the pile, it scoops a forkful.
    */
@@ -1766,9 +1816,9 @@ export class RanchView {
     return [sx, sy + this.#forkUpPx];
   }
 
-  /** How far above her finger (CSS px) she points the fork: a share of the screen's height. */
+  /** How far above her finger (CSS px) she points the fork: where everything lands. */
   get #forkUpPx(): number {
-    return this.#data.camera.hay.fork.aimUp * this.canvas.getBoundingClientRect().height;
+    return this.#landingPx('fork');
   }
 
   /** Whether she's holding the hose now (her finger's down at a tap, not on the wheel). */
@@ -1782,8 +1832,11 @@ export class RanchView {
     return [x, y];
   }
 
-  /** The ray from the camera through the point her hand is at for a finger here (a little above). */
-  #handRay(clientX: number, clientY: number, liftPx = this.#data.camera.hand.liftPx): THREE.Ray {
+  /**
+   * The ray from the camera through the point her hand is at for a finger here: where things land
+   * above it (her hand and the brush, by default).
+   */
+  #handRay(clientX: number, clientY: number, liftPx = this.#landingPx('brush')): THREE.Ray {
     const rect = this.canvas.getBoundingClientRect();
     const y = clientY - liftPx;
     const ndc = new THREE.Vector2(
@@ -1887,8 +1940,8 @@ export class RanchView {
       return;
     }
     if (!finger) return;
-    // What you see is what counts: the water goes where she points, `aimUp` of the screen above
-    // her finger (as a real hose's lands well ahead of the hand). The first thing the
+    // What you see is what counts: the water goes where she points, where everything lands above
+    // her finger (settings.aim) (as a real hose's lands well ahead of the hand). The first thing the
     // line from her eye through that point meets is where it lands: into the
     // trough's opening (its floor or the inside of its walls), in the trough; on its walls, rim,
     // post or hose, it splashes there; past it all, on the grass.
@@ -2107,14 +2160,13 @@ export class RanchView {
 
   /**
    * At a seed plot, where she's pointing on its soil (m from its middle), the shovel's tip (or her
-   * hand) `shovel.aimUp` of the screen above her finger so her finger never hides it; null off the
+   * hand) where things land above her finger (settings.aim) so her finger never hides it; null off the
    * soil's plane (pointing at the sky).
    */
   #workAt(clientX: number, clientY: number): { x: number; z: number } | null {
     const middle = seedPlots(this.#data)[this.#state?.plot ?? 0];
     if (!middle) return null;
-    const lift = this.#data.scene.plot.shovel.aimUp * this.canvas.getBoundingClientRect().height;
-    const ray = this.#handRay(clientX, clientY, lift);
+    const ray = this.#handRay(clientX, clientY, this.#landingPx('shovel'));
     this.#soilPlane.constant = -this.#data.scene.plot.soil.top;
     const at = ray.intersectPlane(this.#soilPlane, this.#workPoint);
     return at ? { x: at.x - middle[0], z: at.z - middle[1] } : null;
@@ -2938,6 +2990,7 @@ export class RanchView {
 
   /** Draws the frame: the ranch, an introduction's card, the tabs' portraits, a level-up's card. */
   #draw(state: GameState, dtS: number): void {
+    this.#aimRing.show(state.paused ? null : this.#ringAt());
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
     // Inside the stable, the mirror shows the unicorn at it, and each stall's plate the one resting

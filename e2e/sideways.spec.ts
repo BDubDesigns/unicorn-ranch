@@ -165,6 +165,24 @@ const screens: Screen[] = [
     },
   },
   { name: 'the ranch', least: 72, go: () => Promise.resolve() },
+  // The pause card's ▶ and ⚙️ (beside it sideways), and the ⚙️ Settings card (queue 43).
+  {
+    name: 'paused, ▶ and ⚙️',
+    least: 72,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'Pause' }).click();
+      await expect(body(page)).toHaveAttribute('data-paused', '');
+    },
+  },
+  {
+    name: 'the ⚙️ Settings card, its picture beside the slider, ↺ and ✓',
+    least: 72,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'Pause' }).click();
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await expect(body(page)).toHaveAttribute('data-settings', '');
+    },
+  },
   {
     name: 'care, with the tray down the left',
     at: '/?named&new&test&basket=red:3,green:1',

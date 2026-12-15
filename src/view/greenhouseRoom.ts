@@ -10,6 +10,7 @@ import {
   type BedState,
   type CropState,
 } from '../core/greenhouse';
+import { defaultSettings, landingPx, type AimTool, type Settings } from '../core/settings';
 import type { GameState } from '../core/state';
 import type { Crop, GameData } from '../data';
 import { box } from './buildings';
@@ -157,6 +158,8 @@ export class GreenhouseRoom {
   #pouring = false;
   #state: GameState | null = null;
   #timeS = 0;
+  /** Her settings (queue 43): where the seed and the can land above her finger. */
+  settings: Settings = defaultSettings();
 
   constructor(data: GameData, materials: Materials) {
     this.#data = data;
@@ -791,20 +794,20 @@ export class GreenhouseRoom {
   }
 
   /**
-   * Where her finger points on a level `y` m up in the room (its frame), aimed `aboveUp` of the
-   * screen's height above it; or null if it points away.
+   * Where her finger points on a level `y` m up in the room (its frame), aimed `liftPx` above it
+   * (where things land: settings.aim); or null if it points away.
    */
   #onLevel(
     x: number,
     y: number,
     level: number,
-    aboveUp: number,
+    liftPx: number,
     screen: Screen,
   ): THREE.Vector3 | null {
     const { rect, camera } = screen;
     const ndc = new THREE.Vector2(
       ((x - rect.left) / rect.width) * 2 - 1,
-      -(((y - aboveUp * rect.height - rect.top) / rect.height) * 2 - 1),
+      -(((y - liftPx - rect.top) / rect.height) * 2 - 1),
     );
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, camera);
@@ -822,19 +825,20 @@ export class GreenhouseRoom {
     x: number,
     y: number,
     lift: number,
-    aboveUp: number,
+    tool: AimTool,
     screen: Screen,
     crop?: string,
   ): THREE.Vector3 | null {
+    const liftPx = this.#landingPx(tool, screen);
     const beds = this.#config.beds
       .map((bed, index) => ({ bed, top: this.#soilTop[index] ?? 0.25 }))
       .filter(({ bed }) => crop === undefined || bed.crop === crop)
       .sort((a, b) => b.top - a.top);
     for (const { bed, top } of beds) {
-      const at = this.#onLevel(x, y, top + lift, aboveUp, screen);
+      const at = this.#onLevel(x, y, top + lift, liftPx, screen);
       if (at && this.#overBed(at, [bed])) return at;
     }
-    return this.#onLevel(x, y, (this.#soilTop[0] ?? 0.25) + lift, aboveUp, screen);
+    return this.#onLevel(x, y, (this.#soilTop[0] ?? 0.25) + lift, liftPx, screen);
   }
 
   /** Where a bed's seed basket, the can (its body), her basket and each spot are on the screen. */
@@ -892,7 +896,7 @@ export class GreenhouseRoom {
     const ride = kind === 'sow' ? seed : can;
     const at = new THREE.Vector3(view.at.x, view.at.y + ride.lift, view.at.z);
     const [x, y] = this.#toScreen(at, screen);
-    return [x, y + ride.aboveUp * screen.rect.height];
+    return [x, y + this.#landingPx(kind === 'sow' ? 'seed' : 'can', screen)];
   }
 
   /** Where a crop's leaves are on the screen (what she grabs to tug it). */
@@ -926,6 +930,17 @@ export class GreenhouseRoom {
     fruit.updateWorldMatrix(true, false);
     const middle = new THREE.Vector3(0, -berryMiddle * this.#config.plant.bush.berry, 0);
     return fruit.localToWorld(middle).sub(this.group.position);
+  }
+
+  /** How far above her finger (CSS px) a tool lands: the one shared distance (settings.aim). */
+  #landingPx(tool: AimTool, screen: Screen): number {
+    return landingPx(tool, screen.rect.height, this.settings, this.#data);
+  }
+
+  /** Where her finger is (CSS px) while it carries a seed or the can, for the aim's ring; or null. */
+  get carryingAt(): [number, number] | null {
+    const holding = this.#holding;
+    return holding && holding.kind !== 'tug' ? [holding.x, holding.y] : null;
   }
 
   /** What her finger's holding now (for the tests): a seed, the can, a carrot, or nothing. */
@@ -1115,7 +1130,7 @@ export class GreenhouseRoom {
     screen: Screen,
   ): { bed: number; spot: number } | null {
     const { seed } = this.#config;
-    const at = this.#ride(holding.x, holding.y, seed.lift, seed.aboveUp, screen, holding.crop);
+    const at = this.#ride(holding.x, holding.y, seed.lift, 'seed', screen, holding.crop);
     if (!at) return null;
     const spot = spotNear([at.x, at.z], seed.reach, this.#data, holding.crop);
     if (!spot || this.#state?.beds[spot.bed]?.[spot.spot]) return null;
@@ -1349,13 +1364,13 @@ export class GreenhouseRoom {
     // A seed on her finger (the spot it'll go in glows: see #drawCues).
     this.#seed.visible = holding?.kind === 'seed';
     if (holding?.kind === 'seed') {
-      const at = this.#ride(holding.x, holding.y, seed.lift, seed.aboveUp, screen, holding.crop);
+      const at = this.#ride(holding.x, holding.y, seed.lift, 'seed', screen, holding.crop);
       if (at) this.#seed.position.copy(at);
     }
     // The can: on her finger (its rose where she points), tipping over a bed; going back; or home.
     let over = false;
     if (holding?.kind === 'can') {
-      const at = this.#ride(holding.x, holding.y, can.lift, can.aboveUp, screen);
+      const at = this.#ride(holding.x, holding.y, can.lift, 'can', screen);
       if (at) this.#canAt.copy(at);
       over = this.#overBed(this.#canAt);
     } else if (this.#canBack) {

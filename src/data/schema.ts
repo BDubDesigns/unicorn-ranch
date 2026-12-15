@@ -1582,7 +1582,7 @@ export const sceneSchema = z.object({
    * leafy puff `puff` m across) and then the tree, its crown growing from `tree.from` of its size to
    * full. Her `shovel`, in her fist as the brush is: a `blade` (width, length) past her fingertips
    * on a `handle` m long and `grip` m thick (its radius; the collar and knob are sized from it), in
-   * its `colours`; its tip is `aimUp` of the screen's height above her finger, `bite` m into the
+   * its `colours`; its tip lands where things land (`settings.aim`), `bite` m into the
    * soil while she drags it. It points on from her `shoulder` (m in the camera's frame: right, up,
    * back), seen from above, tipped down `pitchDeg` (resting, digging), her sleeve leaving her
    * wrist tipped `sleeveTilt` back up toward her shoulder.
@@ -1633,7 +1633,6 @@ export const sceneSchema = z.object({
       handle: positive,
       grip: positive,
       colours: z.object({ blade: paletteKey, handle: paletteKey }),
-      aimUp: share,
       bite: positive,
       pitchDeg: z.tuple([z.number().min(0).max(60), z.number().min(0).max(60)]),
       shoulder: vec3,
@@ -1680,17 +1679,16 @@ export const sceneSchema = z.object({
   }),
   /**
    * An apple carried from the tray in the care view: `apple` m across, with a `stem` and a `leaf`
-   * (palette names). It rides `aboveUp` of the screen's height above her fingertip (a share, so it
-   * feels the same on every phone; it rises there over the first `riseShare` of that distance she
-   * drags, so it starts under her finger where she picked it), so her finger never hides it or the
-   * mouth. Fed, it goes the last of the way into its mouth over `gulpS`, and hearts pop there:
+   * (palette names). It rides where things land (`settings.aim`: a share of the screen's height
+   * above her fingertip, so it feels the same on every phone; it rises there over the first
+   * `riseShare` of that distance she drags, so it starts under her finger where she picked it), so
+   * her finger never hides it or the mouth. Fed, it goes the last of the way into its mouth over `gulpS`, and hearts pop there:
    * `hearts.count` for each heart it gave, so the favourite's three show as more.
    */
   treat: z.object({
     apple: positive,
     stem: paletteKey,
     leaf: paletteKey,
-    aboveUp: share,
     riseShare: positive,
     gulpS: positive,
   }),
@@ -2757,6 +2755,36 @@ export const schoolSchema = z.object({
 export const saveSchema = z.object({ key: z.string().min(1), everyS: positive });
 
 /**
+ * The ⚙️ Settings card (queue 43), kept on this device under `key`, apart from the save (so a save
+ * reset or version bump never touches it). `aim`: every tool lands `share` of the screen's height
+ * above her finger, times her setting, which runs 0 (off: direct tap, a `ring` round the spot
+ * under her finger) to `most` in steps of `step`. `card`: its sizes (the page's px), colours
+ * (palette names) and its live picture's fingertip and apple.
+ */
+export const settingsSchema = z.object({
+  key: z.string().min(1),
+  aim: z.object({
+    share: z.number().positive().max(0.5),
+    most: z.number().min(1).max(4),
+    step: positive,
+    ring: z.object({ px: positive, linePx: positive, colour: paletteKey, alpha: share }),
+  }),
+  card: z.object({
+    widthPx: positive,
+    buttonPx: positive,
+    sliderPx: positive,
+    thumbPx: positive,
+    ink: paletteKey,
+    fingerPx: positive,
+    applePx: positive,
+    ground: paletteKey,
+    apple: paletteKey,
+    leaf: paletteKey,
+    finger: paletteKey,
+  }),
+});
+
+/**
  * The camera. It follows Lara from a fixed angle (up and toward the camera from her, looking down
  * at her chest), easing after her (`ease`: how much of the way it closes in a second, 0 to 1). The
  * map view is the whole ranch, from the scene's camera; switching between them takes `swoopS`.
@@ -2861,9 +2889,9 @@ export const cameraSchema = z.object({
   /**
    * The hay view at the manger, likewise in the manger's frame (m: x along it, + toward the pile, y
    * up, z out its front). Her pitchfork is `fork.length` m from her hand to its tines; she carries
-   * a forkful `fork.carry` m up, over where it would land: the spot on the ground `fork.aimUp` of
-   * the screen's height above her finger (a share, like the hose's), so her finger never hides
-   * where it'll land, nor the fork above it. Put down, it stands in the pile, its handle leaning `fork.lean` (radians) toward her;
+   * a forkful `fork.carry` m up, over where it would land: the spot on the ground where things land
+   * (`settings.aim`), so her finger never hides where it'll land, nor the fork above it (with the
+   * aim off, the tines still ride `carry` m above the spot under her finger). Put down, it stands in the pile, its handle leaning `fork.lean` (radians) toward her;
    * picking it up or putting it down takes `fork.pickS`.
    */
   hay: z.object({
@@ -2872,7 +2900,6 @@ export const cameraSchema = z.object({
     fork: z.object({
       length: positive,
       carry: positive,
-      aimUp: share,
       lean: z.number(),
       pickS: positive,
     }),
@@ -2893,8 +2920,8 @@ export const cameraSchema = z.object({
   hose: hoseViewSchema,
   /**
    * Her hand in the care view: a mitten `size` (m) across with a rainbow cuff and a stub of sleeve
-   * `sleeve` sizes long, tipped `tilt` up off the coat, and no arm. It's drawn `liftPx` above the
-   * finger so the finger doesn't hide it, lying on the unicorn's coat there (squashed by `press`
+   * `sleeve` sizes long, tipped `tilt` up off the coat, and no arm. It's drawn where things land
+   * (`settings.aim`, above the finger) so the finger doesn't hide it, lying on the unicorn's coat there (squashed by `press`
    * while it strokes; turned `faceHer` of the way from flat on the coat to facing her, so the back
    * of her hand shows wherever it is); with no finger down it waits at `rest` (in the camera's frame, m). `ease` and
    * `turnEase` are how much of the way it moves and turns in a second.
@@ -2903,18 +2930,14 @@ export const cameraSchema = z.object({
     rest: vec3,
     /**
      * At the trough: where her hand holds the hose (camera frame, m), the nozzle `nozzle` m long
-     * and `nozzleColour` (brass, like a real hose's), and how near (CSS px) the valve wheel's middle a finger has to land to turn it (a big target).
+     * and `nozzleColour` (brass, like a real hose's). A finger landing within `wheelGrab` times the
+     * valve wheel's radius as drawn (at least `wheelLeastPx` CSS px) of its middle turns it.
      */
     hold: vec3,
     nozzle: positive,
     nozzleColour: paletteKey,
-    wheelPx: positive,
-    liftPx: z.number().min(0),
-    /**
-     * At the trough, the hose's water lands `aimUp` of the screen's height above her finger (a
-     * share, so it feels the same on every phone), well clear of her finger, like a real hose's.
-     */
-    aimUp: share,
+    wheelGrab: z.number().min(1),
+    wheelLeastPx: positive,
     size: positive,
     sleeve: positive,
     tilt: z.number(),
@@ -3774,10 +3797,10 @@ export const cropSchema = z.object({
  * at a new game (at its `regrows` stage, thirsty) and no seed basket; otherwise she plants it from
  * its basket at `seeds` along the bench.
  *
- * Planting: a seed dragged from a basket rides `seed.lift` over the soil, `seed.aboveUp` of the
- * screen above her finger; let go within `seed.reach` of an empty spot of its crop's, it's planted
+ * Planting: a seed dragged from a basket rides `seed.lift` over the soil, where things land
+ * (`settings.aim`) above her finger; let go within `seed.reach` of an empty spot of its crop's, it's planted
  * there.
- * Watering: the can, picked up, rides `can.lift` over the soil (`can.aboveUp` above her finger);
+ * Watering: the can, picked up, rides `can.lift` over the soil (where things land, above her finger);
  * over a bed it tips `tipDeg` over `tipS` and pours from its rose onto the crop within `reach`,
  * `drops` drops falling; let go, it's back on the bench over `homeS`. Tugging: a finger within
  * `tug.grabPx` of a ready carrot's leaves pulls it up; pulled `pullShare` of the screen's short
@@ -3877,7 +3900,6 @@ export const greenhouseSchema = z.object({
     x: z.number(),
     size: positive,
     lift: positive,
-    aboveUp: share,
     tipDeg: z.number().min(10).max(90),
     tipS: positive,
     reach: positive,
@@ -3886,7 +3908,7 @@ export const greenhouseSchema = z.object({
     sparkleS: positive,
     burst: z.int().min(1).max(12),
   }),
-  seed: z.object({ size: positive, lift: positive, aboveUp: share, reach: positive }),
+  seed: z.object({ size: positive, lift: positive, reach: positive }),
   timer: z.object({
     colour: paletteKey,
     opacity: share,
@@ -3995,6 +4017,8 @@ export const gameDataShape = z.object({
   guides: guidesSchema,
   stickers: stickersSchema,
   save: saveSchema,
+  /** The ⚙️ Settings card and where every tool lands (src/data/settings.ts). */
+  settings: settingsSchema,
   camera: cameraSchema,
   scene: sceneSchema,
   timing: timingSchema,
