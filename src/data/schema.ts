@@ -4025,8 +4025,11 @@ export const greenhouseSchema = z.object({
  * `scale`, merged in `sectors` so the phone skips those off screen; none within `radius` of each
  * `clear` spot (the lane she first comes in by). `versions`: what each adds (`peaks`: big rounded
  * mountains at `bearingDeg` round from north (−z) toward east, `widthDeg` across and `height` m
- * tall at `distance`, `colour` with `snow` over the top `snowShare` of it); `version` is the one
- * drawn, and `?skyline=` picks another (the mockup).
+ * tall at `distance`, `colour` with `snow` over the top `snowShare` of it; `rainbow`: a faint arc
+ * standing on the horizon at `bearingDeg`, `distance` m off past the clouds, `radius` m to its
+ * outer edge and `width` m across its bands (`colours`, from the outside in), `strength` of the
+ * way from the sky's colour to each band's); `version` is the one drawn, and `?skyline=` picks
+ * another (the mockup).
  */
 export const skylineSchema = z.object({
   version: name,
@@ -4086,6 +4089,16 @@ export const skylineSchema = z.object({
           snowShare: share,
         }),
       ),
+      rainbow: z
+        .object({
+          bearingDeg: z.number(),
+          distance: positive,
+          radius: positive,
+          width: positive,
+          colours: z.array(paletteKey).min(2),
+          strength: share,
+        })
+        .optional(),
     }),
   ),
 });

@@ -96,6 +96,44 @@ const views = {
       await settle(page);
     },
   },
+  // Looking the other way, over the field's fence at a wild one (south), and down at the manger.
+  fence: {
+    at: '/?named&new&test&basket=red:3,green:1',
+    go: async (page) => {
+      await call(page, 'callWild');
+      await has(page, 'wild');
+      await button(page, 'Map').click();
+      await has(page, 'map-ready');
+      const at = await call(page, 'wildOnScreen');
+      await page.mouse.click(at[0], at[1]);
+      await has(page, 'befriending');
+      await has(page, 'care-ready');
+      await settle(page);
+    },
+  },
+  hay: {
+    at: game,
+    go: async (page) => {
+      await call(page, 'atManger');
+      await has(page, 'hay-ready');
+      await settle(page);
+    },
+  },
+  // The title's tour behind the logo, over the ranch and then the orchard.
+  title: {
+    at: '/?new&test&title&tourAt=4',
+    go: async (page) => {
+      await has(page, 'title', 'ready');
+      await settle(page, 1500);
+    },
+  },
+  'title-orchard': {
+    at: '/?new&test&title&tourAt=15',
+    go: async (page) => {
+      await has(page, 'title', 'ready');
+      await settle(page, 1500);
+    },
+  },
   opening: {
     at: '/?new&test',
     go: async (page) => {

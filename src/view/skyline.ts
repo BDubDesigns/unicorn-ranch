@@ -25,24 +25,31 @@ export class SkylineView {
   readonly #fit: number;
   readonly #driftRadS: number;
   readonly #eye = new THREE.Vector3();
+  readonly #ray = new THREE.Vector3();
+  /** How far off its nearest land is (m): its foot is the lowest thing in it that isn't mist. */
+  readonly #nearest: number;
 
   constructor(data: GameData, materials: Materials, version: string) {
     const { skyline } = data;
     const extra = skyline.versions[version] ?? skyline.versions[skyline.version];
     const peaks = extra?.peaks ?? [];
     const horizon = linear(materials.colour(skyline.sky.horizon));
+    const high = linear(materials.colour(skyline.sky.high));
     // The sky's dome is past everything else in it.
     const farthest = Math.max(
       skyline.clouds.distance[1] + skyline.clouds.size[1],
       ...skyline.hills.map((hill) => hill.distance),
       ...peaks.map((peak) => peak.distance),
+      extra?.rainbow?.distance ?? 0,
     );
     const dome = farthest * 1.25;
     this.#fit = skyline.fit / dome;
     this.#driftRadS = THREE.MathUtils.degToRad(skyline.clouds.driftDegS);
+    this.#nearest = Math.min(dome, ...skyline.hills.map((hill) => hill.distance));
 
     const pieces = [
-      skyDome(dome, skyline.sky, horizon, linear(materials.colour(skyline.sky.high))),
+      skyDome(dome, skyline.sky, horizon, high),
+      ...(extra?.rainbow ? [rainbowArc(extra.rainbow, skyline.sky, horizon, high, materials)] : []),
       ...peaks.map((peak) => peakShape(peak, horizon, materials)),
       ...skyline.hills.map((hill) => hillRing(hill, horizon, materials)),
     ];
@@ -55,15 +62,32 @@ export class SkylineView {
     this.scene.add(this.#world);
   }
 
-  /** Moves the clouds on by `dtS` (the frame's clamped step) and centres the backdrop on `camera`. */
-  update(camera: THREE.Camera, dtS: number): void {
+  /**
+   * Moves the clouds on by `dtS` (the frame's clamped step) and centres the backdrop on `camera`.
+   * Whether any of it shows: a camera looking down at the ranch (her usual one, the map's) sees
+   * only ground and mist, which the fog's colour behind the ranch already is, so the phone needn't
+   * draw the backdrop at all.
+   */
+  update(camera: THREE.Camera, dtS: number): boolean {
     this.#clouds.rotation.y += this.#driftRadS * dtS;
     // As if it were all really that far off: it keeps the camera's place across the ground, and
     // its height shrinks as the rest does, so from higher up the hills sit a little lower.
+    camera.updateMatrixWorld();
     camera.getWorldPosition(this.#eye);
     this.#world.position.set(this.#eye.x, this.#eye.y * (1 - this.#fit), this.#eye.z);
+    // The highest the view looks (along its top edge), against the nearest hill's foot.
+    let highest = -1;
+    for (const x of [-1, 0, 1]) {
+      this.#ray.set(x, 1, 0.5).unproject(camera).sub(this.#eye).normalize();
+      highest = Math.max(highest, this.#ray.y);
+    }
+    const foot = -Math.atan2(Math.max(0, this.#eye.y), this.#nearest);
+    return Math.asin(highest) > foot - seenMarginRad;
   }
 }
+
+/** The backdrop's drawn from a little before its lowest land comes into view (1°). */
+const seenMarginRad = THREE.MathUtils.degToRad(1);
 
 type Rgb = readonly [number, number, number];
 
@@ -113,6 +137,11 @@ function grid(rows: { at: THREE.Vector3; colour: Rgb }[][], wrap: boolean): THRE
 const out = (bearing: number, distance: number, y: number): THREE.Vector3 =>
   new THREE.Vector3(Math.sin(bearing) * distance, y, -Math.cos(bearing) * distance);
 
+/** The sky's colour `deg` above the horizon: the horizon's, fading to `high` by `topDeg`. */
+function skyAt(deg: number, sky: Skyline['sky'], horizon: Rgb, high: Rgb): Rgb {
+  return mix(horizon, high, Math.min(1, Math.max(0, deg) / sky.topDeg) ** sky.curve);
+}
+
 /** The sky: a ball round everything, the horizon's colour below it and fading to `high` above. */
 function skyDome(
   radius: number,
@@ -125,8 +154,7 @@ function skyDome(
   const lifts = [-90, -20, 0, 4, 9, 15, 22, 30, 40, 52, 66, 90];
   const rows = lifts.map((deg) => {
     const lift = THREE.MathUtils.degToRad(deg);
-    const t = Math.min(1, Math.max(0, deg) / sky.topDeg) ** sky.curve;
-    const colour = mix(horizon, high, t);
+    const colour = skyAt(deg, sky, horizon, high);
     return Array.from({ length: around }, (_, i) => ({
       at: out((i / around) * Math.PI * 2, Math.cos(lift) * radius, Math.sin(lift) * radius),
       colour,
@@ -136,9 +164,47 @@ function skyDome(
 }
 
 /**
+ * A faint rainbow standing on the horizon: half a ring of flat bands, each painted its colour
+ * mixed into the sky's behind it there (as if see-through: nothing but sky is ever behind it),
+ * fainter toward its feet, where the mist is.
+ */
+function rainbowArc(
+  rainbow: NonNullable<Skyline['versions'][string]['rainbow']>,
+  sky: Skyline['sky'],
+  horizon: Rgb,
+  high: Rgb,
+  materials: Materials,
+): THREE.BufferGeometry {
+  const bearing = THREE.MathUtils.degToRad(rainbow.bearingDeg);
+  const middle = out(bearing, rainbow.distance, 0);
+  const across = new THREE.Vector3(Math.cos(bearing), 0, Math.sin(bearing));
+  const steps = 40;
+  const band = rainbow.width / rainbow.colours.length;
+  const pieces = rainbow.colours.map((key, index) => {
+    const own = linear(materials.colour(key));
+    const rows = [rainbow.radius - band * index, rainbow.radius - band * (index + 1)].map((r) =>
+      Array.from({ length: steps + 1 }, (_, i) => {
+        const turn = (i / steps) * Math.PI;
+        const at = middle
+          .clone()
+          .addScaledVector(across, Math.cos(turn) * r)
+          .setY(Math.sin(turn) * r);
+        const deg = THREE.MathUtils.radToDeg(Math.atan2(at.y, Math.hypot(at.x, at.z)));
+        const strength = rainbow.strength * Math.min(1, 0.25 + Math.sin(turn) * 1.5);
+        return { at, colour: mix(skyAt(deg, sky, horizon, high), own, strength) };
+      }),
+    );
+    return grid(rows, false);
+  });
+  const merged = mergeGeometries(pieces);
+  for (const piece of pieces) piece.dispose();
+  return merged;
+}
+
+/**
  * A ring of rolling hills: its crest wanders between its two heights over a few long rolls and
  * some shorter ones (whole numbers of each, so the ring joins up), the horizon's colour at its
- * foot and its own (hazed toward the horizon's) from halfway up.
+ * foot (a thin line of mist) and its own (hazed toward the horizon's) above.
  */
 function hillRing(
   hill: Skyline['hills'][number],
@@ -154,8 +220,8 @@ function hillRing(
   const most = rolls.reduce((sum, roll) => sum + roll.size, 0);
   const own = mix(linear(materials.colour(hill.colour)), horizon, hill.haze);
   const around = 96;
-  const shares = [0, 0.45, 1];
-  const tints = [horizon, mix(horizon, own, 0.8), own];
+  const shares = [0, 0.2, 1];
+  const tints = [horizon, mix(horizon, own, 0.85), own];
   const rows = shares.map((share, r) =>
     Array.from({ length: around }, (_, i) => {
       const bearing = (i / around) * Math.PI * 2;
@@ -180,14 +246,15 @@ function peakShape(
 ): THREE.BufferGeometry {
   const own = mix(linear(materials.colour(peak.colour)), horizon, peak.haze);
   const snow = mix(linear(materials.colour(peak.snow)), horizon, peak.haze * 0.4);
-  const across = 40;
+  const across = 72;
+  const snowScallops = 6;
   const middle = THREE.MathUtils.degToRad(peak.bearingDeg);
   const half = THREE.MathUtils.degToRad(peak.widthDeg) / 2;
   const column = (i: number): { bearing: number; top: number; snowline: number } => {
     const t = (i / across) * 2 - 1;
     const hump = (Math.cos(t * Math.PI) / 2 + 0.5) ** 0.8;
-    // The snow comes lower in scallops, deepest at the middle.
-    const scallop = Math.abs(Math.sin(i * 0.9)) * 0.35 + 0.65;
+    // The snow's edge hangs in a few soft scallops.
+    const scallop = Math.abs(Math.sin((i / across) * Math.PI * snowScallops)) * 0.3 + 0.7;
     return {
       bearing: middle + t * half,
       top: peak.height * hump,
@@ -213,7 +280,8 @@ function peakShape(
  * beneath): each cloud a row of puffs along a flat bottom, the biggest in the middle.
  */
 function cloudPuffs(clouds: Skyline['clouds'], materials: Materials): THREE.InstancedMesh {
-  const blob = new THREE.SphereGeometry(1, 12, 8);
+  // A chunky ball: 80 triangles a puff.
+  const blob = new THREE.IcosahedronGeometry(1, 1);
   blob.deleteAttribute('normal');
   blob.deleteAttribute('uv');
   const top = linear(materials.colour(clouds.colours.top));

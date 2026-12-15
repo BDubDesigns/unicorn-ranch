@@ -662,6 +662,18 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (!(skyline.version in skyline.versions)) {
     issue(['skyline', 'version'], `No version "${skyline.version}"`);
   }
+  for (const [version, { rainbow }] of Object.entries(skyline.versions)) {
+    for (const [index, key] of (rainbow?.colours ?? []).entries()) {
+      colour(key, ['skyline', 'versions', version, 'rainbow', 'colours', index]);
+    }
+    // Past the clouds, so they pass in front of it (it's painted as if see-through over the sky).
+    if (rainbow && rainbow.distance <= skyline.clouds.distance[1] + skyline.clouds.size[1] / 2) {
+      issue(['skyline', 'versions', version, 'rainbow', 'distance'], 'Nearer than the clouds');
+    }
+    if (rainbow && rainbow.width >= rainbow.radius) {
+      issue(['skyline', 'versions', version, 'rainbow', 'width'], 'Wider than its arc');
+    }
+  }
   for (const [version, { peaks }] of Object.entries(skyline.versions)) {
     for (const [index, peak] of peaks.entries()) {
       colour(peak.colour, ['skyline', 'versions', version, 'peaks', index, 'colour']);

@@ -20,7 +20,7 @@ export const skyline = {
     seed: 'clouds',
     count: 15,
     distance: [420, 760],
-    height: [130, 360],
+    height: [105, 330],
     size: [170, 300],
     puffs: [4, 6],
     squash: 0.62,
@@ -31,9 +31,9 @@ export const skyline = {
   // Three rings of rolling hills: each farther one taller (so it shows over the last) and closer
   // to the sky's colour.
   hills: [
-    { seed: 'near', distance: 120, height: [7, 15], waves: 5, colour: 'hill', haze: 0.12 },
-    { seed: 'mid', distance: 210, height: [20, 38], waves: 4, colour: 'hill', haze: 0.38 },
-    { seed: 'far', distance: 380, height: [48, 86], waves: 3, colour: 'hill', haze: 0.62 },
+    { seed: 'near', distance: 120, height: [5, 11], waves: 5, colour: 'hill', haze: 0.12 },
+    { seed: 'mid', distance: 210, height: [14, 26], waves: 4, colour: 'hill', haze: 0.38 },
+    { seed: 'far', distance: 380, height: [34, 56], waves: 3, colour: 'hill', haze: 0.62 },
   ],
   // Trees round the ranch in clumps, with gaps the hills show through: an oval a little wider
   // than deep, as the ranch and its orchard are, well outside where she walks (walk.areas) and
@@ -53,41 +53,63 @@ export const skyline = {
     clear: [{ at: [-24, 3], radius: 12 }],
   },
   versions: {
-    // A: the hills alone.
-    hills: { peaks: [] },
+    // A: the hills alone, and (Claude's own idea, to take or leave) a faint rainbow standing on
+    // them behind the field (south), where the fence's view looks: a wild one comes to the fence
+    // under it. Past the clouds,
+    // so they drift across it.
+    hills: {
+      peaks: [],
+      rainbow: {
+        bearingDeg: 190,
+        distance: 960,
+        radius: 245,
+        width: 34,
+        colours: [
+          'rainbowRed',
+          'rainbowOrange',
+          'rainbowYellow',
+          'rainbowGreen',
+          'rainbowBlue',
+          'rainbowPurple',
+        ],
+        strength: 0.5,
+      },
+    },
     // B: the same hills, and three big rounded peaks far behind them with snow on top (a Christmas
-    // present), the biggest left of the barn and the others well apart.
+    // present), one each way the close-up cameras look: behind the barn (north, as her apple tree's
+    // view looks), past the orchard (east) and behind the field (south, as the fence's looks). Low
+    // in the sky: most cameras look down, and show little above the horizon.
     mountains: {
       peaks: [
         {
-          bearingDeg: -24,
-          widthDeg: 46,
+          bearingDeg: 4,
+          widthDeg: 50,
           distance: 900,
-          height: 300,
+          height: 235,
           colour: 'peak',
           haze: 0.3,
           snow: 'snow',
-          snowShare: 0.3,
+          snowShare: 0.2,
         },
         {
-          bearingDeg: 22,
-          widthDeg: 36,
+          bearingDeg: 82,
+          widthDeg: 44,
           distance: 1000,
-          height: 235,
+          height: 215,
           colour: 'peakFar',
           haze: 0.4,
           snow: 'snow',
-          snowShare: 0.26,
+          snowShare: 0.18,
         },
         {
-          bearingDeg: 150,
-          widthDeg: 50,
+          bearingDeg: 186,
+          widthDeg: 56,
           distance: 950,
-          height: 270,
+          height: 215,
           colour: 'peak',
           haze: 0.35,
           snow: 'snow',
-          snowShare: 0.28,
+          snowShare: 0.19,
         },
       ],
     },

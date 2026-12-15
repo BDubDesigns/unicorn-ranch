@@ -3035,9 +3035,12 @@ export class RanchView {
     if (this.#atHome) this.#homeRoom.reflect(this.#renderer, this.#scene);
     // Outside (and in the greenhouse, through its glass) the skyline's backdrop first, then the
     // ranch over it.
+    // (Not when the camera looks down past all of it: the fog's colour is behind the ranch then,
+    // as the backdrop's mist would be. In the greenhouse it's always drawn: its own colour behind
+    // everything isn't the mist's.)
     const outside = this.#litInside === 'ranch' || this.#litInside === 'greenhouse';
-    if (outside) {
-      this.#skyline.update(this.#camera, dtS);
+    const seen = outside && this.#skyline.update(this.#camera, dtS);
+    if (seen || this.#litInside === 'greenhouse') {
       this.#renderer.render(this.#skyline.scene, this.#camera);
       this.#renderer.autoClear = false;
       this.#renderer.clearDepth();
