@@ -155,6 +155,20 @@ async function toPrizeBox(page: Page): Promise<void> {
   await expect(body(page)).toHaveAttribute('data-unbox', 'tied', { timeout: 10_000 });
 }
 
+/** Paused, the ⚙️ card, and its 🔒 held till the grown-ups' page opens. */
+async function grownUps(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const lock = await page
+    .getByRole('button', { name: 'For grown-ups: press and hold' })
+    .boundingBox();
+  if (!lock) throw new Error('No 🔒');
+  await page.mouse.move(lock.x + lock.width / 2, lock.y + lock.height / 2);
+  await page.mouse.down();
+  await expect(body(page)).toHaveAttribute('data-settings', 'grown', { timeout: 10_000 });
+  await page.mouse.up();
+}
+
 const screens: Screen[] = [
   {
     name: 'the title, the logo beside Play',
@@ -165,6 +179,41 @@ const screens: Screen[] = [
     },
   },
   { name: 'the ranch', least: 72, go: () => Promise.resolve() },
+  // The pause card's ▶ and ⚙️ (beside it sideways), and the ⚙️ Settings card (queue 43).
+  {
+    name: 'paused, ▶ and ⚙️',
+    least: 72,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'Pause' }).click();
+      await expect(body(page)).toHaveAttribute('data-paused', '');
+    },
+  },
+  {
+    name: 'the ⚙️ Settings card, its picture beside the slider, ↺ and ✓',
+    least: 72,
+    go: async (page) => {
+      await page.getByRole('button', { name: 'Pause' }).click();
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await expect(body(page)).toHaveAttribute('data-settings', 'kid');
+    },
+  },
+  // Its grown-ups' part (queue 44), behind the 🔒 held: their page, and Start over's question.
+  {
+    name: "the ⚙️ card's grown-ups' page",
+    least: 56,
+    go: async (page) => {
+      await grownUps(page);
+    },
+  },
+  {
+    name: "the ⚙️ card's Start over question",
+    least: 56,
+    go: async (page) => {
+      await grownUps(page);
+      await page.getByRole('button', { name: 'Start over' }).click();
+      await expect(body(page)).toHaveAttribute('data-settings', 'confirm');
+    },
+  },
   {
     name: 'care, with the tray down the left',
     at: '/?named&new&test&basket=red:3,green:1',

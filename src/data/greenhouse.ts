@@ -102,7 +102,7 @@ export const greenhouse = {
   // How solid its glass looks, inside and out (0 clear, 1 solid).
   glass: 0.38,
   // Underfoot, grass as the ranch's (Brandon, Dec 12: "grass with stone for the floor yes"), with
-  // the ranch path's cream stepping stones from the door: up to her basket in front of the beds,
+  // the ranch path's cream stepping stones from the door: up to her crates in front of the beds,
   // and round the bed's left end to the bench by the seed baskets.
   floor: {
     grass: 'ground',
@@ -119,11 +119,24 @@ export const greenhouse = {
   seeds: { radius: 0.2, height: 0.16 },
   // A couple of pots of flowers along the bench between them, for the look.
   pots: [-0.15, 0.1],
-  // Her basket (the apple basket, holding treats), on the floor in front of the beds: where picked
-  // crops land (as many as she has drawn in it, up to `shown`). Open at the top, its sides `wall`
-  // thick, what's in it resting on its inside floor `floor` of the way up (Brandon, Dec 13: it had
-  // "a brown circle that covers whatever is in it", a solid lid at its rim).
-  basket: { at: [0, 0.98], radius: 0.22, height: 0.2, wall: 0.025, floor: 0.45, shown: 8 },
+  // Her crates (queue 47; they were her basket): one for each crop, carrots on the left, side by
+  // side on the floor in front of the beds, right of where the stones end, clear of the stones,
+  // the carrot bed and the jars, and narrow enough that both show on a phone held upright. Picked
+  // crops land in their own crate (Brandon, Dec 14: picking one shouldn't move the others round),
+  // and each shows how many she has now. Guesses.
+  crates: {
+    at: [0.5, 0.98],
+    yaw: 0,
+    kinds: ['carrot', 'strawberry'],
+    apart: 0.04,
+    count: 1,
+    gap: 0,
+    size: [0.42, 0.13, 0.24],
+    slats: 2,
+    cols: 4,
+    rows: 2,
+    item: 0.72,
+  },
   // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart round its middle `at`
   // (x, z), each row further forward `stagger` m further right, `height` m tall: a raised wooden
   // bed, or a strawberry jar each. Its seed basket's on the
@@ -188,8 +201,8 @@ export const greenhouse = {
     deep: 'terracottaDeep',
   },
   // The watering can (a pastel can with a rose on its spout): `size` across its body, waiting on
-  // the bench at `x`. Picked up, it rides `lift` m over the soil under her finger (aimed `aboveUp`
-  // of the screen above it, so her finger never hides the pour); over a bed it tips `tipDeg` over
+  // the bench at `x`. Picked up, it rides `lift` m over the soil under her finger (aimed where
+  // things land, settings.aim, so her finger never hides the pour); over a bed it tips `tipDeg` over
   // `tipS` and pours from its rose (`drops` falling), watering the crop under it (within `reach` m):
   // a thirsty one at its first drop, with a `burst` of sparkles, and a sparkle every `sparkleS` as
   // it pours on over a growing one. Let go, it goes back to the bench over `homeS`.
@@ -197,7 +210,6 @@ export const greenhouse = {
     x: 0.82,
     size: 0.27,
     lift: 0.42,
-    aboveUp: 0.1,
     tipDeg: 55,
     tipS: 0.18,
     reach: 0.22,
@@ -206,9 +218,9 @@ export const greenhouse = {
     sparkleS: 0.18,
     burst: 5,
   },
-  // A seed carried from a basket rides `aboveUp` of the screen above her finger, `lift` m over the
-  // soil; let go over an empty spot in its crop's bed (within `reach` m of it), it's planted there.
-  seed: { size: 0.05, lift: 0.08, aboveUp: 0.08, reach: 0.24 },
+  // A seed carried from a basket rides where things land above her finger (settings.aim), `lift` m
+  // over the soil; let go over an empty spot in its crop's bed (within `reach` m of it), it's planted there.
+  seed: { size: 0.05, lift: 0.08, reach: 0.24 },
   // What to touch next, always showing (Brandon, Dec 12: "nothing glows with the green pulse and
   // indicates what to do at all"), in her cues' own look: the shared green glow (`scene.glow`, as
   // round the manger's rim and a watered tree's roots) and the wedding garland's swell. With her

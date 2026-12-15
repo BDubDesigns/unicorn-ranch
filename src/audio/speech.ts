@@ -1,6 +1,7 @@
 import { noLog, type Log } from '@qcfailed/kit/logs';
 import type { Fill } from '../core/recordings';
 import { voiceOf, wordsOf } from '../core/voice';
+import { mixer, routes } from './mixer';
 import type { GameData, VoiceLine } from '../data';
 
 /** What the speech needs of the browser's `speechSynthesis` (a stand-in in the unit tests). */
@@ -145,7 +146,8 @@ export class Speech {
     utterance.lang = voice.lang;
     utterance.pitch = pitch;
     utterance.rate = rate;
-    utterance.volume = volume;
+    // On her 🗣️ Voices slider (queue 44): speech can't go through the mixer's bus, so it reads it.
+    utterance.volume = volume * mixer.gain(routes.speech);
     utterance.onend = () => {
       if (this.current === utterance) this.current = null;
       done();

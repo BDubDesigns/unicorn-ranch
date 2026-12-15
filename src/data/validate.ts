@@ -39,6 +39,23 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (crop in data.apples) issue(['crops', crop], `"${crop}" is an apple and a crop`);
   }
 
+  // Her crates (queue 47): a column for every apple colour out on the orchard's lawn and every crop
+  // in the greenhouse, each once, and nothing else (what she picks always has crates of its own).
+  for (const [path, crates, table, what] of [
+    [['ranch', 'appleCrates', 'kinds'], data.ranch.appleCrates, data.apples, 'apple'],
+    [['greenhouse', 'crates', 'kinds'], data.greenhouse.crates, data.crops, 'crop'],
+  ] as const) {
+    crates.kinds.forEach((kind, i) => {
+      known(table, kind, [...path, i], what);
+      if (crates.kinds.indexOf(kind) !== i) issue([...path, i], `"${kind}" has two columns`);
+    });
+    for (const kind of Object.keys(table)) {
+      if (!crates.kinds.includes(kind)) issue([...path], `No crates for the ${what} "${kind}"`);
+    }
+  }
+  colour(data.ranch.appleCrates.colours.wood, ['ranch', 'appleCrates', 'colours', 'wood']);
+  colour(data.ranch.appleCrates.colours.dark, ['ranch', 'appleCrates', 'colours', 'dark']);
+
   // Each cast unicorn voice is a unicorn in the herd, never her first (hers are the shared takes).
   data.voice.recordings.cast.forEach((look, i) => {
     const at: Path = ['voice', 'recordings', 'cast', i];
@@ -1766,6 +1783,34 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['sounds', 'loops', 'filling', 'to'], 'The water rises in pitch as the trough fills');
   }
   sampled(data.sounds.hooves.sample, ['sounds', 'hooves', 'sample']);
+  // The whinny (queue 45): its sound there is; she comes up within `nearM` from further than
+  // `farM`; its gaps in order; every unicorn in the herd has its own pitch (no two the same), and
+  // only unicorns in the herd.
+  const { whinny } = data.sounds;
+  sampled(whinny.sample, ['sounds', 'whinny', 'sample']);
+  if (whinny.farM <= whinny.nearM) {
+    issue(
+      ['sounds', 'whinny', 'farM'],
+      `farM (${whinny.farM}) must be past nearM (${whinny.nearM})`,
+    );
+  }
+  if (whinny.everyS.max < whinny.everyS.min) {
+    issue(['sounds', 'whinny', 'everyS', 'max'], 'max must be at least min');
+  }
+  const pitches = new Map<number, string>();
+  for (const who of Object.keys(data.herd)) {
+    const pitch = whinny.pitch[who];
+    if (pitch === undefined) {
+      issue(['sounds', 'whinny', 'pitch', who], `No whinny pitch for ${who}`);
+      continue;
+    }
+    const same = pitches.get(pitch);
+    if (same) issue(['sounds', 'whinny', 'pitch', who], `${who} whinnies at ${same}'s pitch`);
+    pitches.set(pitch, who);
+  }
+  for (const who of Object.keys(whinny.pitch)) {
+    if (!(who in data.herd)) issue(['sounds', 'whinny', 'pitch', who], `No ${who} in the herd`);
+  }
 }
 
 const gameDataSchema = gameDataShape.superRefine(checkConsistency);

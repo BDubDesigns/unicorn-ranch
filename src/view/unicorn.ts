@@ -6,6 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import {
   lookParts,
   type FocusPart,
+  type GameData,
   type Levels,
   type Traits,
   type UnicornData,
@@ -15,6 +16,9 @@ import type { Colour, Looks } from '../core/mixing';
 import { Horn } from './horn';
 import { markGeometry } from './mark';
 import type { Materials } from './materials';
+
+/** How a whinny tosses its head (src/data/sounds.ts's `whinny.toss`). */
+export type WhinnyToss = GameData['sounds']['whinny']['toss'];
 
 /**
  * Quaternius's white horse (CC0), made one particular unicorn: coloured from its traits (its coat,
@@ -95,6 +99,11 @@ export class Unicorn {
   readonly #drinkData: UnicornData['drink'];
   /** How far through a happy toss of its head (s left). */
   #tossS = 0;
+  /**
+   * Whinnying (queue 45): how long since it began (s), how fast its whinny plays (its pitch: the
+   * toss keeps time with it), and the toss's shape; null when it isn't.
+   */
+  #whinny: { s: number; rate: number; shape: WhinnyToss } | null = null;
   /** Its body as it wiggles (between the root, which stands where the rules say, and the model). */
   readonly #rocker = new THREE.Group();
   readonly #wiggle: UnicornData['wiggle'];
@@ -391,6 +400,20 @@ export class Unicorn {
   }
 
   /**
+   * Whinnies (queue 45): its head tosses up as the whinny starts, held with a little shake through
+   * its trill, and back down as it trails off, all `rate` times as quick (its whinny's pitch: a
+   * higher one plays faster). Looks only.
+   */
+  whinny(shape: WhinnyToss, rate: number): void {
+    this.#whinny = { s: 0, rate, shape };
+  }
+
+  /** Whether it's whinnying now (its toss going). */
+  get whinnying(): boolean {
+    return this.#whinny !== null;
+  }
+
+  /**
    * A happy wiggle (it's been fed its favourite apple): it rocks side to side with little hops,
    * then settles. Looks only: it stays where the rules stand it.
    */
@@ -554,6 +577,11 @@ export class Unicorn {
       mesh.material = closed ? (this.#lid ?? open) : open;
     for (const eye of this.#closedEyes) eye.visible = closed;
     this.#tossS = Math.max(0, this.#tossS - dtS);
+    if (this.#whinny) {
+      this.#whinny.s += dtS;
+      const { upS, holdS, downS } = this.#whinny.shape;
+      if (this.#whinny.s * this.#whinny.rate >= upS + holdS + downS) this.#whinny = null;
+    }
     this.#wiggleS = Math.max(0, this.#wiggleS - dtS);
     if (this.#rearS !== null) {
       this.#rearS += dtS;
@@ -641,6 +669,29 @@ export class Unicorn {
     return { shake: Math.sin(u * shakes * 2 * Math.PI) * away, away };
   }
 
+  /**
+   * Where its whinny's toss is now: how far its head's lifted (radians) and turned in its little
+   * shake (radians), both 0 when it isn't whinnying. Up eased over `upS`, held (shaking `shakes`
+   * times) for `holdS`, down eased over `downS`, on its whinny's clock (`rate` times as quick).
+   */
+  #whinnying(): { lift: number; turn: number } {
+    const whinny = this.#whinny;
+    if (!whinny) return { lift: 0, turn: 0 };
+    const { liftDeg, upS, holdS, downS, shakeDeg, shakes } = whinny.shape;
+    const t = whinny.s * whinny.rate;
+    const ease = (u: number): number => {
+      const x = Math.min(1, Math.max(0, u));
+      return x * x * (3 - 2 * x);
+    };
+    const up = t < upS ? ease(t / upS) : t < upS + holdS ? 1 : 1 - ease((t - upS - holdS) / downS);
+    const held = holdS > 0 ? (t - upS) / holdS : -1;
+    const shake = held > 0 && held < 1 ? Math.sin(held * shakes * 2 * Math.PI) : 0;
+    return {
+      lift: THREE.MathUtils.degToRad(liftDeg) * up,
+      turn: THREE.MathUtils.degToRad(shakeDeg) * shake,
+    };
+  }
+
   /** Holds its neck bones toward their pose at the start of its resting clip (see `steady`). */
   #holdSteady(): void {
     if (this.#steady === 0) return;
@@ -669,7 +720,9 @@ export class Unicorn {
     const { bobDeg, hz } = this.#drinkData;
     const lap = Math.sin(this.#lapS * Math.PI * 2 * hz) * bobDeg;
     const { shake, away } = this.#declining();
+    const whinny = this.#whinnying();
     if (
+      whinny.lift === 0 &&
       nuzzle === 0 &&
       this.#rub === 0 &&
       toss === 0 &&
@@ -694,13 +747,15 @@ export class Unicorn {
     const turn =
       THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle * (1 - away) +
       THREE.MathUtils.degToRad(this.#decline.shakeDeg) * shake +
+      whinny.turn +
       this.#eatTurn * drink;
     const dip =
       THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle * (1 - away) +
       this.#rub +
       THREE.MathUtils.degToRad(this.#droopData.dipDeg) * droop -
       THREE.MathUtils.degToRad(this.#gait.liftDeg) * walk -
-      THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss;
+      THREE.MathUtils.degToRad(this.#toss.liftDeg) * toss -
+      whinny.lift;
     // Drinking's own bend, shared its own way (mostly low down, so its neck reaches).
     const drinkDip = (this.#reach + THREE.MathUtils.degToRad(lap)) * drink;
     // Down is a turn about the axis across its body (up × forward).

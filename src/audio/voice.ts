@@ -1,5 +1,6 @@
 import { noLog, type Log } from '@qcfailed/kit/logs';
 import shipped from 'virtual:voice-files';
+import { mixer } from './mixer';
 import {
   asks,
   moments,
@@ -256,7 +257,8 @@ export class VoicePlayer {
       const source = context.createBufferSource();
       source.buffer = buffer;
       if (rate !== 1) source.playbackRate.value = rate;
-      source.connect(context.destination);
+      // On her 🗣️ Voices slider (queue 44).
+      source.connect(mixer.bus(context, 'recording'));
       source.start(at);
       at += buffer.duration / rate + this.data.voice.recordings.nameGapS;
       sources.push(source);
@@ -297,7 +299,7 @@ export class VoicePlayer {
     const shift =
       voiceOf(line, by, this.data).pitch / this.data.voice.speech.speakers[line.who].pitch;
     const sound = this.data.voice.placeholders[line.who];
-    this.notes(context, sound, shift);
+    this.notes(context, sound, shift, 'lineChime');
     const lengthS = (sound.notes.length - 1) * sound.noteS + sound.attackS + sound.ringS;
     this.voicing = { who: line.who, untilS: context.currentTime + lengthS };
   }
@@ -306,7 +308,7 @@ export class VoicePlayer {
   ring(sound: Chime): void {
     const context = this.context;
     if (sound.sample !== undefined && this.sounds?.play(sound.sample)) return;
-    if (context?.state === 'running') this.notes(context, sound, 1);
+    if (context?.state === 'running') this.notes(context, sound, 1, 'chime');
   }
 
   /**
@@ -341,7 +343,7 @@ export class VoicePlayer {
     swell.gain.setValueAtTime(quiet, start);
     swell.gain.exponentialRampToValueAtTime(volume, start + attackS);
     swell.gain.exponentialRampToValueAtTime(quiet, start + seconds);
-    noise.connect(filter).connect(swell).connect(context.destination);
+    noise.connect(filter).connect(swell).connect(mixer.bus(context, 'rustle'));
     noise.start(start);
     noise.stop(start + seconds);
   }
@@ -376,19 +378,27 @@ export class VoicePlayer {
     swell.gain.setValueAtTime(quiet, start);
     swell.gain.exponentialRampToValueAtTime(volume, start + attackS);
     swell.gain.exponentialRampToValueAtTime(quiet, end);
-    tone.connect(filter).connect(swell).connect(context.destination);
+    tone.connect(filter).connect(swell).connect(mixer.bus(context, 'creak'));
     tone.start(start);
     wobbler.start(start);
     tone.stop(end);
     wobbler.stop(end);
   }
 
-  /** A run of notes one after another (moved by `shift`), each swelling in and ringing away. */
-  private notes(context: AudioContext, sound: Chime, shift: number): void {
+  /**
+   * A run of notes one after another (moved by `shift`), each swelling in and ringing away, on
+   * its slider: a line's stand-in chime is a voice's, any other a sound's.
+   */
+  private notes(
+    context: AudioContext,
+    sound: Chime,
+    shift: number,
+    route: 'chime' | 'lineChime',
+  ): void {
     const { wave, notes, noteS, attackS, ringS, bend, volume } = sound;
     const out = context.createGain();
     out.gain.value = volume;
-    out.connect(context.destination);
+    out.connect(mixer.bus(context, route));
     const quiet = 0.0001;
     for (const [index, hz] of notes.entries()) {
       const start = context.currentTime + index * noteS;

@@ -7,6 +7,7 @@ import { fillRate } from './audio/sounds';
 import { startHomeApp } from './offline/register';
 import { EventWatcher, screenOf } from './core/events';
 import { inTrough } from './core/water';
+import { newWhinnies, stepWhinnies, whinnyPitch } from './core/whinny';
 import { inFrame, sideOf } from './core/care';
 import { buildings } from './core/door';
 import {
@@ -155,6 +156,9 @@ import { fitText } from './view/fitText';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
+import { SettingsCard } from './view/settingsCard';
+import { fromSettings, stepAim, toSettings, volumeLevels, type Settings } from './core/settings';
+import { mixer } from './audio/mixer';
 import { ArchCard } from './view/archCard';
 import { PhotoCard, SnapCard } from './view/photoCard';
 import { closePhoto, openPhoto, takePhoto } from './core/photos';
@@ -295,7 +299,10 @@ function load(): GameState {
  * not every few seconds after).
  */
 let saveFailed = false;
+/** Leaving for a fresh game or a restored one (queue 44): nothing's written over it on the way. */
+let leaving = false;
 function save(): void {
+  if (leaving) return;
   // (Nor behind the title: the game stands still till she presses Play. Nor while she's walking in
   // by the gate, off the ranch: the opening plays again from the start.)
   if (sandbox || behindTitle() || comingIn(state)) return;
@@ -308,6 +315,40 @@ function save(): void {
 }
 
 let state = load();
+
+/**
+ * Her settings (the ⚙️ card, queue 43), kept on this device under their own key, apart from the
+ * save: ?new, starting over or a save that doesn't fit never touches them. One that doesn't fit
+ * falls back to its default on its own (logged). ?aim=<0 to most> sets the aim for this visit (for
+ * try-links, tests and screenshots), kept only if she then moves the slider.
+ */
+function loadSettings(): Settings {
+  let text: string | null = null;
+  try {
+    text = localStorage.getItem(data.settings.key);
+  } catch (error) {
+    logger.log('settings.failed', { when: 'load', error: String(error) });
+  }
+  const { settings, problems } = fromSettings(text, data);
+  if (problems.length > 0) logger.log('settings.discarded', { problems: problems.join(', ') });
+  const aim = params.get('aim');
+  if (aim !== null && aim !== '') settings.aim = stepAim(Number(aim), data);
+  logger.log('settings.loaded', { ...settings, kept: text !== null });
+  return settings;
+}
+/** Her volumes (queue 44) into the mixer: every sound of each kind plays through its slider. */
+function mixSettings(): void {
+  mixer.set(volumeLevels(settings), data.settings.volume.curve);
+}
+function keepSettings(): void {
+  try {
+    localStorage.setItem(data.settings.key, toSettings(settings));
+  } catch (error) {
+    logger.log('settings.failed', { when: 'save', error: String(error) });
+  }
+}
+let settings = loadSettings();
+mixSettings();
 // Try-on links: ?hair=, ?shirt=, ?horn=, ?frame= and ?look= (another unicorn from the herd, as her
 // first one: ?look=midnight) start in those, for screenshots, tests and showing off an unlock.
 // Names that aren't in the data are left out with a warning.
@@ -554,6 +595,7 @@ const view = await RanchView.create(
       }
     : undefined,
 );
+view.settings = settings;
 // Behind the title, the rest of the load: the ranch built, then every shader compiled, so her first
 // look at each place doesn't stutter.
 if (title) {
@@ -1841,19 +1883,27 @@ function showHearts(): void {
  * there while it's paused, from the frame it pauses.
  */
 const pausedCard = document.getElementById('paused');
-const playButton = pausedCard?.querySelector('button');
+const playButton = pausedCard?.querySelector<HTMLButtonElement>('.play');
 if (!pausedCard || !playButton) throw new Error('Missing #paused');
 pausedCard.style.setProperty(
   '--pause-dim',
   `color-mix(in srgb, ${cssColour(data.palette, data.scene.pause.dim)} ${String(data.scene.pause.dimShare * 100)}%, transparent)`,
 );
 function showPaused(): void {
+  // Played on (from anywhere): the ⚙️ card goes too.
+  if (!state.paused && settingsCard.open) settingsCard.hide();
   if (!pausedCard || pausedCard.hidden === !state.paused) return;
   pausedCard.hidden = !state.paused;
   if (state.paused) document.body.dataset['paused'] = '';
   else delete document.body.dataset['paused'];
 }
 const backGuard = new BackGuard(() => {
+  // Over the ⚙️ card, back closes it (⚙️ armed it): back to the pause card.
+  if (settingsCard.open) {
+    settingsCard.hide();
+    logger.log('settings.closed', { by: 'back' });
+    return;
+  }
   // On the title there's nothing to pause (a second back leaves, as ever; Play arms it again).
   if (behindTitle()) return;
   state = pause(state);
@@ -1874,6 +1924,105 @@ function showPauseButton(): void {
   const hide = data.scene.pause.hideOn.includes(screenOf(view.mode, state, data));
   if (pauseButton && pauseButton.hidden !== hide) pauseButton.hidden = hide;
 }
+/**
+ * The ⚙️ Settings card (queue 43), from the pause card: open to her. A change is used at once
+ * (the view's tools land where it says) and kept; ✓ (or back) goes back to the pause card.
+ */
+const settingsRoot = document.getElementById('settings');
+const gearButton = pausedCard.querySelector<HTMLButtonElement>('.gear');
+if (!settingsRoot || !gearButton) throw new Error('Missing #settings');
+const settingsCard = new SettingsCard(settingsRoot, pausedCard, data, {
+  change: (changed, why) => {
+    if (changed.aim !== settings.aim) logger.log('settings.aim', { aim: changed.aim, why });
+    const was = volumeLevels(settings);
+    const now = volumeLevels(changed);
+    if (Object.entries(now).some(([k, v]) => was[k as keyof typeof was] !== v)) {
+      logger.log('settings.volume', { ...now, why });
+    }
+    settings = changed;
+    view.settings = settings;
+    mixSettings();
+    keepSettings();
+  },
+  close: () => {
+    settingsCard.hide();
+    logger.log('settings.closed', { by: 'done' });
+  },
+  gate: (opened, heldS) => {
+    logger.log('settings.gate', { opened, heldS: Math.round(heldS * 10) / 10 });
+  },
+  startOver: () => {
+    logger.log('save.startedOver', { playedS: Math.round(state.elapsedS) });
+    try {
+      localStorage.removeItem(data.save.key);
+    } catch (error) {
+      logger.log('save.failed', { when: 'startOver', error: String(error) });
+    }
+    leaveFor();
+  },
+  backup: () => {
+    // The save as it is now (paused: nothing's moving), as a file to keep.
+    const text = toSave(state);
+    const day = new Date().toISOString().slice(0, 10);
+    const name = `${data.settings.grownUps.file}-${day}.json`;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    link.download = name;
+    link.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(link.href);
+    }, 10_000);
+    settingsCard.note(`Saved as ${name}.`);
+    logger.log('save.backedUp', { bytes: text.length, playedS: Math.round(state.elapsedS) });
+  },
+  restore: (text, name) => {
+    // Checked as a save is when the game loads: one that doesn't fit is refused whole, and nothing
+    // here changes.
+    const loaded = fromSave(text, data);
+    if ('problem' in loaded) {
+      logger.log('save.restoreRefused', { problem: loaded.problem, bytes: text.length });
+      settingsCard.note(
+        `${name} isn't a ranch this game can load, so nothing was changed. (${loaded.problem})`,
+        true,
+      );
+      return;
+    }
+    settingsCard.askFirst(
+      `Load the ranch in ${name}? The ranch here now will be replaced. (Back it up first to keep it.)`,
+      'Cancel',
+      'Load it',
+      () => {
+        try {
+          localStorage.setItem(data.save.key, text);
+        } catch (error) {
+          logger.log('save.failed', { when: 'restore', error: String(error) });
+          settingsCard.note('This device would not keep it, so nothing was changed.', true);
+          return;
+        }
+        logger.log('save.restored', {
+          bytes: text.length,
+          playedS: Math.round(loaded.state.elapsedS),
+        });
+        leaveFor();
+      },
+    );
+  },
+});
+/**
+ * Starts the game again from what's in the storage now (a fresh game, or a restored one): nothing
+ * of this one is written on the way out. ?test is kept (its hooks), nothing else.
+ */
+function leaveFor(): void {
+  leaving = true;
+  location.replace(`${location.pathname}${params.has('test') ? '?test' : ''}`);
+}
+gearButton.addEventListener('click', () => {
+  if (!state.paused) return;
+  settingsCard.show(settings);
+  logger.log('settings.opened', { aim: settings.aim });
+  // From inside the tap: back closes the card again (not the page).
+  backGuard.arm();
+});
 playButton.addEventListener('click', () => {
   state = resume(state);
   // From inside the tap (Chrome skips an entry added without one): back pauses again.
@@ -1894,6 +2043,22 @@ if (params.has('test')) {
   Object.assign(window, {
     // Time played (s): it stands still while paused.
     elapsed: () => state.elapsedS,
+    // The settings (queue 43): the aim now, and set it (as the slider does: used and kept).
+    settingsNow: () => ({ ...settings }),
+    setAim: (aim: number) => {
+      settings = { ...settings, aim: stepAim(aim, data) };
+      view.settings = settings;
+      keepSettings();
+    },
+    // The save as it'd be written now (queue 44's backup round trip compares it).
+    saveText: () => toSave(state),
+    // Where the aim's ring is showing (CSS px), or null.
+    aimRingAt: () => {
+      const ring = document.getElementById('aim-ring');
+      if (!ring || ring.hidden) return null;
+      const r = ring.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    },
     // The title's tour: on to `s` s into its loop (it carries on from there).
     tourTo: (s: number) => {
       tourS = s;
@@ -2069,11 +2234,13 @@ if (params.has('test')) {
         inFrame(unicorn, 0.15 * sideOf(unicorn, state.hero.at), 0.7),
         1.1,
       );
-      return [x, y + data.camera.hand.liftPx];
+      return [x, y + view.handPx];
     },
     // At the trough: the valve wheel's middle, and where to put a finger to aim the hose into the
     // trough's middle (its opening; the aim is a little above the finger).
     wheelAt: () => view.wheelOnScreen(),
+    // How near its middle (CSS px) a finger turns the wheel (a share of it as drawn).
+    wheelGrabPx: () => view.wheelGrabPx,
     // Where the unicorn's muzzle is, against the trough and its water.
     noseInTrough: () => view.noseInTrough(state.trough),
     // Where the gate she came in by (queue 31) is on the screen, half way up it; and the trough.
@@ -2156,6 +2323,11 @@ if (params.has('test')) {
     soundReady: (name: string) => voice.sounds.ready(name),
     // The looping sounds playing now (the hose's water, by what it lands on), each with its rate.
     soundsHeld: () => voice.sounds.held(),
+    // One of her unicorns whinnies now (by name; her first if none's given), at its own pitch.
+    whinny: (look?: string) => {
+      const who = look ?? state.unicorns[0]?.look;
+      if (who) whinnyNow(who, 'test', whinnyPitch(state, who, data));
+    },
     // The crop in a bed's spot (its name, how long it's grown, how far its water lasts), or null.
     cropAt: (bed: number, spot: number) => state.beds[bed]?.[spot] ?? null,
     // A seed planted in a bed's spot, as a drag from the basket would (inside the greenhouse).
@@ -2685,6 +2857,27 @@ function showSounds(): void {
   document.body.dataset['sound'] = effects.last ?? '';
 }
 
+/**
+ * Her unicorns' whinnies (queue 45; src/core/whinny.ts says when): its whinny at its own pitch and
+ * its head tossing up in time with it, each logged (who, and why: she came up to it, or now and
+ * then). Test hooks: <body>'s data-whinny names the unicorn whinnying while its toss goes, and the
+ * `whinny` hook makes one whinny now.
+ */
+let whinnies = newWhinnies(data);
+function whinnyNow(look: string, why: 'near' | 'now' | 'test', pitch: number): void {
+  effects.play(data.sounds.whinny.sample, 1, pitch);
+  view.whinny(look, pitch);
+  logger.log('whinny', { look, why, pitch });
+}
+function showWhinnies(dtS: number): void {
+  const heard = stepWhinnies(whinnies, state, dtS, data);
+  whinnies = heard.whinnies;
+  if (heard.whinny) whinnyNow(heard.whinny.look, heard.whinny.why, heard.whinny.pitch);
+  const tossing = view.whinnying;
+  if (tossing === null) delete document.body.dataset['whinny'];
+  else if (document.body.dataset['whinny'] !== tossing) document.body.dataset['whinny'] = tossing;
+}
+
 function frame(now: number): void {
   const frameMs = now - last;
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
@@ -2716,6 +2909,7 @@ function frame(now: number): void {
   if (!turnMe.shown || !ready) state = step(state, dtS, data);
   showOpening(before);
   showGuide(before);
+  if (!turnMe.shown) showWhinnies(state.paused ? 0 : dtS);
   // The barn's and the schoolhouse's doors creak as they swing, and bump as they meet.
   for (const building of buildings) {
     const { sounds } = doorOf(building, data);

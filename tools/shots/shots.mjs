@@ -183,6 +183,67 @@ const views = {
       await settle(page);
     },
   },
+  // Crates (queue 47). The apple crates out on the orchard's lawn, from the map there (the whole
+  // orchard) empty, with a few and full, and from the follow camera at the tree; the greenhouse's
+  // crate for each crop with a few, just before and after a strawberry's picked, and full.
+  ...Object.fromEntries(
+    [
+      ['empty', ''],
+      ['few', '&basket=red:4,green:2'],
+      ['full', '&basket=red:18,green:18,golden:18'],
+    ].map(([name, basket]) => [
+      `orchard-crates-${name}`,
+      {
+        at: `/?named&new&test${basket}`,
+        go: async (page) => {
+          await call(page, 'atTree');
+          await has(page, 'tree-ready');
+          await button(page, 'Done').click({ force: true });
+          await has(page, 'camera', 'follow');
+          await button(page, 'Map').click();
+          await has(page, 'map-ready');
+          await settle(page, 1200);
+        },
+      },
+    ]),
+  ),
+  'orchard-crates': {
+    at: '/?named&new&test&basket=red:9,green:3',
+    go: async (page) => {
+      await call(page, 'atTree');
+      await has(page, 'tree-ready');
+      await button(page, 'Done').click({ force: true });
+      await has(page, 'camera', 'follow');
+      await settle(page, 1500);
+    },
+  },
+  'greenhouse-crates-before': {
+    at: '/?named&new&test&carrots&strawberries&basket=carrot:3,strawberry:2',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+    },
+  },
+  'greenhouse-crates-after': {
+    at: '/?named&new&test&carrots&strawberries&basket=carrot:3,strawberry:2',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+      // A strawberry picked: it lands in its own crate, and the carrots stay put.
+      await tapAt(page, 'greenhouseOnScreen', 'berry', 1, 1, 0);
+      await settle(page, 1500);
+    },
+  },
+  'greenhouse-crates-full': {
+    at: '/?named&new&test&carrots&strawberries&basket=carrot:10,strawberry:8',
+    go: async (page) => {
+      await call(page, 'atGreenhouse');
+      await has(page, 'room', 'greenhouse');
+      await settle(page, 1200);
+    },
+  },
   tap: {
     go: async (page) => {
       await call(page, 'atTap');
@@ -1183,8 +1244,59 @@ const views = {
       await has(page, 'paused');
       await settle(page, 300);
     },
+  }, // The ⚙️ Settings card (queues 43 and 44): her part (the aim off, the volumes turned down), the
+  // 🔒 half held, the grown-ups' page and Start over's question.
+  settings: {
+    go: async (page) => {
+      await openSettings(page);
+      await page.locator('#settings .aim input').fill('0');
+      await page.getByRole('slider', { name: 'Music' }).fill('0.4');
+      await page.getByRole('slider', { name: 'Voices' }).fill('0.75');
+      await settle(page, 300);
+    },
+  },
+  'settings-hold': {
+    go: async (page) => {
+      await openSettings(page);
+      await holdLock(page, 1500, false);
+    },
+  },
+  'settings-grown': {
+    go: async (page) => {
+      await openSettings(page);
+      await holdLock(page, 3300, true);
+      await has(page, 'settings', 'grown');
+      await settle(page, 300);
+    },
+  },
+  'settings-confirm': {
+    go: async (page) => {
+      await openSettings(page);
+      await holdLock(page, 3300, true);
+      await button(page, 'Start over').click();
+      await has(page, 'settings', 'confirm');
+      await settle(page, 300);
+    },
   },
 };
+
+/** Paused from ⏸, then the ⚙️ card. */
+async function openSettings(page) {
+  await settle(page, 600);
+  await button(page, 'Pause').click();
+  await has(page, 'paused');
+  await button(page, 'Settings').click();
+  await has(page, 'settings', 'kid');
+  await settle(page, 300);
+}
+/** A finger on the grown-ups' 🔒 for `ms` (let go after, or held for the shot). */
+async function holdLock(page, ms, letGo) {
+  const box = await button(page, 'For grown-ups: press and hold').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  if (letGo) await page.mouse.up();
+}
 
 const launch = {
   args: [
