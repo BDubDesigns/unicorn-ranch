@@ -9,18 +9,18 @@ import type { GameDataInput } from './schema';
 // `?skyline=mountains`.
 export const skyline = {
   version: 'hills',
-  // The backdrop is drawn within 60 m of the camera (inside its far plane, scene.fog.far + 10).
+  // The backdrop is drawn as if within 60 m of the camera.
   fit: 60,
-  // Pale at the horizon (the fog's own colour, so the far ground melts into it), deeper overhead.
+  // Pale at the horizon, deeper overhead.
   sky: { high: 'skyHigh', horizon: 'sky', topDeg: 42, curve: 0.6 },
   // A handful of chunky clouds, low enough that the eye-level views get some and high enough to
   // sit on blue (down at the pale horizon white clouds don't show), drifting once round in half
   // an hour.
   clouds: {
     seed: 'clouds',
-    count: 15,
+    count: 18,
     distance: [420, 760],
-    height: [105, 330],
+    liftDeg: [9, 30],
     size: [170, 300],
     puffs: [4, 6],
     squash: 0.62,

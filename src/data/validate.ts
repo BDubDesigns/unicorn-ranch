@@ -641,14 +641,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
 
   // Every colour named anywhere must be in the palette.
   for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);
-  // The skyline: its colours, its trees' models, a version to draw, and the backdrop inside the
-  // camera's far plane. Its horizon is the fog's colour, or the far ground would show a seam.
+  colour(data.scene.fog.colour, ['scene', 'fog', 'colour']);
+  // The skyline: its colours, its trees' models and a version to draw.
   const { skyline } = data;
   colour(skyline.sky.high, ['skyline', 'sky', 'high']);
   colour(skyline.sky.horizon, ['skyline', 'sky', 'horizon']);
-  if (skyline.sky.horizon !== data.scene.sky) {
-    issue(['skyline', 'sky', 'horizon'], "Not the fog's colour (scene.sky)");
-  }
   colour(skyline.clouds.colours.top, ['skyline', 'clouds', 'colours', 'top']);
   colour(skyline.clouds.colours.under, ['skyline', 'clouds', 'colours', 'under']);
   for (const [index, hill] of skyline.hills.entries()) {
@@ -680,10 +677,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       colour(peak.snow, ['skyline', 'versions', version, 'peaks', index, 'snow']);
     }
   }
-  if (skyline.fit >= data.scene.fog.far + 10) {
-    issue(['skyline', 'fit'], "Past the camera's far plane (scene.fog.far + 10)");
-  }
-  for (const key of ['distance', 'height', 'size', 'puffs'] as const) {
+  for (const key of ['distance', 'liftDeg', 'size', 'puffs'] as const) {
     if (skyline.clouds[key][1] < skyline.clouds[key][0]) {
       issue(['skyline', 'clouds', key], 'Its most is under its least');
     }

@@ -7,10 +7,11 @@ export const scene = {
   shadow: 'shadow',
   // The ground runs on well past where the fog has hidden it (from any camera on the ranch), and
   // the fog thins slowly: the skyline's treeline, 30 to 45 m out, stays leaf-green instead of
-  // fading to ghosts, and the grass melts into the horizon's haze at the hills' feet (Dec 15; it
-  // was 55 m of ground and fog from 30 to 62, hiding the world's edge in a flat sky).
+  // fading to ghosts (Dec 15; it was 55 m of ground and fog from 30 to 62, hiding the world's edge
+  // in a flat sky). It fades to the far grass's own haze, not the sky's colour: the skyline's
+  // nearest hills stand in that haze, so the grass runs into them with no pale stripe between.
   groundRadius: 120,
-  fog: { near: 30, far: 96 },
+  fog: { near: 30, far: 96, colour: 'haze' },
   // Paused, the game shows dimmed behind the ▶ (as behind a level-up's card, a little darker).
   // The ⏸ button sits bottom left on every screen but these, where that corner holds the screen's
   // own buttons (Brandon, Dec 13, option A: "hide the pause on screens where it's in the way"):

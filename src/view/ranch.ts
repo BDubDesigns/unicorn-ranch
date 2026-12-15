@@ -588,7 +588,7 @@ export class RanchView {
   ) {
     this.#materials = materials;
     this.#skyline = skyline.backdrop;
-    this.#scene.add(skyline.trees);
+    this.#scene.add(skyline.backdrop.group, skyline.trees);
     this.#gate = gate;
     for (const { look, looks: own } of looks) this.#looks.set(look, own);
     this.#host = host;
@@ -617,8 +617,12 @@ export class RanchView {
     grass.rotation.x = -Math.PI / 2;
     grass.raycast = () => undefined;
     this.#scene.add(this.#ground, grass);
-    // The edge of the world fades into the sky instead of ending.
-    this.#scene.fog = new THREE.Fog(materials.colour(scene.sky), scene.fog.near, scene.fog.far);
+    // The far grass fades into its haze, which the skyline's hills stand in, instead of ending.
+    this.#scene.fog = new THREE.Fog(
+      materials.colour(scene.fog.colour),
+      scene.fog.near,
+      scene.fog.far,
+    );
 
     // Each spot merged on its own (one mesh per colour), so the phone skips drawing the ones off
     // screen; the trees and flowers all together, and the paths as one mesh. The apple tree's
@@ -819,7 +823,7 @@ export class RanchView {
     // Clipping planes cut a forkful's shadow where it falls across the manger's edge (see HayView).
     renderer.localClippingEnabled = true;
     const materials = new Materials(data.palette, data.scene);
-    renderer.setClearColor(materials.colour(data.scene.sky));
+    renderer.setClearColor(materials.colour(data.scene.fog.colour));
     host.appendChild(renderer.domElement);
     const [unicorns, nature] = await Promise.all([
       Promise.all(
@@ -2687,7 +2691,9 @@ export class RanchView {
             : lit === 'greenhouse'
               ? { background: greenhouse.colours.background, bounce: greenhouse.colours.bounce }
               : null;
-    this.#renderer.setClearColor(this.#materials.colour(inside ? inside.background : scene.sky));
+    this.#renderer.setClearColor(
+      this.#materials.colour(inside ? inside.background : scene.fog.colour),
+    );
     this.#hemi.groundColor.set(inside ? this.#materials.colour(inside.bounce) : scene.hemi.ground);
   }
 
@@ -3021,6 +3027,11 @@ export class RanchView {
     this.#aimRing.show(state.paused ? null : this.#ringAt());
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
+    // Outside, the skyline's backdrop behind everything (in the greenhouse too, tipped down into
+    // its panes): part of the scene, at its very back. Indoors it's hidden (from the mirrors too).
+    const outside = this.#litInside === 'ranch' || this.#litInside === 'greenhouse';
+    const tilt = this.#litInside === 'greenhouse' ? this.#data.greenhouse.skyTiltDeg : 0;
+    this.#skyline.update(this.#camera, dtS, outside, THREE.MathUtils.degToRad(tilt));
     // Inside the stable, the mirror shows the unicorn at it, and each stall's plate the one resting
     // there.
     const reflected = this.#inside ? this.#figure(atMirror(state)?.look) : undefined;
@@ -3033,20 +3044,7 @@ export class RanchView {
     if (this.#inside) this.#drawPlates(state);
     // In her room, her mirror shows her and the room behind her.
     if (this.#atHome) this.#homeRoom.reflect(this.#renderer, this.#scene);
-    // Outside (and in the greenhouse, through its glass) the skyline's backdrop first, then the
-    // ranch over it.
-    // (Not when the camera looks down past all of it: the fog's colour is behind the ranch then,
-    // as the backdrop's mist would be. In the greenhouse it's always drawn: its own colour behind
-    // everything isn't the mist's.)
-    const outside = this.#litInside === 'ranch' || this.#litInside === 'greenhouse';
-    const seen = outside && this.#skyline.update(this.#camera, dtS);
-    if (seen || this.#litInside === 'greenhouse') {
-      this.#renderer.render(this.#skyline.scene, this.#camera);
-      this.#renderer.autoClear = false;
-      this.#renderer.clearDepth();
-    }
     this.#renderer.render(this.#scene, this.#camera);
-    this.#renderer.autoClear = true;
     this.#drawCard(state);
     // Each of her unicorns' portraits, in its tab's window (not over an introduction's card, or the
     // "who goes to rest?" card: the tabs step aside for them).

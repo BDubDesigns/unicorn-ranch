@@ -8,6 +8,8 @@ export const palette = {
   // colour); a cloud's faint lilac underside; the far hills' green, a little deeper and cooler than
   // the ranch's grass so the ranch stays the brightest thing; and the far peaks' pastels.
   skyHigh: 0x8cc4f4,
+  // The far grass: the ground's green a little paler and cooler, as the fog fades it.
+  haze: 0xb0dca4,
   cloudUnder: 0xe4def6,
   hill: 0x8ccf8e,
   peak: 0xb7b3e8,

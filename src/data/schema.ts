@@ -1302,9 +1302,12 @@ export const sceneSchema = z.object({
   sky: paletteKey,
   ground: paletteKey,
   shadow: paletteKey,
-  /** The ground disc's radius (m), and the fog that fades it into the sky (from, to: m away). */
+  /**
+   * The ground disc's radius (m), and the fog that fades it into `colour` (from, to: m away): the
+   * far grass's haze, which the skyline's hills stand in.
+   */
   groundRadius: positive,
-  fog: z.object({ near: positive, far: positive }),
+  fog: z.object({ near: positive, far: positive, colour: paletteKey }),
   /**
    * The camera shows at least this much of the ranch, as angles (degrees) up and down and across,
    * whatever the screen's shape: a phone held upright runs out of width first, a Chromebook's wide
@@ -3860,6 +3863,12 @@ export const greenhouseSchema = z.object({
   roof: positive,
   front: positive,
   fit: fitShape,
+  /**
+   * Its camera looks down too steeply to see any sky through the glass, so the skyline's backdrop
+   * is tipped this far (degrees) down toward it: the hills behind its hedge, sky and clouds in the
+   * panes above.
+   */
+  skyTiltDeg: z.number().min(0).max(80),
   colours: z.object({
     glass: paletteKey,
     shine: paletteKey,
@@ -4012,14 +4021,15 @@ export const greenhouseSchema = z.object({
  *
  * The backdrop (the sky, the clouds, the hills and any peaks) is drawn behind everything, centred
  * on the camera: its sizes are metres as if it were really that far off, shrunk to `fit` m round
- * the camera so it sits inside the far plane. `sky` fades from `horizon` (the fog's colour, or the
- * far ground would show a seam) to `high` by `topDeg` above the horizon (`curve` under 1 keeps
+ * the camera. `sky` fades from `horizon` to `high` by `topDeg` above the horizon (`curve` under 1 keeps
  * more of the pale near the horizon). `clouds`: `count` of them from `seed`, each `puffs` squashed
  * blobs (`squash`: their height over their width) in a row `size` m long, `distance` m off and
- * `height` m up, white on top and `under` beneath, all drifting round at `driftDegS`. `hills`:
+ * `liftDeg` above the horizon (every other one in the lower half of that, so some are always low
+ * enough for a camera that looks down), white on top and `under` beneath, all drifting round at `driftDegS`. `hills`:
  * rings of rolling hills from the nearest out, each `distance` m off, its crest between `height`'s
  * two (m) over `waves` rolls round the ring (from `seed`), its `colour` mixed `haze` of the way to
- * the horizon's (aerial perspective), every one fading into the horizon's colour at its foot.
+ * the horizon's (aerial perspective); the nearest stands in the far grass's haze (`scene.fog`'s
+ * colour), so no paler stripe shows between the grass and the hills.
  * `treeline`: clumps of the nature kit's `models` on the ground round the ranch, on an oval
  * (`radii` m across and deep, about `at`), `clumps` of `trees` each within `spread` m, sized
  * `scale`, merged in `sectors` so the phone skips those off screen; none within `radius` of each
@@ -4044,7 +4054,7 @@ export const skylineSchema = z.object({
     seed: z.string().min(1),
     count: z.number().int().min(0),
     distance: z.tuple([positive, positive]),
-    height: z.tuple([positive, positive]),
+    liftDeg: z.tuple([positive, positive.max(89)]),
     size: z.tuple([positive, positive]),
     puffs: z.tuple([z.number().int().positive(), z.number().int().positive()]),
     squash: positive.max(1),

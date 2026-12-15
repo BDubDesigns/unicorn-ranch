@@ -1,6 +1,9 @@
 // What the skyline costs to draw: the frame's draw calls and triangles (the ?hud's numbers) on the
 // screens it shows on, and the frame time with the GPU off and the CPU slowed 4x (a rough stand-in
-// for a budget phone: only for comparing one build with another on the same machine).
+// for a budget phone: only for comparing one build with another on the same machine; the mean of
+// 150 frames, as single frames land on the screen's 17 ms steps).
+//
+// ONLY=care,tree measures just those screens; SOFT=1 skips the draw counts.
 //
 //   timeout 900 flock /tmp/unicorn-ranch-e2e.lock \
 //     node tools/shots/skyline-perf.mjs http://localhost:4408 http://localhost:4407/?skyline=hills ...
@@ -50,6 +53,7 @@ async function measure(software) {
     const url = new URL(target);
     const row = [];
     for (const [name, go] of Object.entries(views)) {
+      if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
       const context = await browser.newContext({
         viewport: { width: 360, height: 640 },
         hasTouch: true,
@@ -72,8 +76,8 @@ async function measure(software) {
               const tick = (now) => {
                 times.push(now - last);
                 last = now;
-                if (times.length < 90) requestAnimationFrame(tick);
-                else resolve(times.slice(10).sort((a, b) => a - b)[40]);
+                if (times.length < 160) requestAnimationFrame(tick);
+                else resolve(times.slice(10).reduce((sum, t) => sum + t, 0) / (times.length - 10));
               };
               requestAnimationFrame(tick);
             }),
@@ -86,10 +90,10 @@ async function measure(software) {
       await context.close();
     }
     console.log(
-      `${software ? 'software, CPU 4x slower (median frame)' : 'draws/tris'}  ${url.search || 'main'}:  ${row.join('  |  ')}`,
+      `${software ? 'software, CPU 4x slower (mean frame)' : 'draws/tris'}  ${url.search || 'main'}:  ${row.join('  |  ')}`,
     );
   }
   await browser.close();
 }
-await measure(false);
+if (!process.env.SOFT) await measure(false);
 await measure(true);
