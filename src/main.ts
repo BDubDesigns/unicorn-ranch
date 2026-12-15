@@ -155,6 +155,8 @@ import { fitText } from './view/fitText';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
+import { SettingsCard } from './view/settingsCard';
+import { fromSettings, stepAim, toSettings, type Settings } from './core/settings';
 import { ArchCard } from './view/archCard';
 import { PhotoCard, SnapCard } from './view/photoCard';
 import { closePhoto, openPhoto, takePhoto } from './core/photos';
@@ -308,6 +310,35 @@ function save(): void {
 }
 
 let state = load();
+
+/**
+ * Her settings (the ⚙️ card, queue 43), kept on this device under their own key, apart from the
+ * save: ?new, starting over or a save that doesn't fit never touches them. One that doesn't fit
+ * falls back to its default on its own (logged). ?aim=<0 to most> sets the aim for this visit (for
+ * try-links, tests and screenshots), kept only if she then moves the slider.
+ */
+function loadSettings(): Settings {
+  let text: string | null = null;
+  try {
+    text = localStorage.getItem(data.settings.key);
+  } catch (error) {
+    logger.log('settings.failed', { when: 'load', error: String(error) });
+  }
+  const { settings, problems } = fromSettings(text, data);
+  if (problems.length > 0) logger.log('settings.discarded', { problems: problems.join(', ') });
+  const aim = params.get('aim');
+  if (aim !== null && aim !== '') settings.aim = stepAim(Number(aim), data);
+  logger.log('settings.loaded', { aim: settings.aim, kept: text !== null });
+  return settings;
+}
+function keepSettings(): void {
+  try {
+    localStorage.setItem(data.settings.key, toSettings(settings));
+  } catch (error) {
+    logger.log('settings.failed', { when: 'save', error: String(error) });
+  }
+}
+let settings = loadSettings();
 // Try-on links: ?hair=, ?shirt=, ?horn=, ?frame= and ?look= (another unicorn from the herd, as her
 // first one: ?look=midnight) start in those, for screenshots, tests and showing off an unlock.
 // Names that aren't in the data are left out with a warning.
@@ -554,6 +585,7 @@ const view = await RanchView.create(
       }
     : undefined,
 );
+view.settings = settings;
 // Behind the title, the rest of the load: the ranch built, then every shader compiled, so her first
 // look at each place doesn't stutter.
 if (title) {
@@ -1841,19 +1873,27 @@ function showHearts(): void {
  * there while it's paused, from the frame it pauses.
  */
 const pausedCard = document.getElementById('paused');
-const playButton = pausedCard?.querySelector('button');
+const playButton = pausedCard?.querySelector<HTMLButtonElement>('.play');
 if (!pausedCard || !playButton) throw new Error('Missing #paused');
 pausedCard.style.setProperty(
   '--pause-dim',
   `color-mix(in srgb, ${cssColour(data.palette, data.scene.pause.dim)} ${String(data.scene.pause.dimShare * 100)}%, transparent)`,
 );
 function showPaused(): void {
+  // Played on (from anywhere): the ⚙️ card goes too.
+  if (!state.paused && settingsCard.open) settingsCard.hide();
   if (!pausedCard || pausedCard.hidden === !state.paused) return;
   pausedCard.hidden = !state.paused;
   if (state.paused) document.body.dataset['paused'] = '';
   else delete document.body.dataset['paused'];
 }
 const backGuard = new BackGuard(() => {
+  // Over the ⚙️ card, back closes it (⚙️ armed it): back to the pause card.
+  if (settingsCard.open) {
+    settingsCard.hide();
+    logger.log('settings.closed', { by: 'back' });
+    return;
+  }
   // On the title there's nothing to pause (a second back leaves, as ever; Play arms it again).
   if (behindTitle()) return;
   state = pause(state);
@@ -1874,6 +1914,32 @@ function showPauseButton(): void {
   const hide = data.scene.pause.hideOn.includes(screenOf(view.mode, state, data));
   if (pauseButton && pauseButton.hidden !== hide) pauseButton.hidden = hide;
 }
+/**
+ * The ⚙️ Settings card (queue 43), from the pause card: open to her. A change is used at once
+ * (the view's tools land where it says) and kept; ✓ (or back) goes back to the pause card.
+ */
+const settingsRoot = document.getElementById('settings');
+const gearButton = pausedCard.querySelector<HTMLButtonElement>('.gear');
+if (!settingsRoot || !gearButton) throw new Error('Missing #settings');
+const settingsCard = new SettingsCard(settingsRoot, pausedCard, data, {
+  change: (changed, why) => {
+    if (changed.aim !== settings.aim) logger.log('settings.aim', { aim: changed.aim, why });
+    settings = changed;
+    view.settings = settings;
+    keepSettings();
+  },
+  close: () => {
+    settingsCard.hide();
+    logger.log('settings.closed', { by: 'done' });
+  },
+});
+gearButton.addEventListener('click', () => {
+  if (!state.paused) return;
+  settingsCard.show(settings);
+  logger.log('settings.opened', { aim: settings.aim });
+  // From inside the tap: back closes the card again (not the page).
+  backGuard.arm();
+});
 playButton.addEventListener('click', () => {
   state = resume(state);
   // From inside the tap (Chrome skips an entry added without one): back pauses again.
@@ -1894,6 +1960,20 @@ if (params.has('test')) {
   Object.assign(window, {
     // Time played (s): it stands still while paused.
     elapsed: () => state.elapsedS,
+    // The settings (queue 43): the aim now, and set it (as the slider does: used and kept).
+    settingsNow: () => ({ ...settings }),
+    setAim: (aim: number) => {
+      settings = { ...settings, aim: stepAim(aim, data) };
+      view.settings = settings;
+      keepSettings();
+    },
+    // Where the aim's ring is showing (CSS px), or null.
+    aimRingAt: () => {
+      const ring = document.getElementById('aim-ring');
+      if (!ring || ring.hidden) return null;
+      const r = ring.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    },
     // The title's tour: on to `s` s into its loop (it carries on from there).
     tourTo: (s: number) => {
       tourS = s;
@@ -2069,7 +2149,7 @@ if (params.has('test')) {
         inFrame(unicorn, 0.15 * sideOf(unicorn, state.hero.at), 0.7),
         1.1,
       );
-      return [x, y + data.camera.hand.liftPx];
+      return [x, y + view.handPx];
     },
     // At the trough: the valve wheel's middle, and where to put a finger to aim the hose into the
     // trough's middle (its opening; the aim is a little above the finger).
