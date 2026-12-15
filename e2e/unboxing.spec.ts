@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadGameData } from '../src/data';
 import { pullRibbon } from './prize';
+import { expectSeen, tagSeen, watchTag } from './seen';
 
 /**
  * Unboxing a prize (queue 42; Brandon, Dec 14: "Can we let her pull a ribbon to untie the box and
@@ -80,6 +81,9 @@ for (const { key, line, picture } of [
     async ({ page }) => {
       test.setTimeout(90_000);
       const errors = watchErrors(page);
+      // Open lasts `unbox.takeAtS` (2.35 s) before its ✓: on a slow CI machine drawing in software
+      // the ribbon's drag can outlast it, so it's checked among every value the tag took.
+      await watchTag(page, 'unbox');
       await toPrize(page, rowOf(key));
       await expect(body(page)).toHaveAttribute('data-book', 'prize');
       await expect(body(page)).toHaveAttribute('data-prize', key);
@@ -88,8 +92,9 @@ for (const { key, line, picture } of [
       await expect(page.getByRole('button', { name: 'Yours!' })).toBeHidden();
       expect(await said(page)).not.toContain(line);
       // Pulled loose: it falls open, the prize rises, Dad names it, then the ✓.
+      const before = (await tagSeen(page, 'unbox')).length;
       await pullRibbon(page);
-      await expect(body(page)).toHaveAttribute('data-unbox', 'open');
+      await expectSeen(page, 'unbox', 'open', { from: before });
       await expect(page.locator('#book .prize')).toHaveClass(/untied/);
       await expect(page.locator(`#book .prize .picture.${picture}`)).toBeVisible();
       await expect.poll(() => said(page), { timeout: 10_000 }).toContain(line);
