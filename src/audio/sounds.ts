@@ -106,10 +106,11 @@ export class Sounds {
   }
 
   /**
-   * Plays a sound once, `level` as loud as its own volume: its next file, nudged in pitch. False if
-   * it can't yet (not started, or its file isn't decoded), so a stand-in can play instead.
+   * Plays a sound once, `level` as loud as its own volume: its next file, nudged in pitch (on top of
+   * `rate`: a unicorn's whinny plays at its own). False if it can't yet (not started, or its file
+   * isn't decoded), so a stand-in can play instead.
    */
-  play(name: string, level = 1): boolean {
+  play(name: string, level = 1, rate = 1): boolean {
     const context = this.#context;
     const out = this.#out;
     const sample = this.#config.samples[name];
@@ -122,7 +123,7 @@ export class Sounds {
     if (level <= 0) return true;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.playbackRate.value = 1 + sample.vary * nudge(turn);
+    source.playbackRate.value = rate * (1 + sample.vary * nudge(turn));
     const gain = context.createGain();
     gain.gain.value = sample.volume * level;
     source.connect(gain).connect(out);

@@ -14,5 +14,7 @@ listed in `../unicorn-ranch-assets/MANIFEST.md`.
 - From rubberduck's "40 CC0 water / splash / slime SFX"
   (https://opengameart.org/content/40-cc0-water-splash-slime-sfx): `squeak`, `sticker-squish`,
   `hose`, `splash`, `pour`, `into-water`, `full-slosh`, `overflow`, `on-soil`.
+- `whinny`: "G38-15-Perfect Horse Whinny.wav" by craigsmith (https://freesound.org/s/437110/,
+  CC0), one whinny cut out of it.
 - `ranch-music`: "Etirwer" by Kistol, a looped nylon-guitar piece
   (https://opengameart.org/content/etirwer).

@@ -1766,6 +1766,34 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     issue(['sounds', 'loops', 'filling', 'to'], 'The water rises in pitch as the trough fills');
   }
   sampled(data.sounds.hooves.sample, ['sounds', 'hooves', 'sample']);
+  // The whinny (queue 45): its sound there is; she comes up within `nearM` from further than
+  // `farM`; its gaps in order; every unicorn in the herd has its own pitch (no two the same), and
+  // only unicorns in the herd.
+  const { whinny } = data.sounds;
+  sampled(whinny.sample, ['sounds', 'whinny', 'sample']);
+  if (whinny.farM <= whinny.nearM) {
+    issue(
+      ['sounds', 'whinny', 'farM'],
+      `farM (${whinny.farM}) must be past nearM (${whinny.nearM})`,
+    );
+  }
+  if (whinny.everyS.max < whinny.everyS.min) {
+    issue(['sounds', 'whinny', 'everyS', 'max'], 'max must be at least min');
+  }
+  const pitches = new Map<number, string>();
+  for (const who of Object.keys(data.herd)) {
+    const pitch = whinny.pitch[who];
+    if (pitch === undefined) {
+      issue(['sounds', 'whinny', 'pitch', who], `No whinny pitch for ${who}`);
+      continue;
+    }
+    const same = pitches.get(pitch);
+    if (same) issue(['sounds', 'whinny', 'pitch', who], `${who} whinnies at ${same}'s pitch`);
+    pitches.set(pitch, who);
+  }
+  for (const who of Object.keys(whinny.pitch)) {
+    if (!(who in data.herd)) issue(['sounds', 'whinny', 'pitch', who], `No ${who} in the herd`);
+  }
 }
 
 const gameDataSchema = gameDataShape.superRefine(checkConsistency);

@@ -47,6 +47,8 @@ export const sounds = {
     pour: { files: ['pour'], volume: 0.3, vary: 0 },
     cropPop: { files: ['crop-pop'], volume: 0.45, vary: 0.06 },
     hoof: { files: ['hoof-1', 'hoof-2', 'hoof-3'], volume: 0.18, vary: 0.08 },
+    // (Its pitch is the unicorn's own, `whinny.pitch`: no nudge on top.)
+    whinny: { files: ['whinny'], volume: 0.4, vary: 0 },
   },
   // What plays when: an apple picked off the tree (a tap or a shake), the leaves as she shakes it;
   // a forkful of hay tossed; a brush's swish (see `brushEveryS`); a spade's bite and dirt pushed
@@ -91,6 +93,40 @@ export const sounds = {
   // A unicorn's hooves on the grass: a step every `strideM` m it walks, heard within `nearM` m of
   // her (quieter further off, and a foal's lighter, `foal` as loud).
   hooves: { sample: 'hoof', strideM: 0.75, nearM: 7, foal: 0.6 },
+  // A unicorn's whinny (queue 45; Idea Inbox, Dec 7: "its first sound (a CC0 whinny) with a
+  // head-up toss to go with it, now and then and when she arrives"). Out on the ranch, a unicorn of
+  // hers on the screen whinnies when she comes up to it (she's within `nearM` m, having been
+  // further than `farM`), at most once every `againS` each; and now and then, one on the screen,
+  // `everyS` apart (a gap picked between `min` and `max` each time, counting only while one's on
+  // the screen and it's quiet). Never two closer than `apartS`, never over anyone talking (one
+  // that's due waits up to `waitS` for quiet, then lets it go), never while a moment's staged (the
+  // opening, a wedding, a level-up, a newcomer's introduction).
+  //
+  // Each unicorn whinnies at its own pitch (`pitch`, by its name in the herd: a share of the
+  // recording's, which plays faster and higher above 1); a foal at the middle of its parents'
+  // times `foal` (higher), and grown up at the middle of theirs. Its head tosses up in time with it
+  // (`toss`): up over `upS` as the whinny starts, held with a little shake of `shakeDeg` (`shakes`
+  // times) through its trill, and back down over `downS` as it trails off, all as much quicker as
+  // its whinny plays. How often, the pitches and the toss are first guesses for Brandon's feel test.
+  whinny: {
+    sample: 'whinny',
+    nearM: 2.2,
+    farM: 3.5,
+    againS: 45,
+    everyS: { min: 40, max: 80 },
+    apartS: 15,
+    waitS: 3,
+    pitch: {
+      first: 1,
+      midnight: 0.88,
+      cottonCandy: 1.1,
+      honeydrop: 1.04,
+      sunnysnap: 0.94,
+      berrybelle: 1.16,
+    },
+    foal: 1.25,
+    toss: { liftDeg: 30, upS: 0.3, holdS: 0.9, downS: 0.5, shakeDeg: 5, shakes: 3 },
+  },
   // The ranch's music: a gentle loop, `volume` (well under the title song's), in after the title
   // over `fadeS`, ducking to `duck` of itself while anyone speaks (back over `duckS`), off in class
   // (the owl's lessons need her ears).
