@@ -26,6 +26,7 @@ export const routes = {
   chime: 'sounds',
   rustle: 'sounds',
   creak: 'sounds',
+  rain: 'sounds',
   recording: 'voices',
   lineChime: 'voices',
   speech: 'voices',

@@ -31,6 +31,19 @@ export class SkylineView {
   /** How far the ground runs before the fog has hidden it (m): past there the backdrop shows. */
   readonly #reach: number;
   readonly #rainbow: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly #greys: { sky: Gloom; clouds: Gloom; land: Gloom };
+  readonly #gloomShares: { sky: number; clouds: number; land: number };
+
+  /**
+   * How grey the rain's made it (0 clear, 1 a shower's grey): the sky, the clouds and the hills
+   * each ease their share of the way to their rainy colours (`weather.look.gloom`).
+   */
+  set gloom(amount: number) {
+    const share = Math.min(1, Math.max(0, amount));
+    this.#greys.sky.share.value = share * this.#gloomShares.sky;
+    this.#greys.clouds.share.value = share * this.#gloomShares.clouds;
+    this.#greys.land.share.value = share * this.#gloomShares.land;
+  }
 
   /** How much of the rainbow shows (0 none: not drawn at all; 1 all). Any value: it can fade. */
   set rainbow(show: number) {
@@ -62,8 +75,16 @@ export class SkylineView {
     // Each layer sits a step nearer than the one behind it, all of them at the very back of the
     // view, and the nearest is drawn first: the phone paints every bit of sky once, with whatever's
     // in front there, and never what's hidden behind it.
-    const merged = (pieces: THREE.BufferGeometry[], order: number): THREE.Mesh => {
-      const mesh = new THREE.Mesh(mergeGeometries(pieces), painted());
+    // In the rain each eases toward its rainy colour (see `gloom`).
+    const { look } = data.weather;
+    const greyOf = (key: string): Gloom => ({
+      colour: new THREE.Vector3(...rgb(materials.colour(key))),
+      share: { value: 0 },
+    });
+    this.#greys = { sky: greyOf(look.sky), clouds: greyOf(look.cloud), land: greyOf(look.haze) };
+    this.#gloomShares = look.gloom;
+    const merged = (pieces: THREE.BufferGeometry[], order: number, grey: Gloom): THREE.Mesh => {
+      const mesh = new THREE.Mesh(mergeGeometries(pieces), painted(grey));
       for (const piece of pieces) piece.dispose();
       return behind(mesh, order);
     };
@@ -74,14 +95,15 @@ export class SkylineView {
         4 + nearFirst.length - index,
       ),
     );
-    if (hills.length > 0) this.group.add(merged(hills, 0));
-    this.#clouds.add(behind(cloudPuffs(skyline.clouds, materials), 1));
+    if (hills.length > 0) this.group.add(merged(hills, 0, this.#greys.land));
+    this.#clouds.add(behind(cloudPuffs(skyline.clouds, materials, this.#greys.clouds), 1));
     const sky = merged(
       [
         ...peaks.map((peak) => layer(peakShape(peak, horizon, materials), 3)),
         layer(skyDome(dome, skyline.sky, horizon, high, haze), 1),
       ],
       2,
+      this.#greys.sky,
     );
     this.group.add(this.#clouds, sky);
     // The rainbow, see-through over the sky and the peaks: drawn after them (and before anything
@@ -162,18 +184,21 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
 /**
  * The backdrop's material: its corners' colours as they are, and nothing else (no light, no fog, no
  * colour maths per pixel: on a phone with no fast graphics the sky's pixels were what the backdrop
- * cost). Drawn at the very back of the view whatever its distance (never in front of anything on
+ * cost: even the rain's grey is mixed in at its corners). Drawn at the very back of the view whatever its distance (never in front of anything on
  * the ranch, never past the far plane), each layer `backStep` of the depth nearer than the one
  * behind it (its `back`: see `layer`), so a bit of sky is painted only once, by what's in front.
  */
-function painted(): THREE.ShaderMaterial {
+function painted(grey: Gloom): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    uniforms: { grey: { value: grey.colour }, gloom: grey.share },
     vertexShader: `
       attribute vec3 tint;
       attribute float back;
+      uniform vec3 grey;
+      uniform float gloom;
       varying vec3 vTint;
       void main() {
-        vTint = tint;
+        vTint = mix(tint, grey, gloom);
         vec4 at = vec4(position, 1.0);
         #ifdef USE_INSTANCING
           at = instanceMatrix * at;
@@ -190,6 +215,15 @@ function painted(): THREE.ShaderMaterial {
     depthFunc: THREE.LessDepth,
     fog: false,
   });
+}
+
+/**
+ * How a layer of the backdrop greys in the rain: the colour it eases toward (as its corners'
+ * colours are: sRGB), and how far there it is now (0 its own colours, set each frame).
+ */
+interface Gloom {
+  colour: THREE.Vector3;
+  share: { value: number };
 }
 
 /**
@@ -425,7 +459,11 @@ function peakShape(
  * The clouds, every puff of every cloud an instance of one squashed blob (white on top, `under`
  * beneath): each cloud a row of puffs along a flat bottom, the biggest in the middle.
  */
-function cloudPuffs(clouds: Skyline['clouds'], materials: Materials): THREE.InstancedMesh {
+function cloudPuffs(
+  clouds: Skyline['clouds'],
+  materials: Materials,
+  grey: Gloom,
+): THREE.InstancedMesh {
   // A chunky ball: 80 triangles a puff, on 42 shared corners.
   const faceted = new THREE.IcosahedronGeometry(1, 1);
   faceted.deleteAttribute('normal');
@@ -474,7 +512,7 @@ function cloudPuffs(clouds: Skyline['clouds'], materials: Materials): THREE.Inst
       );
     }
   }
-  const mesh = new THREE.InstancedMesh(layer(blob, 4), painted(), matrices.length);
+  const mesh = new THREE.InstancedMesh(layer(blob, 4), painted(grey), matrices.length);
   for (const [index, matrix] of matrices.entries()) mesh.setMatrixAt(index, matrix);
   mesh.frustumCulled = false;
   return mesh;

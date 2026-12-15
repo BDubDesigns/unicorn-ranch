@@ -23,8 +23,8 @@ export const weather = {
   // When it clears: the sky brightens for `clearS`, then the rainbow fades in over `fadeInS`, stays
   // `holdS` and fades out over `fadeOutS`. Dad says `line` `sayAtS` into its fading in; if she's
   // free then (out walking the ranch or the orchard, nothing in her hand), the camera eases back
-  // `back` m and looks `lookUp` m higher for `liftS` (easing there and back over `easeS` each way),
-  // so the arch fills the top of the screen.
+  // `back` m and `down` m lower and looks `lookUp` m higher for `liftS` (easing there and back over
+  // `easeS` each way): about level, so the arch fills the top of the screen with her still in it.
   rainbow: {
     clearS: 4,
     fadeInS: 8,
@@ -32,15 +32,15 @@ export const weather = {
     fadeOutS: 10,
     sayAtS: 5,
     line: 'rainbow',
-    lift: { liftS: 3, easeS: 1.1, back: 3.2, down: 2.6, lookUp: 5.5 },
+    lift: { liftS: 3, easeS: 1.1, back: 4, down: 3.1, lookUp: 1.2 },
   },
   // How it looks, cheap: one draw of thin streaks in a box round the camera (m: across, up, deep),
   // falling `fall` m a second and leaning `slant` (m across per m down), each `length` m long and
   // `width` m wide. The sky, the clouds, the hills and the far grass's haze ease toward their rainy
   // colours (each this share of the way), and the light dims by `dim`.
   look: {
-    drops: 420,
-    box: [18, 11, 18],
+    drops: 600,
+    box: [16, 10, 16],
     fall: 11,
     slant: 0.14,
     length: 0.6,

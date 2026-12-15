@@ -139,6 +139,16 @@ export function saysRainbow(before: Weather, after: Weather, data: GameData): bo
 }
 
 /**
+ * How far the camera's eased back to look up at the rainbow (0 not, 1 all the way), `s` seconds
+ * after Dad pointed it out: there over `easeS`, held, and back over `easeS`, `liftS` in all.
+ */
+export function liftShare(s: number, data: GameData): number {
+  const { liftS, easeS } = data.weather.rainbow.lift;
+  if (s <= 0 || s >= liftS) return 0;
+  return smooth(Math.min(s, liftS - s) / easeS);
+}
+
+/**
  * Whether she's free to look up at the rainbow (the camera's lift): out walking the ranch or the
  * orchard, with nothing up close, no card up and nothing playing that holds her.
  */

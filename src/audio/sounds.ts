@@ -66,6 +66,8 @@ export class Sounds {
   /** How far each unicorn has walked since its last hoof step (m), and where it was. */
   readonly #strides = new Map<string, { at: readonly [number, number]; walked: number }>();
   #music: { audio: HTMLAudioElement; gain: GainNode; on: boolean; target: number } | null = null;
+  /** The rain's patter, while it plays: its noise, and how loud. */
+  #rain: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
   /** The last sound it played (by name), for the test hook <body data-sound>. */
   last: string | null = null;
 
@@ -204,6 +206,55 @@ export class Sounds {
       this.#strides.set(u.look, { at: u.at, walked });
     }
     for (const look of this.#strides.keys()) if (!here.has(look)) this.#strides.delete(look);
+  }
+
+  /**
+   * The rain's patter (data/weather.ts), `level` as loud as its own volume (0: none, and it stops):
+   * soft noise made here, no file, through a band of the hiss a shower makes, on her 🔔 Sounds
+   * slider. Called every frame it's raining (it glides to each new level) and once after with 0.
+   */
+  rain(level: number, sound: GameData['weather']['sound']): void {
+    const context = this.#context;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    if (level <= 0) {
+      if (!this.#rain) return;
+      this.#rain.gain.gain.setTargetAtTime(0, now, 0.1);
+      this.#rain.source.stop(now + 0.6);
+      this.#rain = null;
+      return;
+    }
+    if (!this.#rain) {
+      // Two seconds of white noise from a little generator of its own (a sound, not a rule, so
+      // not the game's seeded random numbers), looped.
+      const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      let seed = 0x2f6e2b1;
+      for (let i = 0; i < samples.length; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        samples[i] = seed / 2147483648 - 1;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const low = context.createBiquadFilter();
+      low.type = 'highpass';
+      low.frequency.value = sound.lowHz;
+      const high = context.createBiquadFilter();
+      high.type = 'lowpass';
+      high.frequency.value = sound.highHz;
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      source.connect(low).connect(high).connect(gain).connect(mixer.bus(context, 'rain'));
+      source.start();
+      this.#rain = { source, gain };
+    }
+    this.#rain.gain.gain.setTargetAtTime(level * sound.volume * this.#config.master, now, 0.2);
+  }
+
+  /** Whether the rain's patter is playing (for the test hook <body data-patter>). */
+  get raining(): boolean {
+    return this.#rain !== null;
   }
 
   /**

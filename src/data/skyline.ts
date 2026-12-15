@@ -87,15 +87,15 @@ export const skyline = {
       snowShare: 0.19,
     },
   ],
-  // A rainbow (Claude's idea; Brandon, Dec 15: "I like the rainbow tho"), hidden for now (`show` 0):
-  // it's to come out after rain. Behind the ranch to the north, arching up over the barn's peak,
+  // A rainbow (Claude's idea; Brandon, Dec 15: "I like the rainbow tho"), hidden (`show` 0) till it
+  // comes out after rain (data/weather.ts). Behind the ranch to the north, arching up over the barn's peak,
   // never over the field to the south (that's between the camera and the ranch). Past the clouds,
   // so they drift across it. `?rainbow=1` shows it, to look at.
   rainbow: {
     show: 0,
-    bearingDeg: 2,
+    bearingDeg: 0,
     distance: 1100,
-    radius: 400,
+    radius: 320,
     width: 44,
     colours: [
       'rainbowRed',
