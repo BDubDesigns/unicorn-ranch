@@ -16,6 +16,7 @@ rpg="$assets/kenney-rpg-audio/OGG"
 ui="$assets/kenney-interface-sounds/Audio"
 jingles="$assets/kenney-music-jingles/OGG"
 water="$assets/rubberduck-water-sfx"
+horses="$assets/craigsmith-horse-whinnies"
 
 # make <name> <source> [kbps] [filter]: through `filter` (ffmpeg's, if any), then peak-normalised
 # to -1 dB, mono, 44.1 kHz.
@@ -76,6 +77,10 @@ make crop-pop "$ui/maximize_002.ogg"
 make hoof-1 "$rpg/bookPlace1.ogg"
 make hoof-2 "$rpg/bookPlace3.ogg"
 make hoof-3 "$rpg/bookPlace2.ogg"
+# A unicorn's whinny (queue 45): one clear whinny out of the recording (10.62 s to 12.45 s), a
+# quick fade in and a longer one out as it trails off.
+make whinny "$horses/G38-15-perfect-horse-whinny-hq.mp3" 64 \
+  "atrim=10.62:12.45,asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=1.45:d=0.38"
 # The ranch's music: a gentle nylon-guitar loop.
 make ranch-music "$assets/kistol-etirwer/Etirwer (Looped).ogg" 56
 ls -l "$out"

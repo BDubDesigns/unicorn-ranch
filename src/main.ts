@@ -7,6 +7,7 @@ import { fillRate } from './audio/sounds';
 import { startHomeApp } from './offline/register';
 import { EventWatcher, screenOf } from './core/events';
 import { inTrough } from './core/water';
+import { newWhinnies, stepWhinnies, whinnyPitch } from './core/whinny';
 import { inFrame, sideOf } from './core/care';
 import { buildings } from './core/door';
 import {
@@ -2320,6 +2321,11 @@ if (params.has('test')) {
     soundReady: (name: string) => voice.sounds.ready(name),
     // The looping sounds playing now (the hose's water, by what it lands on), each with its rate.
     soundsHeld: () => voice.sounds.held(),
+    // One of her unicorns whinnies now (by name; her first if none's given), at its own pitch.
+    whinny: (look?: string) => {
+      const who = look ?? state.unicorns[0]?.look;
+      if (who) whinnyNow(who, 'test', whinnyPitch(state, who, data));
+    },
     // The crop in a bed's spot (its name, how long it's grown, how far its water lasts), or null.
     cropAt: (bed: number, spot: number) => state.beds[bed]?.[spot] ?? null,
     // A seed planted in a bed's spot, as a drag from the basket would (inside the greenhouse).
@@ -2849,6 +2855,27 @@ function showSounds(): void {
   document.body.dataset['sound'] = effects.last ?? '';
 }
 
+/**
+ * Her unicorns' whinnies (queue 45; src/core/whinny.ts says when): its whinny at its own pitch and
+ * its head tossing up in time with it, each logged (who, and why: she came up to it, or now and
+ * then). Test hooks: <body>'s data-whinny names the unicorn whinnying while its toss goes, and the
+ * `whinny` hook makes one whinny now.
+ */
+let whinnies = newWhinnies(data);
+function whinnyNow(look: string, why: 'near' | 'now' | 'test', pitch: number): void {
+  effects.play(data.sounds.whinny.sample, 1, pitch);
+  view.whinny(look, pitch);
+  logger.log('whinny', { look, why, pitch });
+}
+function showWhinnies(dtS: number): void {
+  const heard = stepWhinnies(whinnies, state, dtS, data);
+  whinnies = heard.whinnies;
+  if (heard.whinny) whinnyNow(heard.whinny.look, heard.whinny.why, heard.whinny.pitch);
+  const tossing = view.whinnying;
+  if (tossing === null) delete document.body.dataset['whinny'];
+  else if (document.body.dataset['whinny'] !== tossing) document.body.dataset['whinny'] = tossing;
+}
+
 function frame(now: number): void {
   const frameMs = now - last;
   const dtS = Math.min(Math.max((now - last) / 1000, 0), data.timing.maxStepS);
@@ -2880,6 +2907,7 @@ function frame(now: number): void {
   if (!turnMe.shown || !ready) state = step(state, dtS, data);
   showOpening(before);
   showGuide(before);
+  if (!turnMe.shown) showWhinnies(state.paused ? 0 : dtS);
   // The barn's and the schoolhouse's doors creak as they swing, and bump as they meet.
   for (const building of buildings) {
     const { sounds } = doorOf(building, data);

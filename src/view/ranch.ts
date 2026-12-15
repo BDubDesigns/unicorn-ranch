@@ -3253,6 +3253,22 @@ export class RanchView {
     return this.#mode === 'hay' && this.#loaded;
   }
 
+  /**
+   * One of her unicorns whinnies (queue 45): its head tosses up in time with it (`pitch`, how fast
+   * its whinny plays). Looks only.
+   */
+  whinny(look: string, pitch: number): void {
+    this.#figure(look)?.model.whinny(this.#data.sounds.whinny.toss, pitch);
+  }
+
+  /** The unicorn whinnying now (its toss going), or null: for the test hook data-whinny. */
+  get whinnying(): string | null {
+    for (const figure of this.#figures.values()) {
+      if (figure.shown && figure.model.whinnying) return figure.model.look;
+    }
+    return null;
+  }
+
   /** One of her unicorns perks up (a name tapped for it): a happy toss of its head. Looks only. */
   perk(look: string | undefined): void {
     this.#figure(look)?.model.toss();
