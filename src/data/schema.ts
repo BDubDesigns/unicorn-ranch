@@ -2746,10 +2746,15 @@ export const settingsSchema = z.object({
     step: positive,
     ring: z.object({ px: positive, linePx: positive, colour: paletteKey, alpha: share }),
   }),
+  /** Her volume sliders (queue 44): 0 to 1 in `step`s, heard as `level ** curve`. */
+  volume: z.object({ step: z.number().positive().max(0.5), curve: z.number().min(1).max(4) }),
+  /** The grown-ups' part (queue 44): opened by a press held `holdS`; a backup's file name. */
+  grownUps: z.object({ holdS: z.number().min(1).max(10), file: z.string().regex(/^[a-z0-9-]+$/) }),
   card: z.object({
     widthPx: positive,
     buttonPx: positive,
     sliderPx: positive,
+    volumePx: positive,
     thumbPx: positive,
     ink: paletteKey,
     fingerPx: positive,

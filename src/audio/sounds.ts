@@ -1,4 +1,5 @@
 import type { GameData } from '../data';
+import { mixer } from './mixer';
 
 /**
  * The game's recorded sounds and the ranch's music (queue 37; src/data/sounds.ts). Nothing loads or
@@ -80,7 +81,8 @@ export class Sounds {
     this.#context = context;
     const out = context.createGain();
     out.gain.value = this.#config.master;
-    out.connect(context.destination);
+    // On her 🔔 Sounds slider (queue 44).
+    out.connect(mixer.bus(context, 'sample'));
     this.#out = out;
     const files = new Set(Object.values(this.#config.samples).flatMap((s) => s.files));
     for (const file of files) void this.#load(context, file);
@@ -232,7 +234,11 @@ export class Sounds {
       audio.loop = true;
       const gain = context.createGain();
       gain.gain.value = 0.0001;
-      context.createMediaElementSource(audio).connect(gain).connect(this.#out);
+      // On her 🎵 Music slider (queue 44), not the sounds' (as loud as through them: `master`).
+      context
+        .createMediaElementSource(audio)
+        .connect(gain)
+        .connect(mixer.bus(context, 'ranchMusic'));
       music = this.#music = { audio, gain, on: false, target: 0.0001 };
       // Quiet while the game's in the background, on again after.
       document.addEventListener('visibilitychange', () => {
@@ -252,7 +258,7 @@ export class Sounds {
         }, config.fadeS * 1000);
       }
     }
-    const target = on ? config.volume * (speaking ? config.duck : 1) : 0.0001;
+    const target = on ? config.volume * this.#config.master * (speaking ? config.duck : 1) : 0.0001;
     if (target === music.target) return;
     // (Fading in or out takes `fadeS`; a duck, `duckS`: the gain eases toward it.)
     const easeS = on && music.target > 0.001 ? config.duckS : config.fadeS;

@@ -7,12 +7,15 @@ import {
   fromSettings,
   landingPx,
   stepAim,
+  stepVolume,
   toSettings,
 } from '../src/core/settings';
 import { loadGameData, rawGameData } from '../src/data';
 
 const data = loadGameData();
 const { share, most } = data.settings.aim;
+/** The default settings with this aim. */
+const aimed = (aim: number) => ({ ...defaultSettings(), aim });
 
 describe('where every tool lands (queue 43)', () => {
   it('is one shared distance in the data: 10% of the screen by default, about 20% at most', () => {
@@ -26,13 +29,13 @@ describe('where every tool lands (queue 43)', () => {
     describe(tool, () => {
       for (const height of [640, 320]) {
         it(`lands under her finger with the aim off (${String(height)} px)`, () => {
-          expect(landingPx(tool, height, { aim: 0 }, data)).toBe(0);
+          expect(landingPx(tool, height, aimed(0), data)).toBe(0);
         });
         it(`lands 10% of the screen above it by default (${String(height)} px)`, () => {
           expect(landingPx(tool, height, defaultSettings(), data)).toBeCloseTo(height * 0.1);
         });
         it(`lands about 20% above it at the slider's far right (${String(height)} px)`, () => {
-          expect(landingPx(tool, height, { aim: most }, data)).toBeCloseTo(height * 0.2);
+          expect(landingPx(tool, height, aimed(most), data)).toBeCloseTo(height * 0.2);
         });
       }
     });
@@ -58,8 +61,8 @@ describe('the aim setting', () => {
   it('defaults to the shared distance, and 0 is off', () => {
     expect(defaultSettings().aim).toBe(1);
     expect(aimOff(defaultSettings())).toBe(false);
-    expect(aimOff({ aim: 0 })).toBe(true);
-    expect(aimShare({ aim: 0.5 }, data)).toBeCloseTo(0.05);
+    expect(aimOff(aimed(0))).toBe(true);
+    expect(aimShare(aimed(0.5), data)).toBeCloseTo(0.05);
   });
 
   it("snaps to the slider's steps and stays within it", () => {
@@ -76,9 +79,11 @@ describe('the kept settings', () => {
   });
 
   it('read back as kept', () => {
-    const kept = toSettings({ aim: 0 });
+    const kept = toSettings(aimed(0));
     expect(fromSettings(kept, data).settings.aim).toBe(0);
-    expect(fromSettings(toSettings({ aim: 1.5 }), data).settings.aim).toBe(1.5);
+    expect(fromSettings(toSettings(aimed(1.5)), data).settings.aim).toBe(1.5);
+    const quiet = { ...defaultSettings(), music: 0.3, sounds: 0, voices: 0.75 };
+    expect(fromSettings(toSettings(quiet), data).settings).toEqual(quiet);
   });
 
   it('one that does not fit falls back to its default, and is named', () => {
@@ -92,6 +97,23 @@ describe('the kept settings', () => {
       problems: ['not JSON'],
     });
     expect(fromSettings('[1]', data).problems).toEqual(['not an object']);
+  });
+
+  it("a device kept before the volumes (queue 43's) gets them at full, its aim kept", () => {
+    expect(fromSettings('{"aim": 0}', data)).toEqual({ settings: aimed(0), problems: [] });
+  });
+
+  it('a volume that does not fit falls back to full on its own; the others stay', () => {
+    expect(fromSettings('{"aim": 2, "music": 3, "sounds": 0.5, "voices": "loud"}', data)).toEqual({
+      settings: { aim: 2, music: 1, sounds: 0.5, voices: 1 },
+      problems: ['music', 'voices'],
+    });
+  });
+
+  it('a volume snaps to its steps, within 0 and 1', () => {
+    expect(stepVolume(0.52, data)).toBe(0.5);
+    expect(stepVolume(-0.2, data)).toBe(0);
+    expect(stepVolume(1.4, data)).toBe(1);
   });
 
   it('kept apart from the save, under their own key', () => {
