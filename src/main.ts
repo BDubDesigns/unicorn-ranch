@@ -2155,6 +2155,8 @@ if (params.has('test')) {
     // At the trough: the valve wheel's middle, and where to put a finger to aim the hose into the
     // trough's middle (its opening; the aim is a little above the finger).
     wheelAt: () => view.wheelOnScreen(),
+    // How near its middle (CSS px) a finger turns the wheel (a share of it as drawn).
+    wheelGrabPx: () => view.wheelGrabPx,
     // Where the unicorn's muzzle is, against the trough and its water.
     noseInTrough: () => view.noseInTrough(state.trough),
     // Where the gate she came in by (queue 31) is on the screen, half way up it; and the trough.

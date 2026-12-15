@@ -59,6 +59,20 @@ async function hold(cdp, page, from, to, moves = 12) {
   return at;
 }
 
+/** The valve at a tap opened all the way (anticlockwise round its wheel), the water on. */
+async function openValve(page) {
+  const [wx, wy] = await call(page, 'wheelAt');
+  await page.mouse.move(wx - 30, wy);
+  await page.mouse.down();
+  for (let i = 1; i <= 40; i++) {
+    if (i % 2 === 0 && (await page.locator('body').getAttribute('data-valve')) === '100') break;
+    const a = Math.PI - (i / 2) * Math.PI;
+    await page.mouse.move(wx + Math.cos(a) * 30, wy + Math.sin(a) * 30);
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+}
+
 /** Into care with her unicorn up close. */
 async function care(page) {
   await page.evaluate(() => {
@@ -87,16 +101,8 @@ const tools = {
       await call(page, 'atTrough');
       await has(page, 'water-ready');
       await settle(page, 600);
-      // The valve opened (anticlockwise round the wheel), then the hose aimed into the trough.
-      const [wx, wy] = await call(page, 'wheelAt');
-      await page.mouse.move(wx - 30, wy);
-      await page.mouse.down();
-      for (let i = 1; i <= 14; i++) {
-        const a = Math.PI - (i / 2) * Math.PI;
-        await page.mouse.move(wx + Math.cos(a) * 30, wy + Math.sin(a) * 30);
-        await page.waitForTimeout(30);
-      }
-      await page.mouse.up();
+      // The valve opened, then the hose aimed into the trough.
+      await openValve(page);
       const to = await call(page, 'troughAt');
       return hold(cdp, page, [to[0], to[1] + 40], () => call(page, 'troughAt'));
     },
@@ -106,6 +112,7 @@ const tools = {
       await call(page, 'atTap');
       await has(page, 'hose-ready');
       await settle(page, 600);
+      await openValve(page);
       const to = await call(page, 'rootsAt');
       return hold(cdp, page, [to[0], to[1] + 40], () => call(page, 'rootsAt'));
     },
