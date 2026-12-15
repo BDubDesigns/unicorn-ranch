@@ -140,6 +140,7 @@ export const greenhouse = {
     cols: 4,
     rows: 2,
     item: 0.72,
+    stack: 0,
   },
   // The beds: each grows one crop, `cols` × `rows` of them `apart` m apart round its middle `at`
   // (x, z), each row further forward `stagger` m further right, `height` m tall: a raised wooden
