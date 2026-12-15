@@ -487,10 +487,11 @@ export const ranch = {
   // tree's foot: "I thought the whole point was to add apple crates around the yard so it looked
   // less empty not crowd the tree?"): on the bare lawn in front of the third plot, between the
   // path along the plots and the big stone, right of the arch (so it never hides them from the
-  // map), a step clear of each (room for her between, so she never wedges in a gap). A column of two crates for each colour, red, green and
-  // golden from the left (each column fills front first), so every tree's apples have their own
-  // and picking one colour never moves another. Clear of the path's stones, the arch, the stone,
-  // and where the wedding's couple stand. Its spot and sizes are guesses for Brandon to judge.
+  // map), a step clear of each (room for her between, or none, so she never wedges in a gap). A
+  // column of two crates for each colour, red, green and golden from the left (each column fills
+  // front first), so every tree's apples have their own and picking one colour never moves
+  // another. Clear of the path's stones and where the wedding's couple stand. Its spot and sizes
+  // are guesses for Brandon to judge.
   appleCrates: {
     at: [21.62, 0.54],
     yaw: 0,
