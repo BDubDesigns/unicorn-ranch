@@ -1,12 +1,19 @@
-// What the skyline costs to draw: the frame's draw calls and triangles (the ?hud's numbers) on the
-// screens it shows on, and the frame time with the GPU off and the CPU slowed 4x (a rough stand-in
-// for a budget phone: only for comparing one build with another on the same machine; the mean of
-// 150 frames, as single frames land on the screen's 17 ms steps).
+// What the skyline (and anything else) costs to draw, per screen, two ways:
 //
-// ONLY=care,tree measures just those screens; SOFT=1 skips the draw counts.
+// - On the GPU: the frame's draw calls and triangles (the ?hud's numbers), and the mean frame time
+//   with the CPU slowed 4x. This is the budget phone's CPU: the frame waits on the page's own work
+//   (three.js walking the scene, the draw calls), as a phone's does on its slow cores.
+// - With the GPU off (software GL) and the CPU slowed 4x: the mean frame time. This one is the
+//   software renderer filling pixels on the CPU; it hardly moves when the CPU is slowed (Dec 16: the
+//   petting screen took 103 ms a frame unslowed, 101 ms slowed 4x), so the page's own work doesn't
+//   show in it, and every pixel of sky counts far more than on a real phone's GPU.
+//
+// Only for comparing one build with another on the same machine (means of 150 frames, as single
+// frames land on the screen's 17 ms steps). ONLY=care,tree measures just those screens; SOFT=1 skips
+// the GPU pass, GPU=1 the software one.
 //
 //   timeout 900 flock /tmp/unicorn-ranch-e2e.lock \
-//     node tools/shots/skyline-perf.mjs http://localhost:4408 http://localhost:4407/?skyline=hills ...
+//     node tools/shots/skyline-perf.mjs http://localhost:4408 http://localhost:4407/?weather=rain ...
 import { chromium } from '@playwright/test';
 
 const targets = process.argv.slice(2);
@@ -69,35 +76,36 @@ async function measure(software) {
         await page.waitForSelector('body[data-rain="100"]', { state: 'attached', timeout: 60_000 });
       }
       await page.waitForTimeout(1500);
-      if (software) {
-        const session = await context.newCDPSession(page);
-        await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-        const ms = await page.evaluate(
-          () =>
-            new Promise((resolve) => {
-              const times = [];
-              let last = performance.now();
-              const tick = (now) => {
-                times.push(now - last);
-                last = now;
-                if (times.length < 160) requestAnimationFrame(tick);
-                else resolve(times.slice(10).reduce((sum, t) => sum + t, 0) / (times.length - 10));
-              };
-              requestAnimationFrame(tick);
-            }),
-        );
-        row.push(`${name} ${ms.toFixed(1)} ms`);
-      } else {
-        const hud = await page.locator('#hud').textContent();
-        row.push(`${name} ${/(\d+) draws · (\d+) tris/.exec(hud)?.slice(1).join('/') ?? hud}`);
-      }
+      const counts = software
+        ? ''
+        : `${/(\d+) draws · (\d+) tris/
+            .exec(await page.locator('#hud').textContent())
+            ?.slice(1)
+            .join('/')} `;
+      const session = await context.newCDPSession(page);
+      await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const ms = await page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const times = [];
+            let last = performance.now();
+            const tick = (now) => {
+              times.push(now - last);
+              last = now;
+              if (times.length < 160) requestAnimationFrame(tick);
+              else resolve(times.slice(10).reduce((sum, t) => sum + t, 0) / (times.length - 10));
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+      row.push(`${name} ${counts}${ms.toFixed(1)} ms`);
       await context.close();
     }
     console.log(
-      `${software ? 'software, CPU 4x slower (mean frame)' : 'draws/tris'}  ${url.search || 'main'}:  ${row.join('  |  ')}`,
+      `${software ? 'software GL, CPU 4x slower (mean frame)' : 'GPU: draws/tris, CPU 4x slower (mean frame)'}  ${url.search || 'main'}:  ${row.join('  |  ')}`,
     );
   }
   await browser.close();
 }
 if (!process.env.SOFT) await measure(false);
-await measure(true);
+if (!process.env.GPU) await measure(true);
