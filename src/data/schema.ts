@@ -4149,6 +4149,7 @@ export const weatherSchema = z.object({
     slant: z.number(),
     length: positive,
     width: positive,
+    near: z.number().min(0),
     colour: paletteKey,
     opacity: share,
     sky: paletteKey,

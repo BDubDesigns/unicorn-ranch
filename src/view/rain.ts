@@ -44,6 +44,7 @@ export class RainView {
         box: { value: new THREE.Vector3(...look.box) },
         fall: { value: look.fall },
         slant: { value: look.slant },
+        near: { value: look.near },
         size: { value: new THREE.Vector2(look.width, look.length) },
         dryMin: { value: new THREE.Vector3(1, 1, 1) },
         dryMax: { value: new THREE.Vector3(0, 0, 0) },
@@ -58,6 +59,7 @@ export class RainView {
         uniform vec3 box;
         uniform float fall;
         uniform float slant;
+        uniform float near;
         uniform vec2 size;
         uniform vec3 dryMin;
         uniform vec3 dryMax;
@@ -71,9 +73,13 @@ export class RainView {
           vec3 across = normalize(cross(along, cameraPosition - at));
           vec3 corner = at + along * (position.y * size.y) + across * (position.x * size.x);
           gl_Position = projectionMatrix * viewMatrix * vec4(corner, 1.0);
-          // A lighter shower draws fewer drops; none falls in the dry box.
+          // A lighter shower draws fewer drops; none falls in the dry box, or right by the camera
+          // (a drop that near is a stripe across the screen).
           bool dry = all(greaterThan(at, dryMin)) && all(lessThan(at, dryMax));
-          if (seed.x * 0.37 + seed.y * 0.63 > amount || dry) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          bool close = distance(at, cameraPosition) < near;
+          if (seed.x * 0.37 + seed.y * 0.63 > amount || dry || close) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          }
         }`,
       fragmentShader: `
         uniform vec3 tint;
