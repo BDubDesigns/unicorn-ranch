@@ -79,7 +79,13 @@ export class Portrait {
     if (rect.width < 1 || rect.height < 1) return;
     this.#aim(rect.width / rect.height, dtS);
     before?.(this.#camera);
-    drawInto(renderer, scene, this.#camera, rect, this.#background);
+    // Only its own unicorn shows here, and the frame's own render has just brought every other
+    // matrix in the scene up to date: bring its unicorn's up to date (anything that's moved it
+    // since) and don't walk the whole ranch again for a few thousand pixels (Dec 16: two tabs each
+    // walking its ~2,600 parts were about a sixth of the petting screen's frame with the CPU slowed
+    // as a budget phone's: tools/shots/skyline-perf.mjs).
+    this.#unicorn.root.updateMatrixWorld();
+    drawInto(renderer, scene, this.#camera, rect, this.#background, before !== undefined);
   }
 
   /**
@@ -131,7 +137,9 @@ const was = new THREE.Color();
 
 /**
  * Draws a camera's view into `rect` (CSS px on the canvas) on a `background` of its own, after the
- * frame itself is drawn, leaving the renderer as it found it.
+ * frame itself is drawn, leaving the renderer as it found it. `walk` false: what it shows is already
+ * placed for this frame (the frame's render placed it, and the caller anything moved since), so the
+ * scene's matrices aren't all worked out again.
  */
 export function drawInto(
   renderer: THREE.WebGLRenderer,
@@ -139,6 +147,7 @@ export function drawInto(
   camera: THREE.Camera,
   rect: DOMRect,
   background: THREE.Color,
+  walk = true,
 ): void {
   const size = renderer.getSize(new THREE.Vector2());
   // WebGL counts the viewport up from the bottom of the canvas.
@@ -149,7 +158,10 @@ export function drawInto(
   renderer.setViewport(rect.left, bottom, rect.width, rect.height);
   renderer.setScissor(rect.left, bottom, rect.width, rect.height);
   renderer.setClearColor(background);
+  const auto = scene.matrixWorldAutoUpdate;
+  scene.matrixWorldAutoUpdate = auto && walk;
   renderer.render(scene, camera);
+  scene.matrixWorldAutoUpdate = auto;
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, size.x, size.y);
   renderer.setClearColor(was, alpha);
