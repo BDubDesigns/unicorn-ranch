@@ -48,8 +48,9 @@ const views = {
       await has(page, 'offer');
     },
   },
+  // ?opened skips the opening (queue 31), so the first unicorn is named from the ranch as before.
   naming: {
-    at: '/?new&test',
+    at: '/?new&test&opened',
     go: async (page) => {
       await page.mouse.click(30, 200);
       await has(page, 'naming', 0);
