@@ -75,7 +75,13 @@ export class SkylineView {
       ),
     );
     if (hills.length > 0) this.group.add(merged(hills, 0));
-    this.#clouds.add(behind(cloudPuffs(skyline.clouds, materials), 1));
+    // The clouds go on after the sky, the peaks and the rainbow, in the see-through pass (before the
+    // greenhouse's glass), each puff over the ones before it. Not by depth: every bit of a layer is
+    // at the one depth, so puffs (and a puff's far side) overlapping at the same depth flickered,
+    // whichever the rounding let through that frame (Brandon's phone, Dec 15).
+    const clouds = behind(cloudPuffs(skyline.clouds, materials), 1);
+    clouds.renderOrder = -backdropOrder + 1;
+    this.#clouds.add(clouds);
     const sky = merged(
       [
         ...peaks.map((peak) => layer(peakShape(peak, horizon, materials), 3)),
@@ -474,7 +480,13 @@ function cloudPuffs(clouds: Skyline['clouds'], materials: Materials): THREE.Inst
       );
     }
   }
-  const mesh = new THREE.InstancedMesh(layer(blob, 4), painted(), matrices.length);
+  // Only each puff's near side, painted over what's drawn before it (nothing hides behind a cloud):
+  // still tested against the hills in front, but writing no depth for its puffs to fight over.
+  const material = painted();
+  material.side = THREE.FrontSide;
+  material.transparent = true;
+  material.depthWrite = false;
+  const mesh = new THREE.InstancedMesh(layer(blob, 4), material, matrices.length);
   for (const [index, matrix] of matrices.entries()) mesh.setMatrixAt(index, matrix);
   mesh.frustumCulled = false;
   return mesh;
