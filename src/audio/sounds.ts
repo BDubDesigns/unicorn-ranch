@@ -68,6 +68,8 @@ export class Sounds {
   #music: { audio: HTMLAudioElement; gain: GainNode; on: boolean; target: number } | null = null;
   /** The rain's patter, while it plays: its noise, and how loud. */
   #rain: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Whether the patter's listening for the game going into the background (see `rain`). */
+  #hushes = false;
   /** The last sound it played (by name), for the test hook <body data-sound>. */
   last: string | null = null;
 
@@ -217,12 +219,19 @@ export class Sounds {
     const context = this.#context;
     if (!context || context.state !== 'running') return;
     const now = context.currentTime;
-    if (level <= 0) {
-      if (!this.#rain) return;
-      this.#rain.gain.gain.setTargetAtTime(0, now, 0.1);
-      this.#rain.source.stop(now + 0.6);
-      this.#rain = null;
+    if (level <= 0 || document.visibilityState === 'hidden') {
+      this.#stopRain(0.1);
       return;
+    }
+    if (!this.#hushes) {
+      // Quiet the moment the game goes into the background (another app, the phone locked), as the
+      // music is. Its level is set every frame, and a hidden page gets no frames, so it played on at
+      // its last level till the browser froze the page, 5 to 10 s (Brandon's phone, Dec 15). Back
+      // in front, the next frame starts it again, gliding in.
+      this.#hushes = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') this.#stopRain(0.02);
+      });
     }
     if (!this.#rain) {
       // Two seconds of white noise from a little generator of its own (a sound, not a rule, so
@@ -250,6 +259,16 @@ export class Sounds {
       this.#rain = { source, gain };
     }
     this.#rain.gain.gain.setTargetAtTime(level * sound.volume * this.#config.master, now, 0.2);
+  }
+
+  /** The patter fades out over about `fadeS` (a time constant: gone in six of them) and stops. */
+  #stopRain(fadeS: number): void {
+    const context = this.#context;
+    if (!context || !this.#rain) return;
+    const now = context.currentTime;
+    this.#rain.gain.gain.setTargetAtTime(0, now, fadeS);
+    this.#rain.source.stop(now + fadeS * 6);
+    this.#rain = null;
   }
 
   /** Whether the rain's patter is playing (for the test hook <body data-patter>). */

@@ -114,3 +114,27 @@ test('up close with a unicorn Dad still says it, but the camera stays put', asyn
   await page.waitForTimeout(500);
   expect(await tagSeen(page, 'lift')).toEqual([]);
 });
+
+test('the patter stops the moment the game goes into the background, and comes back after', async ({
+  page,
+}) => {
+  // (Brandon's phone, Dec 15: switching apps, the music paused but the rain played on for 5 to 10
+  // s: its level is set every frame, and a hidden page gets none.)
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.goto('/?named&new&test&weather=rain');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  // A first touch lets the sound start (a phone keeps it quiet till then).
+  await page.mouse.click(20, 300);
+  await expect(body).toHaveAttribute('data-patter', '');
+  const visibility = (state: 'hidden' | 'visible'): Promise<void> =>
+    page.evaluate((to) => {
+      Object.defineProperty(document, 'visibilityState', { value: to, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await visibility('hidden');
+  await expect(body).not.toHaveAttribute('data-patter');
+  await visibility('visible');
+  await expect(body).toHaveAttribute('data-patter', '');
+  expect(errors).toEqual([]);
+});
