@@ -15,6 +15,12 @@ export const palette = {
   peak: 0xb7b3e8,
   peakFar: 0xc3c9f3,
   snow: 0xffffff,
+  // Rain (data/weather.ts): its streaks, and what the sky, the clouds and the far grass's haze ease
+  // toward while it falls: soft grey-blues, never dark.
+  rain: 0xeaf4ff,
+  rainSky: 0xa9bfd3,
+  rainCloud: 0xc3cedb,
+  rainHaze: 0xa5c9ae,
   ground: 0xa8d98a,
   shadow: 0x2b4a2b,
   coat: 0xfdf6ee,

@@ -64,6 +64,10 @@ async function measure(software) {
       await page.goto(`${url.origin}/?named&new&test&hud&friends=midnight&carrots${extra}`);
       await has(page, 'view', 'ready');
       await go(page);
+      // (A shower all the way in, if the address asks for one.)
+      if (url.search.includes('weather=rain')) {
+        await page.waitForSelector('body[data-rain="100"]', { state: 'attached', timeout: 60_000 });
+      }
       await page.waitForTimeout(1500);
       if (software) {
         const session = await context.newCDPSession(page);

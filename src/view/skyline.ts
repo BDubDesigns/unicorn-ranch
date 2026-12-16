@@ -14,7 +14,7 @@ import { Parts } from './parts';
  * off the ranch's edge), and drawn at the very back of the view after everything solid, nearest
  * layer first: the phone paints each bit of sky once, and only where nothing on the ranch covers it. Nothing in it is lit or fogged: its
  * colours are the data's, painted on its corners. Three draws (and one more while the rainbow's
- * out, see-through over the sky), and none while the camera looks down past it.
+ * out, see-through over the sky, before the clouds), and none while the camera looks down past it.
  *
  * The treeline: clumps of the nature kit's trees on the ground round the ranch, in the ranch's own
  * scene (lit and fogged as its other trees are), merged by sector.
@@ -26,11 +26,35 @@ export class SkylineView {
   readonly #fit: number;
   readonly #driftRadS: number;
   readonly #eye = new THREE.Vector3();
+  /** Whether a test's taken the clouds' drift over (see `step`). */
+  #stepped = false;
+
+  /**
+   * Test hook: the clouds drift on `seconds`, and from now on only when asked (so two frames a
+   * known step apart can be compared, however slowly the machine draws). Never used in play.
+   */
+  step(seconds: number): void {
+    this.#stepped = true;
+    this.#clouds.rotation.y += this.#driftRadS * seconds;
+  }
   readonly #ray = new THREE.Vector3();
   readonly #right = new THREE.Vector3();
   /** How far the ground runs before the fog has hidden it (m): past there the backdrop shows. */
   readonly #reach: number;
   readonly #rainbow: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly #greys: { sky: Gloom; clouds: Gloom; land: Gloom };
+  readonly #gloomShares: { sky: number; clouds: number; land: number };
+
+  /**
+   * How grey the rain's made it (0 clear, 1 a shower's grey): the sky, the clouds and the hills
+   * each ease their share of the way to their rainy colours (`weather.look.gloom`).
+   */
+  set gloom(amount: number) {
+    const share = Math.min(1, Math.max(0, amount));
+    this.#greys.sky.share.value = share * this.#gloomShares.sky;
+    this.#greys.clouds.share.value = share * this.#gloomShares.clouds;
+    this.#greys.land.share.value = share * this.#gloomShares.land;
+  }
 
   /** How much of the rainbow shows (0 none: not drawn at all; 1 all). Any value: it can fade. */
   set rainbow(show: number) {
@@ -62,8 +86,16 @@ export class SkylineView {
     // Each layer sits a step nearer than the one behind it, all of them at the very back of the
     // view, and the nearest is drawn first: the phone paints every bit of sky once, with whatever's
     // in front there, and never what's hidden behind it.
-    const merged = (pieces: THREE.BufferGeometry[], order: number): THREE.Mesh => {
-      const mesh = new THREE.Mesh(mergeGeometries(pieces), painted());
+    // In the rain each eases toward its rainy colour (see `gloom`).
+    const { look } = data.weather;
+    const greyOf = (key: string): Gloom => ({
+      colour: new THREE.Vector3(...rgb(materials.colour(key))),
+      share: { value: 0 },
+    });
+    this.#greys = { sky: greyOf(look.sky), clouds: greyOf(look.cloud), land: greyOf(look.haze) };
+    this.#gloomShares = look.gloom;
+    const merged = (pieces: THREE.BufferGeometry[], order: number, grey: Gloom): THREE.Mesh => {
+      const mesh = new THREE.Mesh(mergeGeometries(pieces), painted(grey));
       for (const piece of pieces) piece.dispose();
       return behind(mesh, order);
     };
@@ -74,20 +106,20 @@ export class SkylineView {
         4 + nearFirst.length - index,
       ),
     );
-    if (hills.length > 0) this.group.add(merged(hills, 0));
-    // The clouds go on after the sky, the peaks and the rainbow, in the see-through pass (before the
-    // greenhouse's glass), each puff over the ones before it. Not by depth: every bit of a layer is
-    // at the one depth, so puffs (and a puff's far side) overlapping at the same depth flickered,
-    // whichever the rounding let through that frame (Brandon's phone, Dec 15).
-    const clouds = behind(cloudPuffs(skyline.clouds, materials), 1);
-    clouds.renderOrder = -backdropOrder + 1;
-    this.#clouds.add(clouds);
+    if (hills.length > 0) this.group.add(merged(hills, 0, this.#greys.land));
+    // The clouds are painted after the rest (and after the rainbow, which they drift across),
+    // before anything else see-through.
+    const puffs = cloudPuffs(skyline.clouds, materials, this.#greys.clouds);
+    puffs.renderOrder = -backdropOrder + 1;
+    puffs.raycast = () => undefined;
+    this.#clouds.add(puffs);
     const sky = merged(
       [
         ...peaks.map((peak) => layer(peakShape(peak, horizon, materials), 3)),
         layer(skyDome(dome, skyline.sky, horizon, high, haze), 1),
       ],
-      2,
+      1,
+      this.#greys.sky,
     );
     this.group.add(this.#clouds, sky);
     // The rainbow, see-through over the sky and the peaks: drawn after them (and before anything
@@ -109,7 +141,7 @@ export class SkylineView {
    * the map's), where the phone needn't draw it at all.
    */
   update(camera: THREE.Camera, dtS: number, show: boolean, tiltRad = 0): void {
-    this.#clouds.rotation.y += this.#driftRadS * dtS;
+    if (!this.#stepped) this.#clouds.rotation.y += this.#driftRadS * dtS;
     this.group.visible = show;
     if (!show) return;
     // As if it were all really that far off: it keeps the camera's place across the ground, and
@@ -168,18 +200,29 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [
 /**
  * The backdrop's material: its corners' colours as they are, and nothing else (no light, no fog, no
  * colour maths per pixel: on a phone with no fast graphics the sky's pixels were what the backdrop
- * cost). Drawn at the very back of the view whatever its distance (never in front of anything on
+ * cost: even the rain's grey is mixed in at its corners). Drawn at the very back of the view whatever its distance (never in front of anything on
  * the ranch, never past the far plane), each layer `backStep` of the depth nearer than the one
  * behind it (its `back`: see `layer`), so a bit of sky is painted only once, by what's in front.
+ *
+ * Everything in a layer has the same depth, so nothing in one may overlap anything else in it:
+ * which of two won a pixel would come down to rounding, and change from frame to frame (the clouds
+ * did: Brandon's phone video, Dec 15, lighter and darker patches flickering inside each one). The
+ * hills, the peaks and the sky are single sheets that never overlap themselves. The clouds'
+ * `puffs` do overlap, so they're painted another way: their fronts only, never marking the depth,
+ * in the order they're given (farthest first: see `cloudPuffs`), each simply over the last, after
+ * everything else solid in the backdrop.
  */
-function painted(): THREE.ShaderMaterial {
+function painted(grey: Gloom, puffs = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    uniforms: { grey: { value: grey.colour }, gloom: grey.share },
     vertexShader: `
       attribute vec3 tint;
       attribute float back;
+      uniform vec3 grey;
+      uniform float gloom;
       varying vec3 vTint;
       void main() {
-        vTint = tint;
+        vTint = mix(tint, grey, gloom);
         vec4 at = vec4(position, 1.0);
         #ifdef USE_INSTANCING
           at = instanceMatrix * at;
@@ -192,10 +235,23 @@ function painted(): THREE.ShaderMaterial {
       void main() {
         gl_FragColor = vec4(vTint, 1.0);
       }`,
-    side: THREE.DoubleSide,
+    side: puffs ? THREE.FrontSide : THREE.DoubleSide,
     depthFunc: THREE.LessDepth,
+    depthWrite: !puffs,
+    // (Drawn with the see-through things, which come after every solid one, but not blended.)
+    transparent: puffs,
+    blending: puffs ? THREE.NoBlending : THREE.NormalBlending,
     fog: false,
   });
+}
+
+/**
+ * How a layer of the backdrop greys in the rain: the colour it eases toward (as its corners'
+ * colours are: sRGB), and how far there it is now (0 its own colours, set each frame).
+ */
+interface Gloom {
+  colour: THREE.Vector3;
+  share: { value: number };
 }
 
 /**
@@ -431,7 +487,11 @@ function peakShape(
  * The clouds, every puff of every cloud an instance of one squashed blob (white on top, `under`
  * beneath): each cloud a row of puffs along a flat bottom, the biggest in the middle.
  */
-function cloudPuffs(clouds: Skyline['clouds'], materials: Materials): THREE.InstancedMesh {
+function cloudPuffs(
+  clouds: Skyline['clouds'],
+  materials: Materials,
+  grey: Gloom,
+): THREE.InstancedMesh {
   // A chunky ball: 80 triangles a puff, on 42 shared corners.
   const faceted = new THREE.IcosahedronGeometry(1, 1);
   faceted.deleteAttribute('normal');
@@ -450,7 +510,7 @@ function cloudPuffs(clouds: Skyline['clouds'], materials: Materials): THREE.Inst
   blob.setAttribute('tint', new THREE.Float32BufferAttribute(colours, 3));
 
   const rng = new Rng(`skyline-${clouds.seed}`);
-  const matrices: THREE.Matrix4[] = [];
+  const puffsOut: { matrix: THREE.Matrix4; distance: number }[] = [];
   const turn = new THREE.Quaternion();
   for (let c = 0; c < clouds.count; c++) {
     // Spread evenly round, each nudged within its share, so none bunch up or leave a bare sky.
@@ -470,24 +530,23 @@ function cloudPuffs(clouds: Skyline['clouds'], materials: Materials): THREE.Inst
       const t = puffs === 1 ? 0 : (p / (puffs - 1)) * 2 - 1;
       const radius = (length / puffs) * (1.15 - 0.45 * t * t) * rng.range(0.85, 1.15);
       const tall = radius * clouds.squash;
-      const at = out(
-        bearing,
-        distance + rng.range(-0.1, 0.1) * length,
-        height + tall,
-      ).addScaledVector(along, (t * length) / 2.6);
-      matrices.push(
-        new THREE.Matrix4().compose(at, turn, new THREE.Vector3(radius, tall, radius * 0.8)),
-      );
+      const off = distance + rng.range(-0.1, 0.1) * length;
+      const at = out(bearing, off, height + tall).addScaledVector(along, (t * length) / 2.6);
+      puffsOut.push({
+        matrix: new THREE.Matrix4().compose(
+          at,
+          turn,
+          new THREE.Vector3(radius, tall, radius * 0.8),
+        ),
+        distance: off,
+      });
     }
   }
-  // Only each puff's near side, painted over what's drawn before it (nothing hides behind a cloud):
-  // still tested against the hills in front, but writing no depth for its puffs to fight over.
-  const material = painted();
-  material.side = THREE.FrontSide;
-  material.transparent = true;
-  material.depthWrite = false;
-  const mesh = new THREE.InstancedMesh(layer(blob, 4), material, matrices.length);
-  for (const [index, matrix] of matrices.entries()) mesh.setMatrixAt(index, matrix);
+  // Painted in this order, each over the last (see `painted`): the farthest first, so a nearer
+  // puff is always in front of a farther one, the same every frame.
+  puffsOut.sort((a, b) => b.distance - a.distance);
+  const mesh = new THREE.InstancedMesh(layer(blob, 4), painted(grey, true), puffsOut.length);
+  for (const [index, { matrix }] of puffsOut.entries()) mesh.setMatrixAt(index, matrix);
   mesh.frustumCulled = false;
   return mesh;
 }

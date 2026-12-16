@@ -66,6 +66,10 @@ export class Sounds {
   /** How far each unicorn has walked since its last hoof step (m), and where it was. */
   readonly #strides = new Map<string, { at: readonly [number, number]; walked: number }>();
   #music: { audio: HTMLAudioElement; gain: GainNode; on: boolean; target: number } | null = null;
+  /** The rain's patter, while it plays: its noise, and how loud. */
+  #rain: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Whether the patter's listening for the game going into the background (see `rain`). */
+  #hushes = false;
   /** The last sound it played (by name), for the test hook <body data-sound>. */
   last: string | null = null;
 
@@ -204,6 +208,72 @@ export class Sounds {
       this.#strides.set(u.look, { at: u.at, walked });
     }
     for (const look of this.#strides.keys()) if (!here.has(look)) this.#strides.delete(look);
+  }
+
+  /**
+   * The rain's patter (data/weather.ts), `level` as loud as its own volume (0: none, and it stops):
+   * soft noise made here, no file, through a band of the hiss a shower makes, on her 🔔 Sounds
+   * slider. Called every frame it's raining (it glides to each new level) and once after with 0.
+   */
+  rain(level: number, sound: GameData['weather']['sound']): void {
+    const context = this.#context;
+    if (!context || context.state !== 'running') return;
+    const now = context.currentTime;
+    if (level <= 0 || document.visibilityState === 'hidden') {
+      this.#stopRain(0.1);
+      return;
+    }
+    if (!this.#hushes) {
+      // Quiet the moment the game goes into the background (another app, the phone locked), as the
+      // music is. Its level is set every frame, and a hidden page gets no frames, so it played on at
+      // its last level till the browser froze the page, 5 to 10 s (Brandon's phone, Dec 15). Back
+      // in front, the next frame starts it again, gliding in.
+      this.#hushes = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') this.#stopRain(0.02);
+      });
+    }
+    if (!this.#rain) {
+      // Two seconds of white noise from a little generator of its own (a sound, not a rule, so
+      // not the game's seeded random numbers), looped.
+      const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+      const samples = buffer.getChannelData(0);
+      let seed = 0x2f6e2b1;
+      for (let i = 0; i < samples.length; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        samples[i] = seed / 2147483648 - 1;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const low = context.createBiquadFilter();
+      low.type = 'highpass';
+      low.frequency.value = sound.lowHz;
+      const high = context.createBiquadFilter();
+      high.type = 'lowpass';
+      high.frequency.value = sound.highHz;
+      const gain = context.createGain();
+      gain.gain.value = 0;
+      source.connect(low).connect(high).connect(gain).connect(mixer.bus(context, 'rain'));
+      source.start();
+      this.#rain = { source, gain };
+    }
+    this.#rain.gain.gain.setTargetAtTime(level * sound.volume * this.#config.master, now, 0.2);
+  }
+
+  /** The patter fades out over about `fadeS` (a time constant: gone in six of them) and stops. */
+  #stopRain(fadeS: number): void {
+    const context = this.#context;
+    if (!context || !this.#rain) return;
+    const now = context.currentTime;
+    this.#rain.gain.gain.setTargetAtTime(0, now, fadeS);
+    this.#rain.source.stop(now + fadeS * 6);
+    this.#rain = null;
+  }
+
+  /** Whether the rain's patter is playing (for the test hook <body data-patter>). */
+  get raining(): boolean {
+    return this.#rain !== null;
   }
 
   /**

@@ -93,6 +93,20 @@ import {
   weddingLine,
 } from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
+import {
+  freeToLook,
+  gloom,
+  liftShare,
+  newWeather,
+  noWeather,
+  rainbowNow,
+  rainbowShown,
+  rainfall,
+  rainNow,
+  rainOn,
+  saysRainbow,
+  stepWeather,
+} from './core/weather';
 import { brush, holdBrush } from './core/brush';
 import { feedTreat, fillBasket, holdTreat, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
@@ -596,10 +610,72 @@ const view = await RanchView.create(
     : undefined,
 );
 view.settings = settings;
-// ?rainbow=<0 to 1>: how much of the skyline's rainbow shows (hidden otherwise, till it comes out
-// after rain), to look at.
-const rainbowLink = Number(params.get('rainbow'));
-if (params.has('rainbow') && rainbowLink >= 0 && rainbowLink <= 1) view.rainbow = rainbowLink;
+// The weather (core/weather.ts): rain now and then, and the rainbow after it. Never saved: its
+// schedule starts afresh each time the game opens. In the tests (?test) and the ?perf tour there's
+// none unless asked for. ?weather=rain: a shower now; ?weather=rainbow: one just over, the rainbow
+// about to come out; ?weather=off: none. ?rainbow=<0 to 1>: at least that much of the rainbow
+// showing, to look at.
+const weatherLink = params.get('weather');
+let weather = newWeather(data);
+if (weatherLink === 'rain') weather = rainNow(weather);
+else if (weatherLink === 'rainbow') weather = rainbowNow(weather);
+else if (weatherLink === 'off' || params.has('test') || params.has('perf')) {
+  weather = noWeather(weather);
+}
+const rainbowLink = Math.min(1, Math.max(0, Number(params.get('rainbow')) || 0));
+/** How long (s) since Dad pointed the rainbow out with her free to look up; null otherwise. */
+let liftedS: number | null = null;
+/** Whether her finger's down (she may be dragging: the camera doesn't lift under it). */
+let fingerDown = false;
+for (const [type, down] of [
+  ['pointerdown', true],
+  ['pointerup', false],
+  ['pointercancel', false],
+] as const) {
+  window.addEventListener(type, () => {
+    fingerDown = down;
+  });
+}
+
+/**
+ * A frame of weather (`dtS` of play): it rains on the trees and into the trough; the view draws the
+ * drops, the grey and the rainbow; the patter plays; and as the rainbow comes out Dad says so, the
+ * camera lifting to it if she's free (out walking, her finger up). Test hooks: <body>'s
+ * data-weather is "dry", "rain" or "rainbow" (and the view's data-rain and data-rainbow).
+ */
+function showWeather(dtS: number): void {
+  const before = weather;
+  weather = stepWeather(weather, state, dtS, data);
+  state = rainOn(state, weather, dtS, data);
+  const rain = rainfall(weather, data);
+  view.weather = {
+    rain,
+    gloom: gloom(weather, data),
+    rainbow: Math.max(rainbowLink, rainbowShown(weather, data)),
+  };
+  effects.rain(state.paused ? 0 : rain, data.weather.sound);
+  if (saysRainbow(before, weather, data)) {
+    voice.say(data.weather.rainbow.line, state.elapsedS);
+    if (freeToLook(state) && view.mode === 'follow' && !fingerDown) liftedS = 0;
+  }
+  if (liftedS !== null) {
+    liftedS += state.paused ? 0 : Math.min(dtS, data.timing.maxStepS);
+    // (She's off doing something: it lets go at once, and the camera glides to where she is.)
+    const free = freeToLook(state) && view.mode === 'follow';
+    const share = free ? liftShare(liftedS, data) : 0;
+    view.lift = share;
+    if (share <= 0 && (!free || liftedS >= data.weather.rainbow.lift.liftS)) liftedS = null;
+  }
+  // Test hooks: data-lift while the camera's lifted to the rainbow, data-patter while the rain's
+  // sound plays.
+  if (liftedS !== null) document.body.dataset['lift'] = '';
+  else delete document.body.dataset['lift'];
+  if (effects.raining) document.body.dataset['patter'] = '';
+  else delete document.body.dataset['patter'];
+  if (document.body.dataset['weather'] !== weather.phase) {
+    document.body.dataset['weather'] = weather.phase;
+  }
+}
 // Behind the title, the rest of the load: the ranch built, then every shader compiled, so her first
 // look at each place doesn't stutter.
 if (title) {
@@ -2069,6 +2145,18 @@ if (params.has('test')) {
     },
     // Every voice line said so far: its id, when (s of play) and how it sounded.
     said: () => voice.said,
+    // The skyline's clouds drift on `seconds` (and after that only when asked).
+    skyStep: (seconds: number) => {
+      view.skyStep(seconds);
+    },
+    // The camera pinned somewhere (the world's m), to look at the sky by itself; no arguments lets
+    // it go.
+    pinCamera: (
+      eye: [number, number, number] | null = null,
+      look: [number, number, number] = [0, 0, 0],
+    ) => {
+      view.pinCamera(eye, look);
+    },
     // Where one of her unicorns is on the screen (the first, unless another's index is given).
     unicornOnScreen: (index = 0) => {
       const unicorn = state.unicorns[index];
@@ -2276,6 +2364,19 @@ if (params.has('test')) {
     landing: () => {
       const { at, into } = view.landing();
       return { at, inTrough: into && inTrough([at[0], at[2]], data) };
+    },
+    // The weather (core/weather.ts): the red tree picked bare and thirsty; how full the trough is;
+    // and `seconds` of play's weather on at once, with what its rain does (a shower's minute
+    // needn't be waited out).
+    thirstyTree: () => {
+      state = { ...state, tree: { ...state.tree, apples: 0, water: 0, grownS: 0 } };
+    },
+    troughNow: () => state.trough,
+    weatherOn: (seconds: number) => {
+      for (let t = 0; t < seconds; t += data.timing.maxStepS) {
+        weather = stepWeather(weather, state, data.timing.maxStepS, data);
+        state = rainOn(state, weather, data.timing.maxStepS, data);
+      }
     },
     // The trough this full (0 to 1), so a test can see it fill from there.
     setTrough: (level: number) => {
@@ -2911,6 +3012,7 @@ function frame(now: number): void {
   const before = state;
   // (Behind "turn me" the game waits where it is, as if paused, and carries on when it's gone.)
   if (!turnMe.shown || !ready) state = step(state, dtS, data);
+  if (!turnMe.shown) showWeather(dtS);
   showOpening(before);
   showGuide(before);
   if (!turnMe.shown) showWhinnies(state.paused ? 0 : dtS);

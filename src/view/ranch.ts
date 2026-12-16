@@ -129,6 +129,7 @@ import {
 import { StableRoom } from './stableRoom';
 import { HomeRoom } from './homeRoom';
 import { GreenhouseRoom, type Screen as RoomScreen } from './greenhouseRoom';
+import { RainView } from './rain';
 import { SkylineView, treeline } from './skyline';
 import { ThoughtBubble, treatTexture } from './thought';
 import { OutfitPictures } from './outfits';
@@ -571,6 +572,17 @@ export class RanchView {
   readonly #materials: Materials;
   /** The sky, clouds and hills behind everything outside (and through the greenhouse's glass). */
   readonly #skyline: SkylineView;
+  /** The rain (data/weather.ts), and the weather to draw: main.ts sets it each frame. */
+  readonly #rain: RainView;
+  #weather = { rain: 0, gloom: 0, rainbow: 0 };
+  /** How far the follow camera's eased back to look up at the rainbow (0 not, 1 all the way). */
+  #lift = 0;
+  /** The sun, the far grass's haze as it is in fine weather and in rain, and the greenhouse's room. */
+  readonly #sun: THREE.DirectionalLight;
+  readonly #haze: THREE.Color;
+  readonly #rainHaze: THREE.Color;
+  readonly #hazeNow = new THREE.Color();
+  readonly #greenhouseBox = new THREE.Box3();
   /** The frame round its portrait tab now (a name in the frames). */
   #framed = '';
 
@@ -603,6 +615,11 @@ export class RanchView {
     sun.position.set(...scene.sun.from);
     this.#scene.add(hemi, sun);
     this.#lights = [hemi, sun];
+    this.#sun = sun;
+    this.#haze = new THREE.Color(materials.colour(scene.fog.colour));
+    this.#rainHaze = new THREE.Color(materials.colour(data.weather.look.haze));
+    this.#rain = new RainView(data.weather.look, materials);
+    this.#scene.add(this.#rain.mesh);
     this.#hemi = hemi;
 
     // The grass: what's drawn has a gap at each seed plot, where the plot's own soil is (its hole
@@ -776,6 +793,12 @@ export class RanchView {
     this.#homeRoom.group.add(this.#mirrorRing.group);
     this.#homeRoom.group.visible = false;
     this.#greenhouse = new GreenhouseRoom(data, materials);
+    // Its room, floor to ridge and wall to wall: no rain falls in there.
+    const [roomW, roomH] = data.greenhouse.size;
+    this.#greenhouseBox.setFromPoints([
+      this.#greenhouse.point(-roomW / 2, -1, -data.greenhouse.size[2] / 2),
+      this.#greenhouse.point(roomW / 2, roomH + data.greenhouse.roof, data.greenhouse.front),
+    ]);
     this.#aimRing = new AimRing(data);
     this.#scene.add(this.#greenhouse.group);
     this.#greenhouse.group.visible = false;
@@ -873,7 +896,21 @@ export class RanchView {
 
   /** How much of the skyline's rainbow shows (0 none, 1 all). */
   set rainbow(show: number) {
-    this.#skyline.rainbow = show;
+    this.#weather = { ...this.#weather, rainbow: show };
+  }
+
+  /**
+   * The weather to draw (core/weather.ts; each 0 to 1): how hard it's raining, how grey the sky
+   * is, and how much of the rainbow shows. Test hook: <body>'s data-rain and data-rainbow are each
+   * as a share of 100 while there's any.
+   */
+  set weather(weather: { rain: number; gloom: number; rainbow: number }) {
+    this.#weather = weather;
+  }
+
+  /** How far the follow camera's eased back and up to look at the rainbow (0 not, 1 all the way). */
+  set lift(share: number) {
+    this.#lift = Math.min(1, Math.max(0, share));
   }
 
   /** The canvas, for listening to taps on. */
@@ -2663,6 +2700,41 @@ export class RanchView {
   }
 
   /**
+   * The weather outside (indoors, but for the greenhouse, there's none): the rain's drops (none in
+   * the greenhouse's room: she sees them through its glass), the sky's grey, the far grass's haze
+   * and the light a little dimmer with it, and the rainbow.
+   */
+  #drawWeather(outside: boolean, dtS: number): void {
+    const { rain, gloom, rainbow } = this.#weather;
+    const { look } = this.#data.weather;
+    const { scene } = this.#data;
+    const inGreenhouse = this.#litInside === 'greenhouse';
+    this.#rain.update(
+      this.#camera,
+      dtS,
+      outside ? rain : 0,
+      inGreenhouse ? this.#greenhouseBox : null,
+    );
+    this.#skyline.gloom = gloom;
+    this.#skyline.rainbow = rainbow;
+    const grey = outside ? gloom : 0;
+    this.#hemi.intensity = scene.hemi.strength * (1 - look.dim * grey);
+    this.#sun.intensity = scene.sun.strength * (1 - look.dim * grey);
+    this.#hazeNow.copy(this.#haze).lerp(this.#rainHaze, grey * look.gloom.haze);
+    this.#scene.fog?.color.copy(this.#hazeNow);
+    // (Behind the ranch while the backdrop's hidden: the far grass's haze. Indoors each room sets
+    // its own.)
+    if (this.#litInside === 'ranch') this.#renderer.setClearColor(this.#hazeNow);
+    const tag = (name: string, share: number): void => {
+      const shown = Math.round(share * 100);
+      if (shown > 0) document.body.dataset[name] = String(shown);
+      else if (name in document.body.dataset) Reflect.deleteProperty(document.body.dataset, name);
+    };
+    tag('rain', outside ? rain : 0);
+    tag('rainbow', outside ? rainbow : 0);
+  }
+
+  /**
    * Inside the stable (or in class, or her room), a warm dark brown behind everything instead of
    * the sky, and the light from below warm (off its floor) instead of the grass's green, and the
    * stable's room (or hers) drawn; back to the ranch's outside.
@@ -3036,6 +3108,7 @@ export class RanchView {
     const outside = this.#litInside === 'ranch' || this.#litInside === 'greenhouse';
     const tilt = this.#litInside === 'greenhouse' ? this.#data.greenhouse.skyTiltDeg : 0;
     this.#skyline.update(this.#camera, dtS, outside, THREE.MathUtils.degToRad(tilt));
+    this.#drawWeather(outside, dtS);
     // Inside the stable, the mirror shows the unicorn at it, and each stall's plate the one resting
     // there.
     const reflected = this.#inside ? this.#figure(atMirror(state)?.look) : undefined;
@@ -4335,8 +4408,16 @@ export class RanchView {
       // Following her, a little ahead the way she's walking.
       const x = state.hero.at[0] + this.#lead.at[0];
       const z = state.hero.at[1] + this.#lead.at[1];
-      look.set(x, camera.follow.lookAt, z);
-      eye.set(x, camera.follow.lookAt + camera.follow.height, z + camera.follow.back);
+      // (Looking up at the rainbow, it eases back and down, and looks higher: the arch fills the
+      // top of the screen, her still in it.)
+      const { back, down, lookUp } = this.#data.weather.rainbow.lift;
+      const lift = this.#lift;
+      look.set(x, camera.follow.lookAt + lookUp * lift, z);
+      eye.set(
+        x,
+        camera.follow.lookAt + camera.follow.height - down * lift,
+        z + camera.follow.back + back * lift,
+      );
     }
     const lens = this.#toLens;
     this.#aimLens(lens);
@@ -4460,6 +4541,24 @@ export class RanchView {
     const at = { eye: new THREE.Vector3(), look: new THREE.Vector3() };
     this.#archView(eye, look, null, at.eye, at.look);
     this.#pinnedView = at;
+  }
+
+  /** Test hook: the skyline's clouds drift on `seconds`, and after that only when asked. */
+  skyStep(seconds: number): void {
+    this.#skyline.step(seconds);
+  }
+
+  /**
+   * Test hook: the camera pinned at `eye`, looking at `look` (the world's m), to look at the sky
+   * with nothing else in view; null lets it go. Never used in play.
+   */
+  pinCamera(
+    eye: readonly [number, number, number] | null,
+    look: readonly [number, number, number] = [0, 0, 0],
+  ): void {
+    this.#pinnedView = eye
+      ? { eye: new THREE.Vector3(...eye), look: new THREE.Vector3(...look) }
+      : null;
   }
 
   /** Test hook: the ranch camera on one of her unicorns (by who it is) rather than her; null, her. */

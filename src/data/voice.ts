@@ -60,6 +60,7 @@ export const voice = {
     weddingAsk: 'She taps the wedding arch: the picker comes up (who will marry?)',
     wedding: 'The owl through a wedding: each line as its part starts',
     grownUp: 'A foal has grown up: the "All grown up!" card comes up',
+    rainbow: 'The rain has cleared and a rainbow comes out behind the barn',
     photoName: 'A family photo opened big says the names under it (unicorns that came named)',
     thirsty: 'A unicorn is thirsty (as it starts, then now and then)',
     hungry: 'A unicorn is hungry (as it starts, then now and then)',
@@ -1160,6 +1161,8 @@ export const voice = {
     },
     // Growing up (queue 26): a stand-in for Dad's recording.
     { id: 'grown-up', who: 'narrator', words: 'All grown up!', on: 'grownUp', cooldownS: 0 },
+    // Dad, as the rainbow comes out after a shower (weather.ts).
+    { id: 'rainbow', who: 'narrator', words: 'Look, a rainbow!', on: 'rainbow', cooldownS: 0 },
     { id: 'name-moontwinkle', who: 'narrator', words: 'Moontwinkle!', on: 'name', cooldownS: 0 },
     { id: 'name-sprinkles', who: 'narrator', words: 'Sprinkles!', on: 'name', cooldownS: 0 },
     { id: 'name-marshmallow', who: 'narrator', words: 'Marshmallow!', on: 'name', cooldownS: 0 },

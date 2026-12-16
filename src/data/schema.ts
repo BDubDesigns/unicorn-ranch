@@ -2087,6 +2087,7 @@ export type Speaker = (typeof speakers)[number];
  *   any line still speaking, never waiting their turn.
  * - restAsk: the "who goes to rest?" card has come up (`rest.ask`), said straight away too.
  * - grownUp: a foal's grown up, the "All grown up!" card coming up (`foals.growth.line`).
+ * - rainbow: the rain's cleared and the rainbow's coming out (`weather.rainbow.line`).
  * - photoName: a family photo opened big says the names under it, one after another, or she taps
  *   one: for a unicorn that came with its name (`photos.names`; the ones she named say `name`'s).
  * - weddingAsk / wedding: the wedding's picker has come up (Dad asks who's getting married) / the
@@ -2106,6 +2107,7 @@ export type Speaker = (typeof speakers)[number];
  * comes (src/core/opening.ts).
  */
 export const voiceTriggers = [
+  'rainbow',
   'levelUp',
   'offer',
   'petHeart',
@@ -4109,6 +4111,56 @@ export const skylineSchema = z.object({
   }),
 });
 
+/**
+ * The weather (src/data/weather.ts, core/weather.ts): a shower every `everyS` (s of play, between
+ * its two) lasting `rainS`, never before `firstAfterS` of a game's play; coming in and going over
+ * `easeS`. `waters`: what the rain does (a thirsty tree or seed as her hose with its valve `valve`
+ * open; the trough from empty to full in `troughS`). `rainbow`: after `clearS` it fades in over
+ * `fadeInS`, holds `holdS` and fades out over `fadeOutS`; Dad's `line` is said `sayAtS` into its
+ * fading in, and `lift` is the camera's look up at it (eased back `back` m and `down` m lower,
+ * looking `lookUp` m higher, for `liftS`, `easeS` each way). `look` and `sound`: the view's.
+ */
+export const weatherSchema = z.object({
+  seed: z.string().min(1),
+  firstAfterS: z.number().min(0),
+  everyS: z.tuple([positive, positive]),
+  rainS: positive,
+  easeS: positive,
+  waters: z.object({ valve: share, troughS: positive }),
+  rainbow: z.object({
+    clearS: z.number().min(0),
+    fadeInS: positive,
+    holdS: positive,
+    fadeOutS: positive,
+    sayAtS: z.number().min(0),
+    line: name,
+    lift: z.object({
+      liftS: positive,
+      easeS: positive,
+      back: z.number().min(0),
+      down: z.number().min(0),
+      lookUp: z.number().min(0),
+    }),
+  }),
+  look: z.object({
+    drops: z.number().int().positive(),
+    box: vec3,
+    fall: positive,
+    slant: z.number(),
+    length: positive,
+    width: positive,
+    near: z.number().min(0),
+    colour: paletteKey,
+    opacity: share,
+    sky: paletteKey,
+    cloud: paletteKey,
+    haze: paletteKey,
+    gloom: z.object({ sky: share, clouds: share, land: share, haze: share }),
+    dim: share,
+  }),
+  sound: z.object({ volume: share, lowHz: positive, highHz: positive }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -4158,6 +4210,8 @@ export const gameDataShape = z.object({
   scene: sceneSchema,
   /** The sky, clouds, hills and treeline past the ranch's edges (src/data/skyline.ts). */
   skyline: skylineSchema,
+  /** Rain now and then, and the rainbow after it (src/data/weather.ts). */
+  weather: weatherSchema,
   timing: timingSchema,
   title: titleSchema,
   /** The playtest log, the grown-ups' menu and the ?perf tour (src/data/logs.ts). */
@@ -4234,6 +4288,7 @@ export type Area = keyof Walk['areas'];
 export const areaNames = ['ranch', 'orchard'] as const satisfies readonly Area[];
 export type Scene = GameData['scene'];
 export type Skyline = GameData['skyline'];
+export type WeatherData = GameData['weather'];
 
 /** Where a stall's middle is across the room (x, m): the first beside the ladder, each next to its left. */
 export function stallX(stalls: GameData['stable']['stalls'], index: number): number {
