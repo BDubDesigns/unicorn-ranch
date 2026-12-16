@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectReady } from './ready';
 
 /**
  * A wide screen with a mouse (a Chromebook): the `wide-chromium` project only, a desktop browser
@@ -47,7 +48,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?named&new&test');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
     await watchPointers(page);
     // A click on the unicorn walks her over to it, up close.
@@ -115,7 +116,7 @@ test(
   async ({ page }) => {
     await page.goto('/?named&new&test');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     const box = await page.locator('#app canvas').boundingBox();
     await page.mouse.click((box?.width ?? 0) / 2, (box?.height ?? 0) * 0.72, { button: 'right' });
     await page.waitForTimeout(300);
@@ -144,7 +145,7 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height });
       await page.goto('/?named&new&test&hearts=4');
       const body = page.locator('body');
-      await expect(body).toHaveAttribute('data-view', 'ready');
+      await expectReady(body);
       await page.getByRole('button', { name: 'Your unicorn' }).click();
       await expect(body).toHaveAttribute('data-card', '0');
       expect(await onScreen(page, '#card')).toBe(true);

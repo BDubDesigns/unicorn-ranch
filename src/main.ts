@@ -637,6 +637,11 @@ for (const [type, down] of [
   });
 }
 
+/** Whether she's indoors: the barn, her house, the greenhouse or class (no rain drawn there). */
+function indoors(): boolean {
+  return isInside(state) || isHome(state) || isInGreenhouse(state) || view.inClass;
+}
+
 /**
  * A frame of weather (`dtS` of play): it rains on the trees and into the trough; the view draws the
  * drops, the grey and the rainbow; the patter plays; and as the rainbow comes out Dad says so, the
@@ -653,7 +658,7 @@ function showWeather(dtS: number): void {
     gloom: gloom(weather, data),
     rainbow: Math.max(rainbowLink, rainbowShown(weather, data)),
   };
-  effects.rain(state.paused ? 0 : rain, data.weather.sound);
+  effects.rain(state.paused ? 0 : rain, data.weather.sound, indoors());
   if (saysRainbow(before, weather, data)) {
     voice.say(data.weather.rainbow.line, state.elapsedS);
     if (freeToLook(state) && view.mode === 'follow' && !fingerDown) liftedS = 0;
@@ -667,10 +672,11 @@ function showWeather(dtS: number): void {
     if (share <= 0 && (!free || liftedS >= data.weather.rainbow.lift.liftS)) liftedS = null;
   }
   // Test hooks: data-lift while the camera's lifted to the rainbow, data-patter while the rain's
-  // sound plays.
+  // sound plays: "outdoors", or "roof" indoors.
   if (liftedS !== null) document.body.dataset['lift'] = '';
   else delete document.body.dataset['lift'];
-  if (effects.raining) document.body.dataset['patter'] = '';
+  const patter = effects.patter;
+  if (patter) document.body.dataset['patter'] = patter;
   else delete document.body.dataset['patter'];
   if (document.body.dataset['weather'] !== weather.phase) {
     document.body.dataset['weather'] = weather.phase;
@@ -2948,8 +2954,7 @@ let ready = false;
  */
 function showSounds(): void {
   if (view.greenhouseHolding.pouring) effects.hold(data.sounds.loops.pour);
-  const outdoors = !isInside(state) && !isHome(state) && !isInGreenhouse(state) && !view.inClass;
-  if (outdoors && !state.paused) {
+  if (!indoors() && !state.paused) {
     const herd = state.unicorns.map((u) => ({
       look: u.look,
       at: u.at,

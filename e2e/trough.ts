@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { expectReady } from './ready';
 
 // The trough's water view, for the specs that use it (app.spec.ts's valve and hose, sounds.spec.ts's
 // water sounds).
@@ -42,7 +43,7 @@ export async function hook(
 export async function goWater(page: Page): Promise<void> {
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     (window as unknown as { atTrough: () => void }).atTrough();
   });

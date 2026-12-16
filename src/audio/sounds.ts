@@ -67,7 +67,13 @@ export class Sounds {
   readonly #strides = new Map<string, { at: readonly [number, number]; walked: number }>();
   #music: { audio: HTMLAudioElement; gain: GainNode; on: boolean; target: number } | null = null;
   /** The rain's patter, while it plays: its noise, and how loud. */
-  #rain: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  #rain: {
+    source: AudioBufferSourceNode;
+    gain: GainNode;
+    low: BiquadFilterNode;
+    high: BiquadFilterNode;
+    roof: boolean;
+  } | null = null;
   /** Whether the patter's listening for the game going into the background (see `rain`). */
   #hushes = false;
   /** The last sound it played (by name), for the test hook <body data-sound>. */
@@ -214,8 +220,10 @@ export class Sounds {
    * The rain's patter (data/weather.ts), `level` as loud as its own volume (0: none, and it stops):
    * soft noise made here, no file, through a band of the hiss a shower makes, on her 🔔 Sounds
    * slider. Called every frame it's raining (it glides to each new level) and once after with 0.
+   * `indoors`: it's rain on the roof, quieter and muffled and slower, gliding there and back over
+   * the sound's `roof.glideS`.
    */
-  rain(level: number, sound: GameData['weather']['sound']): void {
+  rain(level: number, sound: GameData['weather']['sound'], indoors = false): void {
     const context = this.#context;
     if (!context || context.state !== 'running') return;
     const now = context.currentTime;
@@ -248,17 +256,27 @@ export class Sounds {
       source.loop = true;
       const low = context.createBiquadFilter();
       low.type = 'highpass';
-      low.frequency.value = sound.lowHz;
+      const mode = indoors ? sound.roof : sound;
+      low.frequency.value = mode.lowHz;
       const high = context.createBiquadFilter();
       high.type = 'lowpass';
-      high.frequency.value = sound.highHz;
+      high.frequency.value = mode.highHz;
+      source.playbackRate.value = indoors ? sound.roof.rate : 1;
       const gain = context.createGain();
       gain.gain.value = 0;
       source.connect(low).connect(high).connect(gain).connect(mixer.bus(context, 'rain'));
       source.start();
-      this.#rain = { source, gain };
+      this.#rain = { source, gain, low, high, roof: indoors };
     }
-    this.#rain.gain.gain.setTargetAtTime(level * sound.volume * this.#config.master, now, 0.2);
+    const rain = this.#rain;
+    const mode = indoors ? sound.roof : sound;
+    rain.roof = indoors;
+    // (A time constant of a third of the glide: about 95% of the way there when it's over.)
+    const glide = sound.roof.glideS / 3;
+    rain.gain.gain.setTargetAtTime(level * mode.volume * this.#config.master, now, 0.2);
+    rain.low.frequency.setTargetAtTime(mode.lowHz, now, glide);
+    rain.high.frequency.setTargetAtTime(mode.highHz, now, glide);
+    rain.source.playbackRate.setTargetAtTime(indoors ? sound.roof.rate : 1, now, glide);
   }
 
   /** The patter fades out over about `fadeS` (a time constant: gone in six of them) and stops. */
@@ -271,9 +289,14 @@ export class Sounds {
     this.#rain = null;
   }
 
-  /** Whether the rain's patter is playing (for the test hook <body data-patter>). */
+  /** Whether the rain's patter is playing. */
   get raining(): boolean {
     return this.#rain !== null;
+  }
+
+  /** What the patter sounds like now (for the test hook <body data-patter>): null when it's off. */
+  get patter(): 'roof' | 'outdoors' | null {
+    return this.#rain ? (this.#rain.roof ? 'roof' : 'outdoors') : null;
   }
 
   /**

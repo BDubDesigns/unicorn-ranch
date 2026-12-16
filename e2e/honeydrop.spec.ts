@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { wild } from '../src/data/wild';
 import { call, feed, goFence, onScreen, said, watchErrors } from './fence';
 import { expectSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 // Honeydrop (queue 33): the first golden apple Lara picks brings her to the fence; three goldens
 // befriend her and she hops in (the same code as Midnight's and Cotton Candy's: only the data
@@ -20,7 +21,7 @@ test(
     await watchTag(page, 'intro');
     // Midnight hers already, and a golden tree grown (the sticker book's seed), its apples ripe.
     await page.goto('/?named&test&new&friends=midnight&tree=golden');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).toHaveAttribute('data-tabs', '2');
     await expect(body).not.toHaveAttribute('data-wild');
     await call(page, 'atPlot', 0);
@@ -52,7 +53,7 @@ test(
     await watchTag(page, 'decline');
     await watchTag(page, 'wiggle');
     await page.goto('/?named&test&new&basket=red:1,golden:1');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'callWild', 'honeydrop');
     await goFence(page);
     await feed(page, 'red');
@@ -77,7 +78,7 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'hop');
     await page.goto('/?named&test&new&basket=golden:1');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'callWild', 'honeydrop');
     await call(page, 'wildFed', befriend - 1);
     await expect(body).toHaveAttribute('data-wild', String(befriend - 1));

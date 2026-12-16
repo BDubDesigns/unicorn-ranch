@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { loadGameData } from '../src/data';
 import { watchErrors } from './fence';
+import { expectReady } from './ready';
 
 /**
  * The ⚙️ card's volumes and its grown-ups' part (queue 44): 🎵 🔔 🗣️ kept with the aim; behind a
@@ -66,7 +67,7 @@ test('the volumes are kept with the aim, through a reload', async ({ page }) => 
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await openSettings(page);
   await page.getByRole('slider', { name: 'Music' }).fill('0.25');
   await page.getByRole('slider', { name: 'Sounds' }).fill('0');
@@ -74,7 +75,7 @@ test('the volumes are kept with the aim, through a reload', async ({ page }) => 
   const want = { aim: 1, music: 0.25, sounds: 0, voices: 0.75 };
   expect(await hook(page, 'settingsNow')).toEqual(want);
   await page.reload();
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   expect(await hook(page, 'settingsNow')).toEqual(want);
   await openSettings(page);
   await expect(page.getByRole('slider', { name: 'Music' })).toHaveValue('0.25');
@@ -88,7 +89,7 @@ test('the grown-ups’ part needs the full hold, and Start over asks first', asy
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test&hearts=12');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-hearts', '12');
   await openSettings(page);
   // Let go a second early: still hers.
@@ -107,7 +108,7 @@ test('the grown-ups’ part needs the full hold, and Start over asks first', asy
   await page.getByRole('button', { name: 'Start over' }).click();
   await page.locator('#settings .yes').click();
   await page.waitForURL((url) => !url.search.includes('hearts'));
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-hearts', '0');
   expect(errors).toEqual([]);
 });
@@ -119,7 +120,7 @@ test('a backup restores to the same ranch; a file that does not fit is refused, 
   const body = page.locator('body');
   // A ranch with things in it: hearts, a basket of apples, a seed.
   await page.goto('/?named&new&test&hearts=20&basket=red:3,green:2&seed=green');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await openSettings(page);
   await holdGate(page, holdMs + 300);
   await expect(body).toHaveAttribute('data-settings', 'grown');
@@ -134,7 +135,7 @@ test('a backup restores to the same ranch; a file that does not fit is refused, 
 
   // A fresh game somewhere else (no hearts, nothing in the basket).
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-hearts', '0');
   const fresh = await hook<string>(page, 'saveText');
   await openSettings(page);
@@ -158,7 +159,7 @@ test('a backup restores to the same ranch; a file that does not fit is refused, 
   await expect(body).toHaveAttribute('data-settings', 'confirm');
   await page.getByRole('button', { name: 'Load it' }).click();
   await page.waitForURL((url) => url.search === '?test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-hearts', '20');
   expect(kept(await hook<string>(page, 'saveText'))).toEqual(kept(before));
   expect(errors).toEqual([]);

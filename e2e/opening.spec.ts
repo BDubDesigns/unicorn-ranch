@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadGameData } from '../src/data';
 import { expectSeen, tagSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 /**
  * The opening, first game only (queue 31): she starts out on the lane at the ranch's left edge and
@@ -99,7 +100,7 @@ test('at the real pace: the gate opens, she walks in, it shuts behind her, and h
   await watchTag(page, 'opening');
   await watchTag(page, 'exclaim');
   await page.goto('/?new&test');
-  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await expectReady(body(page));
   // (Each of these steps lasts a second or two: on a slow machine one can be over before a poll
   // sees it, so they're checked in the tag's history. That the gate stays shut till she's at it is
   // the unit tests'.)
@@ -219,7 +220,7 @@ test('the whole opening: a pet, her unicorn named, one care job, praise; then ne
     .poll(() => page.evaluate((k) => localStorage.getItem(k) ?? '', key), { timeout: 15_000 })
     .toContain('"opened":true');
   await page.goto('/?test');
-  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await expectReady(body(page));
   await expect(body(page)).not.toHaveAttribute('data-opening');
   await expect(body(page)).toHaveAttribute('data-gate', 'shut');
   expect(errors).toEqual([]);
@@ -261,7 +262,7 @@ test('?opening plays it again on a save with her unicorn named, with no naming c
   test.setTimeout(60_000);
   await watchTag(page, 'opening');
   await page.goto('/?named&new&test');
-  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await expectReady(body(page));
   await expect(body(page)).not.toHaveAttribute('data-opening');
   await page.goto('/?test&opening&quick');
   await expectSeen(page, 'opening', 'arrive');

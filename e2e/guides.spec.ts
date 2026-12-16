@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadGameData } from '../src/data';
+import { expectReady } from './ready';
 
 /**
  * First-time guides (queue 39): the first time her unicorn's hungry, Dad walks her through hay
@@ -45,7 +46,7 @@ async function saidInGuides(page: Page): Promise<string[]> {
 /** Opens a game with that need's guide next, its unicorn wanting nothing else (not thirsty). */
 async function openWith(page: Page, guide: 'hay' | 'brush', quick = true): Promise<void> {
   await page.goto(`/?named&new&test&guide=${guide}${quick ? '&quick' : ''}`);
-  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await expectReady(body(page));
   await page.evaluate(() => {
     (window as unknown as { setNeeds: (i: number, n: object) => void }).setNeeds(0, { thirst: 0 });
   });

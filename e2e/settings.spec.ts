@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadGameData } from '../src/data';
 import { watchErrors } from './fence';
+import { expectReady } from './ready';
 
 /**
  * The ⚙️ Settings card (queue 43): from the pause card, open to her. Its slider sets where every
@@ -31,7 +32,7 @@ test('the ⚙️ card: its picture moves with the slider, ↺ resets it, and it 
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await openSettings(page);
   const card = page.locator('#settings');
   const slider = page.getByRole('slider', { name: 'How far above your finger things land' });
@@ -76,10 +77,10 @@ test('the ⚙️ card: its picture moves with the slider, ↺ resets it, and it 
 
   // A reload keeps it; so does starting over (?new clears the save, not the settings).
   await page.reload();
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   expect((await hook<{ aim: number }>(page, 'settingsNow')).aim).toBe(0.5);
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   expect((await hook<{ aim: number }>(page, 'settingsNow')).aim).toBe(0.5);
   await openSettings(page);
   await expect(card).toHaveAttribute('data-lift-px', lift(settings.aim.share * 0.5));
@@ -89,7 +90,7 @@ test('the ⚙️ card: its picture moves with the slider, ↺ resets it, and it 
 test("over the ⚙️ card the phone's back closes it, back to the pause card", async ({ page }) => {
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await openSettings(page);
   await page.goBack();
   await expect(body).not.toHaveAttribute('data-settings');
@@ -103,7 +104,7 @@ test('direct tap: with the aim off, a forkful lands right under her finger, a ri
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&test&aim=0');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     (window as unknown as { atManger: () => void }).atManger();
   });
@@ -150,7 +151,7 @@ test('direct tap: with the aim off, a forkful lands right under her finger, a ri
 test('at the default the ring never shows', async ({ page }) => {
   const body = page.locator('body');
   await page.goto('/?named&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     (window as unknown as { atManger: () => void }).atManger();
   });

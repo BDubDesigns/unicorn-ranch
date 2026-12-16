@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { loadGameData } from '../src/data';
 import { pullRibbon } from './prize';
 import { expectSeen, tagSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 /**
  * Unboxing a prize (queue 42; Brandon, Dec 14: "Can we let her pull a ribbon to untie the box and
@@ -43,7 +44,7 @@ async function said(page: Page): Promise<string[]> {
  */
 async function toPrize(page: Page, row: number): Promise<void> {
   await page.goto(`/?named&new&test&stars=${String(row * perRow)}`);
-  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await expectReady(body(page));
   await call(page, 'atSchool');
   await expect(body(page)).toHaveAttribute('data-lesson', 'hello', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Sticker book' }).click();

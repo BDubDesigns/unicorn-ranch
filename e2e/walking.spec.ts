@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { aimFor, clearSpot, goToGround, type Point } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 import { walk } from '../src/data/walk';
+import { expectReady } from './ready';
 
 const data = loadGameData();
 
@@ -42,7 +43,7 @@ async function call<K extends keyof Hooks>(
 
 async function start(page: Page, link = '/?named&new&test'): Promise<void> {
   await page.goto(link);
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await expectReady(page.locator('body'));
 }
 
 /** How much longer than `heldS` her unicorns may cost her on a walk (s of play). */
