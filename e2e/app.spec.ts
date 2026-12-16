@@ -757,21 +757,28 @@ test('shaking the apple tree sways it, and each good shake drops an apple into t
   const y = ty + (box?.height ?? 800) * 0.17;
   const step = (width * 0.4) / 2;
   let x = tx - width * 0.2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
   // It sways while she shakes it, so that's when to look: it springs back even with her finger
   // held still, and by the time the last apple's down it may have settled (on CI it had, 0.9 s
-  // after the last good shake).
-  let swayed = false;
-  for (let i = 0; i < 40; i++) {
-    if (i % 2 === 0) {
-      swayed ||= (await body.getAttribute('data-sway')) !== null;
-      if ((await body.getAttribute('data-apples')) === '0') break;
-    }
+  // after the last good shake). Watched from inside the page, never asked mid-shake: a round trip
+  // between moves is a pause, and drawing in software (each move a frame, 0.43 s on a slow CI
+  // machine) two at a turn came to 0.8 s, which the game rightly reads as a finger held still
+  // (`orchard.shake.gapS`), starting the stroke over: one apple, then none (Dec 15).
+  await page.evaluate(() => {
+    const seen = window as unknown as { swayed?: boolean };
+    seen.swayed = document.body.hasAttribute('data-sway');
+    new MutationObserver(() => {
+      if (document.body.hasAttribute('data-sway')) seen.swayed = true;
+    }).observe(document.body, { attributes: true, attributeFilter: ['data-sway'] });
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // Twelve strokes for three apples, with no stops between moves.
+  for (let i = 0; i < 24; i++) {
     x += (Math.floor(i / 2) % 2 === 0 ? 1 : -1) * step;
     await page.mouse.move(x, y);
     await page.waitForTimeout(30);
   }
+  const swayed = await page.evaluate(() => (window as unknown as { swayed?: boolean }).swayed);
   expect(swayed).toBe(true);
   await page.mouse.up();
   await expect(body).toHaveAttribute('data-apples', '0');

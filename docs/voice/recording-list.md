@@ -293,12 +293,34 @@ The raw takes (WAV, with a note of each beside it) are kept beside the repo, in 
 | `wants-red.mp3`                    | Midnight | Do you have a red apple?           | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is red) |          |
 | `wants-red-favourite.mp3`          | Midnight | Red apples are my favourite!       | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is red) |          |
 
-## Cotton Candy
+## Cotton Candy (her own voice)
 
-| File                        | Who          | Words                          | When it plays                                                                                                      | Recorded |
-| --------------------------- | ------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ | -------- |
-| `wants-green.mp3`           | Cotton Candy | Do you have a green apple?     | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is green) |          |
-| `wants-green-favourite.mp3` | Cotton Candy | Green apples are my favourite! | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is green) |          |
+| File                                   | Who          | Words                              | When it plays                                                                                                      | Recorded |
+| -------------------------------------- | ------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------- |
+| `munch.cotton-candy.mp3`               | Cotton Candy | Munch, munch!                      | Her unicorn in class eats the apples                                                                               |          |
+| `level-up.cotton-candy.mp3`            | Cotton Candy | Neigh-hee-hee! (a happy whinny)    | A unicorn goes up a level (with a chime)                                                                           |          |
+| `opening-hello.cotton-candy.mp3`       | Cotton Candy | Hello there, (name)!               | The opening, first game only: each step as it comes, or a nudge if she waits                                       |          |
+| `opening-hello-ranch.cotton-candy.mp3` | Cotton Candy | Welcome to your new Unicorn Ranch! | The opening, first game only: each step as it comes, or a nudge if she waits                                       |          |
+| `treat-carrot.cotton-candy.mp3`        | Cotton Candy | Crunch! Yum, a carrot!             | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                     |          |
+| `treat-strawberry.cotton-candy.mp3`    | Cotton Candy | Mmm! A juicy strawberry!           | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                     |          |
+| `treat.cotton-candy.mp3`               | Cotton Candy | Crunch! Yum, an apple!             | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                     |          |
+| `pet-heart.cotton-candy.mp3`           | Cotton Candy | Hee-hee! (a happy whinny)          | A stroke gives the unicorn a heart                                                                                 |          |
+| `drink.cotton-candy.mp3`               | Cotton Candy | Slurp! Yum, water!                 | A unicorn starts drinking at the trough                                                                            |          |
+| `eat.cotton-candy.mp3`                 | Cotton Candy | Yum, hay!                          | A unicorn starts eating at the manger                                                                              |          |
+| `thirsty.cotton-candy.mp3`             | Cotton Candy | (name), I’m thirsty!               | A unicorn is thirsty (as it starts, then now and then)                                                             |          |
+| `thirsty-water.cotton-candy.mp3`       | Cotton Candy | Can I have some water?             | A unicorn is thirsty (as it starts, then now and then)                                                             |          |
+| `thirsty-drink.cotton-candy.mp3`       | Cotton Candy | I need a drink, (name)!            | A unicorn is thirsty (as it starts, then now and then)                                                             |          |
+| `hungry.cotton-candy.mp3`              | Cotton Candy | I’m hungry, (name)!                | A unicorn is hungry (as it starts, then now and then)                                                              |          |
+| `hungry-tummy.cotton-candy.mp3`        | Cotton Candy | My tummy is rumbling!              | A unicorn is hungry (as it starts, then now and then)                                                              |          |
+| `hungry-hay.cotton-candy.mp3`          | Cotton Candy | Can I have some hay?               | A unicorn is hungry (as it starts, then now and then)                                                              |          |
+| `lonely.cotton-candy.mp3`              | Cotton Candy | Come pet me!                       | A unicorn wants petting (as it starts, then now and then)                                                          |          |
+| `lonely-missed.cotton-candy.mp3`       | Cotton Candy | I missed you, (name)!              | A unicorn wants petting (as it starts, then now and then)                                                          |          |
+| `lonely-cuddle.cotton-candy.mp3`       | Cotton Candy | (name), can I have a cuddle?       | A unicorn wants petting (as it starts, then now and then)                                                          |          |
+| `messy.cotton-candy.mp3`               | Cotton Candy | Can you brush me, (name)?          | A unicorn wants brushing (as it starts, then now and then)                                                         |          |
+| `messy-tangled.cotton-candy.mp3`       | Cotton Candy | My mane is all tangled!            | A unicorn wants brushing (as it starts, then now and then)                                                         |          |
+| `messy-feel.cotton-candy.mp3`          | Cotton Candy | (name), I feel messy!              | A unicorn wants brushing (as it starts, then now and then)                                                         |          |
+| `wants-green.mp3`                      | Cotton Candy | Do you have a green apple?         | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is green) |          |
+| `wants-green-favourite.mp3`            | Cotton Candy | Green apples are my favourite!     | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is green) |          |
 
 ## Honeydrop (her own voice)
 
@@ -329,29 +351,76 @@ The raw takes (WAV, with a note of each beside it) are kept beside the repo, in 
 | `wants-golden.mp3`                  | Honeydrop | Do you have a golden apple?        | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is golden) |          |
 | `wants-golden-favourite.mp3`        | Honeydrop | Golden apples are my favourite!    | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is golden) |          |
 
-## Sunnysnap
+## Sunnysnap (her own voice)
 
-| File                         | Who       | Words                     | When it plays                                                                                                       | Recorded |
-| ---------------------------- | --------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------- |
-| `wants-carrot.mp3`           | Sunnysnap | Do you have a carrot?     | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is carrot) |          |
-| `wants-carrot-favourite.mp3` | Sunnysnap | Carrots are my favourite! | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is carrot) |          |
+| File                                | Who       | Words                              | When it plays                                                                                                       | Recorded |
+| ----------------------------------- | --------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------- |
+| `munch.sunnysnap.mp3`               | Sunnysnap | Munch, munch!                      | Her unicorn in class eats the apples                                                                                |          |
+| `level-up.sunnysnap.mp3`            | Sunnysnap | Neigh-hee-hee! (a happy whinny)    | A unicorn goes up a level (with a chime)                                                                            |          |
+| `opening-hello.sunnysnap.mp3`       | Sunnysnap | Hello there, (name)!               | The opening, first game only: each step as it comes, or a nudge if she waits                                        |          |
+| `opening-hello-ranch.sunnysnap.mp3` | Sunnysnap | Welcome to your new Unicorn Ranch! | The opening, first game only: each step as it comes, or a nudge if she waits                                        |          |
+| `treat-carrot.sunnysnap.mp3`        | Sunnysnap | Crunch! Yum, a carrot!             | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                      |          |
+| `treat-strawberry.sunnysnap.mp3`    | Sunnysnap | Mmm! A juicy strawberry!           | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                      |          |
+| `treat.sunnysnap.mp3`               | Sunnysnap | Crunch! Yum, an apple!             | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                      |          |
+| `pet-heart.sunnysnap.mp3`           | Sunnysnap | Hee-hee! (a happy whinny)          | A stroke gives the unicorn a heart                                                                                  |          |
+| `drink.sunnysnap.mp3`               | Sunnysnap | Slurp! Yum, water!                 | A unicorn starts drinking at the trough                                                                             |          |
+| `eat.sunnysnap.mp3`                 | Sunnysnap | Yum, hay!                          | A unicorn starts eating at the manger                                                                               |          |
+| `thirsty.sunnysnap.mp3`             | Sunnysnap | (name), I’m thirsty!               | A unicorn is thirsty (as it starts, then now and then)                                                              |          |
+| `thirsty-water.sunnysnap.mp3`       | Sunnysnap | Can I have some water?             | A unicorn is thirsty (as it starts, then now and then)                                                              |          |
+| `thirsty-drink.sunnysnap.mp3`       | Sunnysnap | I need a drink, (name)!            | A unicorn is thirsty (as it starts, then now and then)                                                              |          |
+| `hungry.sunnysnap.mp3`              | Sunnysnap | I’m hungry, (name)!                | A unicorn is hungry (as it starts, then now and then)                                                               |          |
+| `hungry-tummy.sunnysnap.mp3`        | Sunnysnap | My tummy is rumbling!              | A unicorn is hungry (as it starts, then now and then)                                                               |          |
+| `hungry-hay.sunnysnap.mp3`          | Sunnysnap | Can I have some hay?               | A unicorn is hungry (as it starts, then now and then)                                                               |          |
+| `lonely.sunnysnap.mp3`              | Sunnysnap | Come pet me!                       | A unicorn wants petting (as it starts, then now and then)                                                           |          |
+| `lonely-missed.sunnysnap.mp3`       | Sunnysnap | I missed you, (name)!              | A unicorn wants petting (as it starts, then now and then)                                                           |          |
+| `lonely-cuddle.sunnysnap.mp3`       | Sunnysnap | (name), can I have a cuddle?       | A unicorn wants petting (as it starts, then now and then)                                                           |          |
+| `messy.sunnysnap.mp3`               | Sunnysnap | Can you brush me, (name)?          | A unicorn wants brushing (as it starts, then now and then)                                                          |          |
+| `messy-tangled.sunnysnap.mp3`       | Sunnysnap | My mane is all tangled!            | A unicorn wants brushing (as it starts, then now and then)                                                          |          |
+| `messy-feel.sunnysnap.mp3`          | Sunnysnap | (name), I feel messy!              | A unicorn wants brushing (as it starts, then now and then)                                                          |          |
+| `wants-carrot.mp3`                  | Sunnysnap | Do you have a carrot?              | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is carrot) |          |
+| `wants-carrot-favourite.mp3`        | Sunnysnap | Carrots are my favourite!          | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is carrot) |          |
 
-## Berrybelle
+## Berrybelle (her own voice)
 
-| File                             | Who        | Words                          | When it plays                                                                                                           | Recorded |
-| -------------------------------- | ---------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | -------- |
-| `wants-strawberry.mp3`           | Berrybelle | Do you have a strawberry?      | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is strawberry) |          |
-| `wants-strawberry-favourite.mp3` | Berrybelle | Strawberries are my favourite! | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is strawberry) |          |
+| File                                 | Who        | Words                              | When it plays                                                                                                           | Recorded |
+| ------------------------------------ | ---------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------- |
+| `munch.berrybelle.mp3`               | Berrybelle | Munch, munch!                      | Her unicorn in class eats the apples                                                                                    |          |
+| `level-up.berrybelle.mp3`            | Berrybelle | Neigh-hee-hee! (a happy whinny)    | A unicorn goes up a level (with a chime)                                                                                |          |
+| `opening-hello.berrybelle.mp3`       | Berrybelle | Hello there, (name)!               | The opening, first game only: each step as it comes, or a nudge if she waits                                            |          |
+| `opening-hello-ranch.berrybelle.mp3` | Berrybelle | Welcome to your new Unicorn Ranch! | The opening, first game only: each step as it comes, or a nudge if she waits                                            |          |
+| `treat-carrot.berrybelle.mp3`        | Berrybelle | Crunch! Yum, a carrot!             | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                          |          |
+| `treat-strawberry.berrybelle.mp3`    | Berrybelle | Mmm! A juicy strawberry!           | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                          |          |
+| `treat.berrybelle.mp3`               | Berrybelle | Crunch! Yum, an apple!             | She feeds a unicorn a treat from her hand (an apple, a carrot)                                                          |          |
+| `pet-heart.berrybelle.mp3`           | Berrybelle | Hee-hee! (a happy whinny)          | A stroke gives the unicorn a heart                                                                                      |          |
+| `drink.berrybelle.mp3`               | Berrybelle | Slurp! Yum, water!                 | A unicorn starts drinking at the trough                                                                                 |          |
+| `eat.berrybelle.mp3`                 | Berrybelle | Yum, hay!                          | A unicorn starts eating at the manger                                                                                   |          |
+| `thirsty.berrybelle.mp3`             | Berrybelle | (name), I’m thirsty!               | A unicorn is thirsty (as it starts, then now and then)                                                                  |          |
+| `thirsty-water.berrybelle.mp3`       | Berrybelle | Can I have some water?             | A unicorn is thirsty (as it starts, then now and then)                                                                  |          |
+| `thirsty-drink.berrybelle.mp3`       | Berrybelle | I need a drink, (name)!            | A unicorn is thirsty (as it starts, then now and then)                                                                  |          |
+| `hungry.berrybelle.mp3`              | Berrybelle | I’m hungry, (name)!                | A unicorn is hungry (as it starts, then now and then)                                                                   |          |
+| `hungry-tummy.berrybelle.mp3`        | Berrybelle | My tummy is rumbling!              | A unicorn is hungry (as it starts, then now and then)                                                                   |          |
+| `hungry-hay.berrybelle.mp3`          | Berrybelle | Can I have some hay?               | A unicorn is hungry (as it starts, then now and then)                                                                   |          |
+| `lonely.berrybelle.mp3`              | Berrybelle | Come pet me!                       | A unicorn wants petting (as it starts, then now and then)                                                               |          |
+| `lonely-missed.berrybelle.mp3`       | Berrybelle | I missed you, (name)!              | A unicorn wants petting (as it starts, then now and then)                                                               |          |
+| `lonely-cuddle.berrybelle.mp3`       | Berrybelle | (name), can I have a cuddle?       | A unicorn wants petting (as it starts, then now and then)                                                               |          |
+| `messy.berrybelle.mp3`               | Berrybelle | Can you brush me, (name)?          | A unicorn wants brushing (as it starts, then now and then)                                                              |          |
+| `messy-tangled.berrybelle.mp3`       | Berrybelle | My mane is all tangled!            | A unicorn wants brushing (as it starts, then now and then)                                                              |          |
+| `messy-feel.berrybelle.mp3`          | Berrybelle | (name), I feel messy!              | A unicorn wants brushing (as it starts, then now and then)                                                              |          |
+| `wants-strawberry.mp3`               | Berrybelle | Do you have a strawberry?          | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is strawberry) |          |
+| `wants-strawberry-favourite.mp3`     | Berrybelle | Strawberries are my favourite!     | A wild unicorn at the fence asks for its favourite treat (an apple, a carrot) (a unicorn whose favourite is strawberry) |          |
 
 ## Names
 
-| File                               | Who                   | Words | When it plays                                                                                                                                                          | Recorded |
-| ---------------------------------- | --------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| `names/narrator-lara.mp3`          | Dad                   | Lara  | Spliced into `opening-praise`, `guide-hay-praise`, `guide-brush-praise`                                                                                                |          |
-| `names/owl-lara.mp3`               | John Owliver, the owl | Lara  | Spliced into `owl-hello`, `owl-hello-again`, `owl-hello-ready`, `owl-hello-words`, `owl-hello-read`, `owl-gold-star`, `owl-tap-star`, `owl-goodbye`, `owl-wed-garland` |          |
-| `names/unicorn-lara.mp3`           | Her first unicorn     | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`                                            |          |
-| `names/unicorn-lara.midnight.mp3`  | Midnight              | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`, said by Midnight                          |          |
-| `names/unicorn-lara.honeydrop.mp3` | Honeydrop             | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`, said by Honeydrop                         |          |
+| File                                  | Who                   | Words | When it plays                                                                                                                                                          | Recorded |
+| ------------------------------------- | --------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| `names/narrator-lara.mp3`             | Dad                   | Lara  | Spliced into `opening-praise`, `guide-hay-praise`, `guide-brush-praise`                                                                                                |          |
+| `names/owl-lara.mp3`                  | John Owliver, the owl | Lara  | Spliced into `owl-hello`, `owl-hello-again`, `owl-hello-ready`, `owl-hello-words`, `owl-hello-read`, `owl-gold-star`, `owl-tap-star`, `owl-goodbye`, `owl-wed-garland` |          |
+| `names/unicorn-lara.mp3`              | Her first unicorn     | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`                                            |          |
+| `names/unicorn-lara.midnight.mp3`     | Midnight              | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`, said by Midnight                          |          |
+| `names/unicorn-lara.cotton-candy.mp3` | Cotton Candy          | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`, said by Cotton Candy                      |          |
+| `names/unicorn-lara.honeydrop.mp3`    | Honeydrop             | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`, said by Honeydrop                         |          |
+| `names/unicorn-lara.sunnysnap.mp3`    | Sunnysnap             | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`, said by Sunnysnap                         |          |
+| `names/unicorn-lara.berrybelle.mp3`   | Berrybelle            | Lara  | Spliced into `opening-hello`, `thirsty`, `thirsty-drink`, `hungry`, `lonely-missed`, `lonely-cuddle`, `messy`, `messy-feel`, said by Berrybelle                        |          |
 
 ## Words
 

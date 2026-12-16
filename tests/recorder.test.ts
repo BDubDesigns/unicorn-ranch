@@ -24,6 +24,17 @@ const voice = (id: string): RecorderVoice => {
   if (!found) throw new Error(`No voice ${id}`);
   return found;
 };
+// Every wild unicorn is cast now (Dec 15); the game as it was with only Midnight cast, for what an
+// uncast wild unicorn records.
+const fewer = {
+  ...data,
+  voice: { ...data.voice, recordings: { ...data.voice.recordings, cast: ['midnight'] } },
+};
+const uncast = (id: string): RecorderVoice => {
+  const found = recorderVoices(fewer).find((v) => v.id === id);
+  if (!found) throw new Error(`No voice ${id}`);
+  return found;
+};
 
 describe('the voices', () => {
   it('are Dad, the owl, her first unicorn, then each wild unicorn with lines of its own', () => {
@@ -66,7 +77,7 @@ describe('a voice’s list', () => {
     expect(items.filter((item) => item.kind === 'name')).toHaveLength(1);
     // An uncast wild unicorn's lines never ask for the name; a cast one (Midnight, queue 39)
     // records its own take of it, first.
-    expect(recorderItems(voice('cottonCandy'), data).some((item) => item.kind === 'name')).toBe(
+    expect(recorderItems(uncast('cottonCandy'), fewer).some((item) => item.kind === 'name')).toBe(
       false,
     );
     expect(recorderItems(voice('midnight'), data)[0]).toMatchObject({
@@ -85,7 +96,7 @@ describe('a voice’s list', () => {
       expect(midnight).toContain(file.replace('.mp3', '.midnight.mp3'));
     expect(midnight).toContain('wants-red.mp3');
     expect(
-      recorderItems(voice('cottonCandy'), data).every((i) => !i.file.includes('.cotton')),
+      recorderItems(uncast('cottonCandy'), fewer).every((i) => !i.file.includes('.cotton')),
     ).toBe(true);
   });
 

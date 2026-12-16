@@ -28,7 +28,10 @@ export const voice = {
     // (not cast, or not recorded yet) plays her first's, pitched to it (`pitched`: a foal at
     // `foal`; any other `share` of the way from her first's text-to-speech pitch to its own, within
     // `min` and `max`; speed and pitch move together), so every unicorn still sounds like itself.
-    cast: ['midnight', 'honeydrop'],
+    // Every wild unicorn has its own voice (Brandon, Dec 15: "they will all need to record their own
+    // full lines for each unicorn so that all the lines sound the same including their wild unicorn
+    // lines"). Who voices which is in Notion (Voice & Sound), never here.
+    cast: ['midnight', 'cottonCandy', 'honeydrop', 'sunnysnap', 'berrybelle'],
     pitched: { share: 0.6, min: 0.8, max: 1.3, foal: 1.2 },
   },
   // Who says each speaker's lines, for the recording list (npm run voice:list).
