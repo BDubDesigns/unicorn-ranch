@@ -328,11 +328,17 @@ function renderRecord(): void {
       : `Take ${String(take)} of ${String(state.takes)}${recording ? ': recording…' : ''}`,
   );
   card.append(takes);
+  // A dashed line where loud enough starts (`quietDb`): a take whose loudest stays left of it is too
+  // quiet. (Dec 15: with the laptop's mic turned down, the bar moved but never got near it, so every
+  // take came out "a bit quiet" with nothing on screen to say how far off.)
+  const enough = el('div', { className: 'enough' });
+  enough.style.left = `${String((1 - state.quietDb / state.floorDb) * 100)}%`;
   card.append(
     el(
       'div',
       { className: 'meter' },
       el('div', { className: 'level' }),
+      enough,
       el('div', { className: 'hold' }),
     ),
   );
@@ -348,7 +354,8 @@ function renderRecord(): void {
     card.append(
       el('div', {
         className: 'loud',
-        textContent: 'A bit quiet: redo it a little closer to the mic, or a little louder.',
+        textContent:
+          'A bit quiet: your loudest should pass the dashed line. Redo it a little closer to the mic, or a little louder. Always quiet? Turn the microphone up in the computer’s sound settings.',
       }),
     );
   }
