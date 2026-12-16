@@ -148,7 +148,7 @@ test('indoors the rain sounds like rain on a roof, and outdoors again when she c
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test&weather=rain');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // A first touch lets the sound start (a phone keeps it quiet till then).
   await page.mouse.click(20, 300);
   await expect(body).toHaveAttribute('data-patter', 'outdoors');
