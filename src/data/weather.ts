@@ -57,5 +57,15 @@ export const weather = {
     dim: 0.16,
   },
   // Its patter: soft noise made in code (no file), between `lowHz` and `highHz`, on the 🔔 slider.
-  sound: { volume: 0.22, lowHz: 900, highHz: 5200 },
+  // Indoors (the barn, her house, school, the greenhouse) it's rain on the roof (Brandon, Dec 15:
+  // "yes rain on a roof would sound better for sure inside"): the same noise, quieter and muffled
+  // (a lower top `highHz` for less hiss, a lower `lowHz` for body), played at `rate` of its speed
+  // (slower, so heavier drops), gliding between the two over `glideS` going in and out of doors.
+  // First guesses to tune by ear.
+  sound: {
+    volume: 0.22,
+    lowHz: 900,
+    highHz: 5200,
+    roof: { volume: 0.15, lowHz: 350, highHz: 1500, rate: 0.7, glideS: 0.5 },
+  },
 } satisfies GameDataInput['weather'];
