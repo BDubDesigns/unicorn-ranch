@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sounds } from '../src/data/sounds';
 import { hook, turnWheel } from './trough';
+import { expectReady } from './ready';
 
 // The sound pass (queue 37): after her first tap the game's recorded sounds load (every one, none
 // failing), the ranch's music comes on, and a moment of hers plays its own sound (an apple picked).
@@ -26,7 +27,7 @@ test('after the first tap the sounds load, the music plays, and an apple picked 
   });
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // Nothing before her first tap (a phone allows no sound till one).
   expect(loaded.size).toBe(0);
   await expect(body).toHaveAttribute('data-music', 'off');
@@ -73,7 +74,7 @@ test('the hose sounds of what it lands on: the grass, the trough filling (rising
   // The link Brandon tries it from: straight to the trough, nearly empty, no unicorn thirsty.
   await page.goto('/?named&test&trough');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-water-ready', '');
   await expect(body).toHaveAttribute('data-valve', '0');
   expect(Number(await body.getAttribute('data-trough'))).toBeLessThan(10);

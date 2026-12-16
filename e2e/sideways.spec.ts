@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loadGameData } from '../src/data';
 import { unwrap } from './prize';
+import { expectReady } from './ready';
 
 /**
  * A phone held sideways (the `sideways-chromium` project only: a finger, 640 × 360). Brandon, Dec
@@ -470,7 +471,7 @@ for (const screen of screens) {
     async ({ page }) => {
       if (screen.timeout) test.setTimeout(screen.timeout);
       await page.goto(screen.at ?? '/?named&new&test');
-      await expect(body(page)).toHaveAttribute('data-view', 'ready');
+      await expectReady(body(page));
       await expectSideways(page);
       await screen.go(page);
       const boxes = await expectLaidOut(page, screen.name, screen.least);
@@ -494,7 +495,7 @@ test(
   { tag: '@sideways' },
   async ({ page }) => {
     await page.goto('/?named&new&test&basket=red:3,green:1');
-    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await expectReady(body(page));
     await tapAt(page, 'unicornOnScreen');
     await expect(body(page)).toHaveAttribute('data-care-ready', '', { timeout: 20_000 });
     const wide = await expectLaidOut(page, 'care', scene.tray.button);
@@ -533,7 +534,7 @@ test(
   async ({ page }) => {
     await page.setViewportSize(upright);
     await page.goto('/?named&new&test');
-    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await expectReady(body(page));
     await call(page, 'atTrough');
     await expect(body(page)).toHaveAttribute('data-water-ready', '', { timeout: 20_000 });
     await call(page, 'setTrough', 0.4);
@@ -574,7 +575,7 @@ test(
   async ({ page }) => {
     await page.setViewportSize(upright);
     await page.goto('/?named&new&test&basket=red:3,green:1');
-    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await expectReady(body(page));
     await tapAt(page, 'unicornOnScreen');
     await expect(body(page)).toHaveAttribute('data-care-ready', '', { timeout: 20_000 });
     await page.getByRole('button', { name: 'Apples', exact: true }).click();
@@ -603,12 +604,12 @@ test(
     // Off (as shipped): nothing asks her to turn it.
     expect(scene.page.turnMe.on).toBe(false);
     await page.goto('/?named&new&test');
-    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await expectReady(body(page));
     await expect(body(page)).not.toHaveAttribute('data-turn-me');
     await expect(page.locator('#turn')).toBeHidden();
     // On (?turnme, to try it): the picture over everything, the game stopped behind it.
     await page.goto('/?named&new&test&turnme');
-    await expect(body(page)).toHaveAttribute('data-view', 'ready');
+    await expectReady(body(page));
     await expect(body(page)).toHaveAttribute('data-turn-me', '');
     await expect(page.locator('#turn')).toBeVisible();
     const held = await elapsed();

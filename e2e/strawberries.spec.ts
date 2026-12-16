@@ -4,6 +4,7 @@ import { wild } from '../src/data/wild';
 import { call, feed, goFence, onScreen, said, watchErrors } from './fence';
 import { inside, lift, room, touch, water } from './greenhouse';
 import { expectSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 // Strawberries and Berrybelle (queue 35): a strawberry seed dragged from its own basket to a
 // strawberry jar, watered once, the bush growing through its stages to ripe berries (?quickgrow), a
@@ -207,7 +208,7 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'roof-bubble');
     await page.goto('/?named&new&test&strawberries&carrots');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'atTree');
     await expect(body).toHaveAttribute('data-tree-ready', '');
     await page.getByRole('button', { name: 'Done' }).click({ force: true });
@@ -252,7 +253,7 @@ test(
     await watchTag(page, 'wiggle');
     await watchTag(page, 'decline');
     await page.goto('/?named&test&new&basket=strawberry:1,carrot:1');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'callWild', 'berrybelle');
     await goFence(page);
     await feed(page, 'carrot');
@@ -273,7 +274,7 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await page.goto(`/?named&test&new&basket=strawberry:1`);
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     // All but the last already eaten (the unit tests feed every one).
     await call(page, 'callWild', 'berrybelle');
     await call(page, 'wildFed', befriend - 1);
@@ -292,7 +293,7 @@ test('Berrybelle one of hers, out on the ranch', async ({ page }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test&friends=berrybelle');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-tabs', '2');
   await expect(page.getByRole('button', { name: 'Berrybelle' })).toBeVisible();
   expect(await onScreen(page, 'unicornOnScreen', 1)).toHaveLength(2);

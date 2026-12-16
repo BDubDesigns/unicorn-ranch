@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { standPoint } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 import { unwrap } from './prize';
+import { expectReady } from './ready';
 
 /**
  * Crop seeds are earned at school (queue 41; Brandon, Dec 14: "the carrots and strawberries where
@@ -51,7 +52,7 @@ async function basketShown(page: Page, bed: number): Promise<boolean> {
 /** A first game past the opening, every lesson taught and only the greenhouse not visited. */
 async function open(page: Page): Promise<void> {
   await page.goto('/?named&new&test&guide=greenhouseVisit');
-  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await expectReady(body(page));
 }
 
 /** In class with stars for `rows` rows, the book open, and those rows filled to the last. */

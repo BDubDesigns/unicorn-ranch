@@ -1,5 +1,6 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { expectSeen, tagSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 /**
  * The barn (queue 10): who's out on the ranch. ?guests=N gives her stand-in unicorns resting in
@@ -48,7 +49,7 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'said');
     await page.goto('/?named&test&guests=1');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).toHaveAttribute('data-unicorns', '2');
     await expect(body).toHaveAttribute('data-barn', 'guest1');
     await intoStable(page);
@@ -84,7 +85,7 @@ test('the card from the barn has a ✗, and 🪞 takes the one stepped forward t
 }) => {
   const body = page.locator('body');
   await page.goto('/?named&test&guests=2');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await intoStable(page);
   // The second stall peeks in at the edge, under the arrow: the arrow brings it to the middle.
   await page.getByRole('button', { name: 'On along the stalls' }).click();
@@ -114,7 +115,7 @@ test(
     await watchTag(page, 'doors');
     await watchTag(page, 'said');
     await page.goto('/?named&test&arrive');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     // Nobody leaves without her choosing: the card's up, with no ✗.
     await expect(body).toHaveAttribute('data-resting', 'guest1');
     await expect(page.getByRole('button', { name: 'Not now' })).toBeHidden();
@@ -204,7 +205,7 @@ test('swiping the stall row: from the mirror end to the sixth stall, a whole sta
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&test&guests=6');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await intoStable(page);
   // More stalls than fit: an arrow on along the row, none back (it's at the mirror end).
   await expect(body).toHaveAttribute('data-row-arrows', 'left');
@@ -245,7 +246,7 @@ test("the stall row's arrows move it a stall at a time, and hide at the ends", a
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&test&guests=6');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await intoStable(page);
   const on = page.getByRole('button', { name: 'On along the stalls' });
   const back = page.getByRole('button', { name: 'Back along the stalls' });

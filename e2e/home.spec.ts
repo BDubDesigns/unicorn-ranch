@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { tagSeen, watchTag } from './seen';
 import { hero } from '../src/data/hero';
 import { wardrobe } from '../src/data/wardrobe';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -49,7 +50,7 @@ test('a tap on her house walks her to her door and in; the door button brings he
   const body = page.locator('body');
   await watchTag(page, 'house-door');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
   const [x, y] = ((await body.getAttribute('data-map-house')) ?? '').split(',').map(Number);
@@ -78,7 +79,7 @@ test('her mirror offers her starters in a new game, and she can change into them
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await atMirror(page);
   expect(await offered(page)).toEqual([
     ...wardrobe.starters.hair.map((h) => `hair:${h}`),
@@ -101,7 +102,7 @@ test(
     const body = page.locator('body');
     // Two sticker-book prizes in her closet (the test link grants them).
     await page.goto('/?named&new&test&closet=loose,sunny');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).toHaveAttribute('data-shirt', hero.shirt);
     await atMirror(page);
     // Hair styles in one row, shirts in the next, in the order she got them.
@@ -128,7 +129,7 @@ test(
     await expect(body).toHaveAttribute('data-shirt', 'sunny');
     await expect(body).toHaveAttribute('data-hair', 'loose');
     await page.goto('/?named&test');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).toHaveAttribute('data-shirt', 'sunny');
     await expect(body).toHaveAttribute('data-hair', 'loose');
     expect(errors).toEqual([]);
@@ -139,7 +140,7 @@ test('a ?pose= link pins the dance pose she twirls in at her mirror', async ({ p
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test&closet=sunny&pose=swirl');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await atMirror(page);
   // Standing at her mirror, she isn't posing.
   await expect(body).not.toHaveAttribute('data-pose');

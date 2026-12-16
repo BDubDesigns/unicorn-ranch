@@ -4,6 +4,7 @@ import { expectSeen, watchTag } from './seen';
 import { stickers } from '../src/data/stickers';
 import { wardrobe } from '../src/data/wardrobe';
 import { save } from '../src/data/walk';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions. */
 function watchErrors(page: Page): string[] {
@@ -42,7 +43,7 @@ const slowMs = 30_000;
 async function openBook(page: Page, stars: number): Promise<void> {
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
   await call(page, 'giveStars', stars);
@@ -308,7 +309,7 @@ test('after a lesson, she taps her gold star, it swoops into the book, its stick
   const body = page.locator('body');
   await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // Her first tap (it starts the sound), then into class and on to the lesson's gold star.
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');

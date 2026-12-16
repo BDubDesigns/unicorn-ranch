@@ -3,6 +3,7 @@ import { nextFrames } from '@qcfailed/kit/hit-map';
 import { herd } from '../src/data/herd';
 import { hero } from '../src/data/hero';
 import { brush, care } from '../src/data/walk';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -97,7 +98,7 @@ test('a tangled unicorn shows the brush in its bubble and on its card, and asks 
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await setNeeds(page, messy);
   await expect(body).toHaveAttribute('data-thought', 'brush');
   // Its card: the brushed bar empty and red, its mood messy.
@@ -176,7 +177,7 @@ async function brushUp(page: Page, needs: Record<string, number>): Promise<Spots
   // ?tangled: as tangled as when it first asks (25% left).
   await page.goto('/?named&test&tangled');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await setNeeds(page, { thirst: 0, hunger: 0, loneliness: 0 });
   await goCare(page);
   // Set once she's with it: tangles don't build while she is (they do while she walks over).
@@ -307,7 +308,7 @@ test('a tap on her hand on the tray puts the brush down', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await goCare(page);
   await page.getByRole('button', { name: 'Brush' }).click();
   await expect(body).toHaveAttribute('data-held', 'brush');

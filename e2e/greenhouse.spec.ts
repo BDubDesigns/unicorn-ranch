@@ -3,6 +3,7 @@ import { wild } from '../src/data/wild';
 import { call, feed, goFence, onScreen, said, watchErrors } from './fence';
 import { inside, lift, room, touch, water } from './greenhouse';
 import { expectSeen, tagSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 // The greenhouse (queue 34): in through its glass door from the orchard, a seed dragged from the
 // basket to a spot, the can dragged over it (it tips and pours), the crop growing through its
@@ -25,7 +26,7 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'greenhouse-door');
     await page.goto('/?named&new&test');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     // Into the orchard (at the tree), then the map, and a tap on the greenhouse.
     await call(page, 'atTree');
     await expect(body).toHaveAttribute('data-tree-ready', '');
@@ -145,7 +146,7 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await page.goto('/?named&new&test&carrots');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).toHaveAttribute('data-ready', '6');
     await call(page, 'atTree');
     await expect(body).toHaveAttribute('data-tree-ready', '');
@@ -155,7 +156,7 @@ test(
     await expect(body).toHaveAttribute('data-roof-bubble', 'carrot');
     // None ready: no bubble.
     await page.goto('/?named&new&test');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'atTree');
     await page.getByRole('button', { name: 'Done' }).click({ force: true });
     await page.getByRole('button', { name: 'Map' }).click();
@@ -232,7 +233,7 @@ test(
     await watchTag(page, 'wiggle');
     await watchTag(page, 'decline');
     await page.goto('/?named&test&new&basket=carrot:1,red:1');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'callWild', 'sunnysnap');
     await goFence(page);
     await feed(page, 'red');
@@ -253,7 +254,7 @@ test(
     const errors = watchErrors(page);
     const body = page.locator('body');
     await page.goto(`/?named&test&new&basket=carrot:1`);
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     // All but the last already eaten (the unit tests feed every one).
     await call(page, 'callWild', 'sunnysnap');
     await call(page, 'wildFed', befriend - 1);
@@ -272,7 +273,7 @@ test('Sunnysnap one of hers, out on the ranch', async ({ page }) => {
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test&friends=sunnysnap');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-tabs', '2');
   await expect(page.getByRole('button', { name: 'Sunnysnap' })).toBeVisible();
   expect(await onScreen(page, 'unicornOnScreen', 1)).toHaveLength(2);
