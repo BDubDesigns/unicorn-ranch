@@ -3,6 +3,7 @@ import { standPoint } from '../src/core/walk';
 import { loadGameData } from '../src/data';
 import { inside, room, touch } from './greenhouse';
 import { unwrap } from './prize';
+import { expectReady } from './ready';
 
 /**
  * First-time guides for the places (queue 40): the first time she's in the orchard, her house,
@@ -68,7 +69,7 @@ async function said(page: Page): Promise<string[]> {
 /** A first game with only this place's guide untaught; the map tapped once (sound on). */
 async function openWith(page: Page, guide: string, extra = ''): Promise<void> {
   await page.goto(`/?named&new&test&guide=${guide}${extra}`);
-  await expect(body(page)).toHaveAttribute('data-view', 'ready');
+  await expectReady(body(page));
 }
 
 /** Her taught list, as saved. */

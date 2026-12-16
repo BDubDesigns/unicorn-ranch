@@ -1,5 +1,6 @@
 import { expect, type CDPSession, type Page } from '@playwright/test';
 import { call } from './fence';
+import { expectReady } from './ready';
 
 // The greenhouse's fingers and places for its tests (queue 34, shared with the strawberries' in
 // queue 35): where things are on the screen, a finger's touch at a finger's pace, straight inside,
@@ -66,7 +67,7 @@ export async function lift(cdp: CDPSession): Promise<void> {
 export async function inside(page: Page, at: string): Promise<void> {
   const body = page.locator('body');
   await page.goto(at);
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'atGreenhouse');
   await expect(body).toHaveAttribute('data-room', 'greenhouse', { timeout: 20_000 });
 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { loadGameData } from '../src/data';
+import { expectReady } from './ready';
 
 /**
  * The playtest log (qc-kit's logs and debug-menu, Brandon Dec 11): the grown-ups' menu opens on a
@@ -68,7 +69,7 @@ test(
     const errors = watchErrors(page);
     const posted = await mockLogs(page);
     await page.goto('/?named&new&test');
-    await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+    await expectReady(page.locator('body'));
     await expect(menu(page)).toBeHidden();
 
     await tapPattern(page);
@@ -104,7 +105,7 @@ test(
   async ({ page }) => {
     await mockLogs(page, { status: 500, json: { error: 'No LOGS KV binding' } });
     await page.goto('/?named&new&test');
-    await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+    await expectReady(page.locator('body'));
     await tapPattern(page);
     await menu(page).getByRole('button', { name: 'Send logs' }).tap();
     await expect(menu(page)).toHaveAttribute('data-sent', 'failed');
@@ -118,7 +119,7 @@ test(
 
 test('one corner tapped over and over never opens the menu', async ({ page }) => {
   await page.goto('/?named&new&test');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await expectReady(page.locator('body'));
   for (let i = 0; i < 12; i++) {
     await tapCorner(page, 'top-left');
     await page.waitForTimeout(60);
@@ -134,7 +135,7 @@ test(
     const errors = watchErrors(page);
     const posted = await mockLogs(page);
     await page.goto('/?named&perf&quick&test');
-    await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+    await expectReady(page.locator('body'));
     await expect(page.locator('body')).toHaveAttribute('data-perf', 'touring');
     const card = page.getByRole('dialog', { name: 'Frame-rate summary' });
     await expect(page.locator('body')).toHaveAttribute('data-perf', 'done', { timeout: 60_000 });

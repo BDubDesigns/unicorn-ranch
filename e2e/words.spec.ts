@@ -1,6 +1,7 @@
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { expectSeen, watchTag } from './seen';
 import { school } from '../src/data/school';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions. */
 function watchErrors(page: Page): string[] {
@@ -95,7 +96,7 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'lesson');
     await page.goto('/?named&new&test&quick');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await lessonOn(page, 'reading');
     await expect(body).toHaveAttribute('data-subject', 'words', { timeout: storyMs });
     await expectSeen(page, 'lesson', 'hello', { timeout: storyMs });
@@ -159,7 +160,7 @@ test('a spelling question: a tile says its sound, a wrong one slides back, the r
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test&quick');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await lessonOn(page, 'spelling');
   await expect(body).toHaveAttribute('data-words', 'spell', { timeout: storyMs });
   await expect(body).toHaveAttribute('data-lesson', 'ask', { timeout: storyMs });
@@ -217,7 +218,7 @@ test('first sounds: the letter big on her desk, its sound asked for, three pictu
   test.setTimeout(90_000);
   const body = page.locator('body');
   await page.goto('/?named&new&test&quick&lesson=first-sounds');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // The ?lesson link sets the next lesson; she walks in as ever.
   await page.evaluate(() => {
     (window as unknown as { atSchool: () => void }).atSchool();
@@ -253,7 +254,7 @@ test('words take their turn after sums: 🔁 after a maths star is a words lesso
   const body = page.locator('body');
   await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     (window as unknown as { atSchool: () => void }).atSchool();
   });

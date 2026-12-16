@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { nextFrames } from '@qcfailed/kit/hit-map';
 import { hero } from '../src/data/hero';
 import { levels } from '../src/data/levels';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -54,7 +55,7 @@ test('a thirsty unicorn far off the screen is quiet, and asks for water by her n
   const errors = watchErrors(page);
   await page.goto('/?named&test&new');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // A tap starts the sound (the unicorns ask only once there is some), while it needs nothing.
   await setNeeds(page, calm);
   await page.getByRole('button', { name: 'Map' }).click();
@@ -86,7 +87,7 @@ test('a wild unicorn at the fence asks for its favourite apple, in its own name'
   const errors = watchErrors(page);
   await page.goto('/?named&test&new');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await setNeeds(page, calm);
   await call(page, 'callWild');
   await expect(body).toHaveAttribute('data-wild', '0');
@@ -114,7 +115,7 @@ test('a line the game ships a recording of plays its file; the next, with none, 
   const first = levels.ladder[0]?.hearts ?? NaN;
   await page.goto(`/?named&test&new&hearts=${String(first - 1)}`);
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // A tap starts the sound (and loads the recordings), while it needs nothing.
   await setNeeds(page, calm);
   await page.getByRole('button', { name: 'Map' }).click();

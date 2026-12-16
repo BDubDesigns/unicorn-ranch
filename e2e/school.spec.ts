@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectSeen, tagSeen, watchTag } from './seen';
 import { school } from '../src/data/school';
 import { save } from '../src/data/walk';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -93,7 +94,7 @@ test('a lesson plays from the schoolhouse door to the gold star, a wrong tap and
   const body = page.locator('body');
   await watchTag(page, 'school-door');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // Tap the schoolhouse: she walks to its door and goes in, through the fade, to her desk.
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
@@ -185,7 +186,7 @@ test('a take-away: her unicorn in class eats the apples one at a time, its muzzl
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // Ten apples, and her unicorn eats seven: the whole of the row nearest it, and more.
   await call(page, 'atSchool');
   await call(page, 'takeSum', 10, 7);
@@ -249,7 +250,7 @@ test("the owl's beak goes while he's speaking, and is shut when he isn't", async
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   const beakOpen = (): Promise<number> =>
     page.evaluate(() => (window as unknown as { beakOpen: () => number }).beakOpen());
   // Every frame from here on: how far open his beak's drawn, while he's speaking and while not (a
@@ -302,7 +303,7 @@ test('after the gold star, another lesson starts in class, where she is on the l
   const body = page.locator('body');
   await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'atSchool');
   for (let question = 0; question < school.questions; question++) {
     await expect(body).toHaveAttribute('data-question', String(question), { timeout: storyMs });
@@ -355,7 +356,7 @@ test("in class, the phone's back pauses the lesson, and ▶ plays on", async ({ 
   // At the lesson's real pace (no ?quick): the back press has to land while she's being told the
   // apples she has, and a quarter of that moment slipped past it on CI.
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // Her first tap (it starts the sound, and arms the back guard): the schoolhouse, from the map.
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
@@ -389,7 +390,7 @@ test('the owl nudges her once about her untapped gold star, then leaves it to it
     page.evaluate(() => (window as unknown as { elapsed: () => number }).elapsed());
   await watchTag(page, 'lesson');
   await page.goto('/?named&new&test&quick');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // A key starts the sound (nothing's said before her first tap or key), then into class and on
   // to the lesson's gold star, waiting for her tap.
   await page.keyboard.press('a');

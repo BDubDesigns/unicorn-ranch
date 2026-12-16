@@ -2,6 +2,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { orchard } from '../src/data/walk';
 import { planting } from '../src/data/planting';
 import { scene } from '../src/data/scene';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -154,7 +155,7 @@ async function tapPlot(page: Page): Promise<void> {
 async function inOrchardWithSeed(page: Page): Promise<void> {
   await page.goto('/?named&new&test&seed=green');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-seeds', '1');
   await page.evaluate(() => {
     (window as unknown as { atTree: () => void }).atTree();
@@ -307,7 +308,7 @@ test('a saved half-planted plot loads as it was', async ({ page }) => {
     window.dispatchEvent(new Event('pagehide'));
   });
   await page.goto('/?named&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-plot-0', 'dug');
   await expect(body).toHaveAttribute('data-seeds', '1');
   expect(errors).toEqual([]);

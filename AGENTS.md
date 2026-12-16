@@ -133,6 +133,10 @@ test must pass both ways, so write them for both:
 
 - Every test stands alone, with its own page and save (`fullyParallel` splits files across shards).
   No test should hold one machine far longer than the rest: split a slow one per case.
+- Start every test with `expectReady(body)` (`e2e/ready.ts`), never a bare `toHaveAttribute('data-view', 'ready')`.
+  Startup compiles shaders on one GPU, so ready takes 2.4 s alone and about 10 s with twelve
+  browsers starting together (measured Dec 15), past Playwright's 5 s expect limit; the helper has
+  its own 20 s. Locally on the GPU `playwright.config.ts` runs 3 workers, not half the cores.
 - Fake touches at a finger's pace: wait about 30 ms between the `touchMove`s of a CDP drag. Moves
   sent in the same instant read as a wild swipe on a GPU-drawn page, and Chrome then swallows the
   next tap's click.

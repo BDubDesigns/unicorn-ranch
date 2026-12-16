@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectReady } from './ready';
 
 /**
  * The skyline (data/skyline.ts): the sky, clouds, hills and peaks behind the ranch.
@@ -61,7 +62,7 @@ test('the clouds drift without flickering: no patch of sky changes from frame to
 }) => {
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // Looking up at the sky north over the barn, where a few clouds are as the game opens, with
   // only the game's canvas showing; the crop is clear of the barn's roof and her unicorn's tab.
   await page.evaluate(() => {

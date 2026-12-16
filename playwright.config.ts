@@ -18,7 +18,12 @@ export default defineConfig({
   // Locally in software (PW_SOFTWARE=1) likewise only two at once: the software renderer is
   // itself multi-threaded, so a browser per core starves them all, and every finger move a test
   // sends takes most of a second to land (nothing like CI, or a phone).
-  ...(process.env.CI ? { workers: 1 } : process.env.PW_SOFTWARE ? { workers: 2 } : {}),
+  // Locally on the GPU, three at once. Playwright's default is half the cores (11 here), but every
+  // browser's startup compiles shaders on the one GPU, so ready took 2.4 s alone, 3.9 s with four
+  // starting together and 10 s with twelve (measured Dec 15): past the expect limit, a false
+  // failure at the very first wait of a test. Three keeps it near 3 s even when other agents' runs
+  // share the machine, and `e2e/ready.ts` gives that first wait a longer limit of its own.
+  ...(process.env.CI ? { workers: 1 } : process.env.PW_SOFTWARE ? { workers: 2 } : { workers: 3 }),
   // The shard reporter (qc-kit) records each test's time in CI; it does nothing locally.
   reporter: process.env.CI
     ? [['github'], ['list'], ['@qcfailed/kit/e2e-shards/reporter']]

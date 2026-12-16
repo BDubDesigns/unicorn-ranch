@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { call, feed, goFence, onScreen, watchErrors } from './fence';
 import { expectSeen, watchTag } from './seen';
 import { wild } from '../src/data/wild';
+import { expectReady } from './ready';
 
 /** How many of her favourite apples befriend Midnight. */
 const befriend = wild.arrivals.find((a) => a.look === 'midnight')?.befriend ?? 0;
@@ -13,7 +14,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?named&test&new');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).not.toHaveAttribute('data-wild');
     await call(page, 'atTree');
     await expect(body).toHaveAttribute('data-tree-ready', '');
@@ -64,7 +65,7 @@ test('at the fence, an apple she does not love gets a shake of her head, and sta
   await watchTag(page, 'decline');
   await page.goto('/?named&test&new&basket=red:3,green:1');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'callWild');
   await goFence(page);
   // A wild one isn't for petting: no hand on the tray, only the basket, its row open.
@@ -102,7 +103,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?named&test&new&basket=red:1');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'callWild');
     await goFence(page);
     await feed(page, 'red');
@@ -116,7 +117,7 @@ test(
     await page.waitForTimeout(300);
     // (Not ?new, which starts over; not ?basket=, which would fill it again.)
     await page.goto('/?named&test');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).toHaveAttribute('data-wild', '1');
     await expect(body).toHaveAttribute('data-hearts', '3');
     expect(errors).toEqual([]);
@@ -129,7 +130,7 @@ test('with the last red apple Midnight hops the fence and joins, with a tab of h
   const errors = watchErrors(page);
   await page.goto('/?named&test&new&basket=red:1');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'callWild');
   await page.evaluate((fed) => {
     (window as unknown as { wildFed: (n: number) => void }).wildFed(fed);
@@ -156,7 +157,7 @@ test('with the last red apple Midnight hops the fence and joins, with a tab of h
   await page.waitForTimeout(300);
   // (Not ?new, which starts over; not ?basket=, which would fill it again.)
   await page.goto('/?named&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-unicorns', '2');
   await expect(body).toHaveAttribute('data-tabs', '2');
   expect(errors).toEqual([]);
@@ -168,7 +169,7 @@ test('two unicorns drink side by side; each has its own tab, card and care view'
   const errors = watchErrors(page);
   await page.goto('/?named&test&new');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'befriend');
   await expect(body).toHaveAttribute('data-tabs', '2');
   // Midnight's card: her name, and how she feels.

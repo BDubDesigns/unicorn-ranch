@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectSeen, tagSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 /**
  * The family photo (Brandon, Dec 11): snapped at the end of a wedding, hung on her room's wall,
@@ -40,7 +41,7 @@ test(
     const body = page.locator('body');
     await watchTag(page, 'said');
     await page.goto('/?named&test&photos=2');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'atHome');
     await expect(body).toHaveAttribute('data-room', 'home');
     // Both families' photos drawn on her wall.
@@ -83,7 +84,7 @@ test(
     await watchTag(page, 'said');
     // (At the real pace: the partner shows a few seconds, time to look at it.)
     await page.goto('/?named&test&photos=2');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'atArch');
     await expect(body).toHaveAttribute('data-wedding-card', 'pick');
     // Everyone married but the second family's grown foal: never a blank picker.
@@ -119,7 +120,7 @@ test(
     await watchTag(page, 'snap');
     await watchTag(page, 'said');
     await page.goto('/?named&test&guests=1&quick');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'atArch');
     await expect(body).toHaveAttribute('data-wedding-card', 'pick');
     await page.locator('#wedding [data-bride="first"]').click();
