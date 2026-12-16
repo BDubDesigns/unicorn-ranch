@@ -4158,7 +4158,18 @@ export const weatherSchema = z.object({
     gloom: z.object({ sky: share, clouds: share, land: share, haze: share }),
     dim: share,
   }),
-  sound: z.object({ volume: share, lowHz: positive, highHz: positive }),
+  sound: z.object({
+    volume: share,
+    lowHz: positive,
+    highHz: positive,
+    roof: z.object({
+      volume: share,
+      lowHz: positive,
+      highHz: positive,
+      rate: positive,
+      glideS: positive,
+    }),
+  }),
 });
 
 export const gameDataShape = z.object({

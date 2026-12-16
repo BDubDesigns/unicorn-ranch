@@ -126,7 +126,7 @@ test('the patter stops the moment the game goes into the background, and comes b
   await expect(body).toHaveAttribute('data-view', 'ready');
   // A first touch lets the sound start (a phone keeps it quiet till then).
   await page.mouse.click(20, 300);
-  await expect(body).toHaveAttribute('data-patter', '');
+  await expect(body).toHaveAttribute('data-patter', 'outdoors');
   const visibility = (state: 'hidden' | 'visible'): Promise<void> =>
     page.evaluate((to) => {
       Object.defineProperty(document, 'visibilityState', { value: to, configurable: true });
@@ -135,6 +135,34 @@ test('the patter stops the moment the game goes into the background, and comes b
   await visibility('hidden');
   await expect(body).not.toHaveAttribute('data-patter');
   await visibility('visible');
-  await expect(body).toHaveAttribute('data-patter', '');
+  await expect(body).toHaveAttribute('data-patter', 'outdoors');
+  expect(errors).toEqual([]);
+});
+
+test('indoors the rain sounds like rain on a roof, and outdoors again when she comes out', async ({
+  page,
+}) => {
+  // (Brandon, Dec 15: "yes rain on a roof would sound better for sure inside". data-patter is
+  // "outdoors" or "roof", set on the frame it changes; the glide between them is in the sound.)
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.goto('/?named&new&test&weather=rain');
+  await expect(body).toHaveAttribute('data-view', 'ready');
+  // A first touch lets the sound start (a phone keeps it quiet till then).
+  await page.mouse.click(20, 300);
+  await expect(body).toHaveAttribute('data-patter', 'outdoors');
+  const go = (hook: string): Promise<void> =>
+    page.evaluate((name) => {
+      (window as unknown as Record<string, () => void>)[name]?.();
+    }, hook);
+  for (const place of ['atHome', 'atGreenhouse', 'atStable']) {
+    await go(place);
+    await expect(body).toHaveAttribute('data-patter', 'roof');
+    await go('atTree');
+    await expect(body).toHaveAttribute('data-patter', 'outdoors');
+  }
+  // (Class last: the hook that starts a lesson has no way out.)
+  await go('atSchool');
+  await expect(body).toHaveAttribute('data-patter', 'roof');
   expect(errors).toEqual([]);
 });
