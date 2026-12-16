@@ -660,6 +660,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     colour(peak.colour, ['skyline', 'peaks', index, 'colour']);
     colour(peak.snow, ['skyline', 'peaks', index, 'snow']);
   }
+  // No two peaks overlap across the sky: they're drawn at one depth, and where two overlapped
+  // they'd flicker (which won a pixel would change from frame to frame).
+  for (const [index, peak] of skyline.peaks.entries()) {
+    for (const [other, next] of skyline.peaks.entries()) {
+      if (other <= index) continue;
+      const apart = Math.abs(((peak.bearingDeg - next.bearingDeg + 540) % 360) - 180);
+      if (apart < (peak.widthDeg + next.widthDeg) / 2) {
+        issue(['skyline', 'peaks', other, 'bearingDeg'], `Overlaps peak ${String(index)}`);
+      }
+    }
+  }
   const { rainbow } = skyline;
   for (const [index, key] of rainbow.colours.entries()) {
     colour(key, ['skyline', 'rainbow', 'colours', index]);
