@@ -2145,6 +2145,18 @@ if (params.has('test')) {
     },
     // Every voice line said so far: its id, when (s of play) and how it sounded.
     said: () => voice.said,
+    // The skyline's clouds drift on `seconds` (and after that only when asked).
+    skyStep: (seconds: number) => {
+      view.skyStep(seconds);
+    },
+    // The camera pinned somewhere (the world's m), to look at the sky by itself; no arguments lets
+    // it go.
+    pinCamera: (
+      eye: [number, number, number] | null = null,
+      look: [number, number, number] = [0, 0, 0],
+    ) => {
+      view.pinCamera(eye, look);
+    },
     // Where one of her unicorns is on the screen (the first, unless another's index is given).
     unicornOnScreen: (index = 0) => {
       const unicorn = state.unicorns[index];

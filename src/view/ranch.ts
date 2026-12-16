@@ -4543,6 +4543,24 @@ export class RanchView {
     this.#pinnedView = at;
   }
 
+  /** Test hook: the skyline's clouds drift on `seconds`, and after that only when asked. */
+  skyStep(seconds: number): void {
+    this.#skyline.step(seconds);
+  }
+
+  /**
+   * Test hook: the camera pinned at `eye`, looking at `look` (the world's m), to look at the sky
+   * with nothing else in view; null lets it go. Never used in play.
+   */
+  pinCamera(
+    eye: readonly [number, number, number] | null,
+    look: readonly [number, number, number] = [0, 0, 0],
+  ): void {
+    this.#pinnedView = eye
+      ? { eye: new THREE.Vector3(...eye), look: new THREE.Vector3(...look) }
+      : null;
+  }
+
   /** Test hook: the ranch camera on one of her unicorns (by who it is) rather than her; null, her. */
   pinCameraOn(look: string | null): void {
     this.#pinnedOn = look;
