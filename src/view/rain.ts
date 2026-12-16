@@ -45,6 +45,7 @@ export class RainView {
         fall: { value: look.fall },
         slant: { value: look.slant },
         near: { value: look.near },
+        reach: { value: look.reach },
         size: { value: new THREE.Vector2(look.width, look.length) },
         dryMin: { value: new THREE.Vector3(1, 1, 1) },
         dryMax: { value: new THREE.Vector3(0, 0, 0) },
@@ -60,6 +61,7 @@ export class RainView {
         uniform float fall;
         uniform float slant;
         uniform float near;
+        uniform float reach;
         uniform vec2 size;
         uniform vec3 dryMin;
         uniform vec3 dryMax;
@@ -71,7 +73,10 @@ export class RainView {
           at = middle + mod(at - middle + box * 0.5, box) - box * 0.5;
           vec3 along = normalize(vec3(-slant, 1.0, 0.0));
           vec3 across = normalize(cross(along, cameraPosition - at));
-          vec3 corner = at + along * (position.y * size.y) + across * (position.x * size.x);
+          // No streak longer than reach of its distance, so a near one is a short dash, not a line
+          // across the screen (the map camera is high, so near alone leaves drops close by).
+          float streak = min(size.y, reach * distance(at, cameraPosition));
+          vec3 corner = at + along * (position.y * streak) + across * (position.x * size.x);
           gl_Position = projectionMatrix * viewMatrix * vec4(corner, 1.0);
           // A lighter shower draws fewer drops; none falls in the dry box, or right by the camera
           // (a drop that near is a stripe across the screen).

@@ -37,7 +37,8 @@ export const weather = {
   // How it looks, cheap: one draw of thin streaks in a box round the camera (m: across, up, deep),
   // falling `fall` m a second and leaning `slant` (m across per m down), each `length` m long and
   // `width` m wide, none within `near` m of the camera (that close, one is a stripe across the
-  // screen). (One number of drops for every phone: the game has no graphics tiers yet. When it
+  // screen) and none longer than `reach` of its distance from it (a drop a few metres from a camera
+  // high over the ranch, on the map, would be a long line across the screen otherwise). (One number of drops for every phone: the game has no graphics tiers yet. When it
   // does, a lower one draws fewer; the rules never change.) The sky, the clouds, the hills and the far grass's haze ease toward their rainy
   // colours (each this share of the way), and the light dims by `dim`.
   look: {
@@ -48,6 +49,7 @@ export const weather = {
     length: 0.6,
     width: 0.02,
     near: 2.2,
+    reach: 0.12,
     colour: 'rain',
     opacity: 0.5,
     sky: 'rainSky',
