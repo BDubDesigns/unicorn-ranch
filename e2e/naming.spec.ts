@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { nextFrames } from '@qcfailed/kit/hit-map';
 import { naming } from '../src/data/naming';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -40,7 +41,7 @@ test('a new game: her first tap brings up the naming card; she taps two names, h
   const errors = watchErrors(page);
   await page.goto('/?new&test&opened');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).not.toHaveAttribute('data-naming');
   // Her first tap turns the sound on and brings the card up (and sends her nowhere).
   await firstTap(page);
@@ -81,7 +82,7 @@ test('a new game: her first tap brings up the naming card; she taps two names, h
   await expect(page.locator('#name')).toHaveText(second.name);
   // Back again later: it's still named, and the card never comes up.
   await page.goto('/?test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(page.locator('.tab .plate').first()).toHaveText(second.name);
   await firstTap(page);
   await expect(body).toHaveAttribute('data-goal', 'ground');
@@ -97,7 +98,7 @@ test("the phone's back pauses over the naming card, and ▶ plays on with it sti
   const errors = watchErrors(page);
   await page.goto('/?new&test&opened');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   const game = page.url();
   await firstTap(page);
   await expect(body).toHaveAttribute('data-naming', '0');
@@ -124,7 +125,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?new&test&opened');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await firstTap(page);
     await expect(body).toHaveAttribute('data-naming', '0');
     // Brandon, Dec 12: his list, in his order (written out here, so a change to the data shows).
@@ -162,7 +163,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?named=snickerdoodle&test');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     const plate = page.locator('.tab .plate').first();
     await expect(plate).toHaveText('Snickerdoodle');
     const cut = await plate.evaluate((el) => el.scrollWidth > el.clientWidth + 0.5);

@@ -5,6 +5,7 @@ import { scene } from '../src/data/scene';
 import { hay, treats, walk } from '../src/data/walk';
 import { expectSeen, tagSeen, watchTag } from './seen';
 import { goWater, hook, turnWheel } from './trough';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -24,7 +25,7 @@ test.describe("at the phone's own resolution", () => {
     const errors = watchErrors(page);
     await page.goto('/?named&named&notitle');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(page.locator('#app canvas')).toBeVisible();
     // She starts in her starting clothes, and her unicorn in the starting horn.
     await expect(body).toHaveAttribute('data-hair', 'pigtails');
@@ -53,7 +54,7 @@ for (const [kind, name] of tryOns) {
   test(`puts on the ${name} ${kind} from a try-on link`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto(`/?named&notitle&${kind}=${name}`);
-    await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+    await expectReady(page.locator('body'));
     await expect(page.locator('body')).toHaveAttribute(`data-${kind}`, name);
     expect(errors).toEqual([]);
   });
@@ -62,7 +63,7 @@ for (const [kind, name] of tryOns) {
 test('leaves out a try-on that is not in the wardrobe', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/?named&notitle&hair=mohawk');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await expectReady(page.locator('body'));
   await expect(page.locator('body')).toHaveAttribute('data-hair', 'pigtails');
   expect(errors).toEqual([]);
 });
@@ -98,7 +99,7 @@ test(
 test('the map button comes back to following Lara', async ({ page }) => {
   await page.goto('/?named&named&notitle');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-camera', 'map');
   await page.getByRole('button', { name: 'Back to Lara' }).click();
@@ -109,7 +110,7 @@ test('a tap on the grass up close walks Lara there', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/?named&named&notitle');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // Just below her, toward the camera: the yard's grass.
   const box = await page.locator('#app canvas').boundingBox();
   await page.mouse.click((box?.width ?? 0) / 2, (box?.height ?? 0) * 0.72);
@@ -136,7 +137,7 @@ async function strokeAt(page: Page): Promise<[number, number]> {
 /** Taps the unicorn and waits for Lara to walk over and the care view to settle. */
 async function goCare(page: Page): Promise<void> {
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   const [x, y] = await unicornOnScreen(page);
   await page.mouse.click(x, y);
   await expect(body).toHaveAttribute('data-goal', 'unicorn');
@@ -226,7 +227,7 @@ test('petting the unicorn says its lines: a happy sound for a heart, then that i
   await page.goto('/?named&test');
   const body = page.locator('body');
   // Wanting nothing, so it doesn't ask for anything (tests/voice.test.ts and talking.spec.ts).
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     (window as unknown as { setLoneliness: (level: number) => void }).setLoneliness(0);
   });
@@ -413,7 +414,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?named&test');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     const tab = page.getByRole('button', { name: 'Your unicorn' });
     const card = page.getByRole('dialog', { name: 'How your unicorn feels' });
     await expect(card).toBeHidden();
@@ -445,7 +446,7 @@ test('a thirsty unicorn thinks of water now and then, and stops once it is drink
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // A new game starts thirsty: the bubble shows straight away, then goes, then comes back.
   await expect(body).toHaveAttribute('data-thought', 'water');
   await expect(body).not.toHaveAttribute('data-thought', { timeout: 10_000 });
@@ -465,7 +466,7 @@ test('a thirsty unicorn thinks of water now and then, and stops once it is drink
 async function goHay(page: Page): Promise<void> {
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     (window as unknown as { atManger: () => void }).atManger();
   });
@@ -553,7 +554,7 @@ test('a hungry unicorn walks to the manger and eats', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     const hooks = window as unknown as { setManger: (level: number) => void; hungry: () => void };
     hooks.setManger(1);
@@ -570,7 +571,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?named&test');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await page.evaluate(() => {
       (window as unknown as { atTree: () => void }).atTree();
     });
@@ -626,7 +627,7 @@ async function tapOnMap(page: Page, spot: string): Promise<void> {
 async function goOrchard(page: Page): Promise<void> {
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'atTree');
   await expect(body).toHaveAttribute('data-picking', '');
   await page.getByRole('button', { name: 'Done' }).click({ force: true });
@@ -638,7 +639,7 @@ test('a tap on the grove on the map walks Lara out to the orchard', async ({ pag
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-area', 'ranch');
   await tapOnMap(page, 'grove');
   await expect(body).toHaveAttribute('data-camera', 'follow');
@@ -657,7 +658,7 @@ test('taps while Lara walks along the lane to the orchard do not stop her', asyn
   await watchTag(page, 'goal');
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   const goalsBefore = (await tagSeen(page, 'goal')).length;
   await tapOnMap(page, 'grove');
   await expect(body).toHaveAttribute('data-crossing', '');
@@ -717,7 +718,7 @@ test("the orchard's hose waters a thirsty tree's roots, the soil glows, and ✓ 
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await setTree(page, 0, 0);
   await call(page, 'atTap');
   await expect(body).toHaveAttribute('data-hose-ready', '');
@@ -743,7 +744,7 @@ test('shaking the apple tree sways it, and each good shake drops an apple into t
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'atTree');
   await expect(body).toHaveAttribute('data-tree-ready', '');
   await expect(body).toHaveAttribute('data-apples', '3');
@@ -795,7 +796,7 @@ test('a lonely unicorn thinks of Lara, and petting it full of love fills its lov
   const errors = watchErrors(page);
   await page.goto('/?named&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.evaluate(() => {
     (window as unknown as { setLoneliness: (level: number) => void }).setLoneliness(1);
   });

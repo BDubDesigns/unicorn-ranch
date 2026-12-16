@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { foals } from '../src/data/foals';
 import { expectSeen, tagSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 /**
  * The wedding and the foal's arrival (queue 24). ?guests=N gives her stand-ins resting in the barn
@@ -73,7 +74,7 @@ test(
     await watchTag(page, 'wedding');
     await watchTag(page, 'said');
     await page.goto('/?named&test&guests=1&quick');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await toArch(page);
     // Dad asks; the picker offers her grown, unmarried ones, out or resting.
     await expectSeen(page, 'said', 'wed-ask');
@@ -133,7 +134,7 @@ test('a wedding at the real pace, the garland placed with a tap; they never wed 
   const body = page.locator('body');
   await watchTag(page, 'wedding');
   await page.goto('/?named&test&guests=1');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await toArch(page);
   const card = page.locator('#wedding');
   await card.locator('[data-bride="first"]').click();
@@ -168,7 +169,7 @@ test(
     await watchTag(page, 'said');
     await watchTag(page, 'wedding-card');
     await page.goto('/?named&test&family&quick');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await call(page, 'atArch');
     await expect(body).toHaveAttribute('data-wedding-card', 'pick');
     const card = page.locator('#wedding');
@@ -235,7 +236,7 @@ test('the couple stand apart, come cheek to cheek for the garland and rub necks,
   const errors = watchErrors(page);
   await page.clock.install();
   await page.goto('/?named&test&guests=1&quick');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await expectReady(page.locator('body'));
   await call(page, 'atArch');
   await expect(page.locator('body')).toHaveAttribute('data-wedding-card', 'pick');
   await page.locator('[data-bride="first"]').click();
@@ -318,7 +319,7 @@ test('home from the wedding, the foal walks beside its parent: never touching it
   const body = page.locator('body');
   await page.clock.install();
   await page.goto('/?named&test&guests=1&quick');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'atArch');
   await expect(body).toHaveAttribute('data-wedding-card', 'pick');
   await page.locator('[data-bride="first"]').click();

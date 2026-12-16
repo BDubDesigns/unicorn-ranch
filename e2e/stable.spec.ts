@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { levels } from '../src/data/levels';
 import { save } from '../src/data/walk';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -72,7 +73,7 @@ test('a tap on the barn walks her to its door and in; the door button brings her
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
   const [x, y] = ((await body.getAttribute('data-map-stable')) ?? '').split(',').map(Number);
@@ -127,7 +128,7 @@ test('the barn doors swing open as she goes in, and shut behind her as she comes
   const body = page.locator('body');
   await watchDoors(page);
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   expect(await doorAngle(page)).toBe(0);
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
@@ -160,7 +161,7 @@ test('the phone back pauses the doors mid-way in, and pauses inside; play goes o
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await page.getByRole('button', { name: 'Map' }).click();
   await expect(body).toHaveAttribute('data-map-ready', '');
   const [x, y] = ((await body.getAttribute('data-map-stable')) ?? '').split(',').map(Number);
@@ -200,7 +201,7 @@ test('the mirror puts on each horn and sparkle it has earned, kept after a reloa
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto(`/?named&new&test&hearts=${String(top)}`);
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await atMirror(page);
   // Everything it's earned: three horns, its sparkles and its shimmer, what it wears glowing.
   const wear = page.locator('#mirror-tools .wear');
@@ -221,7 +222,7 @@ test('the mirror puts on each horn and sparkle it has earned, kept after a reloa
   // Saved every few seconds: what she chose is still on after a reload.
   await page.waitForTimeout((save.everyS + 1) * 1000);
   await page.goto('/?named&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   expect(await levelOf(page)).toMatchObject({ horn: 'gold', sparkles: false, shimmer: true });
   expect(errors).toEqual([]);
 });
@@ -229,7 +230,7 @@ test('the mirror puts on each horn and sparkle it has earned, kept after a reloa
 test('only what it has earned: at level 1, its own horn', async ({ page }) => {
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await atMirror(page);
   await expect(page.locator('#mirror-tools .wear')).toHaveCount(1);
   await expect(page.locator('#mirror-tools .wear')).toHaveAttribute('data-wear', 'horn:classic');
@@ -238,7 +239,7 @@ test('only what it has earned: at level 1, its own horn', async ({ page }) => {
 test('with two out, a tap on the other one’s tab brings it to the mirror', async ({ page }) => {
   const body = page.locator('body');
   await page.goto('/?named&new&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'befriend');
   await expect(body).toHaveAttribute('data-unicorns', '2');
   await call(page, 'atStable');

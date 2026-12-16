@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 /**
  * Growing up (queue 26). ?foal gives her first and Midnight a foal (married, it follows her first);
@@ -36,7 +37,7 @@ test(
     await watchTag(page, 'foal-size');
     await watchTag(page, 'said');
     await page.goto('/?named&test&foal&grow=20');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     // A foal has no tab: her first and Midnight's only.
     await expect(body).toHaveAttribute('data-tabs', '2');
     await expectSeen(page, 'foal-size', '1', { timeout: 30_000 });
@@ -58,7 +59,7 @@ test('a tap on a foal: it hops and squeaks, and there’s no care view', async (
   const errors = watchErrors(page);
   const body = page.locator('body');
   await page.goto('/?named&test&foal');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   // The ranch camera on the foal (it stands on its parent's far side from her, which upright can
   // be just off the screen). Once it's standing still, well inside the screen, and a tap where it
   // is would be on it: aimed where it is right then, as a finger would.

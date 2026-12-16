@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { wild } from '../src/data/wild';
 import { call, feed, goFence, onScreen, said, watchErrors } from './fence';
 import { expectSeen, watchTag } from './seen';
+import { expectReady } from './ready';
 
 // Cotton Candy (queue 27): the first green apple Lara picks brings her to the fence; three greens
 // befriend her, as three reds do Midnight (the same code: only the data differs). Each test is
@@ -16,7 +17,7 @@ test('the first green apple picked brings Cotton Candy, introduced by name', asy
   await watchTag(page, 'intro');
   // Midnight hers already (as after M2), and a green tree grown, its apples ripe.
   await page.goto('/?named&test&new&friends=midnight&tree=green');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-tabs', '2');
   await expect(body).not.toHaveAttribute('data-wild');
   await call(page, 'atPlot', 0);
@@ -45,7 +46,7 @@ test('at the fence a red gets a shake of her head, and stays in Lara’s hand', 
   const body = page.locator('body');
   await watchTag(page, 'decline');
   await page.goto('/?named&test&new&basket=red:1,green:1');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'callWild', 'cottonCandy');
   await goFence(page);
   await feed(page, 'red');
@@ -61,7 +62,7 @@ test('a green brings her a step nearer befriended, saved for her next visit', as
   const body = page.locator('body');
   await watchTag(page, 'wiggle');
   await page.goto('/?named&test&new&basket=green:1');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'callWild', 'cottonCandy');
   await goFence(page);
   await feed(page, 'green');
@@ -72,7 +73,7 @@ test('a green brings her a step nearer befriended, saved for her next visit', as
   // Saved: after a reload she's still at the fence, one green nearer.
   await page.waitForTimeout(300);
   await page.goto('/?named&test');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await expect(body).toHaveAttribute('data-wild', '1');
   expect(errors).toEqual([]);
 });
@@ -88,7 +89,7 @@ test('with the last green she hops over and joins, and the rest card asks who re
   await watchTag(page, 'hop');
   // Midnight hers already, so Cotton Candy makes three out.
   await page.goto('/?named&test&new&friends=midnight&basket=green:1');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   await call(page, 'callWild', 'cottonCandy');
   await call(page, 'wildFed', befriend - 1);
   await expect(body).toHaveAttribute('data-wild', String(befriend - 1));
@@ -122,7 +123,7 @@ test(
     const errors = watchErrors(page);
     await page.goto('/?named&test&new&friends=cottonCandy');
     const body = page.locator('body');
-    await expect(body).toHaveAttribute('data-view', 'ready');
+    await expectReady(body);
     await expect(body).toHaveAttribute('data-tabs', '2');
     const tabs = page.locator('#tabs .tab');
     type Box = { x: number; y: number; width: number; height: number };

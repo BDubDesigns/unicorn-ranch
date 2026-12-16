@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { save } from '../src/data/walk';
+import { expectReady } from './ready';
 
 /** Collects console errors and uncaught exceptions (a shader that fails to compile logs one). */
 function watchErrors(page: Page): string[] {
@@ -32,7 +33,7 @@ test("after her first tap the phone's back pauses the game; ▶ plays on, and ba
   const errors = watchErrors(page);
   await page.goto('/?named&new&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   const game = page.url();
   // Her first tap (on the grass just below her: it walks her there).
   const box = await page.locator('#app canvas').boundingBox();
@@ -69,7 +70,7 @@ test('the ⏸ button bottom left pauses as back does: ▶ plays on, and it hides
   const errors = watchErrors(page);
   await page.goto('/?named&new&test');
   const body = page.locator('body');
-  await expect(body).toHaveAttribute('data-view', 'ready');
+  await expectReady(body);
   const pause = page.getByRole('button', { name: 'Pause' });
   await expect(pause).toBeVisible();
   // Small and quiet, in the bottom-left corner, clear of the map button.
@@ -101,7 +102,7 @@ test('the ⏸ button is not on the title', async ({ page }) => {
 
 test('before her first tap, back leaves as it always does', async ({ page }) => {
   await page.goto('/?named&new&test');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await expectReady(page.locator('body'));
   await page.goBack();
   await expect(page).toHaveURL('about:blank');
 });
@@ -110,7 +111,7 @@ test('a drag can never pull to refresh or pinch-zoom: the page leaves no touch g
   page,
 }) => {
   await page.goto('/?named&new&test');
-  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await expectReady(page.locator('body'));
   // The browser handles no touch gesture of its own (touch-action: none on the page round
   // everything, so on whatever a drag starts on), and the page never pulls to refresh.
   const styles = await page.evaluate(() =>
