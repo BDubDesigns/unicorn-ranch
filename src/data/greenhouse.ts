@@ -70,6 +70,10 @@ export const greenhouse = {
   roof: 0.85,
   front: 2.8,
   fit: { verticalDeg: 56, horizontalDeg: 46, sidewaysDeg: 42 },
+  // Its camera looks down at the beds, about 45° (the top of the screen is still 17° below the
+  // horizon), so no sky would ever show through the glass: the skyline's tipped down to it, its
+  // hills behind the hedge and its sky and clouds in the panes above (a guess, from screenshots).
+  skyTiltDeg: 40,
   colours: {
     glass: 'glass',
     shine: 'glassShine',

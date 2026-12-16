@@ -20,6 +20,7 @@ import { ranch } from './ranch';
 import { recorder } from './recorder';
 import { scene, timing } from './scene';
 import { settings } from './settings';
+import { skyline } from './skyline';
 import { school } from './school';
 import { sounds } from './sounds';
 import { stickers } from './stickers';
@@ -75,6 +76,7 @@ export const rawGameData: GameDataInput = {
   settings,
   camera,
   scene,
+  skyline,
   timing,
   title,
   logs,

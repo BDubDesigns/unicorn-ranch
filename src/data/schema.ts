@@ -1305,9 +1305,12 @@ export const sceneSchema = z.object({
   sky: paletteKey,
   ground: paletteKey,
   shadow: paletteKey,
-  /** The ground disc's radius (m), and the fog that fades it into the sky (from, to: m away). */
+  /**
+   * The ground disc's radius (m), and the fog that fades it into `colour` (from, to: m away): the
+   * far grass's haze, which the skyline's hills stand in.
+   */
   groundRadius: positive,
-  fog: z.object({ near: positive, far: positive }),
+  fog: z.object({ near: positive, far: positive, colour: paletteKey }),
   /**
    * The camera shows at least this much of the ranch, as angles (degrees) up and down and across,
    * whatever the screen's shape: a phone held upright runs out of width first, a Chromebook's wide
@@ -3863,6 +3866,12 @@ export const greenhouseSchema = z.object({
   roof: positive,
   front: positive,
   fit: fitShape,
+  /**
+   * Its camera looks down too steeply to see any sky through the glass, so the skyline's backdrop
+   * is tipped this far (degrees) down toward it: the hills behind its hedge, sky and clouds in the
+   * panes above.
+   */
+  skyTiltDeg: z.number().min(0).max(80),
   colours: z.object({
     glass: paletteKey,
     shine: paletteKey,
@@ -4009,6 +4018,97 @@ export const greenhouseSchema = z.object({
   bubble: z.object({ above: positive, size: positive, mapSize: positive, turnS: positive }),
 });
 
+/**
+ * The skyline (Brandon, Dec 15: "The sky is boring now and the space outside the farm"): what's
+ * past the ranch's edges, there to frame it and never to compete with it. Looks only. (He picked
+ * the snowy peaks over the hills alone: "B. I like the rainbow tho".)
+ *
+ * The backdrop (the sky, the clouds, the hills and any peaks) is drawn behind everything, centred
+ * on the camera: its sizes are metres as if it were really that far off, shrunk to `fit` m round
+ * the camera. `sky` fades from `horizon` to `high` by `topDeg` above the horizon (`curve` under 1 keeps
+ * more of the pale near the horizon). `clouds`: `count` of them from `seed`, each `puffs` squashed
+ * blobs (`squash`: their height over their width) in a row `size` m long, `distance` m off and
+ * `liftDeg` above the horizon (every other one in the lower half of that, so some are always low
+ * enough for a camera that looks down), white on top and `under` beneath, all drifting round at `driftDegS`. `hills`:
+ * rings of rolling hills from the nearest out, each `distance` m off, its crest between `height`'s
+ * two (m) over `waves` rolls round the ring (from `seed`), its `colour` mixed `haze` of the way to
+ * the horizon's (aerial perspective); the nearest stands in the far grass's haze (`scene.fog`'s
+ * colour), so no paler stripe shows between the grass and the hills.
+ * `treeline`: clumps of the nature kit's `models` on the ground round the ranch, on an oval
+ * (`radii` m across and deep, about `at`), `clumps` of `trees` each within `spread` m, sized
+ * `scale`, merged in `sectors` so the phone skips those off screen; none within `radius` of each
+ * `clear` spot (the lane she first comes in by). `peaks`: big rounded mountains far behind the
+ * hills, each at `bearingDeg` round from north (−z) toward east, `widthDeg` across and `height` m
+ * tall at `distance`, `colour` with `snow` over the top `snowShare` of it. `rainbow`: a see-through
+ * arc standing on the horizon at `bearingDeg`, `distance` m off past the clouds, `radius` m to its
+ * outer edge and `width` m across its bands (`colours`, from the outside in), each `strength`
+ * solid at the arc's top; `show` is how much of it shows (0 none, 1 all: the view fades it between).
+ */
+export const skylineSchema = z.object({
+  fit: positive,
+  sky: z.object({
+    high: paletteKey,
+    horizon: paletteKey,
+    topDeg: positive.max(90),
+    curve: positive,
+  }),
+  clouds: z.object({
+    seed: z.string().min(1),
+    count: z.number().int().min(0),
+    distance: z.tuple([positive, positive]),
+    liftDeg: z.tuple([positive, positive.max(89)]),
+    size: z.tuple([positive, positive]),
+    puffs: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+    squash: positive.max(1),
+    colours: z.object({ top: paletteKey, under: paletteKey }),
+    underShare: share,
+    driftDegS: z.number().min(0),
+  }),
+  hills: z.array(
+    z.object({
+      seed: z.string().min(1),
+      distance: positive,
+      height: z.tuple([positive, positive]),
+      waves: z.number().int().positive(),
+      colour: paletteKey,
+      haze: share,
+    }),
+  ),
+  treeline: z.object({
+    seed: z.string().min(1),
+    at: vec2,
+    radii: z.tuple([positive, positive]),
+    clumps: z.number().int().min(0),
+    trees: z.tuple([z.number().int().positive(), z.number().int().positive()]),
+    spread: positive,
+    models: z.array(name).min(1),
+    scale: z.tuple([positive, positive]),
+    sectors: z.number().int().positive(),
+    clear: z.array(z.object({ at: vec2, radius: positive })),
+  }),
+  peaks: z.array(
+    z.object({
+      bearingDeg: z.number(),
+      widthDeg: positive.max(180),
+      distance: positive,
+      height: positive,
+      colour: paletteKey,
+      haze: share,
+      snow: paletteKey,
+      snowShare: share,
+    }),
+  ),
+  rainbow: z.object({
+    show: share,
+    bearingDeg: z.number(),
+    distance: positive,
+    radius: positive,
+    width: positive,
+    colours: z.array(paletteKey).min(2),
+    strength: share,
+  }),
+});
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
@@ -4056,6 +4156,8 @@ export const gameDataShape = z.object({
   settings: settingsSchema,
   camera: cameraSchema,
   scene: sceneSchema,
+  /** The sky, clouds, hills and treeline past the ranch's edges (src/data/skyline.ts). */
+  skyline: skylineSchema,
   timing: timingSchema,
   title: titleSchema,
   /** The playtest log, the grown-ups' menu and the ?perf tour (src/data/logs.ts). */
@@ -4131,6 +4233,7 @@ export const spotNames = [
 export type Area = keyof Walk['areas'];
 export const areaNames = ['ranch', 'orchard'] as const satisfies readonly Area[];
 export type Scene = GameData['scene'];
+export type Skyline = GameData['skyline'];
 
 /** Where a stall's middle is across the room (x, m): the first beside the ladder, each next to its left. */
 export function stallX(stalls: GameData['stable']['stalls'], index: number): number {

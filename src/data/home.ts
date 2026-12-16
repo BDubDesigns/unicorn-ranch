@@ -2,8 +2,8 @@ import type { GameDataInput } from './schema';
 
 // Lara's house (queue item 21; Brandon, Dec 9: "Definitely."): her room, with her wardrobe, her bed
 // and a big mirror she stands at, where she puts on the hair and shirts she's earned. Built far off
-// the ranch past its left edge, as the classroom is past the field: the camera sees 72 m at most
-// (fog.far + 10), and the ranch's ground ends 55 m from its middle. Places are in the room's own
+// the ranch past its left edge, as the classroom is past the field: the camera sees 106 m at most
+// (fog.far + 10), and the ranch's ground ends 120 m from its middle. Places are in the room's own
 // frame (x to the right as the camera looks in, z toward the camera, from the middle of its floor).
 // The room's look is a first guess for Brandon's feel test: cosy, low-poly, the barn's family.
 export const home = {

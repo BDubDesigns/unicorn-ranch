@@ -129,6 +129,7 @@ import {
 import { StableRoom } from './stableRoom';
 import { HomeRoom } from './homeRoom';
 import { GreenhouseRoom, type Screen as RoomScreen } from './greenhouseRoom';
+import { SkylineView, treeline } from './skyline';
 import { ThoughtBubble, treatTexture } from './thought';
 import { OutfitPictures } from './outfits';
 import { Unicorn } from './unicorn';
@@ -568,6 +569,8 @@ export class RanchView {
   readonly #fromLens: Lens = { fov: 50, right: 0, up: 0 };
   readonly #toLens: Lens = { fov: 50, right: 0, up: 0 };
   readonly #materials: Materials;
+  /** The sky, clouds and hills behind everything outside (and through the greenhouse's glass). */
+  readonly #skyline: SkylineView;
   /** The frame round its portrait tab now (a name in the frames). */
   #framed = '';
 
@@ -581,8 +584,11 @@ export class RanchView {
     rest: Parts,
     looks: readonly { look: string; looks: Looks }[],
     gate: GateView,
+    skyline: { backdrop: SkylineView; trees: THREE.Group },
   ) {
     this.#materials = materials;
+    this.#skyline = skyline.backdrop;
+    this.#scene.add(skyline.backdrop.group, skyline.trees);
     this.#gate = gate;
     for (const { look, looks: own } of looks) this.#looks.set(look, own);
     this.#host = host;
@@ -611,8 +617,12 @@ export class RanchView {
     grass.rotation.x = -Math.PI / 2;
     grass.raycast = () => undefined;
     this.#scene.add(this.#ground, grass);
-    // The edge of the world fades into the sky instead of ending.
-    this.#scene.fog = new THREE.Fog(materials.colour(scene.sky), scene.fog.near, scene.fog.far);
+    // The far grass fades into its haze, which the skyline's hills stand in, instead of ending.
+    this.#scene.fog = new THREE.Fog(
+      materials.colour(scene.fog.colour),
+      scene.fog.near,
+      scene.fog.far,
+    );
 
     // Each spot merged on its own (one mesh per colour), so the phone skips drawing the ones off
     // screen; the trees and flowers all together, and the paths as one mesh. The apple tree's
@@ -812,7 +822,7 @@ export class RanchView {
     // Clipping planes cut a forkful's shadow where it falls across the manger's edge (see HayView).
     renderer.localClippingEnabled = true;
     const materials = new Materials(data.palette, data.scene);
-    renderer.setClearColor(materials.colour(data.scene.sky));
+    renderer.setClearColor(materials.colour(data.scene.fog.colour));
     host.appendChild(renderer.domElement);
     const [unicorns, nature] = await Promise.all([
       Promise.all(
@@ -843,7 +853,27 @@ export class RanchView {
       .take(plots(data.ranch))
       .take(orchardFence(data.ranch, data.walk.areas.orchard.at, nature));
     const gate = new GateView(data.ranch.gate, nature, materials);
-    return new RanchView(host, data, renderer, materials, unicorns, built, rest, looks, gate);
+    const skyline = {
+      backdrop: new SkylineView(data, materials),
+      trees: treeline(data.skyline, nature, materials),
+    };
+    return new RanchView(
+      host,
+      data,
+      renderer,
+      materials,
+      unicorns,
+      built,
+      rest,
+      looks,
+      gate,
+      skyline,
+    );
+  }
+
+  /** How much of the skyline's rainbow shows (0 none, 1 all). */
+  set rainbow(show: number) {
+    this.#skyline.rainbow = show;
   }
 
   /** The canvas, for listening to taps on. */
@@ -2665,7 +2695,9 @@ export class RanchView {
             : lit === 'greenhouse'
               ? { background: greenhouse.colours.background, bounce: greenhouse.colours.bounce }
               : null;
-    this.#renderer.setClearColor(this.#materials.colour(inside ? inside.background : scene.sky));
+    this.#renderer.setClearColor(
+      this.#materials.colour(inside ? inside.background : scene.fog.colour),
+    );
     this.#hemi.groundColor.set(inside ? this.#materials.colour(inside.bounce) : scene.hemi.ground);
   }
 
@@ -2999,6 +3031,11 @@ export class RanchView {
     this.#aimRing.show(state.paused ? null : this.#ringAt());
     // The frame's stats count both passes (the ranch and the portrait), for ?hud.
     this.#renderer.info.reset();
+    // Outside, the skyline's backdrop behind everything (in the greenhouse too, tipped down into
+    // its panes): part of the scene, at its very back. Indoors it's hidden (from the mirrors too).
+    const outside = this.#litInside === 'ranch' || this.#litInside === 'greenhouse';
+    const tilt = this.#litInside === 'greenhouse' ? this.#data.greenhouse.skyTiltDeg : 0;
+    this.#skyline.update(this.#camera, dtS, outside, THREE.MathUtils.degToRad(tilt));
     // Inside the stable, the mirror shows the unicorn at it, and each stall's plate the one resting
     // there.
     const reflected = this.#inside ? this.#figure(atMirror(state)?.look) : undefined;

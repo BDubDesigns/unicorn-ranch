@@ -641,6 +641,59 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
 
   // Every colour named anywhere must be in the palette.
   for (const key of ['sky', 'ground', 'shadow'] as const) colour(data.scene[key], ['scene', key]);
+  colour(data.scene.fog.colour, ['scene', 'fog', 'colour']);
+  // The skyline: its colours and its trees' models.
+  const { skyline } = data;
+  colour(skyline.sky.high, ['skyline', 'sky', 'high']);
+  colour(skyline.sky.horizon, ['skyline', 'sky', 'horizon']);
+  colour(skyline.clouds.colours.top, ['skyline', 'clouds', 'colours', 'top']);
+  colour(skyline.clouds.colours.under, ['skyline', 'clouds', 'colours', 'under']);
+  for (const [index, hill] of skyline.hills.entries()) {
+    colour(hill.colour, ['skyline', 'hills', index, 'colour']);
+  }
+  for (const [index, model] of skyline.treeline.models.entries()) {
+    if (!data.ranch.nature.models.includes(model)) {
+      issue(['skyline', 'treeline', 'models', index], `No model called "${model}"`);
+    }
+  }
+  for (const [index, peak] of skyline.peaks.entries()) {
+    colour(peak.colour, ['skyline', 'peaks', index, 'colour']);
+    colour(peak.snow, ['skyline', 'peaks', index, 'snow']);
+  }
+  const { rainbow } = skyline;
+  for (const [index, key] of rainbow.colours.entries()) {
+    colour(key, ['skyline', 'rainbow', 'colours', index]);
+  }
+  // Past the clouds, so they pass in front of it.
+  if (rainbow.distance <= skyline.clouds.distance[1] + skyline.clouds.size[1] / 2) {
+    issue(['skyline', 'rainbow', 'distance'], 'Nearer than the clouds');
+  }
+  if (rainbow.width >= rainbow.radius) {
+    issue(['skyline', 'rainbow', 'width'], 'Wider than its arc');
+  }
+  for (const key of ['distance', 'liftDeg', 'size', 'puffs'] as const) {
+    if (skyline.clouds[key][1] < skyline.clouds[key][0]) {
+      issue(['skyline', 'clouds', key], 'Its most is under its least');
+    }
+  }
+  // The treeline stands outside where she walks and inside the ground's edge.
+  const [treesX, treesZ] = skyline.treeline.at;
+  const [acrossM, deepM] = skyline.treeline.radii;
+  const treesOut = Math.hypot(treesX, treesZ) + Math.max(acrossM, deepM) + skyline.treeline.spread;
+  if (treesOut >= data.scene.groundRadius) {
+    issue(['skyline', 'treeline', 'radii'], "Past the ground's edge (scene.groundRadius)");
+  }
+  for (const [area, { at, radius }] of Object.entries(data.walk.areas)) {
+    // Its nearest point to the area's middle is no nearer than its shorter radius, less how far
+    // the middles are apart.
+    const nearest =
+      Math.min(acrossM, deepM) -
+      Math.hypot(at[0] - treesX, at[1] - treesZ) -
+      skyline.treeline.spread;
+    if (nearest <= radius) {
+      issue(['skyline', 'treeline', 'radii'], `Its trees reach where she walks (${area})`);
+    }
+  }
   // The model's materials take a part its traits colour, or a palette colour.
   const parts: readonly string[] = lookParts;
   for (const [material, key] of Object.entries(data.unicorn.materials)) {

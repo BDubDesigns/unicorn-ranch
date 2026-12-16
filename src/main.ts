@@ -596,6 +596,10 @@ const view = await RanchView.create(
     : undefined,
 );
 view.settings = settings;
+// ?rainbow=<0 to 1>: how much of the skyline's rainbow shows (hidden otherwise, till it comes out
+// after rain), to look at.
+const rainbowLink = Number(params.get('rainbow'));
+if (params.has('rainbow') && rainbowLink >= 0 && rainbowLink <= 1) view.rainbow = rainbowLink;
 // Behind the title, the rest of the load: the ranch built, then every shader compiled, so her first
 // look at each place doesn't stutter.
 if (title) {
