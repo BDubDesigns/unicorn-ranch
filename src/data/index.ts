@@ -20,6 +20,7 @@ import { planting } from './planting';
 import { ranch } from './ranch';
 import { recorder } from './recorder';
 import { scene, timing } from './scene';
+import { seasons } from './seasons';
 import { settings } from './settings';
 import { skyline } from './skyline';
 import { school } from './school';
@@ -44,6 +45,7 @@ export const rawGameData: GameDataInput = {
   palette,
   wardrobe,
   holidays,
+  seasons,
   herd,
   foals,
   wedding,
