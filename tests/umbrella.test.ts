@@ -109,6 +109,7 @@ describe('the umbrella sets (her mirror’s drawers)', () => {
       parse((w) => ({
         ...w,
         sets: {
+          ...w.sets,
           umbrellas: [...w.sets.umbrellas, { id: 'empty', picture: 'star', colour: 'rainbowRed' }],
         },
       })),

@@ -119,6 +119,46 @@ async function secondVisit(page: Page, shirts: string): Promise<void> {
   await expectReady(body(page));
 }
 
+test(
+  'the real Christmas box brings all five shirts, and her mirror twinkles a Christmas drawer for them',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    test.setTimeout(90_000);
+    // The first visit: a new game, which has no Christmas drawer (only Everyday: no tabs at all).
+    await page.goto('/?named&new&test&today=2026-12-17');
+    await expectReady(body(page));
+    await page.waitForTimeout(2500);
+    expect(await call(page, 'holidays')).toMatchObject({ gifts: [] });
+    // The second visit: the box, with the shipped table's five.
+    await page.goto('/?named&test&today=2026-12-17');
+    await expectReady(body(page));
+    await expect(body(page)).toHaveAttribute(
+      'data-gift',
+      'christmas:christmas-1,christmas-2,christmas-3,christmas-4,christmas-5',
+      { timeout: 15_000 },
+    );
+    await expect(page.locator('#book .prize .item')).toHaveCount(5);
+    await pullRibbon(page);
+    await expect(body(page)).toHaveAttribute('data-unbox', 'shown', { timeout: 10_000 });
+    await expect(page.locator('#book .prize .item .picture.shirt')).toHaveCount(5);
+    await page.getByRole('button', { name: 'Yours!' }).click();
+    await expect(body(page)).not.toHaveAttribute('data-book', /.*/);
+    // At her mirror, Everyday is open and the Christmas tab twinkles till she opens it.
+    await call(page, 'atHome');
+    await expect(body(page)).toHaveAttribute('data-room', 'home');
+    const at = (await call(page, 'mirrorOnScreen')) as [number, number];
+    await page.mouse.click(at[0], at[1]);
+    await expect(body(page)).toHaveAttribute('data-home', 'mirror');
+    const tab = page.locator('[data-wear="drawer:christmas"]');
+    await expect(page.locator('[data-wear="drawer:everyday"]')).toHaveAttribute('data-on', '');
+    await expect(tab).toHaveAttribute('data-fresh', '');
+    await expect(page.locator('[data-wear="drawer:everyday"]')).not.toHaveAttribute('data-fresh');
+    await tab.click();
+    await expect(tab).not.toHaveAttribute('data-fresh');
+    await expect(page.locator('#mirror-tools [data-wear^="shirt:christmas-"]')).toHaveCount(5);
+  },
+);
+
 test('Christmas comes the second time she opens the game, even the same day, not the first', async ({
   page,
 }) => {

@@ -5,18 +5,32 @@
  * square `size` wide centred on the origin; where they overlap they're one shape (drawn in one
  * colour, so the overlap never shows).
  */
+import { holidayDrawing, holidayShapes } from './holidayMarks';
+
 export type Outline = [number, number][][];
 
 /** The shapes there are; a mark in the data must be one of these (a unit test checks). */
-export const markShapes = ['heart', 'star', 'snowflake', 'flower', 'drop', 'sun', 'berry'] as const;
+export const markShapes: readonly string[] = [
+  'heart',
+  'star',
+  'snowflake',
+  'flower',
+  'drop',
+  'sun',
+  'berry',
+  // The holiday shirts' (`holidayMarks.ts`).
+  ...holidayShapes,
+];
 
 /** Whether there's a drawing of this shape. */
-export function isMarkShape(shape: string): shape is (typeof markShapes)[number] {
-  return (markShapes as readonly string[]).includes(shape);
+export function isMarkShape(shape: string): boolean {
+  return markShapes.includes(shape);
 }
 
 /** A mark's outline, `size` across. Throws for a shape with no drawing (the data's checked). */
 export function markOutline(shape: string, size: number): Outline {
+  const holiday = holidayDrawing(shape, size);
+  if (holiday) return holiday.base;
   const s = size / 2;
   if (shape === 'heart') return [heart(s)];
   if (shape === 'star') return [star(s)];
@@ -28,9 +42,17 @@ export function markOutline(shape: string, size: number): Outline {
   throw new Error(`No drawing of a ${shape} mark`);
 }
 
-/** The outline as an SVG path (y flipped: the page's y runs down). */
-export function markPath(shape: string, size: number): string {
-  return markOutline(shape, size)
+/**
+ * What's drawn over a mark in its accent colour (a tree's star, a ghost's face): empty for the
+ * marks that are one colour, which is all but the holiday ones.
+ */
+export function markDetail(shape: string, size: number): Outline {
+  return holidayDrawing(shape, size)?.detail ?? [];
+}
+
+/** An outline as an SVG path (y flipped: the page's y runs down). */
+function svgPath(outline: Outline): string {
+  return outline
     .map(
       (ring) =>
         ring
@@ -38,6 +60,16 @@ export function markPath(shape: string, size: number): string {
           .join('') + 'Z',
     )
     .join('');
+}
+
+/** The outline as an SVG path (y flipped: the page's y runs down). */
+export function markPath(shape: string, size: number): string {
+  return svgPath(markOutline(shape, size));
+}
+
+/** What's drawn over it (`markDetail`) as an SVG path; empty for a mark that's one colour. */
+export function markDetailPath(shape: string, size: number): string {
+  return svgPath(markDetail(shape, size));
 }
 
 /** A heart: four soft curves, its point down. */

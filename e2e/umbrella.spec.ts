@@ -145,40 +145,69 @@ test('there are no reactions in dry weather', async ({ page }) => {
   expect(await tagSeen(page, 'rain-react')).toEqual([]);
 });
 
+/** In her house, up at her mirror. */
+async function atMirror(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as Hooks).atHome();
+  });
+  await expect(body(page)).toHaveAttribute('data-room', 'home');
+  const at = await page.evaluate(() => (window as unknown as Hooks).mirrorOnScreen());
+  if (!at) throw new Error('Her mirror is not on the screen');
+  await page.mouse.click(at[0], at[1]);
+  await expect(body(page)).toHaveAttribute('data-room', 'homeMirror');
+}
+
+/** What the mirror offers now, by data-wear. */
+const wearing = (page: Page) =>
+  page
+    .locator('#mirror-tools .wear')
+    .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear']));
+
+test('a new game has one umbrella and nothing to choose: the mirror offers none', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/?named&new&test');
+  await expectReady(body(page));
+  await atMirror(page);
+  expect((await wearing(page)).filter((w) => w?.includes('umbrella'))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test(
-  'her mirror has a third row for her umbrellas: she taps one and it is the one she opens',
+  'her umbrellas are in drawers at her mirror: a tab for each set, she opens one and taps an umbrella',
   { tag: '@sideways' },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&new&test&umbrellas=umbrella-christmas-1,umbrella-valentines-1');
     await expectReady(body(page));
-    await page.evaluate(() => {
-      (window as unknown as Hooks).atHome();
-    });
-    await expect(body(page)).toHaveAttribute('data-room', 'home');
-    const at = await page.evaluate(() => (window as unknown as Hooks).mirrorOnScreen());
-    if (!at) throw new Error('Her mirror is not on the screen');
-    await page.mouse.click(at[0], at[1]);
-    await expect(body(page)).toHaveAttribute('data-room', 'homeMirror');
-    // Hair, shirts, then umbrellas; her own (the rainbow one) is chosen to begin with.
-    const wears = await page
-      .locator('#mirror-tools .wear')
-      .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear']));
+    await atMirror(page);
+    // The drawer with the one she carries (everyday) is open; a tab for each set she has one of.
+    let wears = await wearing(page);
+    expect(wears.filter((w) => w?.startsWith('umbrella-drawer:'))).toEqual([
+      'umbrella-drawer:everyday',
+      'umbrella-drawer:christmas',
+      'umbrella-drawer:valentines',
+    ]);
+    expect(wears.filter((w) => w?.startsWith('umbrella:'))).toEqual(['umbrella:rainbow']);
+    // (Her shirts have one drawer: no tabs for them.)
+    expect(wears.some((w) => w?.startsWith('drawer:'))).toBe(false);
+    await expect(page.locator('[data-wear="umbrella:rainbow"]')).toHaveAttribute('data-on', '');
+    await expect(page.locator('[data-wear="umbrella-drawer:everyday"]')).toHaveAttribute(
+      'data-on',
+      '',
+    );
+    // Open the Valentine's drawer: its umbrella is there, and it's the one she then carries.
+    await page.locator('[data-wear="umbrella-drawer:valentines"]').click();
+    const hearts = page.locator('[data-wear="umbrella:umbrella-valentines-1"]');
+    await expect(hearts).toBeVisible();
+    await expect(hearts).not.toHaveAttribute('data-on');
+    wears = await wearing(page);
     expect(wears.filter((w) => w?.startsWith('umbrella:'))).toEqual([
-      'umbrella:rainbow',
-      'umbrella:umbrella-christmas-1',
       'umbrella:umbrella-valentines-1',
     ]);
-    expect(wears.findIndex((w) => w?.startsWith('umbrella:'))).toBeGreaterThan(
-      wears.findIndex((w) => w?.startsWith('shirt:')),
-    );
-    const rainbow = page.locator('[data-wear="umbrella:rainbow"]');
-    const hearts = page.locator('[data-wear="umbrella:umbrella-valentines-1"]');
-    await expect(rainbow).toHaveAttribute('data-on', '');
-    await expect(hearts).not.toHaveAttribute('data-on');
     await hearts.click();
     await expect(hearts).toHaveAttribute('data-on', '');
-    await expect(rainbow).not.toHaveAttribute('data-on');
     const { umbrella } = await page.evaluate(() => (window as unknown as Hooks).outfit());
     expect(umbrella).toBe('umbrella-valentines-1');
     // Her hair and shirt are as they were.

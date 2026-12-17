@@ -127,7 +127,8 @@ export function stepHome(state: GameState, dt: number, data: GameData): GameStat
 /**
  * Her closet with these put in it (each a name in the wardrobe's hair or shirts, or written
  * "hair:loose" or "shirt:sunny" when a name is both), as the sticker book's rows would: for tests
- * and try-on links. Names the wardrobe hasn't got are left out (and listed in `unknown`).
+ * and try-on links. Names the wardrobe hasn't got are left out (and listed in `unknown`). "all" is
+ * every hair style and shirt there is (to try the lot at her mirror).
  */
 export function grantCloset(
   closet: Closet,
@@ -139,6 +140,11 @@ export function grantCloset(
   let hair = [...closet.hair];
   let worn = [...closet.shirts];
   for (const entry of names) {
+    if (entry === 'all') {
+      hair = [...hair, ...Object.keys(styles).filter((h) => !hair.includes(h))];
+      worn = [...worn, ...Object.keys(shirts).filter((shirt) => !worn.includes(shirt))];
+      continue;
+    }
     const [kind, name] = entry.includes(':') ? entry.split(':', 2) : [null, entry];
     if (!name) continue;
     const isHair = (kind === null || kind === 'hair') && name in styles;

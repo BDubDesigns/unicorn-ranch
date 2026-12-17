@@ -81,7 +81,10 @@ describe('her closet at the mirror', () => {
       wardrobe: {
         ...data.wardrobe,
         hair: { ...data.wardrobe.hair, bob: pigtails },
-        shirts: { ...data.wardrobe.shirts, dots: { colour: 'shirt', patch: 'rainbow' } },
+        shirts: {
+          ...data.wardrobe.shirts,
+          dots: { set: 'everyday', colour: 'shirt', patch: 'rainbow' },
+        },
       },
     };
     const closet = grantCloset(newGame(more).closet, ['bob', 'dots'], more).closet;
@@ -107,6 +110,24 @@ describe('her closet at the mirror', () => {
     expect(unknown).toEqual(['cape', 'hair:sunny']);
     // Granting what she has already changes nothing.
     expect(grantCloset(closet, ['loose'], data).closet).toEqual(closet);
+  });
+
+  it('grants every hair style and shirt there is for ?closet=all, the starters first', () => {
+    const { closet, unknown } = grantCloset(newGame(data).closet, ['all'], data);
+    expect(unknown).toEqual([]);
+    expect([...closet.shirts].sort()).toEqual(Object.keys(data.wardrobe.shirts).sort());
+    expect([...closet.hair].sort()).toEqual(Object.keys(data.wardrobe.hair).sort());
+    expect(closet.shirts.slice(0, starters.shirts.length)).toEqual(starters.shirts);
+  });
+
+  it('keeps every holiday shirt out of the starters and the prizes (her first session stays uncluttered)', () => {
+    const holiday = Object.keys(data.wardrobe.shirts).filter((name) => /-\d+$/.test(name));
+    expect(holiday.length).toBeGreaterThan(0);
+    const prizes = data.stickers.prizes.map((p) => (p.kind === 'shirt' ? p.shirt : ''));
+    for (const name of holiday) {
+      expect(starters.shirts).not.toContain(name);
+      expect(prizes).not.toContain(name);
+    }
   });
 });
 

@@ -87,6 +87,29 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     });
     if (!list.includes(own)) issue(at, `Her own (${own}) is one of her starters`);
   }
+  // Sets (her mirror's drawers), for each kind of thing that has them: each id once, drawn by a
+  // mark, on a palette colour; everything in one that exists, and every set holds at least one
+  // (an empty drawer could never show).
+  for (const kind of ['shirts', 'umbrellas'] as const) {
+    const ids = new Set<string>();
+    const things: Record<string, { set: string }> = wardrobe[kind];
+    const noun = kind.slice(0, -1);
+    const filled = new Set(Object.values(things).map((look) => look.set));
+    const marks = Object.fromEntries(data.marks.map((m) => [m, true]));
+    wardrobe.sets[kind].forEach((set, i) => {
+      const at: Path = ['wardrobe', 'sets', kind, i];
+      if (ids.has(set.id)) issue([...at, 'id'], `Two sets are called "${set.id}"`);
+      ids.add(set.id);
+      known(marks, set.picture, [...at, 'picture'], 'mark');
+      colour(set.colour, [...at, 'colour']);
+      if (!filled.has(set.id)) issue(at, `No ${noun} is in the "${set.id}" set`);
+    });
+    for (const [thing, look] of Object.entries(things)) {
+      if (!ids.has(look.set)) {
+        issue(['wardrobe', kind, thing, 'set'], `"${look.set}" is not one of the ${noun} sets`);
+      }
+    }
+  }
   // The holidays (core/holidays.ts): each once, its day a real one (a fixed Feb 29 never comes
   // round most years), its shirts in the wardrobe, and each shirt for one holiday only, never a
   // starter or a sticker prize (a shirt she has already would be no present). An empty list is fine.
@@ -106,7 +129,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         `Month ${String(when.month)} has no day ${String(when.day)}`,
       );
     }
-    if (holiday.mark) colour(holiday.mark.colour, at('mark', 'colour'));
+    if (holiday.mark) {
+      colour(holiday.mark.colour, at('mark', 'colour'));
+      known(
+        Object.fromEntries(data.marks.map((m) => [m, true])),
+        holiday.mark.shape,
+        at('mark', 'shape'),
+        'mark',
+      );
+    }
     holiday.shirts.forEach((shirt, i) => {
       known(wardrobe.shirts, shirt, at('shirts', i), 'shirt');
       if (wardrobe.starters.shirts.includes(shirt) || prizes.has(`shirt:${shirt}`)) {
@@ -154,28 +185,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         issue(at('mark', 'size'), 'A mark that big overlaps its neighbours');
     }
   }
-  // Sets (her mirror's drawers): each id once, on a palette colour; every umbrella in one that
-  // exists, and every set holds at least one umbrella (an empty drawer could never show). (Their
-  // `picture`s are marks: checked against the marks once the holiday marks have landed, with the
-  // shirts' sets.) No starter is in a holiday's set: her first closet is the everyday ones only.
+  // No umbrella starter is in a holiday's set: her first closet is the everyday ones only.
   {
-    const ids = new Set<string>();
-    const filled = new Set(Object.values(wardrobe.umbrellas).map((look) => look.set));
-    wardrobe.sets.umbrellas.forEach((set, i) => {
-      const at: Path = ['wardrobe', 'sets', 'umbrellas', i];
-      if (ids.has(set.id)) issue([...at, 'id'], `Two sets are called "${set.id}"`);
-      ids.add(set.id);
-      colour(set.colour, [...at, 'colour']);
-      if (!filled.has(set.id)) issue(at, `No umbrella is in the "${set.id}" set`);
-    });
-    for (const [id, look] of Object.entries(wardrobe.umbrellas)) {
-      if (!ids.has(look.set)) {
-        issue(
-          ['wardrobe', 'umbrellas', id, 'set'],
-          `"${look.set}" is not one of the umbrella sets`,
-        );
-      }
-    }
     const first = wardrobe.sets.umbrellas[0]?.id;
     for (const [i, id] of wardrobe.starters.umbrellas.entries()) {
       const set = wardrobe.umbrellas[id]?.set;
@@ -867,6 +878,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         'mark',
       );
       colour(look.patch.colour, [...at, 'colour']);
+      if (look.patch.accent !== undefined) colour(look.patch.accent, [...at, 'accent']);
     }
   }
   for (const [index, key] of data.hero.doll.rainbow.arcs.entries()) {
