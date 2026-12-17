@@ -22,6 +22,8 @@ export interface Picks {
   mirror: 'stable' | 'home';
   key: string;
   picks: () => Pick[];
+  /** A row of more buttons than this is one strip to swipe along (none: always laid out in full). */
+  stripAbove?: number;
 }
 
 /**
@@ -44,14 +46,22 @@ export class MirrorPicker {
     const now = offer?.key ?? '';
     if (now === this.#shown) return;
     this.#shown = now;
+    // A strip she's swiped along keeps its place when a tap rebuilds the buttons.
+    const swiped = new Map<string, number>();
+    for (const strip of this.#root.querySelectorAll<HTMLElement>('.group.strip')) {
+      swiped.set(strip.dataset['row'] ?? '', Math.max(strip.scrollLeft, strip.scrollTop));
+    }
     this.#root.hidden = offer === null;
     if (offer) this.#root.dataset['mirror'] = offer.mirror;
+    const picks = offer ? offer.picks() : [];
+    const counts = new Map<string | undefined, number>();
+    for (const pick of picks) counts.set(pick.row, (counts.get(pick.row) ?? 0) + 1);
     // Each row's buttons in a group of their own: upright the groups aren't boxes at all (their
     // buttons flow along the bottom, a row each: `row-end`); sideways each is a block of its own.
     const shown: HTMLElement[] = [];
     let group: HTMLElement | undefined;
     let row: string | undefined;
-    for (const pick of offer ? offer.picks() : []) {
+    for (const pick of picks) {
       if (group && pick.row !== row) {
         const end = document.createElement('span');
         end.className = 'row-end';
@@ -61,12 +71,21 @@ export class MirrorPicker {
       if (!group) {
         group = document.createElement('div');
         group.className = 'group';
+        group.dataset['row'] = pick.row ?? '';
+        if ((counts.get(pick.row) ?? 0) > (offer?.stripAbove ?? Infinity)) {
+          group.classList.add('strip');
+        }
         shown.push(group);
       }
       row = pick.row;
       group.append(button(pick));
     }
     this.#root.replaceChildren(...shown);
+    for (const strip of this.#root.querySelectorAll<HTMLElement>('.group.strip')) {
+      const at = swiped.get(strip.dataset['row'] ?? '') ?? 0;
+      strip.scrollLeft = at;
+      strip.scrollTop = at;
+    }
   }
 }
 

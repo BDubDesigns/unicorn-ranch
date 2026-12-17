@@ -401,7 +401,7 @@ if (params.has('trough')) {
 }
 // ?closet=loose,sunny puts those hair styles and shirts in her closet, as the sticker book's rows
 // would (to try her mirror at home without filling rows first); write hair:name or shirt:name if a
-// name is both. Names that aren't in the wardrobe are left out with a warning.
+// name is both; ?closet=all puts in every one there is. Names that aren't in the wardrobe are left out with a warning.
 const closetLink = params.get('closet');
 if (closetLink !== null) {
   const granted = grantCloset(

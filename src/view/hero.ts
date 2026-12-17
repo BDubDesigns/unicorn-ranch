@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { HairStyle, Hero, Joints, Limb, Wardrobe } from '../data';
 import { hairLayout } from './hairLayout';
-import { markGeometry } from './mark';
+import { markDetailGeometry, markGeometry } from './mark';
 import type { Materials } from './materials';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
@@ -48,6 +48,8 @@ export class HeroDoll {
   readonly #cloth: THREE.Mesh[] = [];
   readonly #rainbow = new THREE.Group();
   #mark: THREE.Mesh | null = null;
+  /** What's drawn over a holiday mark, in its accent colour (a tree's star, a ghost's face). */
+  #accent: THREE.Mesh | null = null;
   /** Her name (hero.ts), for the name tee's lettering. */
   readonly #name: string;
   /**
@@ -213,18 +215,37 @@ export class HeroDoll {
       this.#body.remove(this.#mark);
       this.#mark = null;
     }
+    if (this.#accent) {
+      this.#accent.geometry.dispose();
+      this.#body.remove(this.#accent);
+      this.#accent = null;
+    }
     if (typeof look.patch === 'object' && 'text' in look.patch) {
       const { width, height, centreY } = this.#config.name;
       this.#mark = new THREE.Mesh(
         printedOn(width, height, centreY),
-        lettering(this.#name, width / height, this.#materials.colour(look.patch.colour)),
+        lettering(
+          look.patch.text === 'name' ? this.#name : look.patch.text,
+          width / height,
+          this.#materials.colour(look.patch.colour),
+        ),
       );
       this.#body.add(this.#mark);
     } else if (typeof look.patch === 'object') {
-      const { size, centreY } = this.#config.patch;
+      const { centreY } = this.#config.patch;
+      const size = this.#config.patch.size * (look.patch.scale ?? 1);
       const geometry = sewnOn(markGeometry(look.patch.mark, size), centreY);
       this.#mark = new THREE.Mesh(geometry, this.#materials.get(look.patch.colour, { rim: false }));
       this.#body.add(this.#mark);
+      // A holiday mark's second colour, sewn on over the first.
+      const detail = markDetailGeometry(look.patch.mark, size);
+      if (detail && look.patch.accent !== undefined) {
+        this.#accent = new THREE.Mesh(
+          sewnOn(detail, centreY, patchLift * 2),
+          this.#materials.get(look.patch.accent, { rim: false }),
+        );
+        this.#body.add(this.#accent);
+      }
     }
     this.#shirtWorn = name;
   }
@@ -375,6 +396,9 @@ function add(
   return mesh;
 }
 
+/** How far a sewn-on mark sits off the cloth (m); what's sewn over it sits twice as far. */
+const patchLift = 0.003;
+
 /** How far forward the shirt's front is at this point on it (m): where a patch is sewn on. */
 function shirtFront(x: number, y: number): number {
   // The capsule's round ends above and below its straight middle.
@@ -449,14 +473,18 @@ function lettering(name: string, aspect: number, colour: number): THREE.MeshBasi
  * `centreY` up: cut into small triangles so it bends round the shirt's curve, each point laid just
  * off the cloth (a big flat triangle would cut into the cloth in its middle).
  */
-function sewnOn(flat: THREE.BufferGeometry, centreY: number): THREE.BufferGeometry {
+function sewnOn(
+  flat: THREE.BufferGeometry,
+  centreY: number,
+  lift = patchLift,
+): THREE.BufferGeometry {
   const geometry = subdivided(flat.index ? flat.toNonIndexed() : flat, 3);
   flat.dispose();
   const position = geometry.getAttribute('position');
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const y = position.getY(i) + centreY;
-    position.setXYZ(i, x, y, shirtFront(x, y) + 0.003);
+    position.setXYZ(i, x, y, shirtFront(x, y) + lift);
   }
   geometry.deleteAttribute('normal');
   geometry.deleteAttribute('uv');

@@ -740,6 +740,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         'mark',
       );
       colour(look.patch.colour, [...at, 'colour']);
+      if (look.patch.accent !== undefined) colour(look.patch.accent, [...at, 'accent']);
     }
   }
   for (const [index, key] of data.hero.doll.rainbow.arcs.entries()) {

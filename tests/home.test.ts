@@ -97,6 +97,24 @@ describe('her closet at the mirror', () => {
     // Granting what she has already changes nothing.
     expect(grantCloset(closet, ['loose'], data).closet).toEqual(closet);
   });
+
+  it('grants every hair style and shirt there is for ?closet=all, the starters first', () => {
+    const { closet, unknown } = grantCloset(newGame(data).closet, ['all'], data);
+    expect(unknown).toEqual([]);
+    expect([...closet.shirts].sort()).toEqual(Object.keys(data.wardrobe.shirts).sort());
+    expect([...closet.hair].sort()).toEqual(Object.keys(data.wardrobe.hair).sort());
+    expect(closet.shirts.slice(0, starters.shirts.length)).toEqual(starters.shirts);
+  });
+
+  it('keeps the draft holiday shirts out of every starter and prize (test link only)', () => {
+    const holiday = Object.keys(data.wardrobe.shirts).filter((name) => /-\d+$/.test(name));
+    expect(holiday.length).toBeGreaterThan(0);
+    const prizes = data.stickers.prizes.map((p) => (p.kind === 'shirt' ? p.shirt : ''));
+    for (const name of holiday) {
+      expect(starters.shirts).not.toContain(name);
+      expect(prizes).not.toContain(name);
+    }
+  });
 });
 
 describe('her house', () => {

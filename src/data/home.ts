@@ -151,6 +151,9 @@ export const home = {
     hair: { at: [0, 0.82], half: 0.36, yaw: 0.65 },
     shirt: { at: [0, 0.42], half: 0.26, yaw: 0 },
   },
+  // Two rows of five upright; more of one kind than that and its row is one strip to swipe along
+  // (Design Lab: a closet of 35 shirts covered her).
+  picks: { stripAbove: 10 },
   camera: {
     // The whole room from inside its front: the wardrobe and bed left, the mirror right with her
     // at it (her face in the glass), the window between.

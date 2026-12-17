@@ -178,6 +178,26 @@
       #mirror-tools .group {
         display: contents;
       }
+      /*
+       * A row with more buttons than the layout holds (a closet full of shirts, home.picks) is one
+       * strip to swipe along, over the others' row; her swipes along it keep its place.
+       */
+      #mirror-tools .group.strip {
+        display: flex;
+        flex: 0 0 100%;
+        flex-wrap: nowrap;
+        gap: calc(6 * var(--u));
+        overflow-x: auto;
+        overscroll-behavior: contain;
+        scroll-snap-type: x proximity;
+        padding: calc(8 * var(--u));
+        margin: calc(-8 * var(--u));
+        scrollbar-width: none;
+      }
+      #mirror-tools .group.strip .wear {
+        flex: none;
+        scroll-snap-align: start;
+      }
       /* The end of a row (her hair styles, then her shirts above them). */
       #mirror-tools .row-end {
         flex-basis: 100%;
@@ -3228,6 +3248,19 @@
       }
       :root[data-wide] #mirror-tools .wear {
         pointer-events: auto;
+      }
+      /* A strip of shirts (more than the layout holds): along the bottom, left of the ✓, three and a half in view, clear of her hair styles. */
+      :root[data-wide] #mirror-tools .group ~ .group.strip {
+        top: auto;
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        left: auto;
+        right: calc(max(calc(16 * var(--u)), env(safe-area-inset-right)) + 96 * var(--u));
+        width: calc(225 * var(--u));
+        flex-flow: row nowrap;
+        align-content: normal;
+        pointer-events: auto;
+        overflow-x: auto;
+        overflow-y: hidden;
       }
       /*
        * The barn (queue 10): the resting one stepped forward, its 🪞 and ☀️ in a column down the
