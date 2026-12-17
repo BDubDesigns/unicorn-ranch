@@ -259,10 +259,10 @@ export const wardrobe = {
   // thing she'll sort this way.
   sets: {
     shirts: [
-      { id: 'everyday', picture: 'flower', colour: 'patchLilac' },
+      { id: 'everyday', picture: 'star', colour: 'patchLilac' },
       { id: 'christmas', picture: 'tree', colour: 'patchCherry' },
       { id: 'halloween', picture: 'pumpkin', colour: 'patchOrange' },
-      { id: 'thanksgiving', picture: 'turkey', colour: 'patchBrown' },
+      { id: 'thanksgiving', picture: 'leaf', colour: 'patchBrown' },
       { id: 'newyears', picture: 'firework', colour: 'patchInk' },
       { id: 'valentines', picture: 'heart', colour: 'patchRose' },
       { id: 'stpatricks', picture: 'shamrock', colour: 'patchPine' },

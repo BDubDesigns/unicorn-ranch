@@ -147,9 +147,11 @@ export class MirrorPicker {
       shelves.push({ shelf, rail, row, moved });
     }
     this.#root.replaceChildren(...shelves.map(({ shelf }) => shelf));
-    // Now they're on the page and have a size: put each rail back where she'd swiped it (or at what
-    // she's wearing, the first time and in a new drawer), and give it its arrows.
+    // Now they're on the page and have a size: give each its arrows (which take their room, so the
+    // rail's width is what it'll be), then put it back where she'd swiped it (or at what she's
+    // wearing, the first time and in a new drawer).
     for (const { shelf, rail, row, moved } of shelves) {
+      this.#stops.push(railArrows(rail, shelf, this.#arrows, this.#look.arrowPx));
       const at = moved ? undefined : swiped.get(row);
       if (at === undefined) {
         const on = rail.querySelector<HTMLElement>('[data-on]');
@@ -159,7 +161,6 @@ export class MirrorPicker {
       } else {
         rail.scrollLeft = at;
       }
-      this.#stops.push(railArrows(rail, shelf, this.#arrows, this.#look.arrowPx));
     }
   }
 }

@@ -155,7 +155,7 @@ export const home = {
   // rail to swipe along when it holds more than fits, with the stable's arrows (rest.arrows) but
   // `arrowPx` across (a row's buttons are 60 tall). A drawer opens in `openMs` ms; a tab that gained
   // shirts since she last looked sparkles, a twinkle every `sparkleS` s.
-  picks: { arrowPx: 44, openMs: 240, sparkleS: 1.8 },
+  picks: { arrowPx: 40, openMs: 240, sparkleS: 1.8 },
   camera: {
     // The whole room from inside its front: the wardrobe and bed left, the mirror right with her
     // at it (her face in the glass), the window between.

@@ -240,7 +240,8 @@
         visibility: hidden;
       }
       #mirror-tools .shelf[data-scrolls] .rail {
-        padding-inline: calc(4 * var(--u));
+        padding-inline: calc(8 * var(--u));
+        scroll-padding-inline: calc(8 * var(--u));
         margin-inline: 0;
       }
       /*
@@ -252,7 +253,7 @@
         position: relative;
         border-radius: 28%;
         background: var(--tab);
-        padding: calc(9 * var(--u));
+        padding: calc(6 * var(--u));
         opacity: 0.85;
       }
       #mirror-tools .wear.tab svg {
@@ -3369,21 +3370,21 @@
         top: var(--mirror-top);
         bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
         left: max(calc(12 * var(--u)), env(safe-area-inset-left));
-        width: calc(126 * var(--u));
+        width: calc(192 * var(--u));
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] {
         top: calc(max(calc(14 * var(--u)), env(safe-area-inset-top)) + 52 * var(--u));
         bottom: calc(max(calc(16 * var(--u)), env(safe-area-inset-bottom)) + 96 * var(--u));
         right: max(calc(16 * var(--u)), env(safe-area-inset-right));
         left: auto;
-        width: calc(192 * var(--u));
+        width: calc(264 * var(--u));
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='drawers'] {
         top: auto;
         bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
         right: calc(max(calc(16 * var(--u)), env(safe-area-inset-right)) + 96 * var(--u));
         left: auto;
-        width: calc(225 * var(--u));
+        width: calc(246 * var(--u));
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='hair'] .rail,
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] .rail {
@@ -3393,6 +3394,10 @@
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='hair'] .rail {
         flex-flow: column-reverse wrap;
+      }
+      /* The open drawer's shirts hug the right edge (fewer columns leave her mirror clear); a block too wide scrolls from its left. */
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] .rail {
+        align-content: safe flex-end;
       }
       /*
        * The barn (queue 10): the resting one stepped forward, its 🪞 and ☀️ in a column down the

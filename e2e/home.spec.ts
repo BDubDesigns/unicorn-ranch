@@ -177,6 +177,29 @@ async function expectRowsClear(page: Page): Promise<void> {
   }
 }
 
+/**
+ * Taps a row's right arrow and waits for the (smooth) scroll it starts to come to rest; the arrow
+ * may be on its way out as the row ends, so it's looked at again at rest, not before.
+ */
+async function scrollOn(row: ReturnType<Page['locator']>): Promise<void> {
+  const rail = row.locator('.rail');
+  const before = await rail.evaluate((node) => node.scrollLeft);
+  await row.locator('.scroll-arrow[data-way="right"]').click();
+  await expect.poll(() => rail.evaluate((node) => node.scrollLeft)).toBeGreaterThan(before);
+  let last = -1;
+  await expect
+    .poll(
+      async () => {
+        const now = await rail.evaluate((node) => node.scrollLeft);
+        const rest = now === last;
+        last = now;
+        return rest;
+      },
+      { intervals: [150] },
+    )
+    .toBe(true);
+}
+
 /** The shirts her open drawer shows, in order. */
 async function shownShirts(page: Page): Promise<string[]> {
   return page
@@ -251,11 +274,7 @@ test(
     await expect(tabRow).toHaveAttribute('data-arrows', 'right');
     const lastTab = page.locator(`[data-wear="drawer:${sets.at(-1) ?? ''}"]`);
     for (let i = 0; i < 12 && (await tabRow.getAttribute('data-arrows')) !== 'left'; i++) {
-      const before = await tabRow.locator('.rail').evaluate((rail) => rail.scrollLeft);
-      await tabRow.locator('.scroll-arrow[data-way="right"]').click();
-      await expect
-        .poll(() => tabRow.locator('.rail').evaluate((rail) => rail.scrollLeft))
-        .toBeGreaterThan(before);
+      await scrollOn(tabRow);
     }
     await expect(tabRow).toHaveAttribute('data-arrows', 'left');
     const [row, last] = [await rect(tabRow.locator('.rail')), await rect(lastTab)];
@@ -271,60 +290,55 @@ test(
           .map(([name]) => `shirt:${name}`)
           .sort(),
       );
-      // Only the everyday drawer (seven) is more than a row holds; the holidays' (five at most) fit.
-      const more = page.locator('#mirror-tools .shelf[data-row="shirt"]');
-      if (id === 'everyday') await expect(more).toHaveAttribute('data-arrows', 'right');
-      else await expect(more).not.toHaveAttribute('data-arrows');
+      // The holidays' drawers (five at most) fit a row; none has arrows.
+      if (id !== 'everyday') {
+        await expect(page.locator('#mirror-tools .shelf[data-row="shirt"]')).not.toHaveAttribute(
+          'data-arrows',
+        );
+      }
     }
     expect(errors).toEqual([]);
   },
 );
 
-test(
-  'a drawer with more shirts than fit scrolls along to its last, which she wears',
-  { tag: ['@wide', '@sideways'] },
-  async ({ page }) => {
-    const errors = watchErrors(page);
-    const body = page.locator('body');
-    await page.goto('/?named&new&test&closet=all');
-    await expectReady(body);
-    await atMirror(page);
-    await expectRowsClear(page);
-    const shirts = drawerShirts('everyday', Object.keys(wardrobe.shirts));
-    const last = shirts.at(-1) ?? '';
-    const shelf = page.locator('#mirror-tools .shelf[data-row="shirt"]');
-    await expect(shelf).toHaveAttribute('data-arrows', 'right');
-    // The first is in view in the rail; the last is out of reach till she's scrolled on.
-    const inRail = async (shirt: string): Promise<boolean> => {
-      const [b, r] = [
-        await rect(page.locator(`[data-wear="shirt:${shirt}"]`)),
-        await rect(shelf.locator('.rail')),
-      ];
-      return (
-        b.left >= r.left - 1 &&
-        b.right <= r.right + 1 &&
-        b.top >= r.top - 1 &&
-        b.bottom <= r.bottom + 1
-      );
-    };
-    expect(await inRail(shirts[0] ?? '')).toBe(true);
-    expect(await inRail(last)).toBe(false);
-    for (let i = 0; i < 6 && !(await inRail(last)); i++) {
-      const before = await shelf.locator('.rail').evaluate((rail) => rail.scrollLeft);
-      await shelf.locator('.scroll-arrow[data-way="right"]').click();
-      await expect
-        .poll(() => shelf.locator('.rail').evaluate((rail) => rail.scrollLeft))
-        .toBeGreaterThan(before);
-    }
-    expect(await inRail(last)).toBe(true);
-    // She wears it, and the row keeps its place when the buttons are rebuilt.
-    await page.locator(`[data-wear="shirt:${last}"]`).click();
-    await expect(body).toHaveAttribute('data-shirt', last);
-    await expect(page.locator(`[data-wear="shirt:${last}"]`)).toHaveAttribute('data-on', '');
-    expect(await inRail(last)).toBe(true);
-    expect(errors).toEqual([]);
-  },
-);
+// (Upright only: sideways the shirts' block is four columns wide, which holds all seven.)
+test('a drawer with more shirts than fit scrolls along to its last, which she wears', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const body = page.locator('body');
+  await page.goto('/?named&new&test&closet=all');
+  await expectReady(body);
+  await atMirror(page);
+  await expectRowsClear(page);
+  const shirts = drawerShirts('everyday', Object.keys(wardrobe.shirts));
+  const last = shirts.at(-1) ?? '';
+  const shelf = page.locator('#mirror-tools .shelf[data-row="shirt"]');
+  await expect(shelf).toHaveAttribute('data-arrows', 'right');
+  // The first is in view in the rail; the last is out of reach till she's scrolled on.
+  const inRail = async (shirt: string): Promise<boolean> => {
+    const [b, r] = [
+      await rect(page.locator(`[data-wear="shirt:${shirt}"]`)),
+      await rect(shelf.locator('.rail')),
+    ];
+    return (
+      b.left >= r.left - 1 &&
+      b.right <= r.right + 1 &&
+      b.top >= r.top - 1 &&
+      b.bottom <= r.bottom + 1
+    );
+  };
+  expect(await inRail(shirts[0] ?? '')).toBe(true);
+  expect(await inRail(last)).toBe(false);
+  for (let i = 0; i < 6 && !(await inRail(last)); i++) await scrollOn(shelf);
+  expect(await inRail(last)).toBe(true);
+  // She wears it, and the row keeps its place when the buttons are rebuilt.
+  await page.locator(`[data-wear="shirt:${last}"]`).click();
+  await expect(body).toHaveAttribute('data-shirt', last);
+  await expect(page.locator(`[data-wear="shirt:${last}"]`)).toHaveAttribute('data-on', '');
+  expect(await inRail(last)).toBe(true);
+  expect(errors).toEqual([]);
+});
 
 test('a ?pose= link pins the dance pose she twirls in at her mirror', async ({ page }) => {
   const errors = watchErrors(page);

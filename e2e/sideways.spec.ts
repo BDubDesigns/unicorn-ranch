@@ -319,7 +319,7 @@ const screens: Screen[] = [
   {
     name: 'her mirror at home on a new game: hair down the left, the open drawer of shirts down the right, its tabs along the bottom',
     at: '/?named&new&test',
-    least: 44,
+    least: 40,
     go: async (page) => {
       await call(page, 'atHome');
       await expect(body(page)).toHaveAttribute('data-room', 'home');
@@ -330,7 +330,7 @@ const screens: Screen[] = [
   {
     name: 'her mirror at home with every drawer, its rows scrolling with their arrows',
     at: '/?named&new&test&closet=all',
-    least: 44,
+    least: 40,
     go: async (page) => {
       await call(page, 'atHome');
       await expect(body(page)).toHaveAttribute('data-room', 'home');
@@ -441,7 +441,7 @@ const screens: Screen[] = [
   },
   {
     name: 'the grown-ups’ menu, its sections side by side',
-    least: 44,
+    least: 40,
     go: async (page) => {
       for (const corner of logs.gesture.pattern) {
         await page.touchscreen.tap(
