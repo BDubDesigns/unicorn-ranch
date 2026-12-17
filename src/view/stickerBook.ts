@@ -1,10 +1,10 @@
 import type { GameState } from '../core/state';
-import { inRowNow, prizeName, rowsOf } from '../core/stickers';
+import { inRowNow, prizeName, rowsOf, type GiftItem, type OpenGift } from '../core/stickers';
 import type { GameData, Prize, Sticker } from '../data';
 import { cssColour } from './frameArt';
 import { hairPicture } from './hairArt';
+import { isMarkShape, markPath } from './markShape';
 import { umbrellaPicture } from './umbrellaPicture';
-import { markPath } from './markShape';
 import { treatTexture } from './thought';
 
 /** What the sticker book hands back: her taps and drags, and the sounds they make. */
@@ -95,7 +95,10 @@ export class StickerBook {
   #prizeAtS = 0;
   #prizeShown = false;
   #unbox: 'tied' | 'pulling' | 'open' | 'shown' = 'tied';
-  #chimed = false;
+  /** How many of the box's items have risen with their chime, and how many it holds. */
+  #chimes = 0;
+  #items = 1;
+  readonly #bow: HTMLElement;
   readonly #tail: HTMLButtonElement;
   /** Her finger on the ribbon's tail: its pointer and where it went down (screen px). */
   #pull: { pointer: number; x: number; y: number } | null = null;
@@ -158,6 +161,7 @@ export class StickerBook {
       '--sides': s(unbox.sidesS),
       '--rise-at': s(unbox.riseAtS),
       '--rise': s(unbox.riseS),
+      '--item-gap': s(unbox.itemGapS),
       '--sparkle': s(unbox.sparkleS),
     });
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
@@ -218,8 +222,9 @@ export class StickerBook {
     lid.append(across, overLid);
     const bow = document.createElement('div');
     bow.className = 'bow';
-    bow.innerHTML = bowPicture();
+    bow.innerHTML = bowPicture(null);
     cube.append(bow);
+    this.#bow = bow;
     // The end down the front, lying on it (a button: a thing she touches, laid out and checked as
     // one, upright and sideways).
     this.#tail = document.createElement('button');
@@ -230,19 +235,7 @@ export class StickerBook {
     front.append(this.#tail);
     this.#gift = document.createElement('div');
     this.#gift.className = 'gift';
-    const sparkles = document.createElement('div');
-    sparkles.className = 'sparkles';
-    for (let i = 0; i < unbox.sparkles; i++) {
-      const sparkle = document.createElement('span');
-      const turn = (i / Math.max(1, unbox.sparkles)) * Math.PI * 2;
-      // Out round the prize, every other one further (a fixed pattern: nothing's random here).
-      const far = i % 2 === 0 ? 110 : 80;
-      sparkle.style.setProperty('--dx', px(Math.cos(turn) * far));
-      sparkle.style.setProperty('--dy', px(Math.sin(turn) * far * 0.8 - 30));
-      sparkle.textContent = '✦';
-      sparkles.append(sparkle);
-    }
-    box.append(cube, this.#gift, sparkles);
+    box.append(cube, this.#gift);
     // Her finger on the tail takes hold of it, to pull.
     this.#tail.addEventListener('pointerdown', (event) => {
       if (this.#unbox !== 'tied' || this.#pull) return;
@@ -342,7 +335,7 @@ export class StickerBook {
         this.#placedShown = -1;
         this.#rowsShown = '';
         this.#moved = null;
-        for (const tag of ['book', 'offer', 'prize', 'rows', 'unbox']) {
+        for (const tag of ['book', 'offer', 'prize', 'rows', 'unbox', 'gift']) {
           document.body.removeAttribute(`data-${tag}`);
         }
       }
@@ -350,7 +343,7 @@ export class StickerBook {
     }
     this.#root.hidden = false;
     // A present from the calendar (core/gifts.ts): only its box, none of the book's page.
-    this.#root.classList.toggle('gift', book.gift);
+    this.#root.classList.toggle('gift', book.gift !== null);
     // A new prize: its box comes a moment after the row's last sticker squishes.
     if (book.prize !== this.#prizeFor) {
       this.#prizeFor = book.prize;
@@ -358,7 +351,7 @@ export class StickerBook {
       this.#hidePrize();
     }
     if (book.prize && !this.#prizeShown && state.elapsedS >= this.#prizeAtS) {
-      this.#showPrize(book.prize);
+      this.#showPrize(book.prize, book.gift);
     }
     if (book.prize && this.#prizeShown) this.#unboxing(state, book.untiedS);
     this.#canMove = book.chosen === null && book.prize === null;
@@ -567,12 +560,74 @@ export class StickerBook {
     this.#carry = null;
   }
 
-  /** The prize box comes: closed and tied, its ribbon's tail glowing, the prize inside. */
-  #showPrize(prize: Prize): void {
+  /**
+   * The prize box comes: closed and tied, its ribbon's tail glowing, the prize inside. A holiday's
+   * box (`gift`) carries its mark on the bow and every one of its items, side by side, to rise out
+   * one after another.
+   */
+  #showPrize(prize: Prize, gift: OpenGift | null): void {
+    const { unbox } = this.#data.stickers;
     this.#prizeShown = true;
-    this.#gift.replaceChildren(this.#picture(prize));
+    const items = gift ? gift.items : [null];
+    this.#items = items.length;
+    // One item as big as ever; several share the width (the page's px), fanned out from the middle.
+    const size = items.length === 1 ? 130 : Math.min(110, 320 / items.length);
+    this.#gift.style.setProperty('--item', `calc(${String(size)} * var(--u))`);
+    this.#gift.replaceChildren(
+      ...items.flatMap((item, i) => {
+        const x = (i - (items.length - 1) / 2) * size;
+        const at = (el: HTMLElement): HTMLElement => {
+          el.style.setProperty('--i', String(i));
+          el.style.setProperty('--ix', `calc(${String(x)} * var(--u))`);
+          return el;
+        };
+        const el = document.createElement('div');
+        el.className = 'item';
+        el.append(item ? this.#itemPicture(item) : this.#picture(prize));
+        // Each item's own sparkle, a pattern fixed (nothing's random here).
+        const sparkles = document.createElement('div');
+        sparkles.className = 'sparkles';
+        for (let k = 0; k < unbox.sparkles; k++) {
+          const sparkle = document.createElement('span');
+          const turn = (k / Math.max(1, unbox.sparkles)) * Math.PI * 2;
+          const far = k % 2 === 0 ? 110 : 80;
+          sparkle.style.setProperty('--dx', `calc(${String(Math.cos(turn) * far)} * var(--u))`);
+          sparkle.style.setProperty(
+            '--dy',
+            `calc(${String(Math.sin(turn) * far * 0.8 - 30)} * var(--u))`,
+          );
+          sparkle.textContent = '✦';
+          sparkles.append(sparkle);
+        }
+        return [at(el), at(sparkles)];
+      }),
+    );
+    this.#bow.innerHTML = bowPicture(gift ? this.#markOf(gift.holiday) : null);
     this.#prize.hidden = false;
     document.body.dataset['prize'] = `${prize.kind}:${prizeName(prize)}`;
+    if (gift) {
+      document.body.dataset['gift'] = `${gift.holiday}:${gift.items.map(itemName).join(',')}`;
+    }
+  }
+
+  /**
+   * A holiday's mark for its box's bow: its drawing and colour, or null (a plain bow) for a holiday
+   * with none, or a shape that has no drawing yet.
+   */
+  #markOf(holiday: string): { path: string; colour: string } | null {
+    const mark = this.#data.holidays.find((h) => h.id === holiday)?.mark;
+    if (!mark || !isMarkShape(mark.shape)) return null;
+    return { path: markPath(mark.shape, 22), colour: cssColour(this.#data.palette, mark.colour) };
+  }
+
+  /** What's in the box, as a picture: a switch on `item.kind` (the compiler points here for a new kind). */
+  #itemPicture(item: GiftItem): HTMLElement {
+    switch (item.kind) {
+      case 'shirt':
+        return this.#picture({ kind: 'shirt', shirt: item.shirt });
+      case 'umbrella':
+        return this.#picture({ kind: 'umbrella', umbrella: item.umbrella });
+    }
   }
 
   /** No box (or a fresh one coming): tied again, its ✓ hidden, the tail let go. */
@@ -580,7 +635,9 @@ export class StickerBook {
     this.#prizeShown = false;
     this.#prize.hidden = true;
     this.#unbox = 'tied';
-    this.#chimed = false;
+    this.#chimes = 0;
+    this.#items = 1;
+    this.#bow.innerHTML = bowPicture(null);
     this.#pull = null;
     this.#prize.classList.remove('untied', 'wiggle');
     this.#tail.classList.remove('held');
@@ -590,6 +647,7 @@ export class StickerBook {
     const take = this.#prize.querySelector<HTMLElement>('.take');
     if (take) take.hidden = true;
     delete document.body.dataset['prize'];
+    delete document.body.dataset['gift'];
   }
 
   /**
@@ -613,11 +671,16 @@ export class StickerBook {
         this.#prize.classList.add('untied');
       }
       const sinceS = state.elapsedS - untiedS;
-      if (!this.#chimed && sinceS >= unbox.riseAtS) {
-        this.#chimed = true;
+      // Each item rises with its own chime, `itemGapS` after the one before.
+      while (
+        this.#chimes < this.#items &&
+        sinceS >= unbox.riseAtS + this.#chimes * unbox.itemGapS
+      ) {
+        this.#chimes += 1;
         this.#input.sound('prize');
       }
-      if (this.#unbox === 'open' && sinceS >= unbox.takeAtS) {
+      const lastS = unbox.takeAtS + (this.#items - 1) * unbox.itemGapS;
+      if (this.#unbox === 'open' && sinceS >= lastS) {
         this.#unbox = 'shown';
         const take = this.#prize.querySelector<HTMLElement>('.take');
         if (take) take.hidden = false;
@@ -756,18 +819,23 @@ function tailPicture(): string {
 }
 
 /**
- * The bow tied on the lid: two ribbon loops, a knot, and its other loose end lying back over the
+ * The bow tied on the lid: two ribbon loops, a knot (a holiday's box: a tag with its mark), and its other loose end lying back over the
  * lid (the ribbon's colour, `currentColor`). Each part a group of its own, so pulling the end can
  * draw its loop through (the right one, the end's side) and untying can undo the rest.
  */
-function bowPicture(): string {
+function bowPicture(mark: { path: string; colour: string } | null): string {
   const edge = 'stroke="#fff" stroke-width="4" stroke-linejoin="round"';
+  // The knot, or (a holiday's box) a round tag in its place with the holiday's picture on it.
+  const knot = mark
+    ? `<circle r="17" fill="#fff" stroke="currentColor" stroke-width="3"/>
+       <path d="${mark.path}" fill="${mark.colour}" stroke="${mark.colour}" stroke-width="1.5" stroke-linejoin="round"/>`
+    : '<circle r="9" fill="currentColor" stroke="#fff" stroke-width="4"/>';
   return `<svg viewBox="-50 -30 100 60" aria-hidden="true">
     <g class="other-end"><path d="M-3,2 C-10,12 -22,16 -30,24 L-24,26 L-26,32 C-16,24 -6,18 3,6 Z" fill="currentColor" ${edge}/></g>
     <g class="loop left"><path d="M-4,0 C-30,-34 -50,-20 -44,-2 C-40,12 -18,10 -4,0 Z" fill="currentColor" ${edge}/>
       <path d="M-26,-6 C-30,-14 -36,-12 -36,-6" stroke="#fff" stroke-opacity="0.5" stroke-width="3" fill="none"/></g>
     <g class="loop right"><path d="M4,0 C30,-34 50,-20 44,-2 C40,12 18,10 4,0 Z" fill="currentColor" ${edge}/></g>
-    <g class="knot"><circle r="9" fill="currentColor" stroke="#fff" stroke-width="4"/></g>
+    <g class="knot">${knot}</g>
   </svg>`;
 }
 
@@ -826,4 +894,9 @@ function shirtPicture(
     ${rings}
     ${mark ? `<path d="${mark.path}" transform="translate(0,6)" fill="${mark.colour}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>` : ''}
   </svg>`;
+}
+
+/** An item's name, for the test hook. */
+function itemName(item: GiftItem): string {
+  return item.kind === 'shirt' ? item.shirt : item.umbrella;
 }

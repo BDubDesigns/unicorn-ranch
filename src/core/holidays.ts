@@ -1,4 +1,4 @@
-import type { GameData, Holiday, HolidayWhen, Prize } from '../data';
+import type { GameData, Holiday, HolidayWhen } from '../data';
 import type { GameState } from './state';
 import { dateKey, yearOf, type DateKey } from './today';
 
@@ -7,7 +7,9 @@ import { dateKey, yearOf, type DateKey } from './today';
  * plays again after those holidays happen"). The game remembers the day it was last opened
  * (`lastOpened`); opening it again, every holiday that fell after that day, up to and including
  * today, hands over its shirts (`holidays`, in the data) to her closet, once, however long she was
- * away. The shirts come to her one at a time as presents (see `core/gifts.ts`).
+ * away. A holiday that `arrives` on `return` (Christmas) comes the next time she opens the game at
+ * all after her first, whatever the day. Each holiday's shirts come to her as one present (see
+ * `core/gifts.ts`).
  */
 
 /** The date of a day in a year, by the nth weekday of a month: the 4th Thursday of November. */
@@ -58,8 +60,13 @@ export interface Occurrence {
   date: DateKey;
 }
 
+/** A holiday's date rule: null for one that comes on her return, not on a day. */
+function whenOf(holiday: Holiday): HolidayWhen | null {
+  return holiday.arrives.kind === 'date' ? holiday.arrives.when : null;
+}
+
 /**
- * Every holiday that fell after `since` and on or before `today` (a day she played is already
+ * Every dated holiday that fell after `since` and on or before `today` (a day she played is already
  * done with: its holiday that same day isn't new), earliest first, in the data's order within a
  * day. Every year from `since`'s to `today`'s is checked, so a long absence loses none. Nothing if
  * today isn't after `since` (a phone's clock set back).
@@ -69,8 +76,9 @@ export function passed(since: DateKey, today: DateKey, data: GameData): Occurren
   const found: Occurrence[] = [];
   for (let year = yearOf(since); year <= yearOf(today); year++) {
     for (const holiday of data.holidays) {
-      const date = holidayDate(holiday.when, year);
-      if (date !== null && date > since && date <= today) found.push({ holiday, date });
+      const when = whenOf(holiday);
+      const date = when && holidayDate(when, year);
+      if (date && date && date > since && date <= today) found.push({ holiday, date });
     }
   }
   return found.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -87,10 +95,11 @@ const kinds = ['shirts', 'umbrellas'] as const;
 
 /**
  * The game opens on `today`: the holidays since it was last opened give her their shirts and
- * umbrellas (the ones she has already are skipped, so it never gives one twice). The shirts are
- * queued as presents to unbox (`gifts`); umbrellas just go in her closet (the umbrella feature gives
- * them their own unboxing). Her first ever opening (no day remembered) gives nothing, there's
- * nothing she missed. The day is remembered, but never moved back (a phone's clock behind it).
+ * umbrellas (the ones she has already are skipped, so it never gives one twice): first the dated
+ * ones, earliest first, then the ones that come on her return. Each holiday's shirts and umbrellas
+ * are one box to unbox (`gifts`, its shirts first). Her first ever opening (no day remembered) gives nothing, there's nothing she missed
+ * (and nothing yet to return to). The day is remembered, but never moved back (a phone's clock
+ * behind it).
  */
 export function openedOn(state: GameState, today: DateKey, data: GameData): Opened {
   const since = state.lastOpened;
@@ -100,8 +109,14 @@ export function openedOn(state: GameState, today: DateKey, data: GameData): Open
     shirts: new Set(state.closet.shirts),
     umbrellas: new Set(state.closet.umbrellas),
   };
+  const due: Occurrence[] = [
+    ...passed(since, today, data),
+    ...data.holidays
+      .filter((holiday) => holiday.arrives.kind === 'return')
+      .map((holiday) => ({ holiday, date: today })),
+  ];
   const unlocked: Opened['unlocked'] = [];
-  for (const { holiday, date } of passed(since, today, data)) {
+  for (const { holiday, date } of due) {
     const got = { shirts: [] as string[], umbrellas: [] as string[] };
     for (const kind of kinds) {
       got[kind] = holiday[kind].filter((item) => !owned[kind].has(item));
@@ -111,22 +126,24 @@ export function openedOn(state: GameState, today: DateKey, data: GameData): Open
       unlocked.push({ holiday: holiday.id, date, ...got });
     }
   }
-  const shirts = unlocked.flatMap((u) => u.shirts);
-  const umbrellas = unlocked.flatMap((u) => u.umbrellas);
   const next: GameState = {
     ...state,
     lastOpened,
     closet: {
       ...state.closet,
-      shirts: [...state.closet.shirts, ...shirts],
-      umbrellas: [...state.closet.umbrellas, ...umbrellas],
+      shirts: [...state.closet.shirts, ...unlocked.flatMap((u) => u.shirts)],
+      umbrellas: [...state.closet.umbrellas, ...unlocked.flatMap((u) => u.umbrellas)],
     },
+    // One box a holiday (every holiday in `unlocked` gave her something).
     gifts: [
       ...state.gifts,
-      ...unlocked.flatMap((u): Prize[] => [
-        ...u.shirts.map((shirt): Prize => ({ kind: 'shirt', shirt })),
-        ...u.umbrellas.map((umbrella): Prize => ({ kind: 'umbrella', umbrella })),
-      ]),
+      ...unlocked.map((u) => ({
+        holiday: u.holiday,
+        items: [
+          ...u.shirts.map((shirt) => ({ kind: 'shirt' as const, shirt })),
+          ...u.umbrellas.map((umbrella) => ({ kind: 'umbrella' as const, umbrella })),
+        ],
+      })),
     ],
   };
   return { state: next, unlocked };
@@ -153,9 +170,10 @@ export function withHolidayShirts(data: GameData, link: string | null): GameData
 }
 
 /**
- * ?holidayumbrellas=halloween:umbrella-halloween-1,july4:umbrella-july4-1 (a test hook, and to try
- * the presents): those holidays hand over those umbrella designs (any in the wardrobe) in place of
- * the data's lists. Entries that don't name a holiday and a design there are, are left out.
+ * ?holidayumbrellas=halloween:umbrella-halloween-1 (a test hook, and to try the presents): those
+ * holidays hand over those umbrellas (any in the wardrobe) in place of the data's lists, the rest of
+ * the holidays handing over none. Entries that don't name a holiday and an umbrella there is, are
+ * left out. (The shirts are left as they are: pair it with ?holidayshirts to pick those too.)
  */
 export function withHolidayUmbrellas(data: GameData, link: string | null): GameData {
   if (link === null) return data;

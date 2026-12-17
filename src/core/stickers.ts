@@ -49,9 +49,28 @@ export interface Book {
   untiedS: number | null;
   /**
    * A present from the calendar on the ranch (core/gifts.ts), not a row's prize in class: only its
-   * box shows, and when it's taken the next present's comes, or the book shuts.
+   * box shows (`prize` is its first item, the one Dad names), and when it's taken the next box
+   * comes, or the book shuts. Null for a row's prize.
    */
-  gift: boolean;
+  gift: OpenGift | null;
+}
+
+/**
+ * One thing in a holiday's box: a shirt or an umbrella. A new kind goes here, with a picture for it
+ * in the sticker book's `#itemPicture` (the compiler points there), its prize in `core/gifts.ts`'s
+ * `prizeOf`, and a place in `core/holidays.ts`'s `openedOn`.
+ */
+export type GiftItem = { kind: 'shirt'; shirt: string } | { kind: 'umbrella'; umbrella: string };
+
+/** A holiday's present, waiting to be unboxed: the holiday (its mark is on the bow) and what's in it. */
+export interface Gift {
+  holiday: string;
+  items: GiftItem[];
+}
+
+/** A holiday's box that's up: and whether Dad says his line over its first item (once overall). */
+export interface OpenGift extends Gift {
+  say: boolean;
 }
 
 /** Her first closet: what she starts in. */

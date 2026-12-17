@@ -1,14 +1,17 @@
-import type { GameData } from '../data';
+import type { GameData, Prize } from '../data';
 import { busy, lessonRunning } from './guides';
 import type { GameState } from './state';
+import type { GiftItem } from './stickers';
 import { areaAt } from './walk';
 
 /**
- * Presents from the calendar (a holiday's shirts: see core/holidays.ts). Each is unboxed like a
- * sticker book prize (queue 42), Dad's own line and all, with the book's page left out: the box
- * comes tied, she pulls its ribbon, the shirt rises out, and a ✓ takes it. Several come one at a
- * time. The shirt is already in her closet when the box comes, as a prize is the moment its row
- * fills; this is only the unwrapping, so a game closed before it just skips it. Never saved.
+ * Presents from the calendar (a holiday's shirts and umbrellas: see core/holidays.ts). A holiday's whole present
+ * is one box, unboxed like a sticker book prize (queue 42) with the book's page left out: the box
+ * comes tied, with the holiday's mark on its bow, she pulls its ribbon once, its shirts rise out one
+ * after another, and a ✓ takes them. Several holidays' boxes come one at a time (Brandon, Dec 17:
+ * one box a holiday, "one little event"), and Dad says his line once, over the first shirt of the
+ * first box. The shirts are already in her closet when the box comes, as a prize is the moment its
+ * row fills; this is only the unwrapping, so a game closed before it just skips it. Never saved.
  */
 
 /**
@@ -30,20 +33,33 @@ export function giftDue(state: GameState, data: GameData): boolean {
   );
 }
 
-/** The next present's box comes, tied (the sticker book's prize box, without its page). */
+/** An item as a prize (the one Dad's line and the test hooks go by). */
+function prizeOf(item: GiftItem): Prize {
+  return item.kind === 'shirt'
+    ? { kind: 'shirt', shirt: item.shirt }
+    : { kind: 'umbrella', umbrella: item.umbrella };
+}
+
+/**
+ * The next holiday's box comes, tied (the sticker book's prize box, without its page), every item
+ * of it in the one box. Dad's line is said over the first item of the first box only (`giftSaid`:
+ * what she's heard this game), never over a later item or box.
+ */
 export function openGift(state: GameState): GameState {
-  const [present, ...rest] = state.gifts;
-  if (present === undefined) return state;
+  const [gift, ...rest] = state.gifts;
+  const first = gift?.items[0];
+  if (!gift || !first) return state.gifts.length > 0 ? openGift({ ...state, gifts: rest }) : state;
   return {
     ...state,
     gifts: rest,
+    giftSaid: true,
     book: {
       offer: [],
       chosen: null,
       moving: null,
-      prize: present,
+      prize: prizeOf(first),
       untiedS: null,
-      gift: true,
+      gift: { ...gift, say: !state.giftSaid },
     },
   };
 }

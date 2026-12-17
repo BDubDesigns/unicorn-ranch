@@ -1,4 +1,4 @@
-import { guideIds, type GameData, type GuideId, type Prize, type SpotName } from '../data';
+import { guideIds, type GameData, type GuideId, type SpotName } from '../data';
 import { nearHer, withHer } from './attention';
 import { isMessy, isSmooth, tangle } from './brush';
 import {
@@ -45,6 +45,7 @@ import {
   toPlace,
   type Book,
   type Closet,
+  type Gift,
   type Placed,
 } from './stickers';
 import { askWhoRests, isFoal, walkerDoorOpen, walkToBarn, type RestCard } from './barn';
@@ -297,10 +298,12 @@ export interface GameState {
    */
   lastOpened: string | null;
   /**
-   * The holiday shirts waiting to be unboxed as presents (core/gifts.ts), the next first; they're
+   * The holidays' boxes waiting to be unboxed as presents (core/gifts.ts), the next first; they're
    * in her closet already. Never saved: a game closed before the box came just skips it.
    */
-  gifts: Prize[];
+  gifts: Gift[];
+  /** Whether Dad's line over a present has been said this game (it's said once; never saved). */
+  giftSaid: boolean;
   /** What's in her hand in the care view (from the tool tray): her bare hand, or a treat. */
   held: Held;
   /** Whether she's at the trough in the water view. */
@@ -418,6 +421,7 @@ export function newGame(data: GameData): GameState {
     closet: newCloset(data),
     lastOpened: null,
     gifts: [],
+    giftSaid: false,
     held: bareHand,
     watering: false,
     hosing: false,
@@ -1807,7 +1811,7 @@ export function openBook(state: GameState, data: GameData): GameState {
   return withOffer(
     {
       ...state,
-      book: { offer: [], chosen: null, moving: null, prize: null, untiedS: null, gift: false },
+      book: { offer: [], chosen: null, moving: null, prize: null, untiedS: null, gift: null },
     },
     data,
   );

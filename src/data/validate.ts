@@ -98,10 +98,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (data.holidays.findIndex((other) => other.id === holiday.id) !== h) {
       issue(at('id'), `Two holidays called "${holiday.id}"`);
     }
-    const { when } = holiday;
-    if (when.rule === 'fixed' && when.day > (mostDays[when.month - 1] ?? 0)) {
-      issue(at('when', 'day'), `Month ${String(when.month)} has no day ${String(when.day)}`);
+    const { arrives } = holiday;
+    const when = arrives.kind === 'date' ? arrives.when : null;
+    if (when?.rule === 'fixed' && when.day > (mostDays[when.month - 1] ?? 0)) {
+      issue(
+        at('arrives', 'when', 'day'),
+        `Month ${String(when.month)} has no day ${String(when.day)}`,
+      );
     }
+    if (holiday.mark) colour(holiday.mark.colour, at('mark', 'colour'));
     holiday.shirts.forEach((shirt, i) => {
       known(wardrobe.shirts, shirt, at('shirts', i), 'shirt');
       if (wardrobe.starters.shirts.includes(shirt) || prizes.has(`shirt:${shirt}`)) {

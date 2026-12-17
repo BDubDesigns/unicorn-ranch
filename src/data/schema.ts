@@ -3333,6 +3333,7 @@ export const stickersSchema = z.object({
     sidesS: positive,
     riseAtS: z.number().min(0),
     riseS: positive,
+    itemGapS: z.number().min(0),
     sparkles: z.int().min(0),
     sparkleS: positive,
     sayAfterS: z.number().min(0),
@@ -4294,10 +4295,16 @@ export const umbrellaSchema = z.object({
 });
 
 /**
- * The holidays whose shirts unlock by themselves (src/data/holidays.ts; the rules are in
- * core/holidays.ts): each a date rule and the shirts (names in the wardrobe) and umbrellas (ids; the
- * umbrella feature defines their designs) it hands over; none is fine: nothing to unlock. `fixed` is a month and day every year, `nth` the nth weekday of a month
- * (weekday 0 is Sunday), and `easter` Easter Sunday (the Gregorian computus).
+ * The holidays whose presents unlock by themselves (src/data/holidays.ts; the rules are in
+ * core/holidays.ts): each says when it `arrives` and what it hands over: shirts (names in the
+ * wardrobe) and umbrellas (ids; the umbrella feature defines their designs); none is fine: nothing
+ * to unlock. Its presents come in one box, with its `mark` (a picture, in a palette colour) on the
+ * bow.
+ *
+ * `arrives` is either `date`, with its `when` (`fixed` is a month and day every year, `nth` the nth
+ * weekday of a month (weekday 0 is Sunday), `easter` Easter Sunday by the Gregorian computus), or
+ * `return`: the next time she opens the game after her first play, whatever the day (Brandon, Dec
+ * 17: Christmas's come the second time she opens it, "so she isn't overwhelmed").
  */
 const holidayWhenSchema = z.discriminatedUnion('rule', [
   z.object({
@@ -4316,7 +4323,15 @@ const holidayWhenSchema = z.discriminatedUnion('rule', [
 export const holidaysSchema = z.array(
   z.object({
     id: name,
-    when: holidayWhenSchema,
+    arrives: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('date'), when: holidayWhenSchema }),
+      z.object({ kind: z.literal('return') }),
+    ]),
+    /**
+     * The picture on its box's bow: a shape (any text for now; one the drawings (view/markShape.ts)
+     * haven't got gets a plain bow) and a colour (a palette name).
+     */
+    mark: z.object({ shape: z.string().min(1), colour: name }).optional(),
     shirts: z.array(name),
     umbrellas: z.array(name),
   }),
@@ -4397,7 +4412,8 @@ export type Hero = GameData['hero'];
 export type Palette = GameData['palette'];
 export type Wardrobe = GameData['wardrobe'];
 export type Holiday = GameData['holidays'][number];
-export type HolidayWhen = Holiday['when'];
+export type HolidayDate = Extract<Holiday['arrives'], { kind: 'date' }>;
+export type HolidayWhen = HolidayDate['when'];
 export type HornLook = z.output<typeof hornLookSchema>;
 export type HairStyle = z.output<typeof hairStyleSchema>;
 export type ShirtLook = z.output<typeof shirtLookSchema>;

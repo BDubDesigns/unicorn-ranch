@@ -93,11 +93,11 @@ describe('the umbrella data checks', () => {
     expect(() => parse((raw) => ({ ...raw, hero: { ...raw.hero, umbrella: 'ghost' } }))).toThrow(
       /No umbrella called "ghost"/,
     );
-    const when = { rule: 'fixed', month: 10, day: 31 };
+    const arrives = { kind: 'date', when: { rule: 'fixed', month: 10, day: 31 } };
     expect(() =>
       parse((raw) => ({
         ...raw,
-        holidays: [{ id: 'halloween', when, shirts: [], umbrellas: ['ghost'] }],
+        holidays: [{ id: 'halloween', arrives, shirts: [], umbrellas: ['ghost'] }],
       })),
     ).toThrow(/holidays\[0\]\.umbrellas\[0\]/);
   });
@@ -285,15 +285,20 @@ describe('choosing one at her mirror', () => {
   });
 });
 
-describe('the present box for an umbrella', () => {
+describe('an umbrella in a holiday’s box', () => {
   const present = { kind: 'umbrella', umbrella: 'umbrella-christmas-2' } as const;
-  const waiting = { ...newGame(data), opened: true, gifts: [present] };
+  const box = { holiday: 'christmas', items: [present] };
+  const waiting = { ...newGame(data), opened: true, gifts: [box] };
 
-  it('comes tied like a shirt’s, with the umbrella in it, and its ✓ takes it', () => {
+  it('comes tied in its holiday’s box, with the umbrella in it, and its ✓ takes it', () => {
     expect(giftDue(waiting, data)).toBe(true);
     const { book, gifts } = openGift(waiting);
     expect(gifts).toEqual([]);
-    expect(book).toMatchObject({ gift: true, prize: present, untiedS: null });
+    expect(book).toMatchObject({
+      gift: { ...box, say: true },
+      prize: present,
+      untiedS: null,
+    });
     const opened = closePrize(untiePrize(openGift(waiting)));
     expect(opened.book).toBeNull();
   });

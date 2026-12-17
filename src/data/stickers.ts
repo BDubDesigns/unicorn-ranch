@@ -131,7 +131,9 @@ export const stickers = {
   // then the lid pops at `lidAtS` (over `lidS`); the four sides fall open flat at `sidesAtS` (over
   // `sidesS`); the prize rises at `riseAtS` (over `riseS`) with `sparkles` sparkles flying out over
   // `sparkleS` and the chime; Dad names it at `sayAfterS` (its `prize` line); the ✓ comes at
-  // `takeAtS`. The box is `size` (the page's px: across, tall, deep), seen from `tilt` (degrees:
+  // `takeAtS`. A box with more than one present (a holiday's shirts) lets the next one rise every
+  // `itemGapS` after the one before, each with its own sparkle and chime, its ✓ `itemGapS` later
+  // for each. The box is `size` (the page's px: across, tall, deep), seen from `tilt` (degrees:
   // looking down on it, and turned). Every number's a guess for his feel test.
   unbox: {
     pullPx: 90,
@@ -149,6 +151,7 @@ export const stickers = {
     sidesS: 0.55,
     riseAtS: 1.3,
     riseS: 0.6,
+    itemGapS: 0.55,
     sparkles: 8,
     sparkleS: 0.9,
     sayAfterS: 1.9,
