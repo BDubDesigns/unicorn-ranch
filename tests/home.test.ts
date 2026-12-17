@@ -109,16 +109,14 @@ describe('her closet at the mirror', () => {
     expect(closet.shirts.slice(0, starters.shirts.length)).toEqual(starters.shirts);
   });
 
-  it('starts her with the five Christmas shirts, and no other holiday shirt is a starter or prize', () => {
+  it('keeps every holiday shirt out of the starters and the prizes (her first session stays uncluttered)', () => {
     const holiday = Object.keys(data.wardrobe.shirts).filter((name) => /-\d+$/.test(name));
     expect(holiday.length).toBeGreaterThan(0);
     const prizes = data.stickers.prizes.map((p) => (p.kind === 'shirt' ? p.shirt : ''));
     for (const name of holiday) {
-      const christmas = name.startsWith('christmas-');
-      expect(starters.shirts.includes(name)).toBe(christmas);
+      expect(starters.shirts).not.toContain(name);
       expect(prizes).not.toContain(name);
     }
-    expect(starters.shirts.filter((name) => name.startsWith('christmas-'))).toHaveLength(5);
   });
 });
 

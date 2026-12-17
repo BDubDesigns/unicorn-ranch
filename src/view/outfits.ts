@@ -102,8 +102,9 @@ export class OutfitPictures {
 /**
  * Her shirt drawers' state, the mirror's and not the save's: the drawer she last tapped open (till
  * she leaves the mirror, when the one holding what she wears opens again), and what she's looked at
- * in each (so a drawer that has gained shirts since twinkles till she opens it; a game just opened
- * has nothing new, whatever unlocked while it was shut).
+ * in each: a drawer that gained shirts since the game started (a present box handing her a holiday's
+ * shirts) twinkles till she opens it. What she owned at the game's first frame counts as seen, so a
+ * game just opened has nothing new, however old the shirts.
  */
 export class OutfitDrawers {
   #chosen: string | null = null;
@@ -124,17 +125,20 @@ export class OutfitDrawers {
     this.#chosen = null;
   }
 
+  /** What she owns, noted at the game's first frame (and any frame she's away from the mirror). */
+  watch(drawers: readonly Drawer[]): void {
+    this.#seen ??= new Map(drawers.map(({ set, items }) => [set.id, new Set(items)]));
+  }
+
   /**
    * The drawers (other than the open one) that gained something since she last looked, then what
-   * she's looking at now remembered: the open drawer's things (and, the first look, everything).
+   * she's looking at now remembered: the open drawer's things.
    */
   look(drawers: readonly Drawer[], open: string | null): Set<string> {
-    const first = this.#seen === null;
-    const seen = (this.#seen ??= new Map<string, Set<string>>());
-    const fresh = first ? new Set<string>() : freshDrawers(drawers, seen, open);
-    for (const { set, items } of drawers) {
-      if (first || set.id === open) seen.set(set.id, new Set(items));
-    }
+    this.watch(drawers);
+    const seen = this.#seen ?? new Map<string, Set<string>>();
+    const fresh = freshDrawers(drawers, seen, open);
+    for (const { set, items } of drawers) if (set.id === open) seen.set(set.id, new Set(items));
     return fresh;
   }
 }
@@ -156,14 +160,16 @@ export function outfitPicks(
   shelves: OutfitDrawers,
   choose: (choice: OutfitChoice) => void,
 ): Picks | null {
-  if (!state.home?.mirror) {
-    shelves.leave();
-    return null;
-  }
   const has = offered(state.closet, data);
   const { hair, shirt } = state.hero;
   const sets = data.wardrobe.sets.shirts;
   const drawers = drawersOf(sets, has.shirts, (name) => data.wardrobe.shirts[name]?.set ?? '');
+  if (!state.home?.mirror) {
+    // Away from the mirror: what she owns is noted (the first frame's is what counts as seen).
+    shelves.watch(drawers);
+    shelves.leave();
+    return null;
+  }
   const open = openDrawer(drawers, shelves.chosen, shirt);
   const fresh = shelves.look(drawers, open?.set.id ?? null);
   const key = [

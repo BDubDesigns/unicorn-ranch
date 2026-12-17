@@ -88,13 +88,11 @@ test('her mirror offers her starters in a new game, and she can change into them
   await page.goto('/?named&new&test');
   await expectReady(body);
   await atMirror(page);
-  // Her hair, the shirts in the open drawer (the one holding what she wears), then the drawers'
-  // tabs: her everyday shirts and Christmas's, the only two she has.
+  // Her hair and her everyday shirts (all her starters), in the one drawer she has: no tabs to
+  // tap while there's nothing else to open.
   expect(await offered(page)).toEqual([
     ...wardrobe.starters.hair.map((h) => `hair:${h}`),
-    ...drawerShirts('everyday', wardrobe.starters.shirts).map((s) => `shirt:${s}`),
-    'drawer:everyday',
-    'drawer:christmas',
+    ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
   ]);
   await page.locator('[data-wear="shirt:name"]').click();
   await expect(body).toHaveAttribute('data-shirt', 'name');
@@ -116,15 +114,13 @@ test(
     await expectReady(body);
     await expect(body).toHaveAttribute('data-shirt', hero.shirt);
     await atMirror(page);
-    // Hair styles in one row, the open drawer's shirts in the next (the everyday ones, the
-    // sticker prize with them), in the order she got them, and the drawers' tabs above.
+    // Hair styles in one row, shirts in the next (the sticker prize an everyday one), in the order
+    // she got them.
     expect(await offered(page)).toEqual([
       ...wardrobe.starters.hair.map((h) => `hair:${h}`),
       'hair:loose',
-      ...drawerShirts('everyday', wardrobe.starters.shirts).map((s) => `shirt:${s}`),
+      ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
       'shirt:sunny',
-      'drawer:everyday',
-      'drawer:christmas',
     ]);
     // A tap puts it on her doll (and her reflection) at once, and the unicorn's picture of her.
     await page.locator('[data-wear="shirt:sunny"]').click();
@@ -214,7 +210,8 @@ test(
     // (Brandon, Dec 17: "all the Halloween under a pumpkin label that you tap to expand".)
     const errors = watchErrors(page);
     const body = page.locator('body');
-    await page.goto('/?named&new&test');
+    const christmas = Object.keys(wardrobe.shirts).filter((name) => name.startsWith('christmas-'));
+    await page.goto(`/?named&new&test&closet=${christmas.join(',')}`);
     await expectReady(body);
     await atMirror(page);
     // Her everyday ones and Christmas's, and she wears an everyday one: that drawer is open.
@@ -228,9 +225,7 @@ test(
     // A tap on the Christmas tab opens it: its five, and the arrows aren't there (they fit).
     await page.locator('[data-wear="drawer:christmas"]').click();
     await expect(page.locator('[data-wear="drawer:christmas"]')).toHaveAttribute('data-on', '');
-    expect(await shownShirts(page)).toEqual(
-      drawerShirts('christmas', wardrobe.starters.shirts).map((s) => `shirt:${s}`),
-    );
+    expect(await shownShirts(page)).toEqual(christmas.map((s) => `shirt:${s}`));
     expect(await shownShirts(page)).toHaveLength(5);
     await expect(page.locator('#mirror-tools [data-arrows]')).toHaveCount(0);
     await expect(page.locator('#mirror-tools .scroll-arrow:visible')).toHaveCount(0);

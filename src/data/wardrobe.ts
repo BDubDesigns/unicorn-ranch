@@ -96,8 +96,8 @@ export const wardrobe = {
     },
     // The holiday shirts (Design Lab, Dec 17; Brandon: "all of them pretty much", "more choice is
     // better"), named <holiday>-<n> after the holidays in holidays.ts, each in its holiday's set
-    // (a drawer at her mirror). Christmas's five are starters; the rest wait in their sets for a
-    // holiday's unlock list (or ?closet=all).
+    // (a drawer at her mirror). None is a starter: each waits in its set for its holiday's unlock
+    // list (holidays.ts), or ?closet=all.
     // tree
     'christmas-1': {
       set: 'christmas',
@@ -271,19 +271,8 @@ export const wardrobe = {
     ],
   },
   // What's in her closet at a new game (and in every saved one), so she can change at her mirror
-  // from the start: her own (hero.ts) first, then more of each that are never sticker prizes
-  // (Christmas's shirts: she starts in December).
-  starters: {
-    hair: ['pigtails', 'ponytail'],
-    shirts: [
-      'rainbow',
-      'pink',
-      'name',
-      'christmas-1',
-      'christmas-2',
-      'christmas-3',
-      'christmas-4',
-      'christmas-5',
-    ],
-  },
+  // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
+  // The holiday shirts are no starters (Brandon: her first session stays uncluttered): Christmas's
+  // five arrive in a present box (holidays.ts), the rest after their holidays.
+  starters: { hair: ['pigtails', 'ponytail'], shirts: ['rainbow', 'pink', 'name'] },
 } satisfies GameDataInput['wardrobe'];

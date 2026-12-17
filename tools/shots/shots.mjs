@@ -436,7 +436,7 @@ const views = {
       await settle(page, 1800);
     },
   },
-  // Her mirror's shirt drawers (Design Lab, Dec 17): a new game's (everyday and Christmas), the
+  // Her mirror's shirt drawers (Design Lab, Dec 17): a new game's (everyday only, so no tabs), Everyday and Christmas with the
   // Christmas drawer open, and every drawer with every shirt (rows that scroll, with their arrows).
   'house-mirror-default': {
     at: '/?named&new&test',
@@ -450,7 +450,7 @@ const views = {
     },
   },
   'house-mirror-christmas': {
-    at: '/?named&new&test',
+    at: '/?named&new&test&closet=christmas-1,christmas-2,christmas-3,christmas-4,christmas-5',
     go: async (page) => {
       await call(page, 'atHome');
       await has(page, 'room', 'home');

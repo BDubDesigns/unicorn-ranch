@@ -317,8 +317,19 @@ const screens: Screen[] = [
     },
   },
   {
-    name: 'her mirror at home on a new game: hair down the left, the open drawer of shirts down the right, its tabs along the bottom',
+    name: 'her mirror at home on a new game: hair down the left, her shirts down the right (one drawer, no tabs)',
     at: '/?named&new&test',
+    least: 40,
+    go: async (page) => {
+      await call(page, 'atHome');
+      await expect(body(page)).toHaveAttribute('data-room', 'home');
+      await tapAt(page, 'mirrorOnScreen');
+      await expect(body(page)).toHaveAttribute('data-room', 'homeMirror', { timeout: 20_000 });
+    },
+  },
+  {
+    name: 'her mirror at home with Everyday and Christmas drawers, their two tabs along the bottom',
+    at: '/?named&new&test&closet=christmas-1,christmas-2,christmas-3,christmas-4,christmas-5',
     least: 40,
     go: async (page) => {
       await call(page, 'atHome');
