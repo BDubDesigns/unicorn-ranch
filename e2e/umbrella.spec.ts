@@ -215,3 +215,18 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+test('?umbrellacycle shows every design in turn in the rain, naming each', async ({ page }) => {
+  const errors = watchErrors(page);
+  await watchTag(page, 'umbrella');
+  await page.goto(`${rain}&umbrellacycle=1`);
+  await expectReady(body(page));
+  await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open', { timeout: 30_000 });
+  // The umbrella she carries changes to the next design, and the label at the top names it.
+  await expectSeen(page, 'umbrella', 'umbrella-base-1', { timeout: 15_000 });
+  await expectSeen(page, 'umbrella', 'umbrella-christmas-1', { timeout: 15_000 });
+  await expect(page.locator('body > div').filter({ hasText: /^umbrella-|^rainbow$/ })).toHaveCount(
+    1,
+  );
+  expect(errors).toEqual([]);
+});

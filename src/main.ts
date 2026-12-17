@@ -433,7 +433,13 @@ if (closetLink !== null) {
 // ?umbrellas=all puts every umbrella design in her closet (or name some: umbrella-halloween-1,...) to
 // try them at her mirror; ?umbrella=umbrella-halloween-1 puts that one in and has her carrying it
 // (with ?weather=rain, to see it up). Names that aren't in the wardrobe are left out with a warning.
-const umbrellasLink = params.get('umbrellas');
+// ?umbrellacycle (or ?umbrellacycle=5, seconds) gives her every design and changes the one she carries
+// to the next every few seconds, naming it at the top of the screen: to see them all in the rain
+// (with ?weather=rain) without the mirror.
+const umbrellaCycle = params.has('umbrellacycle')
+  ? Math.max(1, Number(params.get('umbrellacycle')) || 4)
+  : null;
+const umbrellasLink = umbrellaCycle === null ? params.get('umbrellas') : 'all';
 const umbrellaLink = params.get('umbrella');
 if (umbrellasLink !== null || umbrellaLink !== null) {
   const names = [...(umbrellasLink ?? '').split(','), umbrellaLink ?? ''].filter((n) => n !== '');
@@ -701,11 +707,34 @@ function indoors(): boolean {
  * data-weather is "dry", "rain" or "rainbow" (and the view's data-rain and data-rainbow).
  */
 let reactions = newReactions(data);
+// ?umbrellacycle: the design she carries changes every few seconds of play, and its name's shown.
+let cycleS = 0;
+const cycleLabel = umbrellaCycle === null ? null : document.createElement('div');
+if (cycleLabel) {
+  cycleLabel.style.cssText =
+    'position:fixed;top:4px;left:50%;translate:-50% 0;padding:2px 10px;border-radius:12px;' +
+    'background:#fffc;font:600 14px system-ui,sans-serif;z-index:20;pointer-events:none';
+  document.body.appendChild(cycleLabel);
+}
+function cycleUmbrella(dtS: number): void {
+  if (umbrellaCycle === null || !cycleLabel || state.paused) return;
+  const designs = Object.keys(data.wardrobe.umbrellas);
+  cycleS += Math.min(dtS, data.timing.maxStepS);
+  if (cycleS >= umbrellaCycle || cycleLabel.textContent === '') {
+    cycleS = 0;
+    const next = designs[(designs.indexOf(state.hero.umbrella) + 1) % designs.length];
+    if (next !== undefined && cycleLabel.textContent !== '') {
+      state = { ...state, hero: { ...state.hero, umbrella: next } };
+    }
+  }
+  if (cycleLabel.textContent !== state.hero.umbrella) cycleLabel.textContent = state.hero.umbrella;
+}
 /** How far through opening her umbrella is (0 shut, 1 open), and how it's drawn this frame. */
 let umbrellaShare = 0;
 let umbrellaUp = false;
 const umbrellaDrawn: UmbrellaFrame = { arm: 0, canopy: 0, scale: 0 };
 function showWeather(dtS: number): void {
+  cycleUmbrella(dtS);
   const before = weather;
   weather = stepWeather(weather, state, dtS, data);
   state = rainOn(state, weather, dtS, data);

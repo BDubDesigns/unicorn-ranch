@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { UmbrellaData, UmbrellaLook } from '../data';
 import { subdivided } from './hero';
 import type { Materials } from './materials';
-import { Parts } from './parts';
+import { Parts, type Part } from './parts';
 import { umbrellaMark } from './umbrellaMarks';
 
 /** Dots and marks sit this far (m) proud of the canopy's cloth, a mark's accent a little more. */
@@ -145,15 +146,39 @@ function flatShape(rings: readonly (readonly [number, number][])[]): THREE.Buffe
 }
 
 /**
+ * Every part as one mesh: each part's colour goes into its vertices, so the whole pile is one draw
+ * in one shared material (`vertexColors`), however many colours it has.
+ */
+function oneMesh(
+  parts: readonly Part[],
+  materials: Materials,
+  material: THREE.Material,
+): THREE.Mesh {
+  const colour = new THREE.Color();
+  const geometries = parts.map(({ geometry, colour: key }) => {
+    colour.setHex(materials.colour(key));
+    const count = geometry.getAttribute('position').count;
+    const colours = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) colour.toArray(colours, i * 3);
+    geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    return geometry;
+  });
+  const merged = mergeGeometries(geometries);
+  for (const geometry of geometries) geometry.dispose();
+  return new THREE.Mesh(merged, material);
+}
+
+/**
  * One umbrella design, built (`look`, with the umbrella's `shape`): the canopy (its panels, trim,
- * dots and marks), and its stick with the hook and the tip, as two groups of merged meshes (one
- * mesh per colour, the materials shared: the whole umbrella is a handful of draws). The grip is
+ * dots and marks), and its stick with the hook and the tip, as two meshes, each every colour in its
+ * vertices on `material` (the whole umbrella is two draws). The grip is
  * the origin and the shaft up +y, so the canopy can be squeezed to a furl about the shaft.
  */
 export function buildUmbrella(
   look: UmbrellaLook,
   shape: UmbrellaData['shape'],
   materials: Materials,
+  material: THREE.Material,
 ): { canopy: THREE.Group; stick: THREE.Group } {
   const canopy = new Canopy(shape);
   const cloth0 = new Parts();
@@ -196,7 +221,7 @@ export function buildUmbrella(
     }
   }
   const top = new THREE.Group();
-  for (const mesh of cloth0.merge(materials, { rim: true })) top.add(mesh);
+  top.add(oneMesh(cloth0.list, materials, material));
 
   // The stick, up through the canopy to the tip, with the J of its hook at the grip.
   const stick = new Parts();
@@ -218,7 +243,7 @@ export function buildUmbrella(
     0,
   ]);
   const handle = new THREE.Group();
-  for (const mesh of stick.merge(materials, { rim: false })) handle.add(mesh);
+  handle.add(oneMesh(stick.list, materials, material));
   return { canopy: top, stick: handle };
 }
 
@@ -235,6 +260,8 @@ export class UmbrellaView {
   readonly #looks: Record<string, UmbrellaLook>;
   readonly #materials: Materials;
   readonly #side: 1 | -1;
+  /** One material for every part of every design: white, tinted by each vertex's colour. */
+  readonly #cloth: THREE.Material;
   #design = '';
   #canopy: THREE.Group | null = null;
   #stick: THREE.Group | null = null;
@@ -244,6 +271,9 @@ export class UmbrellaView {
     this.#looks = looks;
     this.#materials = materials;
     this.#side = data.hold.at[0] < 0 ? -1 : 1;
+    const cloth = materials.plain('snow');
+    cloth.vertexColors = true;
+    this.#cloth = cloth;
     this.root.visible = false;
   }
 
@@ -263,7 +293,7 @@ export class UmbrellaView {
         if (node instanceof THREE.Mesh) (node.geometry as THREE.BufferGeometry).dispose();
       });
     }
-    const { canopy, stick } = buildUmbrella(look, this.#data.shape, this.#materials);
+    const { canopy, stick } = buildUmbrella(look, this.#data.shape, this.#materials, this.#cloth);
     this.#canopy = canopy;
     this.#stick = stick;
     this.root.add(stick, canopy);
