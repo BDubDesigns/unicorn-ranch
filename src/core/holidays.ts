@@ -76,35 +76,52 @@ export function passed(since: DateKey, today: DateKey, data: GameData): Occurren
   return found.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
-/** What opening the game on a day did: the state, and each holiday that gave her shirts. */
+/** What opening the game on a day did: the state, and each holiday that gave her something. */
 export interface Opened {
   state: GameState;
-  unlocked: { holiday: string; date: DateKey; shirts: string[] }[];
+  unlocked: { holiday: string; date: DateKey; shirts: string[]; umbrellas: string[] }[];
 }
 
+/** Each kind of thing a holiday gives, as its closet's list. */
+const kinds = ['shirts', 'umbrellas'] as const;
+
 /**
- * The game opens on `today`: the holidays since it was last opened give her their shirts (the ones
- * she has already are skipped, so it never gives one twice), queued as presents to unbox
- * (`gifts`). Her first ever opening (no day remembered) gives nothing, there's nothing she missed.
- * The day is remembered, but never moved back (a phone's clock behind it).
+ * The game opens on `today`: the holidays since it was last opened give her their shirts and
+ * umbrellas (the ones she has already are skipped, so it never gives one twice). The shirts are
+ * queued as presents to unbox (`gifts`); umbrellas just go in her closet (the umbrella feature gives
+ * them their own unboxing). Her first ever opening (no day remembered) gives nothing, there's
+ * nothing she missed. The day is remembered, but never moved back (a phone's clock behind it).
  */
 export function openedOn(state: GameState, today: DateKey, data: GameData): Opened {
   const since = state.lastOpened;
   const lastOpened = since === null || today > since ? today : since;
   if (since === null) return { state: { ...state, lastOpened }, unlocked: [] };
-  const owned = new Set(state.closet.shirts);
+  const owned = {
+    shirts: new Set(state.closet.shirts),
+    umbrellas: new Set(state.closet.umbrellas),
+  };
   const unlocked: Opened['unlocked'] = [];
   for (const { holiday, date } of passed(since, today, data)) {
-    const shirts = holiday.shirts.filter((shirt) => !owned.has(shirt));
-    for (const shirt of shirts) owned.add(shirt);
-    if (shirts.length > 0) unlocked.push({ holiday: holiday.id, date, shirts });
+    const got = { shirts: [] as string[], umbrellas: [] as string[] };
+    for (const kind of kinds) {
+      got[kind] = holiday[kind].filter((item) => !owned[kind].has(item));
+      for (const item of got[kind]) owned[kind].add(item);
+    }
+    if (got.shirts.length + got.umbrellas.length > 0) {
+      unlocked.push({ holiday: holiday.id, date, ...got });
+    }
   }
-  const won = unlocked.flatMap((u) => u.shirts);
+  const shirts = unlocked.flatMap((u) => u.shirts);
+  const umbrellas = unlocked.flatMap((u) => u.umbrellas);
   const next: GameState = {
     ...state,
     lastOpened,
-    closet: { ...state.closet, shirts: [...state.closet.shirts, ...won] },
-    gifts: [...state.gifts, ...won],
+    closet: {
+      ...state.closet,
+      shirts: [...state.closet.shirts, ...shirts],
+      umbrellas: [...state.closet.umbrellas, ...umbrellas],
+    },
+    gifts: [...state.gifts, ...shirts],
   };
   return { state: next, unlocked };
 }

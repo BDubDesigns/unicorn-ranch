@@ -125,6 +125,8 @@ import {
 export interface HeroState extends Walker {
   hair: string;
   shirt: string;
+  /** The umbrella design she's chosen (a name in the closet's umbrellas: the umbrella feature draws it). */
+  umbrella: string;
 }
 
 /** One unicorn on the ranch. */
@@ -357,6 +359,7 @@ export function newGame(data: GameData): GameState {
     hero: {
       hair: data.hero.hair,
       shirt: data.hero.shirt,
+      umbrella: data.hero.umbrella,
       at: [hero.position[0], hero.position[2]],
       heading: hero.yaw,
       goal: null,

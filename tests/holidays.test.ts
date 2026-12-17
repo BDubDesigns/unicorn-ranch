@@ -42,18 +42,22 @@ describe('the holidays table', () => {
   it('is checked: a day the month hasn’t got, an unknown shirt, a shirt she starts with', () => {
     const table = (holidays: unknown) => parseGameData({ ...rawGameData, holidays });
     const day = { rule: 'fixed', month: 2, day: 30 };
-    expect(() => table([{ id: 'a', when: day, shirts: [] }])).toThrow(/no day 30/);
+    expect(() => table([{ id: 'a', when: day, shirts: [], umbrellas: [] }])).toThrow(/no day 30/);
     const when = { rule: 'fixed', month: 10, day: 31 };
-    expect(() => table([{ id: 'a', when, shirts: ['nope'] }])).toThrow(/No shirt called "nope"/);
+    expect(() => table([{ id: 'a', when, shirts: ['nope'], umbrellas: [] }])).toThrow(
+      /No shirt called "nope"/,
+    );
     const starter = real.wardrobe.starters.shirts[0] ?? '';
-    expect(() => table([{ id: 'a', when, shirts: [starter] }])).toThrow(/starter or sticker prize/);
+    expect(() => table([{ id: 'a', when, shirts: [starter], umbrellas: [] }])).toThrow(
+      /starter or sticker prize/,
+    );
     expect(() =>
       table([
-        { id: 'a', when, shirts: [] },
-        { id: 'a', when, shirts: [] },
+        { id: 'a', when, shirts: [], umbrellas: [] },
+        { id: 'a', when, shirts: [], umbrellas: [] },
       ]),
     ).toThrow(/Two holidays called "a"/);
-    expect(() => table([{ id: 'a', when, shirts: [] }])).not.toThrow();
+    expect(() => table([{ id: 'a', when, shirts: [], umbrellas: [] }])).not.toThrow();
   });
 });
 
@@ -186,7 +190,10 @@ describe('opening the game', () => {
     expect(again.unlocked).toEqual([]);
     expect(again.state.closet).toEqual(once.state.closet);
     // A shirt she already owns (won in the sticker book, say) is skipped, not unboxed.
-    const owned = { ...fresh('2027-10-01'), closet: { hair: [], shirts: ['sunny'] } };
+    const owned = {
+      ...fresh('2027-10-01'),
+      closet: { hair: [], shirts: ['sunny'], umbrellas: [] },
+    };
     expect(openedOn(owned, '2027-11-01', data).state.gifts).toEqual(['stars']);
   });
 
@@ -282,5 +289,100 @@ describe('the presents', () => {
   it('hand the box over untied only once, with nothing in the book’s page to place', () => {
     const { book } = openGift({ ...waiting, opened: true });
     expect(book).toMatchObject({ offer: [], chosen: null, moving: null, untiedS: null });
+  });
+});
+
+describe('the umbrellas', () => {
+  // (The umbrella feature defines the designs: till then they're only ids.) Halloween gives two,
+  // Thanksgiving one and a shirt, July 4 one.
+  const withUmbrellas = {
+    ...data,
+    holidays: data.holidays.map((h) => ({
+      ...h,
+      umbrellas:
+        h.id === 'halloween' ? ['bats', 'pumpkins'] : h.id === 'thanksgiving' ? ['leaves'] : [],
+    })),
+  };
+  const starterUmbrellas = real.wardrobe.starters.umbrellas;
+
+  it('start with her first umbrella, chosen, and the starters in the closet', () => {
+    const state = newGame(real);
+    expect(state.hero.umbrella).toBe(real.hero.umbrella);
+    expect(state.closet.umbrellas).toEqual(starterUmbrellas);
+    expect(starterUmbrellas).toContain(real.hero.umbrella);
+  });
+
+  it('unlock the same way as shirts: after the day she played, once, skipping the ones she has', () => {
+    const { state, unlocked } = openedOn(fresh('2027-10-01'), '2027-12-31', withUmbrellas);
+    expect(unlocked.map((u) => [u.holiday, u.umbrellas])).toEqual([
+      ['halloween', ['bats', 'pumpkins']],
+      ['thanksgiving', ['leaves']],
+    ]);
+    expect(state.closet.umbrellas).toEqual([...starterUmbrellas, 'bats', 'pumpkins', 'leaves']);
+    // (Shirts in the same pass still come as presents; umbrellas have no box yet.)
+    expect(state.gifts).toEqual(['sunny', 'stars', 'hearts']);
+    const again = openedOn(state, '2027-12-31', withUmbrellas);
+    expect(again.unlocked).toEqual([]);
+    expect(again.state.closet).toEqual(state.closet);
+    const owned = { ...fresh('2027-10-01'), closet: { hair: [], shirts: [], umbrellas: ['bats'] } };
+    expect(openedOn(owned, '2027-11-01', withUmbrellas).state.closet.umbrellas).toEqual([
+      'bats',
+      'pumpkins',
+    ]);
+  });
+
+  it('with no shirts to give, add to the closet and bring no box', () => {
+    const only = {
+      ...real,
+      holidays: real.holidays.map((h) => ({ ...h, umbrellas: h.id === 'july4' ? ['flags'] : [] })),
+    };
+    const { state, unlocked } = openedOn(fresh('2027-06-01'), '2027-07-05', only);
+    expect(unlocked).toEqual([
+      { holiday: 'july4', date: '2027-07-04', shirts: [], umbrellas: ['flags'] },
+    ]);
+    expect(state.closet.umbrellas).toContain('flags');
+    expect(state.gifts).toEqual([]);
+    // The shipped table gives none yet.
+    expect(openedOn(fresh('2027-01-01'), '2030-01-01', real).state.closet.umbrellas).toEqual(
+      starterUmbrellas,
+    );
+  });
+
+  it('are saved with her choice, and a save with an umbrella that isn’t hers is thrown out', () => {
+    const state = openedOn(fresh('2027-10-01'), '2027-11-01', withUmbrellas).state;
+    const chosen = { ...state, hero: { ...state.hero, umbrella: 'pumpkins' } };
+    const loaded = fromSave(toSave(chosen), withUmbrellas);
+    if (!('state' in loaded)) throw new Error(loaded.problem);
+    expect(loaded.state.hero.umbrella).toBe('pumpkins');
+    expect(loaded.state.closet.umbrellas).toEqual([...starterUmbrellas, 'bats', 'pumpkins']);
+    const stranger = { ...state, hero: { ...state.hero, umbrella: 'dragons' } };
+    const bad = fromSave(toSave(stranger), withUmbrellas);
+    expect('problem' in bad && bad.problem).toMatch(/umbrella dragons/);
+    // A save missing the new fields doesn't fit (no migration before launch).
+    const text = JSON.parse(toSave(state)) as {
+      state: { hero: Record<string, unknown>; closet: Record<string, unknown> };
+    };
+    delete text.state.hero['umbrella'];
+    expect('problem' in fromSave(JSON.stringify(text), data)).toBe(true);
+    delete text.state.closet['umbrellas'];
+    expect('problem' in fromSave(JSON.stringify(text), data)).toBe(true);
+  });
+
+  it('are checked in the data: never a starter, never two holidays’, and her own is a starter', () => {
+    const table = (holidays: unknown) => parseGameData({ ...rawGameData, holidays });
+    const when = { rule: 'fixed', month: 10, day: 31 };
+    const first = starterUmbrellas[0] ?? '';
+    expect(() => table([{ id: 'a', when, shirts: [], umbrellas: [first] }])).toThrow(
+      /is a starter, not a holiday present/,
+    );
+    expect(() =>
+      table([
+        { id: 'a', when, shirts: [], umbrellas: ['x'] },
+        { id: 'b', when, shirts: [], umbrellas: ['x'] },
+      ]),
+    ).toThrow(/"x" is a's too/);
+    expect(() => table([{ id: 'a', when, shirts: [], umbrellas: ['x', 'y'] }])).not.toThrow();
+    const hero = { ...rawGameData.hero, umbrella: 'other' };
+    expect(() => parseGameData({ ...rawGameData, hero })).toThrow(/Her own \(other\)/);
   });
 });

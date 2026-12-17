@@ -30,6 +30,8 @@ export interface Placed {
 export interface Closet {
   hair: string[];
   shirts: string[];
+  /** The umbrella designs she can open when it rains (ids: the umbrella feature draws them). */
+  umbrellas: string[];
 }
 
 /**
@@ -55,7 +57,11 @@ export interface Book {
 /** Her first closet: what she starts in. */
 export function newCloset(data: GameData): Closet {
   const { starters } = data.wardrobe;
-  return { hair: [...starters.hair], shirts: [...starters.shirts] };
+  return {
+    hair: [...starters.hair],
+    shirts: [...starters.shirts],
+    umbrellas: [...starters.umbrellas],
+  };
 }
 
 /**
@@ -67,6 +73,10 @@ export function withStarters(closet: Closet, data: GameData): Closet {
   return {
     hair: [...closet.hair, ...starters.hair.filter((h) => !closet.hair.includes(h))],
     shirts: [...closet.shirts, ...starters.shirts.filter((s) => !closet.shirts.includes(s))],
+    umbrellas: [
+      ...closet.umbrellas,
+      ...starters.umbrellas.filter((u) => !closet.umbrellas.includes(u)),
+    ],
   };
 }
 

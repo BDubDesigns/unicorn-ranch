@@ -452,7 +452,11 @@ export const wardrobeSchema = z.object({
   /** Every shirt there is. */
   shirts: z.record(z.string(), shirtLookSchema),
   /** What's in her closet at a new game (and every saved one): never sticker prizes. */
-  starters: z.object({ hair: z.array(name).min(1), shirts: z.array(name).min(1) }),
+  starters: z.object({
+    hair: z.array(name).min(1),
+    shirts: z.array(name).min(1),
+    umbrellas: z.array(name).min(1),
+  }),
 });
 
 /**
@@ -485,6 +489,7 @@ export const heroSchema = z.object({
   /** What she wears when a new game starts (names in the wardrobe), and her portrait tab's frame. */
   hair: name,
   shirt: name,
+  umbrella: name,
   frame: name,
   doll: z.object({
     /** Her overall height scale (1 is about 1.05 m, a five-year-old). */
@@ -4175,8 +4180,8 @@ export const weatherSchema = z.object({
 
 /**
  * The holidays whose shirts unlock by themselves (src/data/holidays.ts; the rules are in
- * core/holidays.ts): each a date rule and the shirts it hands over (names in the wardrobe; none is
- * fine: nothing to unlock). `fixed` is a month and day every year, `nth` the nth weekday of a month
+ * core/holidays.ts): each a date rule and the shirts (names in the wardrobe) and umbrellas (ids; the
+ * umbrella feature defines their designs) it hands over; none is fine: nothing to unlock. `fixed` is a month and day every year, `nth` the nth weekday of a month
  * (weekday 0 is Sunday), and `easter` Easter Sunday (the Gregorian computus).
  */
 const holidayWhenSchema = z.discriminatedUnion('rule', [
@@ -4194,7 +4199,12 @@ const holidayWhenSchema = z.discriminatedUnion('rule', [
   z.object({ rule: z.literal('easter') }),
 ]);
 export const holidaysSchema = z.array(
-  z.object({ id: name, when: holidayWhenSchema, shirts: z.array(name) }),
+  z.object({
+    id: name,
+    when: holidayWhenSchema,
+    shirts: z.array(name),
+    umbrellas: z.array(name),
+  }),
 );
 
 export const gameDataShape = z.object({

@@ -18,7 +18,8 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * logged), and the game starts fresh.
  */
 // 28: the day it was last opened (queue 53, Brandon, Dec 17), so the holidays since then give her
-// their shirts (a game saved before has no day to go from). 27: crop seeds earned at school (queue 41, Brandon, Dec 14): the crops whose seed baskets she's
+// their shirts (a game saved before has no day to go from); and her umbrellas (the closet's third
+// kind and the one she's chosen, ahead of the umbrella feature so the save changes once). 27: crop seeds earned at school (queue 41, Brandon, Dec 14): the crops whose seed baskets she's
 // won for the greenhouse's bench (a game saved before had them from the start, and none of the
 // sticker book's rows past the first in their new order). 26: first-time guides (queue 39,
 // Brandon, Dec 13): the needs she's been taught. 25: the opening
@@ -143,7 +144,7 @@ const savedSchema = z.object({
           .nullable(),
       ),
     ),
-    hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
+    hero: z.object({ ...walker, hair: z.string(), shirt: z.string(), umbrella: z.string() }),
     frame: z.string(),
     unicorns: z.array(unicornSchema).min(1),
     // Resting in the barn, in stall order (queue 10); one walking there for a rest; and the "who
@@ -186,7 +187,11 @@ const savedSchema = z.object({
         tilt: z.number(),
       }),
     ),
-    closet: z.object({ hair: z.array(z.string()), shirts: z.array(z.string()) }),
+    closet: z.object({
+      hair: z.array(z.string()),
+      shirts: z.array(z.string()),
+      umbrellas: z.array(z.string()),
+    }),
     // The day it was last opened ('YYYY-MM-DD', her phone's calendar), or null before the first
     // (core/holidays.ts): the holidays since then are new to her.
     lastOpened: z.string().refine(isDateKey, 'a date as YYYY-MM-DD').nullable(),
@@ -274,6 +279,9 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   const { wardrobe } = data;
   if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
   if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
+  if (!withStarters(saved.closet, data).umbrellas.includes(saved.hero.umbrella)) {
+    return { problem: `umbrella ${saved.hero.umbrella} isn't in her closet` };
+  }
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
   for (const treat of Object.keys(saved.basket)) {
     if (!isTreat(treat, data)) return { problem: `no treat ${treat}` };

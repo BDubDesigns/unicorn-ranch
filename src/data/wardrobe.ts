@@ -93,5 +93,11 @@ export const wardrobe = {
   },
   // What's in her closet at a new game (and in every saved one), so she can change at her mirror
   // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
-  starters: { hair: ['pigtails', 'ponytail'], shirts: ['rainbow', 'pink', 'name'] },
+  // Umbrellas are only ids for now: the designs arrive with the umbrella feature, which adds their
+  // table (and checks these against it). 'rainbow' is the rainbow-striped one she starts with.
+  starters: {
+    hair: ['pigtails', 'ponytail'],
+    shirts: ['rainbow', 'pink', 'name'],
+    umbrellas: ['rainbow'],
+  },
 } satisfies GameDataInput['wardrobe'];
