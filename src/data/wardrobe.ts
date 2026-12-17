@@ -1,4 +1,5 @@
 import type { GameDataInput } from './schema';
+import { umbrellaLooks } from './umbrellas';
 
 // Everything that can be worn: the lists unlocks hand out from. Placeholders until the Christmas
 // lists are picked (Owner's checklist).
@@ -91,10 +92,11 @@ export const wardrobe = {
     stars: { colour: 'shirtLilac', patch: { mark: 'star', colour: 'patchGold' } },
     snowflake: { colour: 'shirtIce', patch: { mark: 'snowflake', colour: 'patchSnow' } },
   },
+  // Every umbrella design (umbrellas.ts: 'rainbow' hers, the rest Design Lab drafts to pick from).
+  umbrellas: umbrellaLooks,
   // What's in her closet at a new game (and in every saved one), so she can change at her mirror
   // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
-  // Umbrellas are only ids for now: the designs arrive with the umbrella feature, which adds their
-  // table (and checks these against it). 'rainbow' is the rainbow-striped one she starts with.
+  // 'rainbow' is the rainbow-striped umbrella she starts with.
   starters: {
     hair: ['pigtails', 'ponytail'],
     shirts: ['rainbow', 'pink', 'name'],

@@ -444,6 +444,40 @@ export const frameSchema = z.object({
   ink: paletteKey,
 });
 
+/**
+ * An umbrella design (Brandon, Dec 17: "she should be able to choose a few designs"). Its canopy is
+ * `panels` wedges round; each takes the next of `colours` in turn (one makes it plain, two stripes,
+ * six a rainbow), with a `trim` band at the rim, a `handle` (the stick and its hook) and a `tip`.
+ * It may have `dots` (each ring puts one on every panel, `stagger`ing every other ring half a panel
+ * round) and a `mark` (one on every panel: a shape from `view/umbrellaMarks.ts` or the marks, in a
+ * colour, with an `accent` colour over it where it has one, `size` a share of the canopy's radius).
+ * Colours are palette names.
+ */
+export const umbrellaLookSchema = z.object({
+  panels: z.int().min(4).max(12),
+  colours: z.array(paletteKey).min(1),
+  trim: paletteKey,
+  handle: paletteKey,
+  tip: paletteKey,
+  dots: z
+    .object({
+      colour: paletteKey,
+      rings: z.array(share).min(1),
+      size: positive,
+      stagger: z.boolean(),
+    })
+    .optional(),
+  mark: z
+    .object({
+      shape: name,
+      colour: paletteKey,
+      accent: paletteKey.optional(),
+      size: positive,
+      at: share,
+    })
+    .optional(),
+});
+
 export const wardrobeSchema = z.object({
   /** Every horn there is. Each unicorn starts with its traits' horn. */
   horns: z.record(z.string(), hornLookSchema),
@@ -451,6 +485,8 @@ export const wardrobeSchema = z.object({
   hair: z.record(z.string(), hairStyleSchema),
   /** Every shirt there is. */
   shirts: z.record(z.string(), shirtLookSchema),
+  /** Every umbrella design there is (the ones nobody has given her yet are Design Lab drafts). */
+  umbrellas: z.record(z.string(), umbrellaLookSchema),
   /** What's in her closet at a new game (and every saved one): never sticker prizes. */
   starters: z.object({
     hair: z.array(name).min(1),
@@ -4116,6 +4152,32 @@ export const skylineSchema = z.object({
   }),
 });
 
+/** The weather's little reactions (`weather.reactions`): see `weatherSchema`. */
+const reactionsSchema = z.object({
+  /** A shower must be at least this hard (0 to 1) for a unicorn to react. */
+  minRain: share,
+  /** Seconds after a shower's start to the first reaction (between the two), then between each. */
+  firstS: z.tuple([positive, positive]),
+  everyS: z.tuple([positive, positive]),
+  /** The share of reactions that are a shake (the rest a shiver). */
+  shakeShare: share,
+  /** A wet-dog shake: its head swings side to side `shakes` times over `seconds`, `headDeg` each way, its body rolling `rollDeg`. */
+  shake: z.object({
+    seconds: positive,
+    shakes: z.int().min(1),
+    headDeg: z.number().min(0).max(60),
+    rollDeg: z.number().min(0).max(20),
+  }),
+  /** A shiver: its body trembling at `hz` for `seconds` (`rollDeg` side to side, `turnDeg` round, a `hop` m up and down), fading out. */
+  shiver: z.object({
+    seconds: positive,
+    hz: positive,
+    rollDeg: z.number().min(0).max(10),
+    turnDeg: z.number().min(0).max(10),
+    hop: z.number().min(0).max(0.05),
+  }),
+});
+
 /**
  * The weather (src/data/weather.ts, core/weather.ts): a shower every `everyS` (s of play, between
  * its two) lasting `rainS`, never before `firstAfterS` of a game's play; coming in and going over
@@ -4164,6 +4226,7 @@ export const weatherSchema = z.object({
     gloom: z.object({ sky: share, clouds: share, land: share, haze: share }),
     dim: share,
   }),
+  reactions: reactionsSchema,
   sound: z.object({
     volume: share,
     lowHz: positive,
@@ -4175,6 +4238,56 @@ export const weatherSchema = z.object({
       rate: positive,
       glideS: positive,
     }),
+  }),
+});
+
+/**
+ * Her umbrella (src/data/umbrella.ts; the rules are in core/umbrella.ts): when it rains while she's
+ * out of doors she opens the one she's chosen, and shuts it when it clears. `rain`: it opens as a
+ * shower reaches `openAt` (0 to 1) and shuts when it falls below `closeBelow`. `shape` (m, in its own
+ * frame: the grip at the origin, the shaft up y): the canopy `radius` at its rim and `rise` from its
+ * rim's plane to its apex, `shaft` from the grip to the apex, the stick's and the tip's radii, its
+ * `hook`, how far the rim's `scallop`s lift between the ribs (a share of the radius), the `trim`
+ * band's share of the canopy's slope, and how finely the canopy is cut (`rings` down it, `across`
+ * each panel). `hold`: how she holds it (`arm`, her left or right): the grip's place `at` her body
+ * (x toward the arm's side, m) and where it starts `from` (down by her hand), the umbrella's `tilt`
+ * toward her head and `lean` back (degrees), how far it's `pitched` forward while it comes up, and
+ * the arm's `pose` while she holds it. `open`: opening takes `openS` and shutting `closeS`; the arm
+ * rises over the first `armEnd` of it while the canopy springs open from `popStart` on (`furl`: its
+ * width while shut, a share of full, `overshoot`: how far it springs past full).
+ */
+export const umbrellaSchema = z.object({
+  /** The shapes only umbrellas wear (view/umbrellaMarks.ts draws each), besides the unicorns' marks. */
+  marks: z.array(name),
+  rain: z.object({ openAt: share, closeBelow: share }),
+  shape: z.object({
+    radius: positive,
+    rise: positive,
+    shaft: positive,
+    stick: positive,
+    tip: positive,
+    hook: z.object({ radius: positive, thickness: positive }),
+    scallop: share,
+    trim: share,
+    rings: z.int().min(2),
+    across: z.int().min(1),
+  }),
+  hold: z.object({
+    arm: z.enum(['left', 'right']),
+    at: vec3,
+    from: vec3,
+    tiltDeg: z.number().min(-45).max(45),
+    leanDeg: z.number().min(-45).max(45),
+    pitchedDeg: z.number().min(-180).max(180),
+    pose: limbSchema,
+  }),
+  open: z.object({
+    openS: positive,
+    closeS: positive,
+    armEnd: share,
+    popStart: share,
+    furl: share,
+    overshoot: z.number().min(0).max(4),
   }),
 });
 
@@ -4260,6 +4373,8 @@ export const gameDataShape = z.object({
   skyline: skylineSchema,
   /** Rain now and then, and the rainbow after it (src/data/weather.ts). */
   weather: weatherSchema,
+  /** Her umbrella, opened by herself when it rains outdoors (src/data/umbrella.ts). */
+  umbrella: umbrellaSchema,
   timing: timingSchema,
   title: titleSchema,
   /** The playtest log, the grown-ups' menu and the ?perf tour (src/data/logs.ts). */
@@ -4284,6 +4399,8 @@ export type HolidayWhen = Holiday['when'];
 export type HornLook = z.output<typeof hornLookSchema>;
 export type HairStyle = z.output<typeof hairStyleSchema>;
 export type ShirtLook = z.output<typeof shirtLookSchema>;
+export type UmbrellaLook = z.output<typeof umbrellaLookSchema>;
+export type UmbrellaData = GameData['umbrella'];
 export type UnicornData = GameData['unicorn'];
 export type Traits = GameData['herd'][string];
 export type Mixing = GameData['foals']['mixing'];

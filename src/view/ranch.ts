@@ -3,6 +3,8 @@ import { brushThrows, tuftColour, type BrushPart } from '../core/brush';
 import { inFrame, sideOf } from '../core/care';
 import { screenShape, verticalFov } from '../core/fit';
 import type { Looks } from '../core/mixing';
+import type { Reaction } from '../core/reactions';
+import type { UmbrellaFrame } from '../core/umbrella';
 import { archPoint, byBuilding, inWedding } from '../core/wedding';
 import { foalSize, sizeStep } from '../core/growing';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
@@ -700,7 +702,7 @@ export class RanchView {
     this.#troughSpot = this.#spots.find((g) => g.userData['spot'] === 'trough');
     this.#tapSpot = this.#spots.find((g) => g.userData['spot'] === 'tap');
 
-    this.#hero = new HeroDoll(data.hero, data.wardrobe, materials);
+    this.#hero = new HeroDoll(data.hero, data.wardrobe, data.umbrella, materials);
     this.#poses = new Rng(data.home.pose.seed);
     this.#rest = restJoints(data);
     this.#hero.root.add(blobShadow(scene.blobShadow.hero, data, materials));
@@ -906,6 +908,25 @@ export class RanchView {
    */
   set weather(weather: { rain: number; gloom: number; rainbow: number }) {
     this.#weather = weather;
+  }
+
+  /**
+   * Her umbrella as it's held (core/umbrella.ts: `frame` null puts it away). Test hook: <body>'s
+   * data-umbrella is the design while it's up (see main.ts, which says how far open it is).
+   */
+  holdUmbrella(design: string, frame: UmbrellaFrame | null): void {
+    this.#hero.holdUmbrella(design, frame);
+  }
+
+  /**
+   * A unicorn reacts to the rain (core/reactions.ts): its head shakes or it shivers. Whether it
+   * did: no, for one that isn't built or isn't on the screen.
+   */
+  rainReact(look: string, kind: Reaction): boolean {
+    const figure = this.#figure(look);
+    if (!figure?.shown) return false;
+    figure.model.rainReact(kind, this.#data.weather.reactions);
+    return true;
   }
 
   /** How far the follow camera's eased back and up to look at the rainbow (0 not, 1 all the way). */
@@ -2925,7 +2946,15 @@ export class RanchView {
     this.#near(state)?.model.lean(this.#camera.position);
     this.#lightInside();
     this.#inClass(state, dtS);
-    for (const figure of this.#figures.values()) if (figure.shown) figure.model.update(dtS);
+    let wet: Reaction | null = null;
+    for (const figure of this.#figures.values()) {
+      if (!figure.shown) continue;
+      figure.model.update(dtS);
+      wet ??= figure.model.rainReaction;
+    }
+    // Test hook: <body>'s data-rain-react is "shake" or "shiver" while a unicorn's doing one.
+    if (wet === null) delete document.body.dataset['rainReact'];
+    else if (document.body.dataset['rainReact'] !== wet) document.body.dataset['rainReact'] = wet;
     this.#frame(state, dtS);
     // First person: her doll hides as the camera comes down to her eyes; her hand shows instead.
     // At her desk in class she's the camera too.

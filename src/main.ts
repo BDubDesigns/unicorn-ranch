@@ -109,6 +109,14 @@ import {
   saysRainbow,
   stepWeather,
 } from './core/weather';
+import { newReactions, stepReactions } from './core/reactions';
+import {
+  grantUmbrellas,
+  stepUmbrella,
+  umbrellaFrame,
+  wantsUmbrella,
+  type UmbrellaFrame,
+} from './core/umbrella';
 import { brush, holdBrush } from './core/brush';
 import { feedTreat, fillBasket, holdTreat, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
@@ -418,6 +426,20 @@ if (closetLink !== null) {
   if (granted.unknown.length > 0)
     console.warn(`Not in the wardrobe: ${granted.unknown.join(', ')}`);
 }
+// ?umbrellas=all puts every umbrella design in her closet (or name some: umbrella-halloween-1,...) to
+// try them at her mirror; ?umbrella=umbrella-halloween-1 puts that one in and has her carrying it
+// (with ?weather=rain, to see it up). Names that aren't in the wardrobe are left out with a warning.
+const umbrellasLink = params.get('umbrellas');
+const umbrellaLink = params.get('umbrella');
+if (umbrellasLink !== null || umbrellaLink !== null) {
+  const names = [...(umbrellasLink ?? '').split(','), umbrellaLink ?? ''].filter((n) => n !== '');
+  const granted = grantUmbrellas(state.closet, names, data);
+  state = { ...state, closet: granted.closet };
+  if (umbrellaLink !== null && granted.closet.umbrellas.includes(umbrellaLink)) {
+    state = { ...state, hero: { ...state.hero, umbrella: umbrellaLink } };
+  }
+  if (granted.unknown.length > 0) console.warn(`No such umbrella: ${granted.unknown.join(', ')}`);
+}
 // ?basket=red:3,green:2 puts those apples in her basket (to try apples she can't grow yet, or feed
 // without picking first). Apples that aren't in the data are left out with a warning.
 const basketLink = params.get('basket');
@@ -674,6 +696,11 @@ function indoors(): boolean {
  * camera lifting to it if she's free (out walking, her finger up). Test hooks: <body>'s
  * data-weather is "dry", "rain" or "rainbow" (and the view's data-rain and data-rainbow).
  */
+let reactions = newReactions(data);
+/** How far through opening her umbrella is (0 shut, 1 open), and how it's drawn this frame. */
+let umbrellaShare = 0;
+let umbrellaUp = false;
+const umbrellaDrawn: UmbrellaFrame = { arm: 0, canopy: 0, scale: 0 };
 function showWeather(dtS: number): void {
   const before = weather;
   weather = stepWeather(weather, state, dtS, data);
@@ -685,6 +712,30 @@ function showWeather(dtS: number): void {
     rainbow: Math.max(rainbowLink, rainbowShown(weather, data)),
   };
   effects.rain(state.paused ? 0 : rain, data.weather.sound, indoors());
+  // Her umbrella (core/umbrella.ts): she opens it herself when it rains out of doors and shuts it
+  // when it clears. Test hooks: <body>'s data-umbrella is the design while it's up, and
+  // data-umbrella-phase "opening", "open" or "closing".
+  const out = !indoors();
+  umbrellaUp = wantsUmbrella(rain, !out, umbrellaShare > 0, data);
+  umbrellaShare = stepUmbrella(umbrellaShare, umbrellaUp, state.paused ? 0 : dtS, data);
+  const hero = state.hero;
+  view.holdUmbrella(
+    hero.umbrella,
+    umbrellaShare > 0 ? umbrellaFrame(umbrellaShare, !umbrellaUp, data, umbrellaDrawn) : null,
+  );
+  const tags = document.body.dataset;
+  if (umbrellaShare <= 0) {
+    delete tags['umbrella'];
+    delete tags['umbrellaPhase'];
+  } else {
+    const phase = umbrellaShare >= 1 && umbrellaUp ? 'open' : umbrellaUp ? 'opening' : 'closing';
+    if (tags['umbrella'] !== hero.umbrella) tags['umbrella'] = hero.umbrella;
+    if (tags['umbrellaPhase'] !== phase) tags['umbrellaPhase'] = phase;
+  }
+  // The unicorns out in the rain: now and then one shakes its head or shivers.
+  const stirred = stepReactions(reactions, rain, state.unicorns, dtS, state.paused, data);
+  reactions = stirred.reactions;
+  if (stirred.fired) view.rainReact(stirred.fired.look, stirred.fired.kind);
   if (saysRainbow(before, weather, data)) {
     voice.say(data.weather.rainbow.line, state.elapsedS);
     if (freeToLook(state) && view.mode === 'follow' && !fingerDown) liftedS = 0;

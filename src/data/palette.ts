@@ -21,6 +21,20 @@ export const palette = {
   rainSky: 0xa9bfd3,
   rainCloud: 0xc3cedb,
   rainHaze: 0xa5c9ae,
+  // The umbrella designs' own colours (data/umbrellas.ts): soft ink, the evergreen and shamrock
+  // greens, pumpkin orange and its stem, a plum, the harvest golds and browns, a night blue and a
+  // flag blue. Mid-tones, so a white or a gold mark reads on each.
+  umbInk: 0x3f3550,
+  umbPine: 0x2e9d57,
+  umbShamrock: 0x59c26b,
+  umbStem: 0x5c9e4a,
+  umbOrange: 0xff9a3c,
+  umbPlum: 0x6b55a8,
+  umbHarvest: 0xe8a24f,
+  umbRust: 0xc4572a,
+  umbBrown: 0x84532f,
+  umbNight: 0x4b5bb0,
+  umbBlue: 0x3a5fc4,
   ground: 0xa8d98a,
   shadow: 0x2b4a2b,
   coat: 0xfdf6ee,

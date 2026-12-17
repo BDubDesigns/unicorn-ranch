@@ -121,13 +121,59 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       givenUmbrellas.set(umbrella, holiday.id);
     });
   });
-  // Her umbrella (the umbrella feature defines the designs: till then they're only ids, so none is
-  // checked against a table): the one she starts with is a starter.
+  // The umbrella designs (data/umbrellas.ts): every colour in the palette, a mark that's one of the
+  // marks or an umbrella's own, dots and marks that fit on a panel; none a starter or a holiday's
+  // present twice (above); and every list that names one names one there is. Her own (hero.ts) is
+  // one of her starters, so a new game's umbrella is always in her closet.
+  const umbrellaMarks = new Set([...data.marks, ...data.umbrella.marks]);
+  for (const [id, look] of Object.entries(wardrobe.umbrellas)) {
+    const at = (...path: Path): Path => ['wardrobe', 'umbrellas', id, ...path];
+    look.colours.forEach((key, i) => {
+      colour(key, at('colours', i));
+    });
+    for (const part of ['trim', 'handle', 'tip'] as const) colour(look[part], at(part));
+    if (look.dots) {
+      colour(look.dots.colour, at('dots', 'colour'));
+      if (look.dots.size > 0.12) issue(at('dots', 'size'), 'Dots that big cover a panel');
+    }
+    if (look.mark) {
+      colour(look.mark.colour, at('mark', 'colour'));
+      if (look.mark.accent !== undefined) colour(look.mark.accent, at('mark', 'accent'));
+      if (!umbrellaMarks.has(look.mark.shape)) {
+        issue(
+          at('mark', 'shape'),
+          `No mark called "${look.mark.shape}" (there are: ${[...umbrellaMarks].join(', ')})`,
+        );
+      }
+      if (look.mark.size > 0.5) issue(at('mark', 'size'), 'A mark that big overlaps its neighbours');
+    }
+  }
+  for (const [i, id] of wardrobe.starters.umbrellas.entries()) {
+    known(wardrobe.umbrellas, id, ['wardrobe', 'starters', 'umbrellas', i], 'umbrella');
+  }
+  data.holidays.forEach((holiday, h) => {
+    holiday.umbrellas.forEach((id, i) => {
+      known(wardrobe.umbrellas, id, ['holidays', h, 'umbrellas', i], 'umbrella');
+    });
+  });
+  known(wardrobe.umbrellas, data.hero.umbrella, ['hero', 'umbrella'], 'umbrella');
   if (!wardrobe.starters.umbrellas.includes(data.hero.umbrella)) {
     issue(
       ['wardrobe', 'starters', 'umbrellas'],
       `Her own (${data.hero.umbrella}) is one of her starters`,
     );
+  }
+  // How it opens: the arm is up before the canopy is full, the rain's two marks the right way round.
+  const { open, rain } = data.umbrella;
+  if (open.popStart >= 1) issue(['umbrella', 'open', 'popStart'], 'The canopy never opens');
+  if (rain.closeBelow >= rain.openAt) {
+    issue(['umbrella', 'rain', 'closeBelow'], 'It would shut as soon as it opens');
+  }
+  const { reactions } = data.weather;
+  for (const key of ['firstS', 'everyS'] as const) {
+    if (reactions[key][1] < reactions[key][0]) {
+      issue(['weather', 'reactions', key], 'Its most is under its least');
+    }
   }
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');

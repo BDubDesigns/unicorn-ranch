@@ -63,7 +63,7 @@ export class Likeness {
  * likeness in a bubble, her clothes on the mirror's buttons).
  */
 export function dollStudio(scene: THREE.Scene, data: GameData, materials: Materials): HeroDoll {
-  const doll = new HeroDoll(data.hero, data.wardrobe, materials);
+  const doll = new HeroDoll(data.hero, data.wardrobe, data.umbrella, materials);
   const { hemi, sun } = data.scene;
   const sky = new THREE.HemisphereLight(hemi.sky, hemi.ground, hemi.strength);
   const light = new THREE.DirectionalLight(0xffffff, sun.strength);

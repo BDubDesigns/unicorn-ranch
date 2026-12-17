@@ -58,6 +58,18 @@ export const weather = {
     gloom: { sky: 0.9, clouds: 0.75, land: 0.4, haze: 0.5 },
     dim: 0.16,
   },
+  // The unicorns in the rain (Brandon, Dec 17: "unicorns react to rain"): now and then, once a
+  // shower's `minRain` hard, one of the ones out on the ranch gives its head a wet-dog shake or a
+  // little shiver (`shakeShare` of them shakes), `firstS` into a shower then every `everyS` after
+  // (between the two, from the weather's own random numbers). Looks only: none changes a rule.
+  reactions: {
+    minRain: 0.5,
+    firstS: [5, 9],
+    everyS: [9, 18],
+    shakeShare: 0.5,
+    shake: { seconds: 1.1, shakes: 4, headDeg: 24, rollDeg: 3 },
+    shiver: { seconds: 1.2, hz: 15, rollDeg: 1.8, turnDeg: 1.2, hop: 0.006 },
+  },
   // Its patter: soft noise made in code (no file), between `lowHz` and `highHz`, on the 🔔 slider.
   // Indoors (the barn, her house, school, the greenhouse) it's rain on the roof (Brandon, Dec 15:
   // "yes rain on a roof would sound better for sure inside"): the same noise, quieter and muffled
