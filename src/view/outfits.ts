@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { offered, type OutfitChoice } from '../core/home';
+import { drawersOf, freshDrawers, openDrawer, type Drawer } from '../core/sets';
 import type { GameState } from '../core/state';
 import type { GameData } from '../data';
 import type { HeroDoll } from './hero';
+import { cssColour } from './frameArt';
 import { dollStudio } from './likeness';
+import { markDetailPath, markPath } from './markShape';
 import type { Materials } from './materials';
 import type { Pick, Picks } from './picker';
 
@@ -97,22 +100,81 @@ export class OutfitPictures {
 }
 
 /**
+ * Her shirt drawers' state, the mirror's and not the save's: the drawer she last tapped open (till
+ * she leaves the mirror, when the one holding what she wears opens again), and what she's looked at
+ * in each (so a drawer that has gained shirts since twinkles till she opens it; a game just opened
+ * has nothing new, whatever unlocked while it was shut).
+ */
+export class OutfitDrawers {
+  #chosen: string | null = null;
+  #seen: Map<string, Set<string>> | null = null;
+
+  /** She tapped this drawer's tab. */
+  choose(id: string): void {
+    this.#chosen = id;
+  }
+
+  /** The drawer she tapped (null: the one holding what she wears). */
+  get chosen(): string | null {
+    return this.#chosen;
+  }
+
+  /** She's away from the mirror. */
+  leave(): void {
+    this.#chosen = null;
+  }
+
+  /**
+   * The drawers (other than the open one) that gained something since she last looked, then what
+   * she's looking at now remembered: the open drawer's things (and, the first look, everything).
+   */
+  look(drawers: readonly Drawer[], open: string | null): Set<string> {
+    const first = this.#seen === null;
+    const seen = (this.#seen ??= new Map<string, Set<string>>());
+    const fresh = first ? new Set<string>() : freshDrawers(drawers, seen, open);
+    for (const { set, items } of drawers) {
+      if (first || set.id === open) seen.set(set.id, new Set(items));
+    }
+    return fresh;
+  }
+}
+
+/**
  * What her mirror at home offers (for the one picker every mirror shares: see `MirrorPicker`): a
- * big round button for each hair style and shirt in her closet, in the order she got them, each a
- * picture of her wearing it, her hair styles in one row and her shirts in the next; what she has
- * on glows. A tap puts it on. Null while she isn't at her
- * mirror. Test hooks: each button's data-wear ("hair:loose", "shirt:sunny").
+ * big round button for each hair style in her closet, then her shirts in drawers (Brandon, Dec 17:
+ * "all the Halloween under a pumpkin label that you tap to expand"): a tab for each set she owns a
+ * shirt of, a picture on a coloured tab (she can't read), and below it the open drawer's shirts,
+ * each a picture of her wearing it, in the order she got them. The drawer holding what she wears is
+ * open to begin with; a tap on another tab opens it. What she has on glows. A tap puts it on. Null
+ * while she isn't at her mirror. Test hooks: each button's data-wear ("hair:loose", "shirt:sunny",
+ * "drawer:christmas").
  */
 export function outfitPicks(
   state: GameState,
   data: GameData,
   pictures: OutfitPictures,
+  shelves: OutfitDrawers,
   choose: (choice: OutfitChoice) => void,
 ): Picks | null {
-  if (!state.home?.mirror) return null;
+  if (!state.home?.mirror) {
+    shelves.leave();
+    return null;
+  }
   const has = offered(state.closet, data);
   const { hair, shirt } = state.hero;
-  const key = ['home', has.hair.join(','), has.shirts.join(','), hair, shirt].join(' ');
+  const sets = data.wardrobe.sets.shirts;
+  const drawers = drawersOf(sets, has.shirts, (name) => data.wardrobe.shirts[name]?.set ?? '');
+  const open = openDrawer(drawers, shelves.chosen, shirt);
+  const fresh = shelves.look(drawers, open?.set.id ?? null);
+  const key = [
+    'home',
+    has.hair.join(','),
+    drawers.map((d) => `${d.set.id}:${d.items.join(',')}`).join(' '),
+    open?.set.id ?? '',
+    [...fresh].join(','),
+    hair,
+    shirt,
+  ].join(' ');
   const picks = (): Pick[] => [
     ...has.hair.map((name) => ({
       row: 'hair',
@@ -124,8 +186,9 @@ export function outfitPicks(
         choose({ kind: 'hair', hair: name });
       },
     })),
-    ...has.shirts.map((name) => ({
+    ...(open?.items ?? []).map((name) => ({
       row: 'shirt',
+      drawer: open?.set.id,
       wear: `shirt:${name}`,
       on: name === shirt,
       label: `shirt ${name}`,
@@ -134,6 +197,30 @@ export function outfitPicks(
         choose({ kind: 'shirt', shirt: name });
       },
     })),
+    // The tabs, over the shirts: none when there's only one drawer to open.
+    ...(drawers.length > 1 ? drawers : []).map(({ set }) => ({
+      row: 'drawers',
+      wear: `drawer:${set.id}`,
+      on: set.id === open?.set.id,
+      label: `${set.id} shirts`,
+      picture: tabPicture(set.picture, set.colour, data),
+      tab: { colour: cssColour(data.palette, set.colour), fresh: fresh.has(set.id) },
+      choose: () => {
+        shelves.choose(set.id);
+      },
+    })),
   ];
-  return { mirror: 'home', key, picks, stripAbove: data.home.picks.stripAbove };
+  return { mirror: 'home', key, picks, rails: true };
+}
+
+/** A tab's picture: its mark in white, what's drawn over it (a face, a star) cut out in the tab's colour. */
+function tabPicture(shape: string, colour: string, data: GameData): string {
+  const cut = cssColour(data.palette, colour);
+  const detail = markDetailPath(shape, 100);
+  return (
+    '<svg viewBox="-50 -50 100 100" aria-hidden="true">' +
+    `<path d="${markPath(shape, 100)}" fill="#fff"/>` +
+    (detail ? `<path d="${detail}" fill="${cut}"/>` : '') +
+    '</svg>'
+  );
 }

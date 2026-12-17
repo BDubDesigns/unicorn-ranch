@@ -126,6 +126,8 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
  * own name printed in a colour (`text: 'name'`: the hero's, from hero.ts).
  */
 export const shirtLookSchema = z.object({
+  /** Which set it's in (`wardrobe.sets.shirts`): the drawer it's kept in at her mirror. */
+  set: name,
   colour: paletteKey,
   patch: z.union([
     z.enum(['rainbow', 'none']),
@@ -453,6 +455,13 @@ export const frameSchema = z.object({
   ink: paletteKey,
 });
 
+/**
+ * A set: what goes together, kept in a drawer at her mirror (she can't read, so a drawer is a
+ * picture on a coloured tab). `picture` is a mark, drawn white on the tab's `colour`. Every shirt
+ * (later every umbrella) names the one set it belongs to; a set she owns nothing of has no tab.
+ */
+export const setSchema = z.object({ id: name, picture: name, colour: paletteKey });
+
 export const wardrobeSchema = z.object({
   /** Every horn there is. Each unicorn starts with its traits' horn. */
   horns: z.record(z.string(), hornLookSchema),
@@ -460,6 +469,8 @@ export const wardrobeSchema = z.object({
   hair: z.record(z.string(), hairStyleSchema),
   /** Every shirt there is. */
   shirts: z.record(z.string(), shirtLookSchema),
+  /** The sets things are kept in, in the order their tabs come: one list for each kind of thing. */
+  sets: z.object({ shirts: z.array(setSchema).min(1) }),
   /** What's in her closet at a new game (and every saved one): never sticker prizes. */
   starters: z.object({ hair: z.array(name).min(1), shirts: z.array(name).min(1) }),
 });
@@ -3589,9 +3600,11 @@ const dollShotSchema = z.object({ at: vec2, half: positive, yaw: z.number() });
  * (`pose.seed`). She eases into it over `pose.inS` as the turn starts, holds it through the turn
  * and `pose.holdS` after it, facing her mirror, then eases her arms and legs back over `pose.outS`.
  * The picker's pictures are her doll drawn `picture.px`
- * square: her head for a hair style (`picture.hair`), her shirt for a shirt (`picture.shirt`). A
- * row of more than `picks.stripAbove` buttons (the layout holds ten: two rows of five upright)
- * becomes one strip you swipe along, so a closet full of shirts never covers her.
+ * square: her head for a hair style (`picture.hair`), her shirt for a shirt (`picture.shirt`). Her
+ * mirror's rows (hair, the tabs of her shirt drawers, the open drawer's shirts) are each one rail
+ * that scrolls when it holds more than fits, with the stable's arrows `picks.arrowPx` across; a
+ * drawer opens over `picks.openMs` ms, and a tab with shirts she hasn't seen twinkles every
+ * `picks.sparkleS` s.
  */
 export const homeSchema = z.object({
   at: vec3,
@@ -3655,7 +3668,7 @@ export const homeSchema = z.object({
     hair: dollShotSchema,
     shirt: dollShotSchema,
   }),
-  picks: z.object({ stripAbove: z.int().min(1) }),
+  picks: z.object({ arrowPx: positive, openMs: positive, sparkleS: positive }),
   camera: z.object({
     inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
     mirror: z.object({ eye: vec3, look: vec3 }),

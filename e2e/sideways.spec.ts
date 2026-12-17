@@ -79,6 +79,14 @@ async function buttons(page: Page): Promise<Box[]> {
       if (!top || !(el === top || el.contains(top))) continue;
       // A clear button over the whole screen (the gold star's) isn't a button to lay out.
       if (r.width >= innerWidth) continue;
+      // Nor is one in a row that scrolls (her mirror's) while it's not wholly in view: that's the
+      // "more this way" its arrows are there for.
+      let row = el.parentElement;
+      while (row && !/auto|scroll/.test(getComputedStyle(row).overflowX)) row = row.parentElement;
+      if (row) {
+        const clip = row.getBoundingClientRect();
+        if (r.left < clip.left - 0.5 || r.right > clip.right + 0.5) continue;
+      }
       const name = el.getAttribute('aria-label') ?? (el.id || el.className);
       boxes.push({ name, x: r.x, y: r.y, width: r.width, height: r.height });
     }
@@ -309,14 +317,26 @@ const screens: Screen[] = [
     },
   },
   {
-    name: 'her mirror at home, hair down the left and shirts down the right',
-    at: '/?named&new&test&closet=loose,buns,braid,sunny,hearts,stars,snowflake',
-    least: 60,
+    name: 'her mirror at home on a new game: hair down the left, the open drawer of shirts down the right, its tabs along the bottom',
+    at: '/?named&new&test',
+    least: 44,
     go: async (page) => {
       await call(page, 'atHome');
       await expect(body(page)).toHaveAttribute('data-room', 'home');
       await tapAt(page, 'mirrorOnScreen');
       await expect(body(page)).toHaveAttribute('data-room', 'homeMirror', { timeout: 20_000 });
+    },
+  },
+  {
+    name: 'her mirror at home with every drawer, its rows scrolling with their arrows',
+    at: '/?named&new&test&closet=all',
+    least: 44,
+    go: async (page) => {
+      await call(page, 'atHome');
+      await expect(body(page)).toHaveAttribute('data-room', 'home');
+      await tapAt(page, 'mirrorOnScreen');
+      await expect(body(page)).toHaveAttribute('data-room', 'homeMirror', { timeout: 20_000 });
+      await expect(page.locator('#mirror-tools .shelf[data-arrows]').first()).toBeVisible();
     },
   },
   {

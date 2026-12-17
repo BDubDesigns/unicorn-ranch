@@ -43,6 +43,13 @@ async function offered(page: Page): Promise<(string | undefined)[]> {
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear']));
 }
 
+/** The shirts of a set among `names`, in order (a drawer's, from the data). */
+function drawerShirts(set: string, names: readonly string[]): string[] {
+  return names.filter(
+    (name) => (wardrobe.shirts as Record<string, { set: string }>)[name]?.set === set,
+  );
+}
+
 test('a tap on her house walks her to her door and in; the door button brings her out', async ({
   page,
 }) => {
@@ -81,9 +88,13 @@ test('her mirror offers her starters in a new game, and she can change into them
   await page.goto('/?named&new&test');
   await expectReady(body);
   await atMirror(page);
+  // Her hair, the shirts in the open drawer (the one holding what she wears), then the drawers'
+  // tabs: her everyday shirts and Christmas's, the only two she has.
   expect(await offered(page)).toEqual([
     ...wardrobe.starters.hair.map((h) => `hair:${h}`),
-    ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
+    ...drawerShirts('everyday', wardrobe.starters.shirts).map((s) => `shirt:${s}`),
+    'drawer:everyday',
+    'drawer:christmas',
   ]);
   await page.locator('[data-wear="shirt:name"]').click();
   await expect(body).toHaveAttribute('data-shirt', 'name');
@@ -105,12 +116,15 @@ test(
     await expectReady(body);
     await expect(body).toHaveAttribute('data-shirt', hero.shirt);
     await atMirror(page);
-    // Hair styles in one row, shirts in the next, in the order she got them.
+    // Hair styles in one row, the open drawer's shirts in the next (the everyday ones, the
+    // sticker prize with them), in the order she got them, and the drawers' tabs above.
     expect(await offered(page)).toEqual([
       ...wardrobe.starters.hair.map((h) => `hair:${h}`),
       'hair:loose',
-      ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
+      ...drawerShirts('everyday', wardrobe.starters.shirts).map((s) => `shirt:${s}`),
       'shirt:sunny',
+      'drawer:everyday',
+      'drawer:christmas',
     ]);
     // A tap puts it on her doll (and her reflection) at once, and the unicorn's picture of her.
     await page.locator('[data-wear="shirt:sunny"]').click();
@@ -136,61 +150,178 @@ test(
   },
 );
 
+/** A button's (or row's) box, in CSS px. */
+const rect = (el: ReturnType<Page['locator']>): Promise<DOMRect> =>
+  el.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect);
+
+/** Whether two boxes are clear of each other. */
+const apart = (a: DOMRect, b: DOMRect): boolean =>
+  a.right <= b.left + 0.5 ||
+  b.right <= a.left + 0.5 ||
+  a.bottom <= b.top + 0.5 ||
+  b.bottom <= a.top + 0.5;
+
+/** Her mirror's rows: each whole on the screen and clear of each other and of the ✓. */
+async function expectRowsClear(page: Page): Promise<void> {
+  const screen = page.viewportSize();
+  const rows = await page.locator('#mirror-tools .shelf').all();
+  const boxes = await Promise.all(rows.map((row) => rect(row)));
+  const done = await rect(page.getByRole('button', { name: 'Done' }));
+  for (const [i, box] of boxes.entries()) {
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(screen?.width ?? 0);
+    expect(box.bottom).toBeLessThanOrEqual(screen?.height ?? 0);
+    expect(apart(box, done)).toBe(true);
+    for (const other of boxes.slice(i + 1)) expect(apart(box, other)).toBe(true);
+  }
+}
+
+/** The shirts her open drawer shows, in order. */
+async function shownShirts(page: Page): Promise<string[]> {
+  return page
+    .locator('#mirror-tools .shelf[data-row="shirt"] .wear')
+    .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear'] ?? ''));
+}
+
 test(
-  'a ?closet=all link fills her closet, and a row too long for the screen is a strip she swipes along',
+  'her shirts are in drawers: a tab for each set she has one of, a tap opens it, and what fits has no arrows',
   { tag: ['@wide', '@sideways'] },
   async ({ page }) => {
-    // (Design Lab, Dec 17: 35 shirts at once covered her; a row of more than home.picks.stripAbove
-    // is one strip, over the others' row upright and along the bottom sideways.)
+    // (Brandon, Dec 17: "all the Halloween under a pumpkin label that you tap to expand".)
+    const errors = watchErrors(page);
+    const body = page.locator('body');
+    await page.goto('/?named&new&test');
+    await expectReady(body);
+    await atMirror(page);
+    // Her everyday ones and Christmas's, and she wears an everyday one: that drawer is open.
+    const tabs = page.locator('#mirror-tools [data-wear^="drawer:"]');
+    await expect(tabs).toHaveCount(2);
+    await expect(page.locator('[data-wear="drawer:everyday"]')).toHaveAttribute('data-on', '');
+    await expect(page.locator('[data-wear="drawer:christmas"]')).not.toHaveAttribute('data-on');
+    expect(await shownShirts(page)).toEqual(
+      drawerShirts('everyday', wardrobe.starters.shirts).map((s) => `shirt:${s}`),
+    );
+    // A tap on the Christmas tab opens it: its five, and the arrows aren't there (they fit).
+    await page.locator('[data-wear="drawer:christmas"]').click();
+    await expect(page.locator('[data-wear="drawer:christmas"]')).toHaveAttribute('data-on', '');
+    expect(await shownShirts(page)).toEqual(
+      drawerShirts('christmas', wardrobe.starters.shirts).map((s) => `shirt:${s}`),
+    );
+    expect(await shownShirts(page)).toHaveLength(5);
+    await expect(page.locator('#mirror-tools [data-arrows]')).toHaveCount(0);
+    await expect(page.locator('#mirror-tools .scroll-arrow:visible')).toHaveCount(0);
+    await expectRowsClear(page);
+    // She puts one on: it's on her, and the drawer stays open.
+    await page.locator('[data-wear="shirt:christmas-3"]').click();
+    await expect(body).toHaveAttribute('data-shirt', 'christmas-3');
+    await expect(page.locator('[data-wear="shirt:christmas-3"]')).toHaveAttribute('data-on', '');
+    await expect(page.locator('[data-wear="drawer:christmas"]')).toHaveAttribute('data-on', '');
+    // Back from her door, the drawer holding what she wears is the open one.
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(body).toHaveAttribute('data-home', 'room');
+    const [x, y] = await mirrorOnScreen(page);
+    await page.mouse.click(x, y);
+    await expect(body).toHaveAttribute('data-home', 'mirror');
+    await expect(page.locator('[data-wear="drawer:christmas"]')).toHaveAttribute('data-on', '');
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  'a ?closet=all link opens every drawer, and a row too long for the screen scrolls with arrows',
+  { tag: ['@wide', '@sideways'] },
+  async ({ page }) => {
+    // (Design Lab, Dec 17: 35 shirts in one row covered her; now each set is a drawer, and a row
+    // with more than fits is one rail with the stable's arrows each side.)
     const errors = watchErrors(page);
     const body = page.locator('body');
     await page.goto('/?named&new&test&closet=all');
     await expectReady(body);
     await atMirror(page);
-    const shirts = Object.keys(wardrobe.shirts);
-    const hair = Object.keys(wardrobe.hair);
-    expect([...(await offered(page))].sort()).toEqual(
-      [...hair.map((h) => `hair:${h}`), ...shirts.map((s) => `shirt:${s}`)].sort(),
-    );
-    // The shirts are a strip (hair styles, few enough, are not), on the screen, clear of the ✓
-    // and of every hair style's button.
-    const strip = page.locator('#mirror-tools .group.strip');
-    await expect(strip).toHaveCount(1);
-    await expect(strip.locator('.wear')).toHaveCount(shirts.length);
-    const rect = async (el: ReturnType<Page['locator']>): Promise<DOMRect> =>
-      el.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect);
-    const inside = await rect(strip);
-    const screen = page.viewportSize();
-    expect(inside.left).toBeGreaterThanOrEqual(0);
-    expect(inside.top).toBeGreaterThanOrEqual(0);
-    expect(inside.right).toBeLessThanOrEqual(screen?.width ?? 0);
-    expect(inside.bottom).toBeLessThanOrEqual(screen?.height ?? 0);
-    const clear = async (el: ReturnType<Page['locator']>): Promise<void> => {
-      const b = await rect(el);
-      const apart =
-        b.right <= inside.left ||
-        b.left >= inside.right ||
-        b.bottom <= inside.top ||
-        b.top >= inside.bottom;
-      expect(apart).toBe(true);
-    };
-    await clear(page.getByRole('button', { name: 'Done' }));
-    for (const button of await page.locator('[data-wear^="hair:"]').all()) await clear(button);
-    // The first shirt is in view in it; the last is out of reach until she swipes along.
+    const sets = wardrobe.sets.shirts.map((set) => set.id);
+    const tabs = page.locator('#mirror-tools [data-wear^="drawer:"]');
+    await expect(tabs).toHaveCount(sets.length);
+    expect(
+      await tabs.evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear'])),
+    ).toEqual(sets.map((id) => `drawer:${id}`));
+    // The tabs are more than fit in a row: arrows, the right one first. A tap scrolls the row on,
+    // till the last tab is whole in view and only the left arrow's left.
+    const tabRow = page.locator('#mirror-tools .shelf[data-row="drawers"]');
+    await expect(tabRow).toHaveAttribute('data-arrows', 'right');
+    const lastTab = page.locator(`[data-wear="drawer:${sets.at(-1) ?? ''}"]`);
+    for (let i = 0; i < 12 && (await tabRow.getAttribute('data-arrows')) !== 'left'; i++) {
+      const before = await tabRow.locator('.rail').evaluate((rail) => rail.scrollLeft);
+      await tabRow.locator('.scroll-arrow[data-way="right"]').click();
+      await expect
+        .poll(() => tabRow.locator('.rail').evaluate((rail) => rail.scrollLeft))
+        .toBeGreaterThan(before);
+    }
+    await expect(tabRow).toHaveAttribute('data-arrows', 'left');
+    const [row, last] = [await rect(tabRow.locator('.rail')), await rect(lastTab)];
+    expect(last.right).toBeLessThanOrEqual(row.right + 1);
+    expect(last.left).toBeGreaterThanOrEqual(row.left - 1);
+    // Each drawer holds exactly its set's shirts, in the order she got them.
+    for (const id of sets) {
+      await page.locator(`[data-wear="drawer:${id}"]`).click();
+      await expect(page.locator(`[data-wear="drawer:${id}"]`)).toHaveAttribute('data-on', '');
+      expect([...(await shownShirts(page))].sort()).toEqual(
+        Object.entries(wardrobe.shirts)
+          .filter(([, look]) => look.set === id)
+          .map(([name]) => `shirt:${name}`)
+          .sort(),
+      );
+      // Only the everyday drawer (seven) is more than a row holds; the holidays' (five at most) fit.
+      const more = page.locator('#mirror-tools .shelf[data-row="shirt"]');
+      if (id === 'everyday') await expect(more).toHaveAttribute('data-arrows', 'right');
+      else await expect(more).not.toHaveAttribute('data-arrows');
+    }
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  'a drawer with more shirts than fit scrolls along to its last, which she wears',
+  { tag: ['@wide', '@sideways'] },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    const body = page.locator('body');
+    await page.goto('/?named&new&test&closet=all');
+    await expectReady(body);
+    await atMirror(page);
+    await expectRowsClear(page);
+    const shirts = drawerShirts('everyday', Object.keys(wardrobe.shirts));
     const last = shirts.at(-1) ?? '';
-    const lastButton = page.locator(`[data-wear="shirt:${last}"]`);
-    const seen = async (el: ReturnType<Page['locator']>): Promise<boolean> => {
-      const [b, s] = [await rect(el), await rect(strip)];
-      return b.left >= s.left && b.right <= s.right && b.top >= s.top && b.bottom <= s.bottom;
+    const shelf = page.locator('#mirror-tools .shelf[data-row="shirt"]');
+    await expect(shelf).toHaveAttribute('data-arrows', 'right');
+    // The first is in view in the rail; the last is out of reach till she's scrolled on.
+    const inRail = async (shirt: string): Promise<boolean> => {
+      const [b, r] = [
+        await rect(page.locator(`[data-wear="shirt:${shirt}"]`)),
+        await rect(shelf.locator('.rail')),
+      ];
+      return (
+        b.left >= r.left - 1 &&
+        b.right <= r.right + 1 &&
+        b.top >= r.top - 1 &&
+        b.bottom <= r.bottom + 1
+      );
     };
-    expect(await seen(page.locator(`[data-wear="shirt:${shirts[0] ?? ''}"]`))).toBe(true);
-    expect(await seen(lastButton)).toBe(false);
-    // A tap on the last one (scrolled to by the click) puts it on her, and the strip keeps its
-    // place when the buttons are rebuilt, instead of jumping back to the start.
-    await lastButton.click();
+    expect(await inRail(shirts[0] ?? '')).toBe(true);
+    expect(await inRail(last)).toBe(false);
+    for (let i = 0; i < 6 && !(await inRail(last)); i++) {
+      const before = await shelf.locator('.rail').evaluate((rail) => rail.scrollLeft);
+      await shelf.locator('.scroll-arrow[data-way="right"]').click();
+      await expect
+        .poll(() => shelf.locator('.rail').evaluate((rail) => rail.scrollLeft))
+        .toBeGreaterThan(before);
+    }
+    expect(await inRail(last)).toBe(true);
+    // She wears it, and the row keeps its place when the buttons are rebuilt.
+    await page.locator(`[data-wear="shirt:${last}"]`).click();
     await expect(body).toHaveAttribute('data-shirt', last);
-    await expect(lastButton).toHaveAttribute('data-on', '');
-    expect(await seen(lastButton)).toBe(true);
+    await expect(page.locator(`[data-wear="shirt:${last}"]`)).toHaveAttribute('data-on', '');
+    expect(await inRail(last)).toBe(true);
     expect(errors).toEqual([]);
   },
 );

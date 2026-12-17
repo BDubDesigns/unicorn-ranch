@@ -436,6 +436,43 @@ const views = {
       await settle(page, 1800);
     },
   },
+  // Her mirror's shirt drawers (Design Lab, Dec 17): a new game's (everyday and Christmas), the
+  // Christmas drawer open, and every drawer with every shirt (rows that scroll, with their arrows).
+  'house-mirror-default': {
+    at: '/?named&new&test',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'room', 'home');
+      await settle(page, 800);
+      await tapAt(page, 'mirrorOnScreen');
+      await has(page, 'room', 'homeMirror');
+      await settle(page, 1800);
+    },
+  },
+  'house-mirror-christmas': {
+    at: '/?named&new&test',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'room', 'home');
+      await settle(page, 800);
+      await tapAt(page, 'mirrorOnScreen');
+      await has(page, 'room', 'homeMirror');
+      await settle(page, 1200);
+      await page.locator('#mirror-tools [data-wear="drawer:christmas"]').click();
+      await settle(page, 1200);
+    },
+  },
+  'house-mirror-all': {
+    at: '/?named&new&test&closet=all',
+    go: async (page) => {
+      await call(page, 'atHome');
+      await has(page, 'room', 'home');
+      await settle(page, 800);
+      await tapAt(page, 'mirrorOnScreen');
+      await has(page, 'room', 'homeMirror');
+      await settle(page, 1800);
+    },
+  },
   // The greenhouse (queue 34): inside with its beds ready to tug, and the orchard's map with its
   // bubble over the roof.
   greenhouse: {

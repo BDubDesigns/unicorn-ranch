@@ -77,144 +77,213 @@ export const wardrobe = {
     },
   },
   shirts: {
-    rainbow: { colour: 'shirt', patch: 'rainbow' },
+    rainbow: { set: 'everyday', colour: 'shirt', patch: 'rainbow' },
     // Two starters (Brandon, Dec 13: "a second and maybe third basic t shirt. Maybe one is just a
     // pink color or something and one says Lara on the front"): a plain bubblegum-pink tee (bolder
     // than the hearts prize's pale pink), and a mint one with her name on the front (the hero's
     // name, from hero.ts, so the generic game's shows its own).
-    pink: { colour: 'shirtBubblegum', patch: 'none' },
-    name: { colour: 'shirtMint', patch: { text: 'name', colour: 'patchRose' } },
-    sunny: { colour: 'shirtSunny', patch: 'rainbow' },
+    pink: { set: 'everyday', colour: 'shirtBubblegum', patch: 'none' },
+    name: { set: 'everyday', colour: 'shirtMint', patch: { text: 'name', colour: 'patchRose' } },
+    sunny: { set: 'everyday', colour: 'shirtSunny', patch: 'rainbow' },
     // The sticker book's shirts (rows 5, 7 and 9), each with a mark sewn on the front: the same
     // drawings the unicorns wear on their flanks.
-    hearts: { colour: 'shirtPink', patch: { mark: 'heart', colour: 'patchRose' } },
-    stars: { colour: 'shirtLilac', patch: { mark: 'star', colour: 'patchGold' } },
-    snowflake: { colour: 'shirtIce', patch: { mark: 'snowflake', colour: 'patchSnow' } },
-    // DESIGN LAB DRAFTS (Dec 17): candidate holiday shirts for Brandon to pick from, named
-    // <holiday>-<n>, reachable only through ?closet=all (or ?closet=christmas-1,...). None is a
-    // starter or a prize; the picks get kept, the rest deleted.
+    hearts: { set: 'everyday', colour: 'shirtPink', patch: { mark: 'heart', colour: 'patchRose' } },
+    stars: { set: 'everyday', colour: 'shirtLilac', patch: { mark: 'star', colour: 'patchGold' } },
+    snowflake: {
+      set: 'everyday',
+      colour: 'shirtIce',
+      patch: { mark: 'snowflake', colour: 'patchSnow' },
+    },
+    // The holiday shirts (Design Lab, Dec 17; Brandon: "all of them pretty much", "more choice is
+    // better"), named <holiday>-<n> after the holidays in holidays.ts, each in its holiday's set
+    // (a drawer at her mirror). Christmas's five are starters; the rest wait in their sets for a
+    // holiday's unlock list (or ?closet=all).
     // tree
     'christmas-1': {
+      set: 'christmas',
       colour: 'shirtCream',
       patch: { mark: 'tree', colour: 'patchPine', accent: 'patchGold', scale: 1.35 },
     },
     // cane
     'christmas-2': {
+      set: 'christmas',
       colour: 'shirtPine',
       patch: { mark: 'cane', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 },
     },
     // gift
     'christmas-3': {
+      set: 'christmas',
       colour: 'shirtCherry',
       patch: { mark: 'gift', colour: 'patchGold', accent: 'patchPine', scale: 1.35 },
     },
     // santa
     'christmas-4': {
+      set: 'christmas',
       colour: 'shirtIce',
       patch: { mark: 'santa', colour: 'patchCherry', accent: 'patchSnow', scale: 1.35 },
     },
     // snowman
     'christmas-5': {
+      set: 'christmas',
       colour: 'shirtBlue',
       patch: { mark: 'snowman', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 },
     },
     // ghost
     'halloween-1': {
+      set: 'halloween',
       colour: 'shirtPlum',
       patch: { mark: 'ghost', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 },
     },
     // pumpkin
     'halloween-2': {
+      set: 'halloween',
       colour: 'shirtInk',
       patch: { mark: 'pumpkin', colour: 'patchOrange', accent: 'patchInk', scale: 1.35 },
     },
     // bat
     'halloween-3': {
+      set: 'halloween',
       colour: 'shirtPumpkin',
       patch: { mark: 'bat', colour: 'patchInk', accent: 'patchSnow', scale: 1.35 },
     },
     // boo
-    'halloween-4': { colour: 'shirtLime', patch: { text: 'BOO!', colour: 'patchInk' } },
+    'halloween-4': {
+      set: 'halloween',
+      colour: 'shirtLime',
+      patch: { text: 'BOO!', colour: 'patchInk' },
+    },
     // turkey
     'thanksgiving-1': {
+      set: 'thanksgiving',
       colour: 'shirtCream',
       patch: { mark: 'turkey', colour: 'patchOrange', accent: 'patchBrown', scale: 1.35 },
     },
     // leaf
     'thanksgiving-2': {
+      set: 'thanksgiving',
       colour: 'shirtButter',
       patch: { mark: 'leaf', colour: 'patchCherry', accent: 'patchBrown', scale: 1.35 },
     },
     // acorn
     'thanksgiving-3': {
+      set: 'thanksgiving',
       colour: 'shirtSage',
       patch: { mark: 'acorn', colour: 'patchAcorn', accent: 'patchBrown', scale: 1.35 },
     },
     // year
-    'newyears-1': { colour: 'shirtNight', patch: { text: '2027', colour: 'patchGold' } },
+    'newyears-1': {
+      set: 'newyears',
+      colour: 'shirtNight',
+      patch: { text: '2027', colour: 'patchGold' },
+    },
     // firework
     'newyears-2': {
+      set: 'newyears',
       colour: 'shirtPlum',
       patch: { mark: 'firework', colour: 'patchGold', accent: 'patchRose', scale: 1.35 },
     },
     // partyhat
     'newyears-3': {
+      set: 'newyears',
       colour: 'shirtLilac',
       patch: { mark: 'partyhat', colour: 'patchRose', accent: 'patchGold', scale: 1.35 },
     },
     // xoxo
-    'valentines-1': { colour: 'shirtCherry', patch: { text: 'XOXO', colour: 'patchSnow' } },
+    'valentines-1': {
+      set: 'valentines',
+      colour: 'shirtCherry',
+      patch: { text: 'XOXO', colour: 'patchSnow' },
+    },
     // letter
     'valentines-2': {
+      set: 'valentines',
       colour: 'shirtBubblegum',
       patch: { mark: 'envelope', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 },
     },
     // cupid
     'valentines-3': {
+      set: 'valentines',
       colour: 'shirtCream',
       patch: { mark: 'cupid', colour: 'patchRose', accent: 'patchInk', scale: 1.35 },
     },
     // clover
     'stpatricks-1': {
+      set: 'stpatricks',
       colour: 'shirtCream',
       patch: { mark: 'shamrock', colour: 'patchPine', scale: 1.35 },
     },
     // rainbow
-    'stpatricks-2': { colour: 'shirtShamrock', patch: 'rainbow' },
+    'stpatricks-2': { set: 'stpatricks', colour: 'shirtShamrock', patch: 'rainbow' },
     // hat
     'stpatricks-3': {
+      set: 'stpatricks',
       colour: 'shirtPumpkin',
       patch: { mark: 'leprechaun', colour: 'patchPine', accent: 'patchGold', scale: 1.35 },
     },
     // egg
     'easter-1': {
+      set: 'easter',
       colour: 'shirtButter',
       patch: { mark: 'egg', colour: 'patchLilac', accent: 'patchSnow', scale: 1.35 },
     },
     // bunny face
     'easter-2': {
+      set: 'easter',
       colour: 'shirtBlue',
       patch: { mark: 'bunny', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 },
     },
     // carrot
     'easter-3': {
+      set: 'easter',
       colour: 'shirtMint',
       patch: { mark: 'carrot', colour: 'patchOrange', accent: 'patchPine', scale: 1.35 },
     },
     // flag
     'july4-1': {
+      set: 'july4',
       colour: 'shirtCream',
       patch: { mark: 'flag', colour: 'patchCherry', accent: 'patchBlue', scale: 1.35 },
     },
     // usa
-    'july4-2': { colour: 'shirtCherry', patch: { text: 'USA', colour: 'patchSnow' } },
+    'july4-2': { set: 'july4', colour: 'shirtCherry', patch: { text: 'USA', colour: 'patchSnow' } },
     // rocket
     'july4-3': {
+      set: 'july4',
       colour: 'shirtBlue',
       patch: { mark: 'rocket', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 },
     },
   },
+  // Sets: what goes together, a drawer at her mirror for each (shirts hold in the ones she owns
+  // one of), in this order. Each shirt names its set. `picture` is one of the marks (she can't read:
+  // the holiday's own drawing), `colour` the tab it's drawn on. The same shape for any kind of
+  // thing she'll sort this way.
+  sets: {
+    shirts: [
+      { id: 'everyday', picture: 'flower', colour: 'patchLilac' },
+      { id: 'christmas', picture: 'tree', colour: 'patchCherry' },
+      { id: 'halloween', picture: 'pumpkin', colour: 'patchOrange' },
+      { id: 'thanksgiving', picture: 'turkey', colour: 'patchBrown' },
+      { id: 'newyears', picture: 'firework', colour: 'patchInk' },
+      { id: 'valentines', picture: 'heart', colour: 'patchRose' },
+      { id: 'stpatricks', picture: 'shamrock', colour: 'patchPine' },
+      { id: 'easter', picture: 'egg', colour: 'shirtBlue' },
+      { id: 'july4', picture: 'flag', colour: 'patchBlue' },
+    ],
+  },
   // What's in her closet at a new game (and in every saved one), so she can change at her mirror
-  // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
-  starters: { hair: ['pigtails', 'ponytail'], shirts: ['rainbow', 'pink', 'name'] },
+  // from the start: her own (hero.ts) first, then more of each that are never sticker prizes
+  // (Christmas's shirts: she starts in December).
+  starters: {
+    hair: ['pigtails', 'ponytail'],
+    shirts: [
+      'rainbow',
+      'pink',
+      'name',
+      'christmas-1',
+      'christmas-2',
+      'christmas-3',
+      'christmas-4',
+      'christmas-5',
+    ],
+  },
 } satisfies GameDataInput['wardrobe'];

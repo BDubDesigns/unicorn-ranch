@@ -50,9 +50,9 @@ export function markDetail(shape: string, size: number): Outline {
   return holidayDrawing(shape, size)?.detail ?? [];
 }
 
-/** The outline as an SVG path (y flipped: the page's y runs down). */
-export function markPath(shape: string, size: number): string {
-  return markOutline(shape, size)
+/** An outline as an SVG path (y flipped: the page's y runs down). */
+function svgPath(outline: Outline): string {
+  return outline
     .map(
       (ring) =>
         ring
@@ -60,6 +60,16 @@ export function markPath(shape: string, size: number): string {
           .join('') + 'Z',
     )
     .join('');
+}
+
+/** The outline as an SVG path (y flipped: the page's y runs down). */
+export function markPath(shape: string, size: number): string {
+  return svgPath(markOutline(shape, size));
+}
+
+/** What's drawn over it (`markDetail`) as an SVG path; empty for a mark that's one colour. */
+export function markDetailPath(shape: string, size: number): string {
+  return svgPath(markDetail(shape, size));
 }
 
 /** A heart: four soft curves, its point down. */

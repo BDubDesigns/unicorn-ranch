@@ -52,7 +52,10 @@ describe('game data', () => {
   it('checks the mark sewn on a shirt is one of the marks, in a palette colour', () => {
     const shirts = (patch: unknown): unknown => ({
       ...rawGameData,
-      wardrobe: { ...rawGameData.wardrobe, shirts: { odd: { colour: 'shirt', patch } } },
+      wardrobe: {
+        ...rawGameData.wardrobe,
+        shirts: { odd: { set: 'everyday', colour: 'shirt', patch } },
+      },
     });
     expect(() => parseGameData(shirts({ mark: 'moon', colour: 'heart' }))).toThrow(
       /No mark called "moon"/,
@@ -96,7 +99,10 @@ describe('game data', () => {
   });
 
   it('names only colours that are in the palette', () => {
-    const shirts = { ...rawGameData.wardrobe.shirts, plaid: { colour: 'tartan', patch: 'none' } };
+    const shirts = {
+      ...rawGameData.wardrobe.shirts,
+      plaid: { set: 'everyday', colour: 'tartan', patch: 'none' },
+    };
     const bad = { ...rawGameData, wardrobe: { ...rawGameData.wardrobe, shirts } };
     expect(() => parseGameData(bad)).toThrow(/wardrobe\.shirts\.plaid\.colour/);
   });

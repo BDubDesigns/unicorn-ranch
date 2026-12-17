@@ -87,6 +87,29 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     });
     if (!list.includes(own)) issue(at, `Her own (${own}) is one of her starters`);
   }
+  // Sets (her mirror's drawers): each id once, drawn by a mark, on a palette colour; every shirt in
+  // one that exists, and every set holds at least one shirt (an empty drawer could never show).
+  {
+    const ids = new Set<string>();
+    const filled = new Set(Object.values(wardrobe.shirts).map((look) => look.set));
+    const marks = Object.fromEntries(data.marks.map((m) => [m, true]));
+    wardrobe.sets.shirts.forEach((set, i) => {
+      const at: Path = ['wardrobe', 'sets', 'shirts', i];
+      if (ids.has(set.id)) issue([...at, 'id'], `Two sets are called "${set.id}"`);
+      ids.add(set.id);
+      known(marks, set.picture, [...at, 'picture'], 'mark');
+      colour(set.colour, [...at, 'colour']);
+      if (!filled.has(set.id)) issue(at, `No shirt is in the "${set.id}" set`);
+    });
+    for (const [shirtName, look] of Object.entries(wardrobe.shirts)) {
+      if (!ids.has(look.set)) {
+        issue(
+          ['wardrobe', 'shirts', shirtName, 'set'],
+          `"${look.set}" is not one of the shirt sets`,
+        );
+      }
+    }
+  }
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
   known(data.apples, data.ranch.spots.tree.apple, ['ranch', 'spots', 'tree', 'apple'], 'apple');

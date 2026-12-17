@@ -72,7 +72,10 @@ describe('her closet at the mirror', () => {
       wardrobe: {
         ...data.wardrobe,
         hair: { ...data.wardrobe.hair, bob: pigtails },
-        shirts: { ...data.wardrobe.shirts, dots: { colour: 'shirt', patch: 'rainbow' } },
+        shirts: {
+          ...data.wardrobe.shirts,
+          dots: { set: 'everyday', colour: 'shirt', patch: 'rainbow' },
+        },
       },
     };
     const closet = grantCloset(newGame(more).closet, ['bob', 'dots'], more).closet;
@@ -106,14 +109,16 @@ describe('her closet at the mirror', () => {
     expect(closet.shirts.slice(0, starters.shirts.length)).toEqual(starters.shirts);
   });
 
-  it('keeps the draft holiday shirts out of every starter and prize (test link only)', () => {
+  it('starts her with the five Christmas shirts, and no other holiday shirt is a starter or prize', () => {
     const holiday = Object.keys(data.wardrobe.shirts).filter((name) => /-\d+$/.test(name));
     expect(holiday.length).toBeGreaterThan(0);
     const prizes = data.stickers.prizes.map((p) => (p.kind === 'shirt' ? p.shirt : ''));
     for (const name of holiday) {
-      expect(starters.shirts).not.toContain(name);
+      const christmas = name.startsWith('christmas-');
+      expect(starters.shirts.includes(name)).toBe(christmas);
       expect(prizes).not.toContain(name);
     }
+    expect(starters.shirts.filter((name) => name.startsWith('christmas-'))).toHaveLength(5);
   });
 });
 
