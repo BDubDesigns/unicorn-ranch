@@ -75,6 +75,33 @@ const views = {
       await settle(page, 250);
     },
   },
+  // A unicorn mid-shake and mid-shiver (set off at once, caught a third of the way through).
+  'rain-shake': {
+    at: base,
+    go: async (page) => {
+      await has(page, 'umbrella-phase', 'open');
+      await page.evaluate(() => window.rainReact('shake'));
+      await settle(page, 380);
+    },
+  },
+  'rain-shiver': {
+    at: base,
+    go: async (page) => {
+      await has(page, 'umbrella-phase', 'open');
+      await page.evaluate(() => window.rainReact('shiver'));
+      await settle(page, 300);
+    },
+  },
+  // Walking away from the camera under it (a tap on the ground ahead of her): is her head still in view?
+  'umbrella-walking': {
+    at: base,
+    go: async (page) => {
+      await has(page, 'umbrella-phase', 'open');
+      await page.mouse.click(180, 120);
+      await has(page, 'goal');
+      await settle(page, 1800);
+    },
+  },
   // Her bedroom mirror with its third row, the umbrellas (hair, shirts, umbrellas): with only her
   // own, and with every design in her closet (?umbrellas=all: more than a row holds).
   'mirror-umbrellas': {

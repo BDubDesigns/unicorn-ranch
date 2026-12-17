@@ -2465,6 +2465,10 @@ if (params.has('test')) {
         state = rainOn(state, weather, data.timing.maxStepS, data);
       }
     },
+    // Every unicorn out on the ranch shakes or shivers now (a screenshot of it, mid-reaction).
+    rainReact: (kind: 'shake' | 'shiver') => {
+      for (const u of state.unicorns) view.rainReact(u.look, kind);
+    },
     // Every umbrella design there is (ids, in the wardrobe's order), for the contact sheet.
     umbrellaDesigns: () => Object.keys(data.wardrobe.umbrellas),
     // Each design's picture (the mirror's button and the present box's), by id, for the sheet.
