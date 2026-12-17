@@ -452,7 +452,11 @@ export const wardrobeSchema = z.object({
   /** Every shirt there is. */
   shirts: z.record(z.string(), shirtLookSchema),
   /** What's in her closet at a new game (and every saved one): never sticker prizes. */
-  starters: z.object({ hair: z.array(name).min(1), shirts: z.array(name).min(1) }),
+  starters: z.object({
+    hair: z.array(name).min(1),
+    shirts: z.array(name).min(1),
+    umbrellas: z.array(name).min(1),
+  }),
 });
 
 /**
@@ -485,6 +489,7 @@ export const heroSchema = z.object({
   /** What she wears when a new game starts (names in the wardrobe), and her portrait tab's frame. */
   hair: name,
   shirt: name,
+  umbrella: name,
   frame: name,
   doll: z.object({
     /** Her overall height scale (1 is about 1.05 m, a five-year-old). */
@@ -3290,6 +3295,7 @@ export const stickersSchema = z.object({
     sidesS: positive,
     riseAtS: z.number().min(0),
     riseS: positive,
+    itemGapS: z.number().min(0),
     sparkles: z.int().min(0),
     sparkleS: positive,
     sayAfterS: z.number().min(0),
@@ -4173,10 +4179,55 @@ export const weatherSchema = z.object({
   }),
 });
 
+/**
+ * The holidays whose presents unlock by themselves (src/data/holidays.ts; the rules are in
+ * core/holidays.ts): each says when it `arrives` and what it hands over: shirts (names in the
+ * wardrobe) and umbrellas (ids; the umbrella feature defines their designs); none is fine: nothing
+ * to unlock. Its presents come in one box, with its `mark` (a picture, in a palette colour) on the
+ * bow.
+ *
+ * `arrives` is either `date`, with its `when` (`fixed` is a month and day every year, `nth` the nth
+ * weekday of a month (weekday 0 is Sunday), `easter` Easter Sunday by the Gregorian computus), or
+ * `return`: the next time she opens the game after her first play, whatever the day (Brandon, Dec
+ * 17: Christmas's come the second time she opens it, "so she isn't overwhelmed").
+ */
+const holidayWhenSchema = z.discriminatedUnion('rule', [
+  z.object({
+    rule: z.literal('fixed'),
+    month: z.int().min(1).max(12),
+    day: z.int().min(1).max(31),
+  }),
+  z.object({
+    rule: z.literal('nth'),
+    month: z.int().min(1).max(12),
+    weekday: z.int().min(0).max(6),
+    nth: z.int().min(1).max(4),
+  }),
+  z.object({ rule: z.literal('easter') }),
+]);
+export const holidaysSchema = z.array(
+  z.object({
+    id: name,
+    arrives: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('date'), when: holidayWhenSchema }),
+      z.object({ kind: z.literal('return') }),
+    ]),
+    /**
+     * The picture on its box's bow: a shape (any text for now; one the drawings (view/markShape.ts)
+     * haven't got gets a plain bow) and a colour (a palette name).
+     */
+    mark: z.object({ shape: z.string().min(1), colour: name }).optional(),
+    shirts: z.array(name),
+    umbrellas: z.array(name),
+  }),
+);
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
   wardrobe: wardrobeSchema,
+  /** The holidays whose shirts unlock by themselves (src/data/holidays.ts). */
+  holidays: holidaysSchema,
   /** Every unicorn's traits, by name. */
   herd: z.record(z.string(), traitsSchema),
   /** How a foal looks, from its parents. */
@@ -4243,6 +4294,9 @@ export type GameData = z.output<typeof gameDataShape>;
 export type Hero = GameData['hero'];
 export type Palette = GameData['palette'];
 export type Wardrobe = GameData['wardrobe'];
+export type Holiday = GameData['holidays'][number];
+export type HolidayDate = Extract<Holiday['arrives'], { kind: 'date' }>;
+export type HolidayWhen = HolidayDate['when'];
 export type HornLook = z.output<typeof hornLookSchema>;
 export type HairStyle = z.output<typeof hairStyleSchema>;
 export type ShirtLook = z.output<typeof shirtLookSchema>;

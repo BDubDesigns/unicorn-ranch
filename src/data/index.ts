@@ -5,6 +5,7 @@ import { app } from './app';
 import { foals } from './foals';
 import { crops, greenhouse } from './greenhouse';
 import { hero } from './hero';
+import { holidays } from './holidays';
 import { home } from './home';
 import { apples, frames, herd, marks } from './herd';
 import { levels } from './levels';
@@ -42,6 +43,7 @@ export const rawGameData: GameDataInput = {
   hero,
   palette,
   wardrobe,
+  holidays,
   herd,
   foals,
   wedding,

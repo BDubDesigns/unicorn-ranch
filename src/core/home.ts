@@ -127,5 +127,5 @@ export function grantCloset(
     else if (isShirt && !worn.includes(name)) worn = [...worn, name];
     else if (!isHair && !isShirt) unknown.push(entry);
   }
-  return { closet: { hair, shirts: worn }, unknown };
+  return { closet: { hair, shirts: worn, umbrellas: closet.umbrellas }, unknown };
 }

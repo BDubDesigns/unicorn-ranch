@@ -30,6 +30,8 @@ export interface Placed {
 export interface Closet {
   hair: string[];
   shirts: string[];
+  /** The umbrella designs she can open when it rains (ids: the umbrella feature draws them). */
+  umbrellas: string[];
 }
 
 /**
@@ -45,12 +47,40 @@ export interface Book {
   moving: number | null;
   prize: Prize | null;
   untiedS: number | null;
+  /**
+   * A present from the calendar on the ranch (core/gifts.ts), not a row's prize in class: only its
+   * box shows (`prize` is its first item, the one Dad names), and when it's taken the next box
+   * comes, or the book shuts. Null for a row's prize.
+   */
+  gift: OpenGift | null;
+}
+
+/**
+ * One thing in a holiday's box. A shirt now; the umbrellas will be another kind: add it here, a
+ * picture for it in the sticker book's `#itemPicture` (the compiler points there) and queue it in
+ * `core/holidays.ts`'s `openedOn`.
+ */
+export type GiftItem = { kind: 'shirt'; shirt: string };
+
+/** A holiday's present, waiting to be unboxed: the holiday (its mark is on the bow) and what's in it. */
+export interface Gift {
+  holiday: string;
+  items: GiftItem[];
+}
+
+/** A holiday's box that's up: and whether Dad says his line over its first item (once overall). */
+export interface OpenGift extends Gift {
+  say: boolean;
 }
 
 /** Her first closet: what she starts in. */
 export function newCloset(data: GameData): Closet {
   const { starters } = data.wardrobe;
-  return { hair: [...starters.hair], shirts: [...starters.shirts] };
+  return {
+    hair: [...starters.hair],
+    shirts: [...starters.shirts],
+    umbrellas: [...starters.umbrellas],
+  };
 }
 
 /**
@@ -62,6 +92,10 @@ export function withStarters(closet: Closet, data: GameData): Closet {
   return {
     hair: [...closet.hair, ...starters.hair.filter((h) => !closet.hair.includes(h))],
     shirts: [...closet.shirts, ...starters.shirts.filter((s) => !closet.shirts.includes(s))],
+    umbrellas: [
+      ...closet.umbrellas,
+      ...starters.umbrellas.filter((u) => !closet.umbrellas.includes(u)),
+    ],
   };
 }
 
