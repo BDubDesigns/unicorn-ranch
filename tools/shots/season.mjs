@@ -55,6 +55,20 @@ const views = {
       await settle(page, 2500);
     },
   },
+  // The same view with a tap on the tree switching its lights off (the strings on the buildings keep
+  // shining).
+  treeoff: {
+    at: base,
+    go: async (page) => {
+      await call(page, 'putHero', -3.3, 4.4);
+      await settle(page, 2000);
+      const at = await call(page, 'treeOnScreen');
+      if (!at) throw new Error('no tree on the screen');
+      await page.mouse.click(at[0], at[1]);
+      await has(page, 'tree-lights', 'off');
+      await settle(page, 1500);
+    },
+  },
   snowman: {
     at: base,
     go: async (page) => {
