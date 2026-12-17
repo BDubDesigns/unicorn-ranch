@@ -18,6 +18,8 @@ export interface Pick {
    * the drawer holds something she hasn't looked at (it twinkles).
    */
   tab?: { colour: string; fresh: boolean };
+  /** A button for a kind of thing (not one thing) whose drawers hold something she hasn't looked at: it twinkles too. */
+  fresh?: boolean;
   /** Which drawer's contents this is, in a row of a drawer's things: when it changes, the row opens. */
   drawer?: string;
 }
@@ -178,6 +180,7 @@ function button(pick: Pick): HTMLButtonElement {
     el.style.setProperty('--tab', pick.tab.colour);
     el.toggleAttribute('data-fresh', pick.tab.fresh);
   }
+  if (pick.fresh) el.toggleAttribute('data-fresh', true);
   el.innerHTML = pick.picture;
   el.addEventListener('click', pick.choose);
   return el;

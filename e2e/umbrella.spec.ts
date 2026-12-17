@@ -163,35 +163,48 @@ const wearing = (page: Page) =>
     .locator('#mirror-tools .wear')
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear']));
 
-test('a new game has one umbrella and nothing to choose: the mirror offers none', async ({
+test('a new game has one umbrella and nothing to choose: no umbrellas and no kind buttons at the mirror', async ({
   page,
 }) => {
   const errors = watchErrors(page);
   await page.goto('/?named&new&test');
   await expectReady(body(page));
   await atMirror(page);
-  expect((await wearing(page)).filter((w) => w?.includes('umbrella'))).toEqual([]);
+  expect(
+    (await wearing(page)).filter((w) => w?.includes('umbrella') || w?.startsWith('kind:')),
+  ).toEqual([]);
   expect(errors).toEqual([]);
 });
 
 test(
-  'her umbrellas are in drawers at her mirror: a tab for each set, she opens one and taps an umbrella',
+  'her umbrellas are in drawers at her mirror, one kind out at a time: a button for shirts and one for umbrellas picks which',
   { tag: '@sideways' },
   async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto('/?named&new&test&umbrellas=umbrella-christmas-1,umbrella-valentines-1');
     await expectReady(body(page));
     await atMirror(page);
-    // The drawer with the one she carries (everyday) is open; a tab for each set she has one of.
+    // Her shirts are out to begin with (the day-one mirror), and the two kind buttons say so.
     let wears = await wearing(page);
+    expect(wears.filter((w) => w?.startsWith('kind:'))).toEqual(['kind:shirts', 'kind:umbrellas']);
+    await expect(page.locator('[data-wear="kind:shirts"]')).toHaveAttribute('data-on', '');
+    expect(wears.some((w) => w?.includes('umbrella:') || w?.startsWith('umbrella-drawer:'))).toBe(
+      false,
+    );
+    expect(wears.some((w) => w?.startsWith('shirt:'))).toBe(true);
+    // Hers (the umbrellas'): a tab for each set she has one of, the one she carries (everyday) open.
+    await page.locator('[data-wear="kind:umbrellas"]').click();
+    await expect(page.locator('[data-wear="kind:umbrellas"]')).toHaveAttribute('data-on', '');
+    wears = await wearing(page);
     expect(wears.filter((w) => w?.startsWith('umbrella-drawer:'))).toEqual([
       'umbrella-drawer:everyday',
       'umbrella-drawer:christmas',
       'umbrella-drawer:valentines',
     ]);
     expect(wears.filter((w) => w?.startsWith('umbrella:'))).toEqual(['umbrella:rainbow']);
-    // (Her shirts have one drawer: no tabs for them.)
-    expect(wears.some((w) => w?.startsWith('drawer:'))).toBe(false);
+    // Her shirts are away while the umbrellas are out; her hair stays.
+    expect(wears.some((w) => w?.startsWith('shirt:'))).toBe(false);
+    expect(wears.some((w) => w?.startsWith('hair:'))).toBe(true);
     await expect(page.locator('[data-wear="umbrella:rainbow"]')).toHaveAttribute('data-on', '');
     await expect(page.locator('[data-wear="umbrella-drawer:everyday"]')).toHaveAttribute(
       'data-on',
@@ -210,8 +223,10 @@ test(
     await expect(hearts).toHaveAttribute('data-on', '');
     const { umbrella } = await page.evaluate(() => (window as unknown as Hooks).outfit());
     expect(umbrella).toBe('umbrella-valentines-1');
-    // Her hair and shirt are as they were.
+    // Back to the shirts: hers are as they were, and her hair and shirt unchanged.
+    await page.locator('[data-wear="kind:shirts"]').click();
     await expect(page.locator('[data-wear="hair:pigtails"]')).toHaveAttribute('data-on', '');
+    await expect(page.locator('[data-wear="shirt:rainbow"]')).toHaveAttribute('data-on', '');
     expect(errors).toEqual([]);
   },
 );

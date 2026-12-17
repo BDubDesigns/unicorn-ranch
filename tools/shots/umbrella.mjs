@@ -102,24 +102,33 @@ const views = {
       await settle(page, 1800);
     },
   },
-  // Her bedroom mirror with its third row, the umbrellas (hair, shirts, umbrellas): with only her
-  // own, and with every design in her closet (?umbrellas=all: more than a row holds).
-  'mirror-umbrellas': {
-    at: '/?named&new&test&opened',
+  // Her bedroom mirror: a new game (hair and shirts as on the Design Lab's PR, no umbrella
+  // choice), two umbrellas, and everything owned (?closet=all&umbrellas=all); each with the
+  // umbrellas' drawers out (the `kind:umbrellas` button, shown once she owns more than one).
+  'mirror-day-one': { at: '/?named&new&test&opened', go: mirror },
+  'mirror-two': {
+    at: '/?named&new&test&opened&umbrellas=umbrella-christmas-1',
     go: mirror,
   },
-  'mirror-umbrellas-all': {
-    at: '/?named&new&test&opened&umbrellas=all',
-    go: mirror,
+  'mirror-two-umbrellas': {
+    at: '/?named&new&test&opened&umbrellas=umbrella-christmas-1',
+    go: async (page) => {
+      await mirror(page);
+      await page.locator('[data-wear="kind:umbrellas"]').click();
+      await settle(page, 600);
+    },
   },
-  // Every shirt and every umbrella (?closet=all comes with the Design Lab's PR): both rows are strips.
   'mirror-everything': {
     at: '/?named&new&test&opened&closet=all&umbrellas=all',
     go: mirror,
   },
-  'mirror-umbrellas-some': {
-    at: '/?named&new&test&opened&umbrellas=umbrella-christmas-1,umbrella-halloween-1,umbrella-valentines-1',
-    go: mirror,
+  'mirror-everything-umbrellas': {
+    at: '/?named&new&test&opened&closet=all&umbrellas=all',
+    go: async (page) => {
+      await mirror(page);
+      await page.locator('[data-wear="kind:umbrellas"]').click();
+      await settle(page, 600);
+    },
   },
   // A holiday one, from the side (the camera turned round isn't a thing: the same angle).
   'umbrella-christmas': {

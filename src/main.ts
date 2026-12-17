@@ -190,7 +190,7 @@ import { GrownCard } from './view/grownCard';
 import { closeGrownUp, quickGrowth } from './core/growing';
 import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
-import { OutfitDrawers, outfitPicks } from './view/outfits';
+import { OutfitShelves, outfitPicks } from './view/outfits';
 import { umbrellaPicture } from './view/umbrellaPicture';
 import { MirrorPicker } from './view/picker';
 import { arrowStyle, styleArrow } from './view/scrollArrows';
@@ -1557,7 +1557,7 @@ if (!mirrorRoot) throw new Error('Missing #mirror-tools');
 const picker = new MirrorPicker(mirrorRoot, arrowStyle(data), data.home.picks);
 // Which of her shirt drawers and umbrella drawers is open, and which she's looked in: the mirror's,
 // not the save's.
-const drawers = { shirts: new OutfitDrawers(), umbrellas: new OutfitDrawers() };
+const drawers = new OutfitShelves();
 function showPicker(): void {
   picker.show(
     unicornPicks(state, data, (choice) => {
