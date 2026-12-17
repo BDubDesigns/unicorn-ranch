@@ -3247,6 +3247,8 @@ export const prizeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('crop'), crop: name }),
   z.object({ kind: z.literal('hair'), hair: name }),
   z.object({ kind: z.literal('shirt'), shirt: name }),
+  // (Only a holiday present, so far: Dad has no line for one, so a row can't give it.)
+  z.object({ kind: z.literal('umbrella'), umbrella: name }),
 ]);
 
 /**

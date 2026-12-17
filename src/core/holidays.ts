@@ -1,4 +1,4 @@
-import type { GameData, Holiday, HolidayWhen } from '../data';
+import type { GameData, Holiday, HolidayWhen, Prize } from '../data';
 import type { GameState } from './state';
 import { dateKey, yearOf, type DateKey } from './today';
 
@@ -121,7 +121,13 @@ export function openedOn(state: GameState, today: DateKey, data: GameData): Open
       shirts: [...state.closet.shirts, ...shirts],
       umbrellas: [...state.closet.umbrellas, ...umbrellas],
     },
-    gifts: [...state.gifts, ...shirts],
+    gifts: [
+      ...state.gifts,
+      ...unlocked.flatMap((u): Prize[] => [
+        ...u.shirts.map((shirt): Prize => ({ kind: 'shirt', shirt })),
+        ...u.umbrellas.map((umbrella): Prize => ({ kind: 'umbrella', umbrella })),
+      ]),
+    ],
   };
   return { state: next, unlocked };
 }

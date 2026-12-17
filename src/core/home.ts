@@ -20,18 +20,32 @@ export interface HomeState extends Passage {
   // door shutting): its `way`, and how long (s) since she began going that way (0 inside).
 }
 
-/** Something to put on at her mirror: a hair style or a shirt from her closet (names in the wardrobe). */
-export type OutfitChoice = { kind: 'hair'; hair: string } | { kind: 'shirt'; shirt: string };
+/**
+ * Something to put on at her mirror: a hair style, a shirt or an umbrella design from her closet
+ * (names in the wardrobe; the umbrella is the one she'll open in the rain).
+ */
+export type OutfitChoice =
+  | { kind: 'hair'; hair: string }
+  | { kind: 'shirt'; shirt: string }
+  | { kind: 'umbrella'; umbrella: string };
 
 /**
- * What the mirror offers her: every hair style and shirt in her closet that's in the wardrobe, in
- * the order she got them (her first ones first), each once. Nothing she hasn't earned.
+ * What the mirror offers her: every hair style, shirt and umbrella design in her closet that's in
+ * the wardrobe, in the order she got them (her first ones first), each once. Nothing she hasn't
+ * earned.
  */
-export function offered(closet: Closet, data: GameData): { hair: string[]; shirts: string[] } {
+export function offered(
+  closet: Closet,
+  data: GameData,
+): { hair: string[]; shirts: string[]; umbrellas: string[] } {
   const { wardrobe } = data;
   const once = (names: readonly string[], table: Record<string, unknown>): string[] =>
     names.filter((name, i) => name in table && names.indexOf(name) === i);
-  return { hair: once(closet.hair, wardrobe.hair), shirts: once(closet.shirts, wardrobe.shirts) };
+  return {
+    hair: once(closet.hair, wardrobe.hair),
+    shirts: once(closet.shirts, wardrobe.shirts),
+    umbrellas: once(closet.umbrellas, wardrobe.umbrellas),
+  };
 }
 
 /** She's at her front door: it swings open and she goes in. */
@@ -58,8 +72,8 @@ export function lookInMirror(state: GameState): GameState {
 }
 
 /**
- * At her mirror, she puts on a hair style or shirt from her closet (anything she hasn't earned, or
- * away from the mirror, does nothing).
+ * At her mirror, she puts on a hair style or shirt from her closet, or chooses her umbrella
+ * (anything she hasn't earned, or away from the mirror, does nothing).
  */
 export function wearAtHome(state: GameState, choice: OutfitChoice, data: GameData): GameState {
   if (!state.home?.mirror) return state;
@@ -67,6 +81,12 @@ export function wearAtHome(state: GameState, choice: OutfitChoice, data: GameDat
   if (choice.kind === 'hair') {
     if (!has.hair.includes(choice.hair) || state.hero.hair === choice.hair) return state;
     return { ...state, hero: { ...state.hero, hair: choice.hair } };
+  }
+  if (choice.kind === 'umbrella') {
+    if (!has.umbrellas.includes(choice.umbrella) || state.hero.umbrella === choice.umbrella) {
+      return state;
+    }
+    return { ...state, hero: { ...state.hero, umbrella: choice.umbrella } };
   }
   if (!has.shirts.includes(choice.shirt) || state.hero.shirt === choice.shirt) return state;
   return { ...state, hero: { ...state.hero, shirt: choice.shirt } };

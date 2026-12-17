@@ -136,6 +136,8 @@ export function prizeName(prize: Prize): string {
       return prize.hair;
     case 'shirt':
       return prize.shirt;
+    case 'umbrella':
+      return prize.umbrella;
   }
 }
 
@@ -211,6 +213,9 @@ export function award(closet: Closet, prize: Prize | null): Closet {
   const add = (list: string[], item: string): string[] =>
     list.includes(item) ? list : [...list, item];
   if (prize.kind === 'hair') return { ...closet, hair: add(closet.hair, prize.hair) };
+  if (prize.kind === 'umbrella') {
+    return { ...closet, umbrellas: add(closet.umbrellas, prize.umbrella) };
+  }
   return { ...closet, shirts: add(closet.shirts, prize.shirt) };
 }
 

@@ -1,4 +1,4 @@
-import { guideIds, type GameData, type GuideId, type SpotName } from '../data';
+import { guideIds, type GameData, type GuideId, type Prize, type SpotName } from '../data';
 import { nearHer, withHer } from './attention';
 import { isMessy, isSmooth, tangle } from './brush';
 import {
@@ -300,7 +300,7 @@ export interface GameState {
    * The holiday shirts waiting to be unboxed as presents (core/gifts.ts), the next first; they're
    * in her closet already. Never saved: a game closed before the box came just skips it.
    */
-  gifts: string[];
+  gifts: Prize[];
   /** What's in her hand in the care view (from the tool tray): her bare hand, or a treat. */
   held: Held;
   /** Whether she's at the trough in the water view. */

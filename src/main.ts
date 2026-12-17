@@ -2461,6 +2461,8 @@ if (params.has('test')) {
         state = rainOn(state, weather, data.timing.maxStepS, data);
       }
     },
+    // Every umbrella design there is (ids, in the wardrobe's order), for the contact sheet.
+    umbrellaDesigns: () => Object.keys(data.wardrobe.umbrellas),
     // The trough this full (0 to 1), so a test can see it fill from there.
     setTrough: (level: number) => {
       state = { ...state, trough: level };

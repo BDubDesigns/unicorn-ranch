@@ -1819,6 +1819,12 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       known(wardrobe.hair, prize.hair, at('hair'), 'hairstyle');
       if (prize.hair === data.hero.hair) issue(at('hair'), 'She starts with that hair style');
     }
+    if (prize.kind === 'umbrella') {
+      known(wardrobe.umbrellas, prize.umbrella, at('umbrella'), 'umbrella');
+      if (wardrobe.starters.umbrellas.includes(prize.umbrella)) {
+        issue(at('umbrella'), 'She starts with that umbrella');
+      }
+    }
     if (prize.kind === 'shirt') {
       known(wardrobe.shirts, prize.shirt, at('shirt'), 'shirt');
       if (prize.shirt === data.hero.shirt) issue(at('shirt'), 'She starts in that shirt');
@@ -2001,6 +2007,8 @@ function prizeKey(prize: GameData['stickers']['prizes'][number]): string {
       return `hair:${prize.hair}`;
     case 'shirt':
       return `shirt:${prize.shirt}`;
+    case 'umbrella':
+      return `umbrella:${prize.umbrella}`;
   }
 }
 

@@ -16,9 +16,9 @@ export const umbrella = {
   // up): the canopy 0.36 across its rim, the shaft 0.78 from her hand to the tip, so it clears her
   // head by about 0.2 and still leaves her face in view of the camera behind and above her.
   shape: {
-    radius: 0.36,
-    rise: 0.15,
-    shaft: 0.78,
+    radius: 0.44,
+    rise: 0.18,
+    shaft: 0.9,
     stick: 0.011,
     tip: 0.017,
     hook: { radius: 0.034, thickness: 0.009 },
@@ -31,9 +31,9 @@ export const umbrella = {
   // little back; it comes up from her side, pointing forward, as she brings it up.
   hold: {
     arm: 'right',
-    at: [-0.3, 0.64, 0.03],
+    at: [-0.35, 0.66, 0.04],
     from: [-0.23, 0.34, 0.07],
-    tiltDeg: 13,
+    tiltDeg: 10,
     leanDeg: 4,
     pitchedDeg: 100,
     pose: { out: 105, forward: 10, twist: 90, bend: 70 },

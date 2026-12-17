@@ -32,8 +32,8 @@ export function giftDue(state: GameState, data: GameData): boolean {
 
 /** The next present's box comes, tied (the sticker book's prize box, without its page). */
 export function openGift(state: GameState): GameState {
-  const [shirt, ...rest] = state.gifts;
-  if (shirt === undefined) return state;
+  const [present, ...rest] = state.gifts;
+  if (present === undefined) return state;
   return {
     ...state,
     gifts: rest,
@@ -41,7 +41,7 @@ export function openGift(state: GameState): GameState {
       offer: [],
       chosen: null,
       moving: null,
-      prize: { kind: 'shirt', shirt },
+      prize: present,
       untiedS: null,
       gift: true,
     },

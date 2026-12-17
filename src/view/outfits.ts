@@ -6,8 +6,9 @@ import type { HeroDoll } from './hero';
 import { dollStudio } from './likeness';
 import type { Materials } from './materials';
 import type { Pick, Picks } from './picker';
+import { umbrellaPicture } from './umbrellaPicture';
 
-type Kind = OutfitChoice['kind'];
+type Kind = 'hair' | 'shirt';
 
 /**
  * Pictures of her clothes for her mirror's buttons: her own doll wearing each one, drawn once into
@@ -98,10 +99,11 @@ export class OutfitPictures {
 
 /**
  * What her mirror at home offers (for the one picker every mirror shares: see `MirrorPicker`): a
- * big round button for each hair style and shirt in her closet, in the order she got them, each a
- * picture of her wearing it, her hair styles in one row and her shirts in the next; what she has
- * on glows. A tap puts it on. Null while she isn't at her
- * mirror. Test hooks: each button's data-wear ("hair:loose", "shirt:sunny").
+ * big round button for each hair style, shirt and umbrella design in her closet, in the order she
+ * got them: a picture of her wearing each hair style and shirt, and of each umbrella (open), her
+ * hair styles in one row, her shirts in the next and her umbrellas in a third; what she has on or
+ * has chosen glows. A tap puts it on. Null while she isn't at her mirror. Test hooks: each button's
+ * data-wear ("hair:loose", "shirt:sunny", "umbrella:rainbow").
  */
 export function outfitPicks(
   state: GameState,
@@ -111,8 +113,16 @@ export function outfitPicks(
 ): Picks | null {
   if (!state.home?.mirror) return null;
   const has = offered(state.closet, data);
-  const { hair, shirt } = state.hero;
-  const key = ['home', has.hair.join(','), has.shirts.join(','), hair, shirt].join(' ');
+  const { hair, shirt, umbrella } = state.hero;
+  const key = [
+    'home',
+    has.hair.join(','),
+    has.shirts.join(','),
+    has.umbrellas.join(','),
+    hair,
+    shirt,
+    umbrella,
+  ].join(' ');
   const picks = (): Pick[] => [
     ...has.hair.map((name) => ({
       row: 'hair',
@@ -134,6 +144,22 @@ export function outfitPicks(
         choose({ kind: 'shirt', shirt: name });
       },
     })),
+    ...has.umbrellas.flatMap((name): Pick[] => {
+      const look = data.wardrobe.umbrellas[name];
+      if (!look) return [];
+      return [
+        {
+          row: 'umbrella',
+          wear: `umbrella:${name}`,
+          on: name === umbrella,
+          label: `umbrella ${name}`,
+          picture: umbrellaPicture(look, data.palette),
+          choose: () => {
+            choose({ kind: 'umbrella', umbrella: name });
+          },
+        },
+      ];
+    }),
   ];
   return { mirror: 'home', key, picks };
 }

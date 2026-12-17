@@ -3,6 +3,7 @@ import { inRowNow, prizeName, rowsOf } from '../core/stickers';
 import type { GameData, Prize, Sticker } from '../data';
 import { cssColour } from './frameArt';
 import { hairPicture } from './hairArt';
+import { umbrellaPicture } from './umbrellaPicture';
 import { markPath } from './markShape';
 import { treatTexture } from './thought';
 
@@ -696,6 +697,12 @@ export class StickerBook {
       const packet = cssColour(palette, stickers.look.colours.packet);
       const seed = cssColour(palette, crops[prize.crop]?.seed ?? stickers.look.colours.seed);
       el.innerHTML = packetPicture(packet, seed, this.#cropPicture(prize.crop));
+      return el;
+    }
+    if (prize.kind === 'umbrella') {
+      // (A holiday present: the umbrella open, as her mirror shows it.)
+      const look = wardrobe.umbrellas[prize.umbrella];
+      if (look) el.innerHTML = umbrellaPicture(look, palette);
       return el;
     }
     const shirt = wardrobe.shirts[prize.shirt];
