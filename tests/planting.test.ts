@@ -257,7 +257,14 @@ describe('planting in the orchard', () => {
       ...s,
       stickers: ids.slice(0, perRow - 1).map((sticker) => ({ sticker, at: [0.5, 0.5], tilt: 0 })),
       school: { ...s.school, stars: perRow },
-      book: { offer: [], chosen: ids[perRow - 1] ?? '', moving: null, prize: null, untiedS: null },
+      book: {
+        offer: [],
+        chosen: ids[perRow - 1] ?? '',
+        moving: null,
+        prize: null,
+        untiedS: null,
+        gift: null,
+      },
     };
     s = placeSticker(s, [0.5, 0.5], data);
     expect(s.book?.prize).toEqual({ kind: 'seed', apple: 'green' });

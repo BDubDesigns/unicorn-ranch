@@ -86,4 +86,17 @@ describe('the wardrobe’s shirt sets', () => {
     const empty = { ...rawGameData, wardrobe: { ...rawGameData.wardrobe, sets } };
     expect(() => parseGameData(empty)).toThrow(/empty/);
   });
+
+  it('hands every holiday shirt over in its holiday’s box, and checks a box’s mark is a real one', () => {
+    for (const holiday of data.holidays) {
+      const set = Object.entries(data.wardrobe.shirts)
+        .filter(([, look]) => look.set === holiday.id)
+        .map(([name]) => name);
+      expect([...holiday.shirts].sort(), holiday.id).toEqual(set.sort());
+    }
+    const holidays = rawGameData.holidays.map((h, i) =>
+      i === 0 && h.mark ? { ...h, mark: { ...h.mark, shape: 'moon' } } : h,
+    );
+    expect(() => parseGameData({ ...rawGameData, holidays })).toThrow(/No mark called "moon"/);
+  });
 });

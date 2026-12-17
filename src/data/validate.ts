@@ -110,6 +110,61 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       }
     }
   }
+  // The holidays (core/holidays.ts): each once, its day a real one (a fixed Feb 29 never comes
+  // round most years), its shirts in the wardrobe, and each shirt for one holiday only, never a
+  // starter or a sticker prize (a shirt she has already would be no present). An empty list is fine.
+  const mostDays = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const given = new Map<string, string>();
+  const givenUmbrellas = new Map<string, string>();
+  data.holidays.forEach((holiday, h) => {
+    const at = (...path: Path): Path => ['holidays', h, ...path];
+    if (data.holidays.findIndex((other) => other.id === holiday.id) !== h) {
+      issue(at('id'), `Two holidays called "${holiday.id}"`);
+    }
+    const { arrives } = holiday;
+    const when = arrives.kind === 'date' ? arrives.when : null;
+    if (when?.rule === 'fixed' && when.day > (mostDays[when.month - 1] ?? 0)) {
+      issue(
+        at('arrives', 'when', 'day'),
+        `Month ${String(when.month)} has no day ${String(when.day)}`,
+      );
+    }
+    if (holiday.mark) {
+      colour(holiday.mark.colour, at('mark', 'colour'));
+      known(
+        Object.fromEntries(data.marks.map((m) => [m, true])),
+        holiday.mark.shape,
+        at('mark', 'shape'),
+        'mark',
+      );
+    }
+    holiday.shirts.forEach((shirt, i) => {
+      known(wardrobe.shirts, shirt, at('shirts', i), 'shirt');
+      if (wardrobe.starters.shirts.includes(shirt) || prizes.has(`shirt:${shirt}`)) {
+        issue(at('shirts', i), `"${shirt}" is a starter or sticker prize, not a holiday present`);
+      }
+      const other = given.get(shirt);
+      if (other !== undefined) issue(at('shirts', i), `"${shirt}" is ${other}'s too`);
+      given.set(shirt, holiday.id);
+    });
+    // Its umbrellas (ids): never a starter, never two holidays' (as the shirts).
+    holiday.umbrellas.forEach((umbrella, i) => {
+      if (wardrobe.starters.umbrellas.includes(umbrella)) {
+        issue(at('umbrellas', i), `"${umbrella}" is a starter, not a holiday present`);
+      }
+      const other = givenUmbrellas.get(umbrella);
+      if (other !== undefined) issue(at('umbrellas', i), `"${umbrella}" is ${other}'s too`);
+      givenUmbrellas.set(umbrella, holiday.id);
+    });
+  });
+  // Her umbrella (the umbrella feature defines the designs: till then they're only ids, so none is
+  // checked against a table): the one she starts with is a starter.
+  if (!wardrobe.starters.umbrellas.includes(data.hero.umbrella)) {
+    issue(
+      ['wardrobe', 'starters', 'umbrellas'],
+      `Her own (${data.hero.umbrella}) is one of her starters`,
+    );
+  }
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
   known(data.apples, data.ranch.spots.tree.apple, ['ranch', 'spots', 'tree', 'apple'], 'apple');

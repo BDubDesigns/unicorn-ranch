@@ -93,6 +93,8 @@ import {
   weddingLine,
 } from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
+import { openedOn, withHolidayShirts } from './core/holidays';
+import { isDateKey, localToday, todayOf } from './core/today';
 import {
   freeToLook,
   gloom,
@@ -237,7 +239,10 @@ const photoLink = params.has('photos')
 const perfLink = params.has('perf');
 const sandbox = params.has('guests') || arriving || kin || withFoal || photoLink > 0 || perfLink;
 const guestCount = Math.max(guests, kin ? 2 : 0, photoLink === 2 ? 3 : 0);
-const data = sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded;
+const data = withHolidayShirts(
+  sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
+  params.get('holidayshirts'),
+);
 // The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
 const firstWild = data.wild.arrivals[0]?.look ?? '';
 // The playtest log (qc-kit's logs): kept on this device, sent from the grown-ups' menu. JS errors
@@ -571,6 +576,27 @@ if (sandbox) {
   }
 }
 
+// The holidays since she last played (queue 53, Brandon, Dec 17: "she will unlock them if she
+// plays again after those holidays happen"): their shirts go in her closet, to be unboxed as
+// presents once she's free on the ranch (core/holidays.ts, core/gifts.ts). Her first game, or one
+// that's never been opened before, just notes today. In the tests (?test), the ?perf tour and the
+// stand-ins' sandbox, none is checked unless ?today is given (they stay as they were), as the
+// weather is off there. ?today=2027-11-01 plays as if it were that day (to try a holiday, and the
+// tests), and ?since=2026-12-17 as if she'd last played then; neither is kept in the save (it keeps
+// the real day), so trying one can't leave her game dated in the future.
+const todayLink = params.has('today');
+if (todayLink || !(params.has('test') || perfLink || sandbox)) {
+  const realSince = state.lastOpened;
+  const sinceLink = params.get('since');
+  if (todayLink && sinceLink !== null && isDateKey(sinceLink)) {
+    state = { ...state, lastOpened: sinceLink };
+  }
+  const today = todayOf(params);
+  const since = state.lastOpened;
+  const opened = openedOn(state, today, data);
+  state = todayLink ? { ...opened.state, lastOpened: realSince ?? localToday() } : opened.state;
+  logger.log('holidays.opened', { today, since, unlocked: opened.unlocked });
+}
 // The opening (queue 31): a new game plays it first (after Play), from outside the gate; ?opening
 // plays it again on any save. A test or screenshot link that names her unicorn (?named), skips it
 // (?opened) or is a sandbox counts it as played.
@@ -2462,6 +2488,8 @@ if (params.has('test')) {
     },
     // What she has on, and what's in her closet.
     outfit: () => ({ hair: state.hero.hair, shirt: state.hero.shirt, closet: state.closet }),
+    // The day she last played, and the holiday presents still to unbox.
+    holidays: () => ({ lastOpened: state.lastOpened, gifts: state.gifts }),
     // Straight to the apple tree, in the tree view.
     atTree: () => {
       state = { ...leave(state, data), picking: true };

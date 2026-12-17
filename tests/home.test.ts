@@ -44,7 +44,10 @@ describe('her closet at the mirror', () => {
   it('offers only what she has: her starters to begin with, her own first', () => {
     // (Brandon, Dec 13: "so she can actually change between outfits if she walks in the house at
     // the beginning of the game".)
-    expect(offered(newGame(data).closet, data)).toEqual(data.wardrobe.starters);
+    expect(offered(newGame(data).closet, data)).toEqual({
+      hair: data.wardrobe.starters.hair,
+      shirts: data.wardrobe.starters.shirts,
+    });
     expect(data.wardrobe.starters.hair[0]).toBe(data.hero.hair);
     expect(data.wardrobe.starters.shirts[0]).toBe(data.hero.shirt);
     expect(data.wardrobe.starters.hair.length).toBeGreaterThanOrEqual(2);
@@ -60,7 +63,11 @@ describe('her closet at the mirror', () => {
       shirts: [...starters.shirts, 'sunny'],
     });
     // A doubled name (an old save) shows once; a name the wardrobe hasn't got, not at all.
-    const odd = { hair: ['loose', 'loose', 'mohawk'], shirts: [data.hero.shirt] };
+    const odd = {
+      hair: ['loose', 'loose', 'mohawk'],
+      shirts: [data.hero.shirt],
+      umbrellas: [],
+    };
     expect(offered(odd, data).hair).toEqual(['loose']);
   });
 
@@ -95,6 +102,7 @@ describe('her closet at the mirror', () => {
     expect(closet).toEqual({
       hair: [...starters.hair, 'loose'],
       shirts: [...starters.shirts, 'sunny'],
+      umbrellas: [...starters.umbrellas],
     });
     expect(unknown).toEqual(['cape', 'hair:sunny']);
     // Granting what she has already changes nothing.
@@ -199,12 +207,16 @@ describe('her house', () => {
 
   it('gives a game saved before a starter was added that starter too, as it loads', () => {
     const s = newGame(data);
-    const old = { ...s, closet: { hair: [data.hero.hair], shirts: [data.hero.shirt, 'sunny'] } };
+    const old = {
+      ...s,
+      closet: { hair: [data.hero.hair], shirts: [data.hero.shirt, 'sunny'], umbrellas: [] },
+    };
     const loaded = fromSave(toSave(old), data);
     if (!('state' in loaded)) throw new Error(loaded.problem);
     expect(loaded.state.closet).toEqual({
       hair: [...starters.hair],
       shirts: [data.hero.shirt, 'sunny', ...starters.shirts.slice(1)],
+      umbrellas: [...starters.umbrellas],
     });
   });
 

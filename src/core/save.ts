@@ -8,6 +8,7 @@ import { buildings, doorOf, doorwayPoint } from './door';
 import { seedPlots } from './orchard';
 import { noInvites } from './invites';
 import { photoProblem } from './photos';
+import { isDateKey } from './today';
 import { onGround, spotAt, standPoint, type Point } from './walk';
 import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
 
@@ -16,7 +17,9 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
  * migrations: a save that doesn't fit the current shape or data is thrown away (and the reason
  * logged), and the game starts fresh.
  */
-// 27: crop seeds earned at school (queue 41, Brandon, Dec 14): the crops whose seed baskets she's
+// 28: the day it was last opened (queue 53, Brandon, Dec 17), so the holidays since then give her
+// their shirts (a game saved before has no day to go from); and her umbrellas (the closet's third
+// kind and the one she's chosen, ahead of the umbrella feature so the save changes once). 27: crop seeds earned at school (queue 41, Brandon, Dec 14): the crops whose seed baskets she's
 // won for the greenhouse's bench (a game saved before had them from the start, and none of the
 // sticker book's rows past the first in their new order). 26: first-time guides (queue 39,
 // Brandon, Dec 13): the needs she's been taught. 25: the opening
@@ -27,7 +30,7 @@ import { arrivalOf, befriendOf, join, wildFacing, wildStand } from './wild';
 // (Brandon, Dec 12: Moontwinkle and the rest), so a name kept before is no longer in the list. 21
 // is family photos (Brandon, Dec 11), one per wedding (20 is growing up: each foal's age; 19 is
 // foals: their own looks, parents and the parent each is with).
-const version = 27;
+const version = 28;
 /** The save's version now (the playtest log names it in `session.start`). */
 export const saveVersion = version;
 
@@ -141,7 +144,7 @@ const savedSchema = z.object({
           .nullable(),
       ),
     ),
-    hero: z.object({ ...walker, hair: z.string(), shirt: z.string() }),
+    hero: z.object({ ...walker, hair: z.string(), shirt: z.string(), umbrella: z.string() }),
     frame: z.string(),
     unicorns: z.array(unicornSchema).min(1),
     // Resting in the barn, in stall order (queue 10); one walking there for a rest; and the "who
@@ -184,7 +187,14 @@ const savedSchema = z.object({
         tilt: z.number(),
       }),
     ),
-    closet: z.object({ hair: z.array(z.string()), shirts: z.array(z.string()) }),
+    closet: z.object({
+      hair: z.array(z.string()),
+      shirts: z.array(z.string()),
+      umbrellas: z.array(z.string()),
+    }),
+    // The day it was last opened ('YYYY-MM-DD', her phone's calendar), or null before the first
+    // (core/holidays.ts): the holidays since then are new to her.
+    lastOpened: z.string().refine(isDateKey, 'a date as YYYY-MM-DD').nullable(),
   }),
 });
 
@@ -241,6 +251,7 @@ export function toSave(state: GameState): string {
       taught: state.taught,
       stickers: state.stickers,
       closet: state.closet,
+      lastOpened: state.lastOpened,
       wild: state.wild && {
         look: state.wild.look,
         fed: state.wild.fed,
@@ -268,6 +279,9 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
   const { wardrobe } = data;
   if (!(saved.hero.hair in wardrobe.hair)) return { problem: `no hairstyle ${saved.hero.hair}` };
   if (!(saved.hero.shirt in wardrobe.shirts)) return { problem: `no shirt ${saved.hero.shirt}` };
+  if (!withStarters(saved.closet, data).umbrellas.includes(saved.hero.umbrella)) {
+    return { problem: `umbrella ${saved.hero.umbrella} isn't in her closet` };
+  }
   if (!(saved.frame in data.frames)) return { problem: `no frame ${saved.frame}` };
   for (const treat of Object.keys(saved.basket)) {
     if (!isTreat(treat, data)) return { problem: `no treat ${treat}` };
@@ -507,6 +521,9 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     // Saved with the book open, it opens shut (a star not placed yet is still hers).
     book: null,
     closet: withStarters(saved.closet, data),
+    lastOpened: saved.lastOpened,
+    gifts: [],
+    giftSaid: false,
     paused: false,
   };
   const befriended = wild !== null && wild.fed >= befriendOf(wild.look, data);

@@ -8,6 +8,8 @@ export const hero = {
   // What she wears when a new game starts (from the wardrobe); she unlocks more as she plays.
   hair: 'pigtails',
   shirt: 'rainbow',
+  // The umbrella she opens when it rains: its design is chosen from her closet's umbrellas.
+  umbrella: 'rainbow',
   frame: 'storybook',
   doll: {
     scale: 1,
