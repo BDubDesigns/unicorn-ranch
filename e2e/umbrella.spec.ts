@@ -246,6 +246,39 @@ test(
   },
 );
 
+test('Dad’s “new shirt” line is kept for a shirt: silent over an umbrella-only box, said over the next box’s shirt', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = watchErrors(page);
+  const said = () =>
+    page.evaluate(() =>
+      (window as unknown as { said: () => { id: string }[] }).said().map((l) => l.id),
+    );
+  // Halloween (Oct 31) gives only an umbrella; Thanksgiving (Nov 25) a shirt.
+  await page.goto(
+    '/?named&new&test&since=2026-12-17&today=2027-11-26&holidayshirts=thanksgiving:sunny&holidayumbrellas=halloween:umbrella-halloween-1',
+  );
+  await expectReady(body(page));
+  await expect(body(page)).toHaveAttribute('data-gift', 'halloween:umbrella-halloween-1', {
+    timeout: 15_000,
+  });
+  await pullRibbon(page);
+  await expect(body(page)).toHaveAttribute('data-unbox', 'shown', { timeout: 10_000 });
+  expect((await said()).filter((id) => id.startsWith('prize-'))).toEqual([]);
+  await page.getByRole('button', { name: 'Yours!' }).click();
+  await expect(body(page)).toHaveAttribute('data-gift', 'thanksgiving:sunny', {
+    timeout: 15_000,
+  });
+  await pullRibbon(page);
+  await expect(body(page)).toHaveAttribute('data-unbox', 'shown', { timeout: 10_000 });
+  await expect
+    .poll(async () => (await said()).filter((id) => id === 'prize-shirt'))
+    .toHaveLength(1);
+  await page.getByRole('button', { name: 'Yours!' }).click();
+  expect(errors).toEqual([]);
+});
+
 test('?umbrellacycle shows every design in turn in the rain, naming each', async ({ page }) => {
   const errors = watchErrors(page);
   await watchTag(page, 'umbrella');
