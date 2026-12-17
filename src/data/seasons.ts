@@ -19,8 +19,8 @@ export const seasons = {
         // The tree, on the front lawn's left, with her presents in front of it.
         {
           kind: 'tree',
-          at: [-5.8, 5.1],
-          height: 2.7,
+          at: [-5.0, 4.95],
+          height: 3.3,
           radius: 1.0,
           tiers: 4,
           trunk: { radius: 0.13, height: 0.45 },
@@ -41,7 +41,7 @@ export const seasons = {
         },
         {
           kind: 'presents',
-          at: [-5.1, 5.55],
+          at: [-3.75, 5.1],
           ribbon: 0.05,
           boxes: [
             {
@@ -52,21 +52,21 @@ export const seasons = {
               ribbon: 'xmasGold',
             },
             {
-              at: [0.5, 0.18],
+              at: [0.5, 0],
               size: [0.3, 0.26, 0.3],
               yaw: -0.4,
               colour: 'xmasBlue',
               ribbon: 'cloud',
             },
             {
-              at: [-0.36, 0.28],
+              at: [-0.38, 0.05],
               size: [0.26, 0.2, 0.26],
               yaw: 0.7,
               colour: 'xmasMint',
               ribbon: 'xmasRedDeep',
             },
             {
-              at: [0.12, 0.5],
+              at: [0.1, -0.3],
               size: [0.22, 0.18, 0.22],
               yaw: 0.1,
               colour: 'xmasPurple',
@@ -79,7 +79,7 @@ export const seasons = {
           kind: 'snowman',
           at: [4.9, 5.1],
           yaw: -0.35,
-          height: 1.05,
+          height: 1.3,
           colours: {
             snow: 'xmasSnow',
             nose: 'rainbowOrange',
@@ -199,9 +199,9 @@ export const seasons = {
       fall: 0.9,
       sway: 0.35,
       swayHz: 0.35,
-      size: 0.05,
-      minShare: 0.004,
-      near: 1.6,
+      size: 0.035,
+      minShare: 0.003,
+      near: 3,
       colour: 'cloud',
       opacity: 0.9,
     },

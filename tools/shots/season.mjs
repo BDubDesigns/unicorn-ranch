@@ -34,10 +34,10 @@ const call = (page, name, ...rest) => page.evaluate(([n, a]) => window[n]?.(...a
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const settle = (page, ms = 900) => page.waitForTimeout(ms);
 
-const base = `/?named&new&test&friends=midnight&season=${season}`;
+const base = `/?named&new&test&friends=midnight&season=${season}&greeting=off`;
 const views = {
   ranch: { at: base, go: (page) => settle(page, 1500) },
-  // The same, snowing hard (the look's `snowNow` hook is the ?snow link).
+  // The same, snowing hard (?snow=1).
   snow: { at: `${base}&snow=1`, go: (page) => settle(page, 2500) },
   map: {
     at: base,
@@ -45,6 +45,21 @@ const views = {
       await button(page, 'Map').click();
       await has(page, 'map-ready');
       await settle(page, 1800);
+    },
+  },
+  // Up close to the tree (and her presents) and to the snowman, walked to, upright's follow camera.
+  tree: {
+    at: base,
+    go: async (page) => {
+      await call(page, 'putHero', -3.3, 4.4);
+      await settle(page, 2500);
+    },
+  },
+  snowman: {
+    at: base,
+    go: async (page) => {
+      await call(page, 'putHero', 3.3, 4.3);
+      await settle(page, 2500);
     },
   },
   orchard: {
@@ -55,7 +70,10 @@ const views = {
       await settle(page);
     },
   },
-  card: { at: `/?named&new&test&friends=midnight&season=${season}&greeting`, go: (page) => settle(page, 1200) },
+  card: {
+    at: `/?named&new&test&friends=midnight&season=${season}`,
+    go: (page) => settle(page, 1200),
+  },
 };
 
 const browser = await chromium.launch({

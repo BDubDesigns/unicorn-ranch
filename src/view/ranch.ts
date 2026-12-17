@@ -60,6 +60,7 @@ import {
   type cameraModes,
   type Area,
   type GameData,
+  type Season,
   type InviteId,
   type Joints,
   type Pose,
@@ -130,6 +131,8 @@ import { StableRoom } from './stableRoom';
 import { HomeRoom } from './homeRoom';
 import { GreenhouseRoom, type Screen as RoomScreen } from './greenhouseRoom';
 import { RainView } from './rain';
+import { SeasonView } from './season';
+import { SnowView } from './snow';
 import { SkylineView, treeline } from './skyline';
 import { ThoughtBubble, treatTexture } from './thought';
 import { OutfitPictures } from './outfits';
@@ -575,6 +578,11 @@ export class RanchView {
   /** The rain (data/weather.ts), and the weather to draw: main.ts sets it each frame. */
   readonly #rain: RainView;
   #weather = { rain: 0, gloom: 0, rainbow: 0 };
+  /** The season's snow and decor (data/seasons.ts): main.ts sets the season, and the snow each frame. */
+  readonly #snow: SnowView;
+  #snowAmount = 0;
+  #season: SeasonView | null = null;
+  #seasonId: string | null = null;
   /** How far the follow camera's eased back to look up at the rainbow (0 not, 1 all the way). */
   #lift = 0;
   /** The sun, the far grass's haze as it is in fine weather and in rain, and the greenhouse's room. */
@@ -620,6 +628,8 @@ export class RanchView {
     this.#rainHaze = new THREE.Color(materials.colour(data.weather.look.haze));
     this.#rain = new RainView(data.weather.look, materials);
     this.#scene.add(this.#rain.mesh);
+    this.#snow = new SnowView(data.seasons.look.snow, materials);
+    this.#scene.add(this.#snow.mesh);
     this.#hemi = hemi;
 
     // The grass: what's drawn has a gap at each seed plot, where the plot's own soil is (its hole
@@ -906,6 +916,28 @@ export class RanchView {
    */
   set weather(weather: { rain: number; gloom: number; rainbow: number }) {
     this.#weather = weather;
+  }
+
+  /**
+   * The season the ranch is dressed for (data/seasons.ts), or null: its decor built and put up (once:
+   * main.ts sets it before the first frame, so the shaders are compiled behind the title). Test
+   * hook: <body>'s data-season is its id while it's up.
+   */
+  set season(season: Season | null) {
+    if (this.#season) {
+      this.#scene.remove(this.#season.group);
+      this.#season = null;
+    }
+    this.#seasonId = season?.id ?? null;
+    if (season) {
+      this.#season = new SeasonView(season, this.#data.seasons.look, this.#data.ranch, this.#materials);
+      this.#scene.add(this.#season.group);
+    }
+  }
+
+  /** How hard it's snowing now (0 to 1; core/seasons.ts): main.ts sets it each frame. */
+  set snow(amount: number) {
+    this.#snowAmount = Math.min(1, Math.max(0, amount));
   }
 
   /** How far the follow camera's eased back and up to look at the rainbow (0 not, 1 all the way). */
@@ -2715,6 +2747,13 @@ export class RanchView {
       outside ? rain : 0,
       inGreenhouse ? this.#greenhouseBox : null,
     );
+    // The season: its snow (none in the greenhouse's room, as the rain) and its lights' twinkle.
+    const snowing = this.#seasonId !== null && outside ? this.#snowAmount : 0;
+    this.#snow.update(this.#camera, dtS, snowing, inGreenhouse ? this.#greenhouseBox : null);
+    if (this.#season) {
+      this.#season.group.visible = outside;
+      this.#season.update(this.#timeS);
+    }
     this.#skyline.gloom = gloom;
     this.#skyline.rainbow = rainbow;
     const grey = outside ? gloom : 0;
@@ -2730,8 +2769,16 @@ export class RanchView {
       if (shown > 0) document.body.dataset[name] = String(shown);
       else if (name in document.body.dataset) Reflect.deleteProperty(document.body.dataset, name);
     };
+    tag('snow', snowing);
     tag('rain', outside ? rain : 0);
     tag('rainbow', outside ? rainbow : 0);
+    if (this.#seasonId !== null && this.#season?.group.visible) {
+      if (document.body.dataset['season'] !== this.#seasonId) {
+        document.body.dataset['season'] = this.#seasonId;
+      }
+    } else if ('season' in document.body.dataset) {
+      Reflect.deleteProperty(document.body.dataset, 'season');
+    }
   }
 
   /**

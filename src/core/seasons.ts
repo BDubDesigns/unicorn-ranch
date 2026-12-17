@@ -1,4 +1,6 @@
 import type { GameData, Season } from '../data';
+import { busy, lessonRunning } from './guides';
+import type { GameState } from './state';
 import { todayOf, type DateKey } from './today';
 
 /**
@@ -85,4 +87,22 @@ export function snowfall(season: Season, elapsedS: number, rain: number): number
   const flurry = smooth((into - start) / snow.easeS) * smooth((snow.cycleS - into) / snow.easeS);
   const amount = snow.light + (snow.heavy - snow.light) * flurry;
   return amount * (1 - Math.min(1, Math.max(0, rain)));
+}
+
+/**
+ * Whether the season's greeting card comes up now: she's free on the ranch (the opening played, no
+ * lesson, guide, card, chore or present on the go, standing still), the same calm moments a wild
+ * unicorn or a present waits for. The caller shows it once a session (it's never saved).
+ */
+export function greetingDue(state: GameState): boolean {
+  return (
+    state.opened &&
+    state.opening === null &&
+    state.book === null &&
+    !busy(state) &&
+    !lessonRunning(state) &&
+    state.resting === null &&
+    state.grownUp === null &&
+    state.hero.goal === null
+  );
 }
