@@ -84,6 +84,7 @@ test('her mirror offers her starters in a new game, and she can change into them
   expect(await offered(page)).toEqual([
     ...wardrobe.starters.hair.map((h) => `hair:${h}`),
     ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
+    ...wardrobe.starters.umbrellas.map((u) => `umbrella:${u}`),
   ]);
   await page.locator('[data-wear="shirt:name"]').click();
   await expect(body).toHaveAttribute('data-shirt', 'name');
@@ -105,12 +106,13 @@ test(
     await expectReady(body);
     await expect(body).toHaveAttribute('data-shirt', hero.shirt);
     await atMirror(page);
-    // Hair styles in one row, shirts in the next, in the order she got them.
+    // Hair styles in one row, shirts in the next, then her umbrellas, in the order she got them.
     expect(await offered(page)).toEqual([
       ...wardrobe.starters.hair.map((h) => `hair:${h}`),
       'hair:loose',
       ...wardrobe.starters.shirts.map((s) => `shirt:${s}`),
       'shirt:sunny',
+      ...wardrobe.starters.umbrellas.map((u) => `umbrella:${u}`),
     ]);
     // A tap puts it on her doll (and her reflection) at once, and the unicorn's picture of her.
     await page.locator('[data-wear="shirt:sunny"]').click();

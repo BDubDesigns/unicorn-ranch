@@ -85,6 +85,11 @@ const views = {
     at: '/?named&new&test&opened&umbrellas=all',
     go: mirror,
   },
+  // Every shirt and every umbrella (?closet=all comes with the Design Lab's PR): both rows are strips.
+  'mirror-everything': {
+    at: '/?named&new&test&opened&closet=all&umbrellas=all',
+    go: mirror,
+  },
   'mirror-umbrellas-some': {
     at: '/?named&new&test&opened&umbrellas=umbrella-christmas-1,umbrella-halloween-1,umbrella-valentines-1',
     go: mirror,
