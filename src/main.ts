@@ -639,12 +639,16 @@ const view = await RanchView.create(
 );
 view.settings = settings;
 // The season (core/seasons.ts, data/seasons.ts): from Dec 15 to Jan 2 the ranch is dressed for
-// Christmas, by the calendar and nothing saved. In the tests (?test), the ?perf tour and the
-// stand-ins' sandbox there's none unless a day or the link names one: ?today=2026-12-25 plays as
+// Christmas, by the calendar and nothing saved. In the tests (?test, ?notitle), the ?perf tour and
+// the stand-ins' sandbox there's none unless a day or the link names one: ?today=2026-12-25 plays as
 // that day, ?season=christmas forces it (and ?season=off forbids it, whatever the day). Set before
 // the first frame, so its shaders are compiled behind the title. ?snow=<0 to 1> forces how hard it
 // snows (to look at), ?greeting=off keeps the greeting card away (tests that tap the ranch).
-const season = seasonFor(params, params.has('test') || perfLink || sandbox, data);
+const season = seasonFor(
+  params,
+  params.has('test') || params.has('notitle') || perfLink || sandbox,
+  data,
+);
 view.season = season;
 const snowLink = params.has('snow')
   ? Math.min(1, Math.max(0, Number(params.get('snow')) || 0))

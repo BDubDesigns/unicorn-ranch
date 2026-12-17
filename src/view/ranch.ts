@@ -921,7 +921,8 @@ export class RanchView {
   /**
    * The season the ranch is dressed for (data/seasons.ts), or null: its decor built and put up (once:
    * main.ts sets it before the first frame, so the shaders are compiled behind the title). Test
-   * hook: <body>'s data-season is its id while it's up.
+   * hooks: <body>'s data-season is its id while it's up outdoors, data-season-draws what its decor
+   * draws in and data-season-bulbs its fairy lights, and data-snow (a share of 100) while it snows.
    */
   set season(season: Season | null) {
     if (this.#season) {
@@ -930,7 +931,12 @@ export class RanchView {
     }
     this.#seasonId = season?.id ?? null;
     if (season) {
-      this.#season = new SeasonView(season, this.#data.seasons.look, this.#data.ranch, this.#materials);
+      this.#season = new SeasonView(
+        season,
+        this.#data.seasons.look,
+        this.#data.ranch,
+        this.#materials,
+      );
       this.#scene.add(this.#season.group);
     }
   }
@@ -2775,9 +2781,14 @@ export class RanchView {
     if (this.#seasonId !== null && this.#season?.group.visible) {
       if (document.body.dataset['season'] !== this.#seasonId) {
         document.body.dataset['season'] = this.#seasonId;
+        // (What it cost: draws and bulbs, for the budget check.)
+        document.body.dataset['seasonDraws'] = String(this.#season.draws);
+        document.body.dataset['seasonBulbs'] = String(this.#season.bulbs);
       }
     } else if ('season' in document.body.dataset) {
-      Reflect.deleteProperty(document.body.dataset, 'season');
+      for (const name of ['season', 'seasonDraws', 'seasonBulbs']) {
+        Reflect.deleteProperty(document.body.dataset, name);
+      }
     }
   }
 

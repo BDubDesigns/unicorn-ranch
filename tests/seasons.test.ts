@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseSeason, inWindow, seasonFor, seasonOn, snowfall } from '../src/core/seasons';
 import { obstacles, pushOut } from '../src/core/walk';
+import { stringBulbs } from '../src/view/fairyLights';
 import { GameDataError, loadGameData, parseGameData, rawGameData } from '../src/data';
 
 const data = loadGameData();
@@ -130,19 +131,30 @@ describe('the data', () => {
       parseGameData(copy);
     } catch (error) {
       expect(error).toBeInstanceOf(GameDataError);
-      return String((error as Error).message);
+      return (error as Error).message;
     }
     throw new Error('The data was accepted');
   }
 
+  /** The first season in a copy of the data. */
+  function first(d: typeof rawGameData): (typeof rawGameData)['seasons']['list'][number] {
+    const season = d.seasons.list[0];
+    if (!season) throw new Error('No season');
+    return season;
+  }
+
   it('refuses a day the month does not have', () => {
-    expect(refused((d) => (d.seasons.list[0]!.from = [2, 30]))).toContain('no day 30');
+    expect(
+      refused((d) => {
+        first(d).from = [2, 30];
+      }),
+    ).toContain('no day 30');
   });
 
   it('refuses a colour that is not in the palette', () => {
     expect(
       refused((d) => {
-        const tree = d.seasons.list[0]!.decor.find((p) => p.kind === 'tree');
+        const tree = first(d).decor.find((p) => p.kind === 'tree');
         if (tree?.kind === 'tree') tree.colours.leaf = 'nope';
       }),
     ).toContain('nope');
@@ -151,13 +163,13 @@ describe('the data', () => {
   it('refuses a flurry too short to ease in and out, and two seasons with one name', () => {
     expect(
       refused((d) => {
-        const snow = d.seasons.list[0]!.snow;
+        const snow = first(d).snow;
         if (snow) snow.easeS = snow.heavyS;
       }),
     ).toContain('half a flurry');
     expect(
       refused((d) => {
-        d.seasons.list.push(structuredClone(d.seasons.list[0]!));
+        d.seasons.list.push(structuredClone(first(d)));
       }),
     ).toContain('Two seasons');
   });
@@ -218,7 +230,7 @@ describe('the decor stands clear', () => {
         ).toBeGreaterThan(0.6);
       }
       for (const start of [data.ranch.hero.position, data.ranch.unicorn.position]) {
-        expect(Math.hypot(at[0] - start[0], at[1] - (start[2] ?? 0)) - radius).toBeGreaterThan(0.6);
+        expect(Math.hypot(at[0] - start[0], at[1] - start[2]) - radius).toBeGreaterThan(0.6);
       }
     }
   });
@@ -250,5 +262,59 @@ describe('the decor stands clear', () => {
         expect(toSegment(piece.at, route.from, route.to) - radius).toBeGreaterThan(paths.radius);
       }
     }
+  });
+});
+
+describe('a string of fairy lights', () => {
+  const along = [
+    [0, 1, 0],
+    [4, 1, 0],
+  ] as const;
+
+  it('has a bulb at the start and the end, about every bulbM between', () => {
+    const bulbs = stringBulbs(along, 0.25, 1, 0);
+    expect(bulbs[0]).toEqual([0, 1, 0]);
+    expect(bulbs[bulbs.length - 1]).toEqual([4, 1, 0]);
+    expect(bulbs).toHaveLength(17);
+    for (let i = 1; i < bulbs.length; i++) {
+      expect((bulbs[i]?.[0] ?? 0) - (bulbs[i - 1]?.[0] ?? 0)).toBeCloseTo(0.25, 5);
+    }
+  });
+
+  it('hangs each scallop sag below the line: most in its middle, none at its ends', () => {
+    const bulbs = stringBulbs(along, 0.25, 2, 0.2);
+    // Two scallops of 2 m: ends at x = 0, 2 and 4 stay on the line; the middles (x = 1, 3) hang 0.2.
+    const at = (x: number) => bulbs.find((b) => Math.abs(b[0] - x) < 1e-9)?.[1];
+    expect(at(0)).toBeCloseTo(1);
+    expect(at(2)).toBeCloseTo(1);
+    expect(at(4)).toBeCloseTo(1);
+    expect(at(1)).toBeCloseTo(0.8);
+    expect(at(3)).toBeCloseTo(0.8);
+  });
+
+  it('follows a bent path (a gable): the peak is a bulb too', () => {
+    const bulbs = stringBulbs(
+      [
+        [-2, 2, 0],
+        [0, 3.5, 0],
+        [2, 2, 0],
+      ],
+      0.3,
+      0.6,
+      0.05,
+    );
+    expect(bulbs.some((b) => b[0] === 0 && b[1] === 3.5)).toBe(true);
+    expect(Math.max(...bulbs.map((b) => b[1]))).toBeCloseTo(3.5);
+  });
+
+  it('is the data: every string in the data has bulbs, and the season has plenty', () => {
+    let total = 0;
+    for (const piece of christmas.decor) {
+      if (piece.kind !== 'lights') continue;
+      const bulbs = stringBulbs(piece.path, piece.bulbM, piece.scallopM, piece.sag);
+      expect(bulbs.length).toBeGreaterThanOrEqual(piece.path.length);
+      total += bulbs.length;
+    }
+    expect(total).toBeGreaterThan(100);
   });
 });

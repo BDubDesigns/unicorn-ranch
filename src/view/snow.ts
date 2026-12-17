@@ -17,6 +17,7 @@ export class SnowView {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   readonly #forward = new THREE.Vector3();
   readonly #depth: number;
+  readonly #flakes: number;
   #time = 0;
 
   constructor(look: Seasons['look']['snow'], materials: Materials) {
@@ -35,10 +36,10 @@ export class SnowView {
     geometry.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4));
     geometry.instanceCount = look.flakes;
     this.#depth = look.box[2];
+    this.#flakes = look.flakes;
     const material = new THREE.ShaderMaterial({
       uniforms: {
         time: { value: 0 },
-        amount: { value: 0 },
         middle: { value: new THREE.Vector3() },
         box: { value: new THREE.Vector3(...look.box) },
         fall: { value: look.fall },
@@ -55,7 +56,6 @@ export class SnowView {
       vertexShader: /* glsl */ `
         attribute vec4 seed;
         uniform float time;
-        uniform float amount;
         uniform vec3 middle;
         uniform vec3 box;
         uniform float fall;
@@ -82,9 +82,9 @@ export class SnowView {
           vec3 corner = at + (right * position.x + up * position.y) * radius;
           gl_Position = projectionMatrix * viewMatrix * vec4(corner, 1.0);
           vUv = position.xy;
-          // A lighter fall draws fewer flakes; none falls in the dry box, or right by the camera.
+          // None falls in the dry box, or right by the camera.
           bool dry = all(greaterThan(at, dryMin)) && all(lessThan(at, dryMax));
-          if (seed.x * 0.37 + seed.y * 0.63 > amount || dry || distanceToCamera < near || at.y < 0.0) {
+          if (dry || distanceToCamera < near || at.y < 0.0) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           }
         }`,
@@ -125,7 +125,8 @@ export class SnowView {
       if (uniform) uniform.value = value;
     };
     set('time', this.#time);
-    set('amount', amount);
+    // A lighter fall draws fewer flakes (they're in no order: the first few are as good as any).
+    this.mesh.geometry.instanceCount = Math.ceil(this.#flakes * Math.min(1, amount));
     camera.getWorldDirection(this.#forward);
     (uniforms['middle']?.value as THREE.Vector3)
       .setFromMatrixPosition(camera.matrixWorld)

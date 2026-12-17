@@ -27,7 +27,7 @@ function tree(piece: Piece<'tree'>, bulbs: Bulb[]): Parts {
   const [x, z] = piece.at;
   const { colours: c, trunk, height, radius, tiers } = piece;
   parts.add(
-    new THREE.CylinderGeometry(trunk.radius * 0.8, trunk.radius, trunk.height * 1.4, 10),
+    new THREE.CylinderGeometry(trunk.radius * 0.8, trunk.radius, trunk.height * 1.4, 8),
     c.trunk,
     [0, trunk.height * 0.7, 0],
   );
@@ -43,7 +43,7 @@ function tree(piece: Piece<'tree'>, bulbs: Bulb[]): Parts {
     return { base, r, tall };
   });
   cones.forEach(({ base, r, tall: h }, i) => {
-    parts.add(new THREE.ConeGeometry(r, h, 20, 1), i % 2 === 0 ? c.leaf : c.leafLight, [
+    parts.add(new THREE.ConeGeometry(r, h, 16, 1), i % 2 === 0 ? c.leaf : c.leafLight, [
       0,
       base + h / 2,
       0,
@@ -60,7 +60,7 @@ function tree(piece: Piece<'tree'>, bulbs: Bulb[]): Parts {
     const angle = rng.next() * Math.PI * 2;
     const out = cone.r * (1 - along) + piece.baubles.size * 0.4;
     const colour = piece.baubles.colours[i % piece.baubles.colours.length] ?? c.star;
-    parts.add(new THREE.SphereGeometry(piece.baubles.size, 10, 8), colour, [
+    parts.add(new THREE.SphereGeometry(piece.baubles.size, 8, 5), colour, [
       Math.cos(angle) * out,
       cone.base + along * cone.tall,
       Math.sin(angle) * out,
@@ -82,7 +82,7 @@ function tree(piece: Piece<'tree'>, bulbs: Bulb[]): Parts {
     bevelEnabled: true,
     bevelThickness: depth * 0.3,
     bevelSize: depth * 0.3,
-    bevelSegments: 2,
+    bevelSegments: 1,
   });
   shape.translate(0, 0, -depth / 2);
   parts.add(shape, c.star, [0, top + outer * 0.55, 0]);
@@ -124,14 +124,14 @@ function presents(piece: Piece<'presents'>): Parts {
     const loop = Math.min(w, d) * 0.2;
     for (const side of [-1, 1]) {
       one.add(
-        new THREE.SphereGeometry(loop, 10, 8),
+        new THREE.SphereGeometry(loop, 8, 5),
         box.ribbon,
         [side * loop * 0.8, h + loop * 0.45, 0],
         [0, 0, 0],
         [1, 0.7, 0.7],
       );
     }
-    one.add(new THREE.SphereGeometry(loop * 0.45, 8, 6), box.ribbon, [0, h + loop * 0.4, 0]);
+    one.add(new THREE.SphereGeometry(loop * 0.45, 6, 4), box.ribbon, [0, h + loop * 0.4, 0]);
     one.place([piece.at[0] + box.at[0], piece.at[1] + box.at[1]], box.yaw);
     parts.take(one);
   }
@@ -144,11 +144,11 @@ function wreath(piece: Piece<'wreath'>, front: number): Parts {
   const { radius: r, thickness: t, colours: c } = piece;
   const z = front + trimOut + t;
   const [x, y] = piece.at;
-  parts.add(new THREE.TorusGeometry(r, t, 8, 24), c.wreath, [x, y, z]);
+  parts.add(new THREE.TorusGeometry(r, t, 6, 18), c.wreath, [x, y, z]);
   // Berries dotted round it.
   for (let i = 0; i < 7; i++) {
     const a = 0.4 + (i * Math.PI * 2) / 7;
-    parts.add(new THREE.SphereGeometry(t * 0.55, 8, 6), c.berries, [
+    parts.add(new THREE.SphereGeometry(t * 0.55, 6, 4), c.berries, [
       x + Math.cos(a) * r,
       y + Math.sin(a) * r,
       z + t * 0.7,
@@ -159,7 +159,7 @@ function wreath(piece: Piece<'wreath'>, front: number): Parts {
   const low = y - r * 0.92;
   for (const side of [-1, 1]) {
     parts.add(
-      new THREE.SphereGeometry(bow, 10, 8),
+      new THREE.SphereGeometry(bow, 8, 5),
       c.bow,
       [x + side * bow * 0.95, low, z + t * 0.9],
       [0, 0, side * 0.5],
@@ -172,7 +172,7 @@ function wreath(piece: Piece<'wreath'>, front: number): Parts {
       [0, 0, side * 0.25],
     );
   }
-  parts.add(new THREE.SphereGeometry(bow * 0.5, 8, 6), c.bow, [x, low, z + t]);
+  parts.add(new THREE.SphereGeometry(bow * 0.5, 6, 4), c.bow, [x, low, z + t]);
   return parts;
 }
 
@@ -184,12 +184,12 @@ function snowman(piece: Piece<'snowman'>): Parts {
   const [low, mid, head] = radii;
   const middleY = low * 1.85;
   const headY = middleY + mid * 0.8 + head * 0.7;
-  parts.add(new THREE.SphereGeometry(low, 18, 14), c.snow, [0, low, 0]);
-  parts.add(new THREE.SphereGeometry(mid, 16, 12), c.snow, [0, middleY, 0]);
-  parts.add(new THREE.SphereGeometry(head, 16, 12), c.snow, [0, headY, 0]);
+  parts.add(new THREE.SphereGeometry(low, 16, 10), c.snow, [0, low, 0]);
+  parts.add(new THREE.SphereGeometry(mid, 14, 9), c.snow, [0, middleY, 0]);
+  parts.add(new THREE.SphereGeometry(head, 14, 9), c.snow, [0, headY, 0]);
   // The face.
   for (const side of [-1, 1]) {
-    parts.add(new THREE.SphereGeometry(head * 0.12, 8, 6), c.coal, [
+    parts.add(new THREE.SphereGeometry(head * 0.12, 6, 4), c.coal, [
       side * head * 0.38,
       headY + head * 0.2,
       head * 0.9,
@@ -209,7 +209,7 @@ function snowman(piece: Piece<'snowman'>): Parts {
   );
   // Buttons down the middle ball.
   for (let i = 0; i < 3; i++) {
-    parts.add(new THREE.SphereGeometry(mid * 0.1, 8, 6), c.coal, [
+    parts.add(new THREE.SphereGeometry(mid * 0.1, 6, 4), c.coal, [
       0,
       middleY + mid * (0.38 - i * 0.38),
       mid * 0.93,
@@ -218,7 +218,7 @@ function snowman(piece: Piece<'snowman'>): Parts {
   // The scarf at the neck, one end hanging down the front.
   const neck = headY - head * 0.85;
   parts.add(
-    new THREE.TorusGeometry(head * 0.85, head * 0.2, 8, 20),
+    new THREE.TorusGeometry(head * 0.85, head * 0.2, 6, 16),
     c.scarf,
     [0, neck, 0],
     [Math.PI / 2, 0, 0],
@@ -256,7 +256,7 @@ function drift(piece: Piece<'drift'>, lift: number): Parts {
   ] as const;
   for (const [x, z, size] of lumps) {
     parts.add(
-      new THREE.SphereGeometry(1, 24, 10),
+      new THREE.SphereGeometry(1, 12, 5),
       piece.colour,
       [x * rx, lift * 0.3, z * rz],
       [0, 0, 0],
@@ -275,6 +275,8 @@ function drift(piece: Piece<'drift'>, lift: number): Parts {
 export class SeasonView {
   readonly group = new THREE.Group();
   readonly #lights: FairyLights;
+  /** How many fairy lights hang (for the test hook and the budget check). */
+  readonly bulbs: number;
 
   constructor(season: Season, look: Seasons['look'], ranch: Ranch, materials: Materials) {
     const solid = new Parts();
@@ -318,6 +320,7 @@ export class SeasonView {
     });
     for (const mesh of solid.merge(materials)) this.#add(mesh);
     for (const mesh of flat.merge(materials, { rim: false })) this.#add(mesh);
+    this.bulbs = bulbs.length;
     this.#lights = new FairyLights(bulbs, look.lights, materials);
     this.group.add(this.#lights.mesh);
   }
@@ -325,6 +328,11 @@ export class SeasonView {
   #add(mesh: THREE.Mesh): void {
     mesh.raycast = () => undefined;
     this.group.add(mesh);
+  }
+
+  /** How many draws the decor costs (every mesh, the lights' one included). */
+  get draws(): number {
+    return this.group.children.length;
   }
 
   /** The lights' twinkle: `timeS` s into the game. */
