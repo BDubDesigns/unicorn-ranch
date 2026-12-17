@@ -523,6 +523,7 @@ export function fromSave(text: string, data: GameData): { state: GameState } | {
     closet: withStarters(saved.closet, data),
     lastOpened: saved.lastOpened,
     gifts: [],
+    giftSaid: false,
     paused: false,
   };
   const befriended = wild !== null && wild.fed >= befriendOf(wild.look, data);

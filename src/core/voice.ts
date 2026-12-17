@@ -198,12 +198,15 @@ export function moments(before: GameState, after: GameState, data: GameData): Mo
 /**
  * A sticker book row's prize is out of its box (queue 42): Dad names it once it's risen
  * (`stickers.unbox.sayAfterS` after she pulled the ribbon loose), or as she shuts it, if she's
- * quicker. Never while it's still tied. Or null.
+ * quicker. Never while it's still tied; and a holiday's box says it only the once (its first item,
+ * its first box, a game). Or null.
  */
 function prizeMoment(before: GameState, after: GameState, data: GameData): Moment | null {
   const book = before.book;
   const won = book?.prize;
   if (!book || !won || book.untiedS === null) return null;
+  // A holiday's box: Dad's line only over the first item of the first one (core/gifts.ts).
+  if (book.gift && !book.gift.say) return null;
   const sayS = book.untiedS + data.stickers.unbox.sayAfterS;
   const shut = after.book?.prize !== won;
   if (before.elapsedS >= sayS || (after.elapsedS < sayS && !shut)) return null;

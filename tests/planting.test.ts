@@ -263,7 +263,7 @@ describe('planting in the orchard', () => {
         moving: null,
         prize: null,
         untiedS: null,
-        gift: false,
+        gift: null,
       },
     };
     s = placeSticker(s, [0.5, 0.5], data);
