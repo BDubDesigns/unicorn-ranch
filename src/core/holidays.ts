@@ -1,0 +1,130 @@
+import type { GameData, Holiday, HolidayWhen } from '../data';
+import type { GameState } from './state';
+import { dateKey, yearOf, type DateKey } from './today';
+
+/**
+ * The holidays' shirts, unlocked by the calendar (Brandon, Dec 17: "she will unlock them if she
+ * plays again after those holidays happen"). The game remembers the day it was last opened
+ * (`lastOpened`); opening it again, every holiday that fell after that day, up to and including
+ * today, hands over its shirts (`holidays`, in the data) to her closet, once, however long she was
+ * away. The shirts come to her one at a time as presents (see `core/gifts.ts`).
+ */
+
+/** The date of a day in a year, by the nth weekday of a month: the 4th Thursday of November. */
+function nthWeekday(year: number, month: number, weekday: number, nth: number): number {
+  const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  return 1 + ((weekday - first + 7) % 7) + (nth - 1) * 7;
+}
+
+/** Easter Sunday as [month, day]: the Gregorian computus (the anonymous Meeus/Jones/Butcher rule). */
+function easterOf(year: number): [number, number] {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return [month, day];
+}
+
+/** The date a holiday falls on in a year, or null (a fixed Feb 29 in a year that has none). */
+export function holidayDate(when: HolidayWhen, year: number): DateKey | null {
+  switch (when.rule) {
+    case 'fixed': {
+      // (A day the month hasn't got that year rolls over into the next month: no such day.)
+      const real = new Date(Date.UTC(year, when.month - 1, when.day));
+      return real.getUTCMonth() === when.month - 1 ? dateKey(year, when.month, when.day) : null;
+    }
+    case 'nth':
+      return dateKey(year, when.month, nthWeekday(year, when.month, when.weekday, when.nth));
+    case 'easter': {
+      const [month, day] = easterOf(year);
+      return dateKey(year, month, day);
+    }
+  }
+}
+
+/** One holiday that has come round: which, and the day. */
+export interface Occurrence {
+  holiday: Holiday;
+  date: DateKey;
+}
+
+/**
+ * Every holiday that fell after `since` and on or before `today` (a day she played is already
+ * done with: its holiday that same day isn't new), earliest first, in the data's order within a
+ * day. Every year from `since`'s to `today`'s is checked, so a long absence loses none. Nothing if
+ * today isn't after `since` (a phone's clock set back).
+ */
+export function passed(since: DateKey, today: DateKey, data: GameData): Occurrence[] {
+  if (today <= since) return [];
+  const found: Occurrence[] = [];
+  for (let year = yearOf(since); year <= yearOf(today); year++) {
+    for (const holiday of data.holidays) {
+      const date = holidayDate(holiday.when, year);
+      if (date !== null && date > since && date <= today) found.push({ holiday, date });
+    }
+  }
+  return found.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/** What opening the game on a day did: the state, and each holiday that gave her shirts. */
+export interface Opened {
+  state: GameState;
+  unlocked: { holiday: string; date: DateKey; shirts: string[] }[];
+}
+
+/**
+ * The game opens on `today`: the holidays since it was last opened give her their shirts (the ones
+ * she has already are skipped, so it never gives one twice), queued as presents to unbox
+ * (`gifts`). Her first ever opening (no day remembered) gives nothing, there's nothing she missed.
+ * The day is remembered, but never moved back (a phone's clock behind it).
+ */
+export function openedOn(state: GameState, today: DateKey, data: GameData): Opened {
+  const since = state.lastOpened;
+  const lastOpened = since === null || today > since ? today : since;
+  if (since === null) return { state: { ...state, lastOpened }, unlocked: [] };
+  const owned = new Set(state.closet.shirts);
+  const unlocked: Opened['unlocked'] = [];
+  for (const { holiday, date } of passed(since, today, data)) {
+    const shirts = holiday.shirts.filter((shirt) => !owned.has(shirt));
+    for (const shirt of shirts) owned.add(shirt);
+    if (shirts.length > 0) unlocked.push({ holiday: holiday.id, date, shirts });
+  }
+  const won = unlocked.flatMap((u) => u.shirts);
+  const next: GameState = {
+    ...state,
+    lastOpened,
+    closet: { ...state.closet, shirts: [...state.closet.shirts, ...won] },
+    gifts: [...state.gifts, ...won],
+  };
+  return { state: next, unlocked };
+}
+
+/**
+ * ?holidayshirts=halloween:sunny,thanksgiving:stars (a test hook, and to try the presents): those
+ * holidays hand over those shirts (any in the wardrobe) in place of the data's lists, the rest of
+ * the holidays handing over nothing. Entries that don't name a holiday and a shirt there are, are
+ * left out.
+ */
+export function withHolidayShirts(data: GameData, link: string | null): GameData {
+  if (link === null) return data;
+  const given = new Map<string, string[]>();
+  for (const entry of link.split(',')) {
+    const [holiday, shirt] = entry.split(':');
+    if (holiday === undefined || shirt === undefined || !(shirt in data.wardrobe.shirts)) continue;
+    given.set(holiday, [...(given.get(holiday) ?? []), shirt]);
+  }
+  return {
+    ...data,
+    holidays: data.holidays.map((h) => ({ ...h, shirts: given.get(h.id) ?? [] })),
+  };
+}

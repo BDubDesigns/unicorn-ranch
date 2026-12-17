@@ -332,6 +332,7 @@ export class StickerBook {
     if (!book) {
       if (!this.#root.hidden) {
         this.#root.hidden = true;
+        this.#root.classList.remove('gift');
         this.#dropCarry();
         this.#prizeFor = null;
         this.#hidePrize();
@@ -347,6 +348,8 @@ export class StickerBook {
       return;
     }
     this.#root.hidden = false;
+    // A present from the calendar (core/gifts.ts): only its box, none of the book's page.
+    this.#root.classList.toggle('gift', book.gift);
     // A new prize: its box comes a moment after the row's last sticker squishes.
     if (book.prize !== this.#prizeFor) {
       this.#prizeFor = book.prize;

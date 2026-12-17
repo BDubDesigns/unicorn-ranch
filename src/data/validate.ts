@@ -87,6 +87,30 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     });
     if (!list.includes(own)) issue(at, `Her own (${own}) is one of her starters`);
   }
+  // The holidays (core/holidays.ts): each once, its day a real one (a fixed Feb 29 never comes
+  // round most years), its shirts in the wardrobe, and each shirt for one holiday only, never a
+  // starter or a sticker prize (a shirt she has already would be no present). An empty list is fine.
+  const mostDays = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const given = new Map<string, string>();
+  data.holidays.forEach((holiday, h) => {
+    const at = (...path: Path): Path => ['holidays', h, ...path];
+    if (data.holidays.findIndex((other) => other.id === holiday.id) !== h) {
+      issue(at('id'), `Two holidays called "${holiday.id}"`);
+    }
+    const { when } = holiday;
+    if (when.rule === 'fixed' && when.day > (mostDays[when.month - 1] ?? 0)) {
+      issue(at('when', 'day'), `Month ${String(when.month)} has no day ${String(when.day)}`);
+    }
+    holiday.shirts.forEach((shirt, i) => {
+      known(wardrobe.shirts, shirt, at('shirts', i), 'shirt');
+      if (wardrobe.starters.shirts.includes(shirt) || prizes.has(`shirt:${shirt}`)) {
+        issue(at('shirts', i), `"${shirt}" is a starter or sticker prize, not a holiday present`);
+      }
+      const other = given.get(shirt);
+      if (other !== undefined) issue(at('shirts', i), `"${shirt}" is ${other}'s too`);
+      given.set(shirt, holiday.id);
+    });
+  });
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
   known(data.apples, data.ranch.spots.tree.apple, ['ranch', 'spots', 'tree', 'apple'], 'apple');

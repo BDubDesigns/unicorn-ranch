@@ -14,6 +14,7 @@ import {
 import { eatSpots, inManger, wayRoundManger } from './hay';
 import { newUnicorn } from './herd';
 import type { Naming } from './naming';
+import { giftDue, openGift } from './gifts';
 import { needBuilds, stepGuides, type Guide, type Sees } from './guides';
 import { noInvites, stepInvites, type Invites } from './invites';
 import { openingHolds, stepOpening, type Opening } from './opening';
@@ -286,8 +287,18 @@ export interface GameState {
   stickers: Placed[];
   /** The sticker book open (in the schoolhouse), or null. */
   book: Book | null;
-  /** What she's unlocked to wear: her first hair and shirt, and sticker book prizes. */
+  /** What she's unlocked to wear: her first hair and shirt, sticker book prizes and holiday shirts. */
   closet: Closet;
+  /**
+   * The day the game was last opened ('YYYY-MM-DD', her phone's calendar; see core/today.ts), or
+   * null before its first opening: the holidays since then are what's new to her (core/holidays.ts).
+   */
+  lastOpened: string | null;
+  /**
+   * The holiday shirts waiting to be unboxed as presents (core/gifts.ts), the next first; they're
+   * in her closet already. Never saved: a game closed before the box came just skips it.
+   */
+  gifts: string[];
   /** What's in her hand in the care view (from the tool tray): her bare hand, or a treat. */
   held: Held;
   /** Whether she's at the trough in the water view. */
@@ -402,6 +413,8 @@ export function newGame(data: GameData): GameState {
     stickers: [],
     book: null,
     closet: newCloset(data),
+    lastOpened: null,
+    gifts: [],
     held: bareHand,
     watering: false,
     hosing: false,
@@ -447,7 +460,9 @@ export function step(state: GameState, dtS: number, data: GameData): GameState {
   if (state.paused) return state;
   const dt = Math.min(Math.max(dtS, 0), data.timing.maxStepS);
   const guided = stepGuides(stepOpening(stepRules(state, dt, data), dt, data), dt, data);
-  return stepInvites(guided, dt, data);
+  const invited = stepInvites(guided, dt, data);
+  // A holiday's shirt waiting to be unboxed: its box comes once she's free.
+  return giftDue(invited, data) ? openGift(invited) : invited;
 }
 
 /** A frame of the rules (`dt` clamped already), all but the opening's. */
@@ -1787,7 +1802,10 @@ export function openBook(state: GameState, data: GameData): GameState {
   if (phase === 'star') return tapStar(state, data);
   if (state.book || !phase || phase === 'in' || phase === 'out' || phase === 'swoop') return state;
   return withOffer(
-    { ...state, book: { offer: [], chosen: null, moving: null, prize: null, untiedS: null } },
+    {
+      ...state,
+      book: { offer: [], chosen: null, moving: null, prize: null, untiedS: null, gift: false },
+    },
     data,
   );
 }
@@ -1879,6 +1897,8 @@ export function untiePrize(state: GameState): GameState {
 export function closePrize(state: GameState): GameState {
   const book = state.book;
   if (!book?.prize) return state;
+  // A present from the calendar: the next one's box comes (one at a time), or the book shuts.
+  if (book.gift) return openGift({ ...state, book: null });
   const shut = { ...state, book: { ...book, prize: null, untiedS: null } };
   return state.lesson?.phase === 'book' && book.offer.length === 0 ? closeBook(shut) : shut;
 }

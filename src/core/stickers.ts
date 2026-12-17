@@ -45,6 +45,11 @@ export interface Book {
   moving: number | null;
   prize: Prize | null;
   untiedS: number | null;
+  /**
+   * A present from the calendar on the ranch (core/gifts.ts), not a row's prize in class: only its
+   * box shows, and when it's taken the next present's comes, or the book shuts.
+   */
+  gift: boolean;
 }
 
 /** Her first closet: what she starts in. */
