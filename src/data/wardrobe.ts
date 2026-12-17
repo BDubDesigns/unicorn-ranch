@@ -94,59 +94,125 @@ export const wardrobe = {
     // <holiday>-<n>, reachable only through ?closet=all (or ?closet=christmas-1,...). None is a
     // starter or a prize; the picks get kept, the rest deleted.
     // tree
-    'christmas-1': { colour: 'shirtCream', patch: { mark: 'tree', colour: 'patchPine', accent: 'patchGold', scale: 1.35 } },
+    'christmas-1': {
+      colour: 'shirtCream',
+      patch: { mark: 'tree', colour: 'patchPine', accent: 'patchGold', scale: 1.35 },
+    },
     // cane
-    'christmas-2': { colour: 'shirtPine', patch: { mark: 'cane', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 } },
+    'christmas-2': {
+      colour: 'shirtPine',
+      patch: { mark: 'cane', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 },
+    },
     // gift
-    'christmas-3': { colour: 'shirtCherry', patch: { mark: 'gift', colour: 'patchGold', accent: 'patchPine', scale: 1.35 } },
+    'christmas-3': {
+      colour: 'shirtCherry',
+      patch: { mark: 'gift', colour: 'patchGold', accent: 'patchPine', scale: 1.35 },
+    },
     // santa
-    'christmas-4': { colour: 'shirtIce', patch: { mark: 'santa', colour: 'patchCherry', accent: 'patchSnow', scale: 1.35 } },
+    'christmas-4': {
+      colour: 'shirtIce',
+      patch: { mark: 'santa', colour: 'patchCherry', accent: 'patchSnow', scale: 1.35 },
+    },
     // snowman
-    'christmas-5': { colour: 'shirtBlue', patch: { mark: 'snowman', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 } },
+    'christmas-5': {
+      colour: 'shirtBlue',
+      patch: { mark: 'snowman', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 },
+    },
     // ghost
-    'halloween-1': { colour: 'shirtPlum', patch: { mark: 'ghost', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 } },
+    'halloween-1': {
+      colour: 'shirtPlum',
+      patch: { mark: 'ghost', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 },
+    },
     // pumpkin
-    'halloween-2': { colour: 'shirtInk', patch: { mark: 'pumpkin', colour: 'patchOrange', accent: 'patchInk', scale: 1.35 } },
+    'halloween-2': {
+      colour: 'shirtInk',
+      patch: { mark: 'pumpkin', colour: 'patchOrange', accent: 'patchInk', scale: 1.35 },
+    },
     // bat
-    'halloween-3': { colour: 'shirtPumpkin', patch: { mark: 'bat', colour: 'patchInk', accent: 'patchSnow', scale: 1.35 } },
+    'halloween-3': {
+      colour: 'shirtPumpkin',
+      patch: { mark: 'bat', colour: 'patchInk', accent: 'patchSnow', scale: 1.35 },
+    },
     // boo
     'halloween-4': { colour: 'shirtLime', patch: { text: 'BOO!', colour: 'patchInk' } },
     // turkey
-    'thanksgiving-1': { colour: 'shirtCream', patch: { mark: 'turkey', colour: 'patchOrange', accent: 'patchBrown', scale: 1.35 } },
+    'thanksgiving-1': {
+      colour: 'shirtCream',
+      patch: { mark: 'turkey', colour: 'patchOrange', accent: 'patchBrown', scale: 1.35 },
+    },
     // leaf
-    'thanksgiving-2': { colour: 'shirtButter', patch: { mark: 'leaf', colour: 'patchCherry', accent: 'patchBrown', scale: 1.35 } },
+    'thanksgiving-2': {
+      colour: 'shirtButter',
+      patch: { mark: 'leaf', colour: 'patchCherry', accent: 'patchBrown', scale: 1.35 },
+    },
     // acorn
-    'thanksgiving-3': { colour: 'shirtSage', patch: { mark: 'acorn', colour: 'patchAcorn', accent: 'patchBrown', scale: 1.35 } },
+    'thanksgiving-3': {
+      colour: 'shirtSage',
+      patch: { mark: 'acorn', colour: 'patchAcorn', accent: 'patchBrown', scale: 1.35 },
+    },
     // year
     'newyears-1': { colour: 'shirtNight', patch: { text: '2027', colour: 'patchGold' } },
     // firework
-    'newyears-2': { colour: 'shirtPlum', patch: { mark: 'firework', colour: 'patchGold', accent: 'patchRose', scale: 1.35 } },
+    'newyears-2': {
+      colour: 'shirtPlum',
+      patch: { mark: 'firework', colour: 'patchGold', accent: 'patchRose', scale: 1.35 },
+    },
     // partyhat
-    'newyears-3': { colour: 'shirtLilac', patch: { mark: 'partyhat', colour: 'patchRose', accent: 'patchGold', scale: 1.35 } },
+    'newyears-3': {
+      colour: 'shirtLilac',
+      patch: { mark: 'partyhat', colour: 'patchRose', accent: 'patchGold', scale: 1.35 },
+    },
     // xoxo
     'valentines-1': { colour: 'shirtCherry', patch: { text: 'XOXO', colour: 'patchSnow' } },
     // letter
-    'valentines-2': { colour: 'shirtBubblegum', patch: { mark: 'envelope', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 } },
+    'valentines-2': {
+      colour: 'shirtBubblegum',
+      patch: { mark: 'envelope', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 },
+    },
     // cupid
-    'valentines-3': { colour: 'shirtCream', patch: { mark: 'cupid', colour: 'patchRose', accent: 'patchInk', scale: 1.35 } },
+    'valentines-3': {
+      colour: 'shirtCream',
+      patch: { mark: 'cupid', colour: 'patchRose', accent: 'patchInk', scale: 1.35 },
+    },
     // clover
-    'stpatricks-1': { colour: 'shirtCream', patch: { mark: 'shamrock', colour: 'patchPine', scale: 1.35 } },
+    'stpatricks-1': {
+      colour: 'shirtCream',
+      patch: { mark: 'shamrock', colour: 'patchPine', scale: 1.35 },
+    },
     // rainbow
     'stpatricks-2': { colour: 'shirtShamrock', patch: 'rainbow' },
     // hat
-    'stpatricks-3': { colour: 'shirtPumpkin', patch: { mark: 'leprechaun', colour: 'patchPine', accent: 'patchGold', scale: 1.35 } },
+    'stpatricks-3': {
+      colour: 'shirtPumpkin',
+      patch: { mark: 'leprechaun', colour: 'patchPine', accent: 'patchGold', scale: 1.35 },
+    },
     // egg
-    'easter-1': { colour: 'shirtButter', patch: { mark: 'egg', colour: 'patchLilac', accent: 'patchSnow', scale: 1.35 } },
-    // bunny
-    'easter-2': { colour: 'shirtBlue', patch: { mark: 'bunny', colour: 'patchSnow', accent: 'patchRose', scale: 1.35 } },
+    'easter-1': {
+      colour: 'shirtButter',
+      patch: { mark: 'egg', colour: 'patchLilac', accent: 'patchSnow', scale: 1.35 },
+    },
+    // bunny face
+    'easter-2': {
+      colour: 'shirtBlue',
+      patch: { mark: 'bunny', colour: 'patchSnow', accent: 'patchInk', scale: 1.35 },
+    },
     // carrot
-    'easter-3': { colour: 'shirtMint', patch: { mark: 'carrot', colour: 'patchOrange', accent: 'patchPine', scale: 1.35 } },
+    'easter-3': {
+      colour: 'shirtMint',
+      patch: { mark: 'carrot', colour: 'patchOrange', accent: 'patchPine', scale: 1.35 },
+    },
     // flag
-    'july4-1': { colour: 'shirtCream', patch: { mark: 'flag', colour: 'patchCherry', accent: 'patchBlue', scale: 1.35 } },
+    'july4-1': {
+      colour: 'shirtCream',
+      patch: { mark: 'flag', colour: 'patchCherry', accent: 'patchBlue', scale: 1.35 },
+    },
     // usa
     'july4-2': { colour: 'shirtCherry', patch: { text: 'USA', colour: 'patchSnow' } },
     // rocket
-    'july4-3': { colour: 'shirtBlue', patch: { mark: 'rocket', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 } },
+    'july4-3': {
+      colour: 'shirtBlue',
+      patch: { mark: 'rocket', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 },
+    },
   },
   // What's in her closet at a new game (and in every saved one), so she can change at her mirror
   // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.

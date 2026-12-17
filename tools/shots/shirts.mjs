@@ -31,10 +31,19 @@ const only = arg('only', '').split(',').filter(Boolean);
 const crop = arg('crop', '0.26,0.3,0.48,0.24').split(',').map(Number);
 
 const launch = {
-  args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu'],
+  args: [
+    '--use-angle=vulkan',
+    '--enable-features=Vulkan',
+    '--ignore-gpu-blocklist',
+    '--enable-gpu',
+  ],
 };
 const browser = await chromium.launch(launch);
-const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, deviceScaleFactor: 3 });
+const context = await browser.newContext({
+  viewport: { width, height },
+  hasTouch: true,
+  deviceScaleFactor: 3,
+});
 const page = await context.newPage();
 await mkdir(out, { recursive: true });
 const has = (name, value) =>

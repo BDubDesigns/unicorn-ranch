@@ -41,7 +41,10 @@ const box = (x0: number, y0: number, x1: number, y1: number): Ring => [
 /** Points turned clockwise by `a` radians about (cx, cy). */
 function turnedAbout(points: Ring, cx: number, cy: number, a: number): Ring {
   const [c, s] = [Math.cos(a), Math.sin(a)];
-  return points.map(([x, y]) => [cx + (x - cx) * c + (y - cy) * s, cy - (x - cx) * s + (y - cy) * c]);
+  return points.map(([x, y]) => [
+    cx + (x - cx) * c + (y - cy) * s,
+    cy - (x - cx) * s + (y - cy) * c,
+  ]);
 }
 
 /** A bar `width` wide from one point to another, its ends cut square. */
@@ -151,11 +154,20 @@ function candyCane(): Drawing {
   spine.push([0.44, -0.12]);
   const stripes: Outline = [];
   // Slanted stripes, evenly along the up-and-down part and round the hook.
-  for (const y of [-0.8, -0.45, -0.1]) stripes.push(bar(-0.32 - 0.2, y - 0.1, -0.32 + 0.2, y + 0.1, 0.12));
+  for (const y of [-0.8, -0.45, -0.1])
+    stripes.push(bar(-0.32 - 0.2, y - 0.1, -0.32 + 0.2, y + 0.1, 0.12));
   for (const a of [Math.PI * 0.8, Math.PI * 0.45, Math.PI * 0.12]) {
     const [px, py] = [hx + Math.cos(a) * hr, hy + Math.sin(a) * hr];
     const [dx, dy] = [Math.cos(a), Math.sin(a)];
-    stripes.push(bar(px - dx * 0.2 - dy * 0.1, py - dy * 0.2 + dx * 0.1, px + dx * 0.2 + dy * 0.1, py + dy * 0.2 - dx * 0.1, 0.12));
+    stripes.push(
+      bar(
+        px - dx * 0.2 - dy * 0.1,
+        py - dy * 0.2 + dx * 0.1,
+        px + dx * 0.2 + dy * 0.1,
+        py + dy * 0.2 - dx * 0.1,
+        0.12,
+      ),
+    );
   }
   stripes.push(bar(0.44 - 0.2, -0.05, 0.44 + 0.2, -0.17, 0.12));
   return { base: stroke(spine, width), detail: stripes };
@@ -230,7 +242,11 @@ function ghost(): Drawing {
   }
   return {
     base: [body],
-    detail: [ellipse(-0.24, 0.22, 0.1, 0.15), ellipse(0.24, 0.22, 0.1, 0.15), disc(0, -0.15, 0.1)],
+    detail: [
+      ellipse(-0.26, 0.22, 0.12, 0.17),
+      ellipse(0.26, 0.22, 0.12, 0.17),
+      disc(0, -0.2, 0.12),
+    ],
   };
 }
 
@@ -299,16 +315,25 @@ function bat(): Drawing {
   };
 }
 
-/** A turkey: a fan of orange feathers behind a round brown body and head. */
+/** A turkey: a fan of orange feathers behind a round brown body, with a neck, a head and a beak. */
 function turkey(): Drawing {
   const fan: Outline = [];
-  for (const a of [-1.0, -0.5, 0, 0.5, 1.0]) {
-    const [cx, cy] = [Math.sin(a) * 0.5, -0.1 + Math.cos(a) * 0.5];
-    fan.push(ellipse(cx, cy, 0.19, 0.42, a));
+  for (const a of [-1.1, -0.55, 0, 0.55, 1.1]) {
+    const [cx, cy] = [Math.sin(a) * 0.52, -0.05 + Math.cos(a) * 0.5];
+    fan.push(ellipse(cx, cy, 0.2, 0.42, a));
   }
   return {
     base: fan,
-    detail: [disc(0, -0.38, 0.4), disc(0, 0.0, 0.2)],
+    detail: [
+      ellipse(0, -0.52, 0.4, 0.4),
+      box(-0.1, -0.25, 0.1, 0.06),
+      disc(0, 0.14, 0.21),
+      [
+        [0.14, 0.22],
+        [0.4, 0.12],
+        [0.14, 0.02],
+      ],
+    ],
   };
 }
 
@@ -329,7 +354,13 @@ function leaf(): Drawing {
     Math.sin((d * Math.PI) / 180) * r,
     Math.cos((d * Math.PI) / 180) * r,
   ]);
-  body.push(...right, ...right.slice(1, -1).reverse().map(([x, y]): Point => [-x, y]));
+  body.push(
+    ...right,
+    ...right
+      .slice(1, -1)
+      .reverse()
+      .map(([x, y]): Point => [-x, y]),
+  );
   return {
     base: [body],
     detail: [
@@ -427,10 +458,23 @@ function cupid(): Drawing {
     detail: [
       bar(x0, y0, x1 - ux * 0.3, y1 - uy * 0.3, 0.12),
       head,
-      bar(x0, y0, x0 + ux * 0.3 - uy * 0.22, y0 + uy * 0.3 + ux * 0.22, 0.12),
-      bar(x0, y0, x0 + ux * 0.3 + uy * 0.22, y0 + uy * 0.3 - ux * 0.22, 0.12),
-      bar(x0 + ux * 0.2, y0 + uy * 0.2, x0 + ux * 0.5 - uy * 0.22, y0 + uy * 0.5 + ux * 0.22, 0.12),
-      bar(x0 + ux * 0.2, y0 + uy * 0.2, x0 + ux * 0.5 + uy * 0.22, y0 + uy * 0.5 - ux * 0.22, 0.12),
+      // Feathers: from the shaft back and out to each side, twice.
+      ...[0.3, 0.6].flatMap((t) => [
+        bar(
+          x0 + ux * t,
+          y0 + uy * t,
+          x0 + ux * (t - 0.3) - uy * 0.22,
+          y0 + uy * (t - 0.3) + ux * 0.22,
+          0.12,
+        ),
+        bar(
+          x0 + ux * t,
+          y0 + uy * t,
+          x0 + ux * (t - 0.3) + uy * 0.22,
+          y0 + uy * (t - 0.3) - ux * 0.22,
+          0.12,
+        ),
+      ]),
     ],
   };
 }
@@ -484,19 +528,24 @@ function egg(): Drawing {
   for (let i = 0; i <= 6; i++) zig.push([-0.62 + i * 0.207, i % 2 === 0 ? -0.12 : 0.12]);
   return {
     base: [shell],
-    detail: [...stroke(zig, 0.16), disc(0, 0.55, 0.1), disc(-0.28, -0.55, 0.1), disc(0.28, -0.55, 0.1)],
+    detail: [
+      ...stroke(zig, 0.16),
+      disc(0, 0.55, 0.1),
+      disc(-0.28, -0.55, 0.1),
+      disc(0.28, -0.55, 0.1),
+    ],
   };
 }
 
-/** Bunny ears: two long white ears, pink inside, on a headband. */
-function bunnyEars(): Drawing {
+/** A bunny: a round white face under two long ears, with dark eyes and a nose. */
+function bunnyFace(): Drawing {
   return {
     base: [
-      ellipse(-0.36, 0.1, 0.26, 0.82, 0.2),
-      ellipse(0.36, 0.1, 0.26, 0.82, -0.2),
-      box(-0.6, -0.84, 0.6, -0.62),
+      ellipse(-0.3, 0.4, 0.2, 0.58, 0.18),
+      ellipse(0.3, 0.4, 0.2, 0.58, -0.18),
+      ellipse(0, -0.4, 0.66, 0.54),
     ],
-    detail: [ellipse(-0.36, 0.1, 0.13, 0.6, 0.2), ellipse(0.36, 0.1, 0.13, 0.6, -0.2)],
+    detail: [disc(-0.26, -0.3, 0.1), disc(0.26, -0.3, 0.1), disc(0, -0.5, 0.1)],
   };
 }
 
@@ -512,14 +561,17 @@ function carrot(): Drawing {
   const turn = (ring: Ring): Ring => turnedAbout(ring, 0, 0, tilt);
   return {
     base: [turn(root), turn(ellipse(0, 0.5, 0.36, 0.14))],
-    detail: [-0.4, 0, 0.4].map((a) => turn(ellipse(Math.sin(a) * 0.3, 0.8 + Math.cos(a) * 0.1, 0.13, 0.32, a))),
+    detail: [-0.4, 0, 0.4].map((a) =>
+      turn(ellipse(Math.sin(a) * 0.3, 0.8 + Math.cos(a) * 0.1, 0.13, 0.32, a)),
+    ),
   };
 }
 
 /** A flag on a pole: red stripes (the cloth between them is the shirt's) and a blue corner. */
 function flag(): Drawing {
   const stripes: Outline = [box(-0.98, -0.95, -0.88, 0.8)];
-  for (const row of [0, 2, 4]) stripes.push(box(-0.88, 0.8 - 0.26 * (row + 1), 0.95, 0.8 - 0.26 * row));
+  for (const row of [0, 2, 4])
+    stripes.push(box(-0.88, 0.8 - 0.26 * (row + 1), 0.95, 0.8 - 0.26 * row));
   return { base: stripes, detail: [box(-0.88, 0.28, 0.1, 0.8)] };
 }
 
@@ -536,13 +588,13 @@ function rocket(): Drawing {
     ],
     detail: [
       [
-        [-0.28, -0.1],
-        [-0.7, -0.62],
+        [-0.28, -0.05],
+        [-0.82, -0.7],
         [-0.28, -0.5],
       ],
       [
-        [0.28, -0.1],
-        [0.7, -0.62],
+        [0.28, -0.05],
+        [0.82, -0.7],
         [0.28, -0.5],
       ],
       disc(0, 0.28, 0.14),
@@ -574,7 +626,7 @@ const drawings: Record<string, () => Drawing> = {
   shamrock,
   leprechaun: leprechaunHat,
   egg,
-  bunny: bunnyEars,
+  bunny: bunnyFace,
   carrot,
   flag,
   rocket,

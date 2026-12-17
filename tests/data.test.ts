@@ -60,9 +60,9 @@ describe('game data', () => {
     expect(() => parseGameData(shirts({ mark: 'heart', colour: 'plaid' }))).toThrow(
       /No palette colour called "plaid"/,
     );
-    expect(() => parseGameData(shirts({ mark: 'heart', colour: 'heart', accent: 'plaid' }))).toThrow(
-      /No palette colour called "plaid"/,
-    );
+    expect(() =>
+      parseGameData(shirts({ mark: 'heart', colour: 'heart', accent: 'plaid' })),
+    ).toThrow(/No palette colour called "plaid"/);
     expect(() => parseGameData(shirts('stripes'))).toThrow(GameDataError);
   });
 
