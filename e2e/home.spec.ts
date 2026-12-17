@@ -280,8 +280,10 @@ test(
     const [row, last] = [await rect(tabRow.locator('.rail')), await rect(lastTab)];
     expect(last.right).toBeLessThanOrEqual(row.right + 1);
     expect(last.left).toBeGreaterThanOrEqual(row.left - 1);
-    // Each drawer holds exactly its set's shirts, in the order she got them.
-    for (const id of sets) {
+    // A tap on a tab (the last, scrolled to; and a middle one) opens that drawer with exactly its set's
+    // shirts; a holiday's fit a row, so no arrows. (Every set's contents are a unit test: each
+    // drawer's first look draws its pictures, slow in software GL on CI.)
+    for (const id of [sets.at(-1) ?? '', sets[2] ?? '']) {
       await page.locator(`[data-wear="drawer:${id}"]`).click();
       await expect(page.locator(`[data-wear="drawer:${id}"]`)).toHaveAttribute('data-on', '');
       expect([...(await shownShirts(page))].sort()).toEqual(
@@ -290,12 +292,9 @@ test(
           .map(([name]) => `shirt:${name}`)
           .sort(),
       );
-      // The holidays' drawers (five at most) fit a row; none has arrows.
-      if (id !== 'everyday') {
-        await expect(page.locator('#mirror-tools .shelf[data-row="shirt"]')).not.toHaveAttribute(
-          'data-arrows',
-        );
-      }
+      await expect(page.locator('#mirror-tools .shelf[data-row="shirt"]')).not.toHaveAttribute(
+        'data-arrows',
+      );
     }
     expect(errors).toEqual([]);
   },

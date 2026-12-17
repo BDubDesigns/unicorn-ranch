@@ -39,6 +39,21 @@ describe('drawers', () => {
 });
 
 describe('the wardrobe’s shirt sets', () => {
+  it('opens a drawer for every set with exactly its shirts when she has them all (?closet=all)', () => {
+    const all = Object.keys(data.wardrobe.shirts);
+    const drawers = drawersOf(
+      data.wardrobe.sets.shirts,
+      all,
+      (name) => data.wardrobe.shirts[name]?.set ?? '',
+    );
+    expect(drawers.map((d) => d.set.id)).toEqual(data.wardrobe.sets.shirts.map((set) => set.id));
+    for (const { set, items } of drawers) {
+      expect(items.sort()).toEqual(
+        all.filter((name) => data.wardrobe.shirts[name]?.set === set.id).sort(),
+      );
+    }
+  });
+
   it('has every shirt in exactly one set that exists, and every set holds a shirt', () => {
     const ids = data.wardrobe.sets.shirts.map((set) => set.id);
     expect(new Set(ids).size).toBe(ids.length);
