@@ -1,0 +1,217 @@
+import { expect, test, type Page } from '@playwright/test';
+import { pullRibbon } from './prize';
+import { expectReady } from './ready';
+import { expectSeen, tagSeen, watchTag } from './seen';
+
+/**
+ * Her umbrella (core/umbrella.ts, data/umbrella.ts): when it rains while she's out of doors she
+ * opens the one she's chosen by herself, and shuts it as it clears; none indoors. And her
+ * unicorns' reactions to the rain, and choosing a design at her mirror. In the tests there's no
+ * weather unless asked for (?weather=rain). <body>'s data-umbrella is the design while it's up,
+ * data-umbrella-phase "opening", "open" or "closing"; data-rain-react "shake" or "shiver" while
+ * a unicorn's doing one.
+ */
+const body = (page: Page) => page.locator('body');
+const rain = '/?named&new&test&weather=rain';
+
+interface Hooks {
+  weatherOn: (seconds: number) => void;
+  atHome: () => void;
+  atStable: () => void;
+  mirrorOnScreen: () => [number, number] | null;
+  outfit: () => { umbrella: string; closet: { umbrellas: string[] } };
+}
+/** Collects console errors and uncaught exceptions. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
+test(
+  'it rains out of doors: she opens her umbrella by herself, and shuts it when it clears',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await watchTag(page, 'umbrella-phase');
+    await page.goto(rain);
+    await expectReady(body(page));
+    // Dry to begin with, the shower coming in: no umbrella till it's hard enough, then it opens
+    // (her arm comes up, the canopy springs open) and stays open while it pours.
+    await expectSeen(page, 'umbrella-phase', 'opening', { timeout: 20_000 });
+    await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open', { timeout: 10_000 });
+    await expect(body(page)).toHaveAttribute('data-umbrella', 'rainbow');
+    // The rest of the shower at once: the rain's over, and she shuts it.
+    await page.evaluate(() => {
+      (window as unknown as Hooks).weatherOn(60);
+    });
+    await expect(body(page)).toHaveAttribute('data-weather', 'rainbow');
+    await expectSeen(page, 'umbrella-phase', 'closing', { timeout: 10_000 });
+    await expect(body(page)).not.toHaveAttribute('data-umbrella');
+    await expect(body(page)).not.toHaveAttribute('data-umbrella-phase');
+    // (It opened, then shut: nothing else in between.)
+    expect((await tagSeen(page, 'umbrella-phase')).filter((v) => v !== null)).toEqual([
+      'opening',
+      'open',
+      'closing',
+    ]);
+    expect(errors).toEqual([]);
+  },
+);
+
+test('none indoors: it shuts as she goes in, and stays shut in the rain', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(rain);
+  await expectReady(body(page));
+  await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open', { timeout: 30_000 });
+  // Into her house: shut (the rain's no more on her), and not opened again in it.
+  await page.evaluate(() => {
+    (window as unknown as Hooks).atHome();
+  });
+  await expect(body(page)).toHaveAttribute('data-room', 'home');
+  await expect(body(page)).not.toHaveAttribute('data-umbrella');
+  await page.waitForTimeout(1_500);
+  await expect(body(page)).not.toHaveAttribute('data-umbrella');
+  await expect(body(page)).toHaveAttribute('data-weather', 'rain');
+  // And the barn, the same.
+  await page.evaluate(() => {
+    (window as unknown as Hooks).atStable();
+  });
+  await expect(body(page)).toHaveAttribute('data-room', 'stable');
+  await page.waitForTimeout(1_000);
+  await expect(body(page)).not.toHaveAttribute('data-umbrella');
+  expect(errors).toEqual([]);
+});
+
+test('a game that starts in the rain indoors never opens one', async ({ page }) => {
+  await page.goto(rain);
+  await expectReady(body(page));
+  await page.evaluate(() => {
+    (window as unknown as Hooks).atHome();
+  });
+  await expect(body(page)).toHaveAttribute('data-room', 'home');
+  await page.evaluate(() => {
+    (window as unknown as Hooks).weatherOn(10);
+  });
+  await page.waitForTimeout(1_500);
+  await expect(body(page)).toHaveAttribute('data-weather', 'rain');
+  await expect(body(page)).not.toHaveAttribute('data-umbrella');
+});
+
+test('she opens the one she has chosen, a design from her closet (?umbrella=)', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto(`${rain}&umbrella=umbrella-halloween-1`);
+  await expectReady(body(page));
+  await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open', { timeout: 30_000 });
+  await expect(body(page)).toHaveAttribute('data-umbrella', 'umbrella-halloween-1');
+  const { umbrella, closet } = await page.evaluate(() => (window as unknown as Hooks).outfit());
+  expect(umbrella).toBe('umbrella-halloween-1');
+  expect(closet.umbrellas).toEqual(['rainbow', 'umbrella-halloween-1']);
+  expect(errors).toEqual([]);
+});
+
+test(
+  'now and then, in a hard rain, a unicorn shakes its head or shivers',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await watchTag(page, 'rain-react');
+    await page.goto(rain);
+    await expectReady(body(page));
+    // The first is due 5 to 9 s into the hard rain; a second, 9 to 18 s on.
+    await expect
+      .poll(async () => (await tagSeen(page, 'rain-react')).filter((v) => v !== null).length, {
+        timeout: 40_000,
+      })
+      .toBeGreaterThan(0);
+    const seen = (await tagSeen(page, 'rain-react')).filter((v) => v !== null);
+    expect(['shake', 'shiver']).toContain(seen[0]);
+    // It's only a look: the unicorn is the same one, still where the rules left it.
+    await expect(body(page)).not.toHaveAttribute('data-care-ready');
+    expect(errors).toEqual([]);
+  },
+);
+
+test('there are no reactions in dry weather', async ({ page }) => {
+  await watchTag(page, 'rain-react');
+  await page.goto('/?named&new&test');
+  await expectReady(body(page));
+  await page.waitForTimeout(3_000);
+  expect(await tagSeen(page, 'rain-react')).toEqual([]);
+});
+
+test(
+  'her mirror has a third row for her umbrellas: she taps one and it is the one she opens',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto('/?named&new&test&umbrellas=umbrella-christmas-1,umbrella-valentines-1');
+    await expectReady(body(page));
+    await page.evaluate(() => {
+      (window as unknown as Hooks).atHome();
+    });
+    await expect(body(page)).toHaveAttribute('data-room', 'home');
+    const at = await page.evaluate(() => (window as unknown as Hooks).mirrorOnScreen());
+    if (!at) throw new Error('Her mirror is not on the screen');
+    await page.mouse.click(at[0], at[1]);
+    await expect(body(page)).toHaveAttribute('data-room', 'homeMirror');
+    // Hair, shirts, then umbrellas; her own (the rainbow one) is chosen to begin with.
+    const wears = await page
+      .locator('#mirror-tools .wear')
+      .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear']));
+    expect(wears.filter((w) => w?.startsWith('umbrella:'))).toEqual([
+      'umbrella:rainbow',
+      'umbrella:umbrella-christmas-1',
+      'umbrella:umbrella-valentines-1',
+    ]);
+    expect(wears.findIndex((w) => w?.startsWith('umbrella:'))).toBeGreaterThan(
+      wears.findIndex((w) => w?.startsWith('shirt:')),
+    );
+    const rainbow = page.locator('[data-wear="umbrella:rainbow"]');
+    const hearts = page.locator('[data-wear="umbrella:umbrella-valentines-1"]');
+    await expect(rainbow).toHaveAttribute('data-on', '');
+    await expect(hearts).not.toHaveAttribute('data-on');
+    await hearts.click();
+    await expect(hearts).toHaveAttribute('data-on', '');
+    await expect(rainbow).not.toHaveAttribute('data-on');
+    const { umbrella } = await page.evaluate(() => (window as unknown as Hooks).outfit());
+    expect(umbrella).toBe('umbrella-valentines-1');
+    // Her hair and shirt are as they were.
+    await expect(page.locator('[data-wear="hair:pigtails"]')).toHaveAttribute('data-on', '');
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  'a holiday umbrella comes as a present: the same ribbon, the umbrella in the box, no voice line',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = watchErrors(page);
+    await page.goto(
+      '/?named&new&test&since=2026-12-17&today=2027-11-26&holidayumbrellas=thanksgiving:umbrella-thanksgiving-1',
+    );
+    await expectReady(body(page));
+    await expect(body(page)).toHaveAttribute('data-book', 'prize', { timeout: 15_000 });
+    await expect(body(page)).toHaveAttribute('data-prize', 'umbrella:umbrella-thanksgiving-1');
+    await expect(page.locator('#book .spread')).toBeHidden();
+    await pullRibbon(page);
+    await expect(page.locator('#book .prize .picture.umbrella svg')).toBeVisible();
+    await expect(body(page)).toHaveAttribute('data-unbox', 'shown', { timeout: 10_000 });
+    // Dad has nothing new to say about it: none of his prize lines is said.
+    const said = await page.evaluate(() =>
+      (window as unknown as { said: () => { id: string }[] }).said().map((l) => l.id),
+    );
+    expect(said.filter((id) => id.startsWith('prize-'))).toEqual([]);
+    await page.getByRole('button', { name: 'Yours!' }).click();
+    await expect(body(page)).not.toHaveAttribute('data-book', /.*/);
+    const { closet } = await page.evaluate(() => (window as unknown as Hooks).outfit());
+    expect(closet.umbrellas).toContain('umbrella-thanksgiving-1');
+    expect(errors).toEqual([]);
+  },
+);

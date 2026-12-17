@@ -151,3 +151,24 @@ export function withHolidayShirts(data: GameData, link: string | null): GameData
     holidays: data.holidays.map((h) => ({ ...h, shirts: given.get(h.id) ?? [] })),
   };
 }
+
+/**
+ * ?holidayumbrellas=halloween:umbrella-halloween-1,july4:umbrella-july4-1 (a test hook, and to try
+ * the presents): those holidays hand over those umbrella designs (any in the wardrobe) in place of
+ * the data's lists. Entries that don't name a holiday and a design there are, are left out.
+ */
+export function withHolidayUmbrellas(data: GameData, link: string | null): GameData {
+  if (link === null) return data;
+  const given = new Map<string, string[]>();
+  for (const entry of link.split(',')) {
+    const [holiday, umbrella] = entry.split(':');
+    if (holiday === undefined || umbrella === undefined || !(umbrella in data.wardrobe.umbrellas)) {
+      continue;
+    }
+    given.set(holiday, [...(given.get(holiday) ?? []), umbrella]);
+  }
+  return {
+    ...data,
+    holidays: data.holidays.map((h) => ({ ...h, umbrellas: given.get(h.id) ?? [] })),
+  };
+}

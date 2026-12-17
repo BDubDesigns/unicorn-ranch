@@ -27,12 +27,10 @@ const sizes = arg('sizes', '360x640,568x320')
   .map((size) => size.split('x').map(Number));
 const only = arg('views', '').split(',').filter(Boolean);
 const sheet = args.includes('--sheet');
-const clip = arg('clip', '')
-  .split(',')
-  .filter(Boolean)
-  .map(Number);
+const clip = arg('clip', '').split(',').filter(Boolean).map(Number);
 const scale = Number(arg('scale', '2'));
-const clipBox = clip.length === 4 ? { x: clip[0], y: clip[1], width: clip[2], height: clip[3] } : null;
+const clipBox =
+  clip.length === 4 ? { x: clip[0], y: clip[1], width: clip[2], height: clip[3] } : null;
 
 async function has(page, name, value) {
   const selector =
@@ -145,12 +143,14 @@ await Promise.all([worker(), worker(), worker()]);
 
 if (sheet) {
   // Every design in the rain, one crop each (round her, the middle of the screen), on one page.
+  let pictures = {};
   const ids = await (async () => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await page.goto(`${origin}/?named&new&test&opened&umbrellas=all`);
     await has(page, 'view', 'ready');
     const found = await page.evaluate(() => window.umbrellaDesigns?.() ?? []);
+    pictures = await page.evaluate(() => window.umbrellaPictures?.() ?? {});
     await context.close();
     return found;
   })();
@@ -179,12 +179,14 @@ if (sheet) {
     const cells = shots
       .map(
         ({ id, png }) => `<figure><img src="data:image/png;base64,${png?.toString('base64') ?? ''}">
-          <figcaption>${id}</figcaption></figure>`,
+          <span class="button">${pictures[id] ?? ''}</span><figcaption>${id}</figcaption></figure>`,
       )
       .join('');
     const html = `<style>body{margin:0;background:#fff;font:14px sans-serif}
       main{display:flex;flex-wrap:wrap;gap:8px;padding:8px;width:${String(300 * 4 + 48)}px}
-      figure{margin:0}img{display:block;width:300px;height:220px}
+      figure{margin:0;position:relative}img{display:block;width:300px;height:220px}
+      .button{position:absolute;right:6px;top:6px;width:76px;height:76px;padding:6px;box-sizing:border-box;border:4px solid #fff;border-radius:50%;background:#c9a8e8}
+      .button svg{width:100%;height:100%;display:block}
       figcaption{padding:2px 4px;background:#eee}</style><main>${cells}</main>`;
     const context = await browser.newContext({ viewport: { width: 300 * 4 + 48, height: 400 } });
     const page = await context.newPage();

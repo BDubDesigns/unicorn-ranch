@@ -309,8 +309,8 @@ const screens: Screen[] = [
     },
   },
   {
-    name: 'her mirror at home, hair down the left and shirts down the right',
-    at: '/?named&new&test&closet=loose,buns,braid,sunny,hearts,stars,snowflake',
+    name: 'her mirror at home, hair down the left, shirts down the right and umbrellas along the top',
+    at: '/?named&new&test&closet=loose,buns,braid,sunny,hearts,stars,snowflake&umbrellas=umbrella-base-1,umbrella-base-2,umbrella-christmas-1,umbrella-halloween-1,umbrella-valentines-1,umbrella-july4-1',
     least: 60,
     go: async (page) => {
       await call(page, 'atHome');

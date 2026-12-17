@@ -66,7 +66,7 @@ export const umbrellaLooks = {
     trim: 'umbOrange',
     handle: 'umbInk',
     tip: 'umbOrange',
-    mark: { shape: 'pumpkin', colour: 'umbOrange', accent: 'umbStem', size: 0.26, at: 0.56 },
+    mark: { shape: 'pumpkin', colour: 'umbOrange', accent: 'umbStem', size: 0.22, at: 0.58 },
   },
   'umbrella-halloween-2': {
     panels: 8,
@@ -115,7 +115,7 @@ export const umbrellaLooks = {
   // Easter.
   'umbrella-easter-1': {
     panels: 8,
-    colours: ['shirtPink', 'shirtMint', 'shirtLilac', 'shirtSunny'],
+    colours: ['shoes', 'rainbowYellow', 'rainbowGreen', 'rainbowBlue'],
     trim: 'snow',
     handle: 'snow',
     tip: 'snow',

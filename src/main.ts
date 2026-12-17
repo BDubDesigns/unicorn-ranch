@@ -93,7 +93,7 @@ import {
   weddingLine,
 } from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
-import { openedOn, withHolidayShirts } from './core/holidays';
+import { openedOn, withHolidayShirts, withHolidayUmbrellas } from './core/holidays';
 import { isDateKey, localToday, todayOf } from './core/today';
 import {
   freeToLook,
@@ -191,6 +191,7 @@ import { closeGrownUp, quickGrowth } from './core/growing';
 import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
 import { outfitPicks } from './view/outfits';
+import { umbrellaPicture } from './view/umbrellaPicture';
 import { MirrorPicker } from './view/picker';
 import { PerfTour } from './view/perfTour';
 import type { Screen } from './data/logs';
@@ -246,9 +247,12 @@ const photoLink = params.has('photos')
 const perfLink = params.has('perf');
 const sandbox = params.has('guests') || arriving || kin || withFoal || photoLink > 0 || perfLink;
 const guestCount = Math.max(guests, kin ? 2 : 0, photoLink === 2 ? 3 : 0);
-const data = withHolidayShirts(
-  sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
-  params.get('holidayshirts'),
+const data = withHolidayUmbrellas(
+  withHolidayShirts(
+    sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
+    params.get('holidayshirts'),
+  ),
+  params.get('holidayumbrellas'),
 );
 // The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
 const firstWild = data.wild.arrivals[0]?.look ?? '';
@@ -2463,6 +2467,14 @@ if (params.has('test')) {
     },
     // Every umbrella design there is (ids, in the wardrobe's order), for the contact sheet.
     umbrellaDesigns: () => Object.keys(data.wardrobe.umbrellas),
+    // Each design's picture (the mirror's button and the present box's), by id, for the sheet.
+    umbrellaPictures: () =>
+      Object.fromEntries(
+        Object.entries(data.wardrobe.umbrellas).map(([id, look]) => [
+          id,
+          umbrellaPicture(look, data.palette),
+        ]),
+      ),
     // The trough this full (0 to 1), so a test can see it fill from there.
     setTrough: (level: number) => {
       state = { ...state, trough: level };
@@ -2544,7 +2556,12 @@ if (params.has('test')) {
       state = insideHome(state);
     },
     // What she has on, and what's in her closet.
-    outfit: () => ({ hair: state.hero.hair, shirt: state.hero.shirt, closet: state.closet }),
+    outfit: () => ({
+      hair: state.hero.hair,
+      shirt: state.hero.shirt,
+      umbrella: state.hero.umbrella,
+      closet: state.closet,
+    }),
     // The day she last played, and the holiday presents still to unbox.
     holidays: () => ({ lastOpened: state.lastOpened, gifts: state.gifts }),
     // Straight to the apple tree, in the tree view.
