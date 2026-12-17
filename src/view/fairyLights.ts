@@ -7,6 +7,8 @@ import type { Materials } from './materials';
 export interface Bulb {
   at: readonly [number, number, number];
   colour: string;
+  /** On the tree: its lights are the switch (a tap on the tree), the buildings' strings never are. */
+  tree?: boolean;
 }
 
 /**
@@ -61,11 +63,26 @@ export function stringBulbs(
  * its own twinkle (a phase and a rate) are fixed attributes; the brightness comes from the time in the
  * vertex shader, so the phone does no work per bulb and nothing is allocated per frame. They twinkle
  * softly (a bulb dims by `twinkle.depth` of its glow, never goes out), each at its own pace.
+ *
+ * The tree's bulbs are a switch (`setTree`): a uniform scales their glow, so turning them off costs
+ * nothing (no draw is added or dropped), the bulbs left as dim glass in their colour, and on again
+ * they flare a moment and settle.
  */
 export class FairyLights {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
+  readonly #tree: Seasons['look']['tree'];
+  /** Whether the tree's lights are switched on, how lit they are now (0 to 1) and the flare. */
+  #on = true;
+  #level = 1;
+  #flare = 0;
 
-  constructor(bulbs: readonly Bulb[], look: Seasons['look']['lights'], materials: Materials) {
+  constructor(
+    bulbs: readonly Bulb[],
+    look: Seasons['look']['lights'],
+    tree: Seasons['look']['tree'],
+    materials: Materials,
+  ) {
+    this.#tree = tree;
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute(
       'position',
@@ -75,12 +92,14 @@ export class FairyLights {
     const at = new Float32Array(bulbs.length * 3);
     const tint = new Float32Array(bulbs.length * 3);
     const twinkle = new Float32Array(bulbs.length * 2);
+    const onTree = new Float32Array(bulbs.length);
     const rng = new Rng('fairy-lights');
     const colour = new THREE.Color();
     bulbs.forEach((bulb, i) => {
       at.set(bulb.at, i * 3);
       colour.set(materials.colour(bulb.colour));
       tint.set([colour.r, colour.g, colour.b], i * 3);
+      onTree[i] = bulb.tree ? 1 : 0;
       // Its phase (0 to 1 round a cycle) and its rate (radians a second).
       twinkle[i * 2] = rng.next();
       twinkle[i * 2 + 1] = rng.range(look.twinkle.hz[0], look.twinkle.hz[1]) * Math.PI * 2;
@@ -88,6 +107,7 @@ export class FairyLights {
     geometry.setAttribute('at', new THREE.InstancedBufferAttribute(at, 3));
     geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 3));
     geometry.setAttribute('twinkle', new THREE.InstancedBufferAttribute(twinkle, 2));
+    geometry.setAttribute('onTree', new THREE.InstancedBufferAttribute(onTree, 1));
     geometry.instanceCount = bulbs.length;
     const material = new THREE.ShaderMaterial({
       uniforms: {
@@ -96,20 +116,27 @@ export class FairyLights {
         core: { value: look.bulbM / look.glowM },
         glow: { value: look.glow },
         depth: { value: look.twinkle.depth },
+        // How lit the tree's bulbs are (1 as the others; 0 off; over 1 in the flare), and how much of
+        // their colour an unlit one keeps.
+        treeLit: { value: 1 },
+        dim: { value: tree.dim },
       },
       vertexShader: /* glsl */ `
         attribute vec3 at;
         attribute vec3 tint;
         attribute vec2 twinkle;
+        attribute float onTree;
         uniform float time;
         uniform float glowM;
         uniform float depth;
+        uniform float treeLit;
         varying vec2 vUv;
         varying vec3 vTint;
         varying float vLit;
         void main() {
-          // 1 at its brightest, 1 - depth at its dimmest.
+          // 1 at its brightest, 1 - depth at its dimmest; the tree's, scaled by its switch.
           vLit = 1.0 - depth * (0.5 + 0.5 * sin(time * twinkle.y + twinkle.x * 6.2831853));
+          vLit *= mix(1.0, treeLit, onTree);
           vUv = position.xy;
           vTint = tint;
           vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
@@ -120,17 +147,20 @@ export class FairyLights {
       fragmentShader: /* glsl */ `
         uniform float core;
         uniform float glow;
+        uniform float dim;
         varying vec2 vUv;
         varying vec3 vTint;
         varying float vLit;
         void main() {
           float d = length(vUv);
           if (d > 1.0) discard;
-          // The bulb, solid, hotter at its middle as it brightens; the halo fading out from it.
+          // The bulb, solid, hotter at its middle as it brightens; the halo fading out from it. One
+          // switched off (its brightness gone) is dim glass in its colour, with no halo.
           float bulb = 1.0 - smoothstep(core * 0.75, core, d);
           float halo = pow(1.0 - d, 2.0) * glow * vLit;
-          vec3 hot = mix(vTint, vec3(1.0), 0.55 * vLit * max(0.0, 1.0 - d / core));
-          gl_FragColor = vec4(mix(vTint, hot, bulb), max(bulb, halo));
+          vec3 base = vTint * mix(dim, 1.0, clamp(vLit, 0.0, 1.0));
+          vec3 hot = mix(base, vec3(1.0), 0.55 * min(vLit, 1.0) * max(0.0, 1.0 - d / core));
+          gl_FragColor = vec4(mix(base, hot, bulb), max(bulb, halo));
           #include <colorspace_fragment>
         }`,
       transparent: true,
@@ -144,9 +174,28 @@ export class FairyLights {
     this.mesh.renderOrder = 1;
   }
 
-  /** The twinkle's clock: `timeS` s into the game. */
-  update(timeS: number): void {
-    const uniform = this.mesh.material.uniforms['time'];
-    if (uniform) uniform.value = timeS;
+  /** Switches the tree's lights on or off (they ease over `fadeS`; on, they flare). */
+  setTree(on: boolean): void {
+    if (on === this.#on) return;
+    this.#on = on;
+    if (on) this.#flare = 1;
+  }
+
+  /** Whether the tree's lights are switched on. */
+  get treeOn(): boolean {
+    return this.#on;
+  }
+
+  /** The twinkle's clock: `timeS` s into the game, and the switch's fade, `dtS` on. */
+  update(timeS: number, dtS: number): void {
+    const { uniforms } = this.mesh.material;
+    const time = uniforms['time'];
+    if (time) time.value = timeS;
+    const tree = this.#tree;
+    const step = dtS / tree.fadeS;
+    this.#level = this.#on ? Math.min(1, this.#level + step) : Math.max(0, this.#level - step);
+    this.#flare = this.#on ? Math.max(0, this.#flare - dtS / tree.flashS) : 0;
+    const lit = uniforms['treeLit'];
+    if (lit) lit.value = this.#level * (1 + tree.flash * this.#flare);
   }
 }

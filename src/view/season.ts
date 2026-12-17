@@ -96,6 +96,7 @@ function tree(piece: Piece<'tree'>, bulbs: Bulb[]): Parts {
     bulbs.push({
       at: [x + Math.cos(a) * r, y, z + Math.sin(a) * r],
       colour: '',
+      tree: true,
     });
   }
   return parts.place([x, z], 0);
@@ -304,6 +305,11 @@ function drift(piece: Piece<'drift'>, lift: number): Parts {
 export class SeasonView {
   readonly group = new THREE.Group();
   readonly #lights: FairyLights;
+  /**
+   * What a tap on the tree lands on: an invisible cone, the tree grown by `tree.tapPad` (a finger's
+   * margin), or null with no tree. It draws nothing (its material is hidden), only the ray sees it.
+   */
+  readonly hit: THREE.Mesh | null = null;
   /** How many fairy lights hang (for the test hook and the budget check). */
   readonly bulbs: number;
 
@@ -355,8 +361,21 @@ export class SeasonView {
     for (const mesh of roofs.merge(materials)) this.#add(mesh);
     for (const mesh of flat.merge(materials, { rim: false })) this.#add(mesh);
     this.bulbs = bulbs.length;
-    this.#lights = new FairyLights(bulbs, look.lights, materials);
+    this.#lights = new FairyLights(bulbs, look.lights, look.tree, materials);
     this.group.add(this.#lights.mesh);
+    const planted = season.decor.find((piece) => piece.kind === 'tree');
+    if (planted) {
+      const pad = look.tree.tapPad;
+      const height = planted.height + pad;
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(planted.radius + pad, height, 12, 1, true),
+        new THREE.MeshBasicMaterial({ visible: false }),
+      );
+      cone.position.set(planted.at[0], height / 2, planted.at[1]);
+      cone.userData['decor'] = 'tree';
+      this.hit = cone;
+      this.group.add(cone);
+    }
   }
 
   #add(mesh: THREE.Mesh): void {
@@ -364,13 +383,22 @@ export class SeasonView {
     this.group.add(mesh);
   }
 
-  /** How many draws the decor costs (every mesh, the lights' one included). */
+  /** How many draws the decor costs (every mesh, the lights' one included; the tap target's none). */
   get draws(): number {
-    return this.group.children.length;
+    return this.group.children.length - (this.hit ? 1 : 0);
   }
 
-  /** The lights' twinkle: `timeS` s into the game. */
-  update(timeS: number): void {
-    this.#lights.update(timeS);
+  /** Whether the tree's lights are on (a tap on the tree switches them). */
+  get treeLights(): boolean {
+    return this.#lights.treeOn;
+  }
+
+  set treeLights(on: boolean) {
+    this.#lights.setTree(on);
+  }
+
+  /** The lights' twinkle: `timeS` s into the game; `dtS` on from the last frame (the switch's fade). */
+  update(timeS: number, dtS: number): void {
+    this.#lights.update(timeS, dtS);
   }
 }

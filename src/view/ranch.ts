@@ -161,6 +161,7 @@ export type Tap =
   | { kind: 'mirror' }
   | { kind: 'stall'; look: string }
   | { kind: 'garland' }
+  | { kind: 'decor'; id: string }
   | { kind: 'photo'; index: number }
   | { kind: 'gate' }
   | { kind: 'ground'; at: Point };
@@ -939,6 +940,15 @@ export class RanchView {
       );
       this.#scene.add(this.#season.group);
     }
+  }
+
+  /**
+   * Whether the Christmas tree's lights are on (a tap on it switches them; main.ts keeps the state,
+   * for the play session only). Test hook: <body>'s data-tree-lights is "on" or "off" while the
+   * tree's up outdoors, the frame it changes.
+   */
+  set treeLights(on: boolean) {
+    if (this.#season) this.#season.treeLights = on;
   }
 
   /** How hard it's snowing now (0 to 1; core/seasons.ts): main.ts sets it each frame. */
@@ -2426,13 +2436,21 @@ export class RanchView {
       ...this.#plotTrees.flatMap((tree) => (tree?.group.visible ? [tree.crown] : [])),
     ];
     const hits = this.#raycaster.intersectObjects(
-      [...who.keys(), ...this.#spots, ...plots, this.#gate.group],
+      [
+        ...who.keys(),
+        ...this.#spots,
+        ...plots,
+        this.#gate.group,
+        ...(this.#season?.hit ? [this.#season.hit] : []),
+      ],
       true,
     );
     for (const hit of hits) {
       for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
         const unicorn = who.get(o);
         if (unicorn) return unicorn;
+        const decor: unknown = o.userData['decor'];
+        if (typeof decor === 'string') return { kind: 'decor', id: decor };
         if (o.userData['gate'] === true) return { kind: 'gate' };
         const spot = o.userData['spot'] as SpotName | undefined;
         if (spot) return { kind: 'spot', spot };
@@ -2758,7 +2776,7 @@ export class RanchView {
     this.#snow.update(this.#camera, dtS, snowing, inGreenhouse ? this.#greenhouseBox : null);
     if (this.#season) {
       this.#season.group.visible = outside;
-      this.#season.update(this.#timeS);
+      this.#season.update(this.#timeS, dtS);
     }
     this.#skyline.gloom = gloom;
     this.#skyline.rainbow = rainbow;
@@ -2785,8 +2803,14 @@ export class RanchView {
         document.body.dataset['seasonDraws'] = String(this.#season.draws);
         document.body.dataset['seasonBulbs'] = String(this.#season.bulbs);
       }
+      if (this.#season.hit) {
+        const lights = this.#season.treeLights ? 'on' : 'off';
+        if (document.body.dataset['treeLights'] !== lights) {
+          document.body.dataset['treeLights'] = lights;
+        }
+      }
     } else if ('season' in document.body.dataset) {
-      for (const name of ['season', 'seasonDraws', 'seasonBulbs']) {
+      for (const name of ['season', 'seasonDraws', 'seasonBulbs', 'treeLights']) {
         Reflect.deleteProperty(document.body.dataset, name);
       }
     }

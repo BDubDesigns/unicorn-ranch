@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { chooseSeason, inWindow, seasonFor, seasonOn, snowfall } from '../src/core/seasons';
-import { obstacles, pushOut } from '../src/core/walk';
+import {
+  chooseSeason,
+  inWindow,
+  seasonFor,
+  seasonOn,
+  snowfall,
+  withSeason,
+} from '../src/core/seasons';
+import { newGame, sendToGround, sendToSpot, step } from '../src/core/state';
+import { obstacles, onGround, pushOut, spotAt, standPoint, type Point } from '../src/core/walk';
 import { stringBulbs } from '../src/view/fairyLights';
-import { GameDataError, loadGameData, parseGameData, rawGameData } from '../src/data';
+import { GameDataError, loadGameData, parseGameData, rawGameData, spotNames } from '../src/data';
 
 const data = loadGameData();
 const christmas = data.seasons.list.find((s) => s.id === 'christmas');
@@ -316,5 +324,100 @@ describe('a string of fairy lights', () => {
       total += bulbs.length;
     }
     expect(total).toBeGreaterThan(100);
+  });
+});
+
+describe('the tree, the snowman and the presents are solid', () => {
+  const dressed = withSeason(data, christmas);
+  const tree = christmas.decor.find((p) => p.kind === 'tree');
+  const snowman = christmas.decor.find((p) => p.kind === 'snowman');
+  const heap = christmas.decor.find((p) => p.kind === 'presents');
+  if (!tree || !snowman || !heap) throw new Error('No tree, snowman or presents in the data');
+  const radius = data.walk.hero.radius;
+
+  it('is nothing solid with no season: the data as it was', () => {
+    expect(withSeason(data, null)).toBe(data);
+    expect(obstacles(data).length).toBe(obstacles(dressed).length - 3);
+  });
+
+  it('stops Lara and the unicorns at each: they push out of its footprint', () => {
+    for (const piece of [tree, snowman, heap]) {
+      const hit = obstacles(dressed).some((o) => pushOut(o, piece.at, 0) !== null);
+      const plain = obstacles(data).some((o) => pushOut(o, piece.at, 0) !== null);
+      expect(hit, piece.kind).toBe(true);
+      expect(plain, `${piece.kind} with no season`).toBe(false);
+    }
+  });
+
+  it('keeps the hem of the tree to brush past, its footprint inside its lowest tier', () => {
+    expect(Math.max(...tree.solid)).toBeLessThanOrEqual(tree.radius);
+    expect(spotAt(tree.at, dressed)).toBeNull();
+  });
+
+  it('never lets her walk into any of it, even sent to its middle', () => {
+    let s = sendToGround(newGame(dressed), [tree.at[0], tree.at[1] + 0.2], dressed);
+    for (let t = 0; t < 20 && s.hero.goal; t += 1 / 30) {
+      s = step(s, 1 / 30, dressed);
+      for (const o of obstacles(dressed)) {
+        expect(pushOut(o, s.hero.at, radius - 0.05), 'inside something solid').toBeNull();
+      }
+    }
+  });
+
+  it('still gets her to every spot from the yard', () => {
+    for (const spot of spotNames) {
+      let s = sendToSpot(newGame(dressed), spot, dressed);
+      for (let i = 0; i < 20 * 30 && s.hero.goal && !s.stable; i++) s = step(s, 1 / 30, dressed);
+      const at = standPoint(spot, dressed);
+      expect(Math.hypot(s.hero.at[0] - at[0], s.hero.at[1] - at[1]), spot).toBeLessThan(0.2);
+    }
+  });
+
+  const cell = 0.25;
+  const key = (x: number, z: number): string => `${x},${z}`;
+  /** Whether a walker this wide can't stand in a grid cell: off the ground, or in something solid. */
+  function blocked(world: typeof data, width: number, x: number, z: number): boolean {
+    const p: Point = [x * cell, z * cell];
+    return (
+      !onGround(p, world, width) || obstacles(world).some((o) => pushOut(o, p, width) !== null)
+    );
+  }
+  /**
+   * The cells a walker this wide can get to from `from`, on a grid, so what a new obstacle cuts
+   * off (not just what it stands on) shows up as unreached.
+   */
+  function reachable(world: typeof data, width: number, from: Point): Set<string> {
+    const seen = new Set<string>();
+    const queue: [number, number][] = [[Math.round(from[0] / cell), Math.round(from[1] / cell)]];
+    while (queue.length > 0) {
+      const next = queue.pop();
+      if (!next) break;
+      const [x, z] = next;
+      const k = key(x, z);
+      if (seen.has(k) || blocked(world, width, x, z)) continue;
+      seen.add(k);
+      queue.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+    }
+    return seen;
+  }
+
+  it('leaves every wander spot and every spot to stand at as reachable as before, for a unicorn', () => {
+    const width = data.walk.unicorn.radius;
+    const start: Point = [data.ranch.unicorn.position[0], data.ranch.unicorn.position[2]];
+    const before = reachable(data, width, start);
+    const after = reachable(dressed, width, start);
+    const goals: Point[] = [...data.walk.wander, ...spotNames.map((s) => standPoint(s, data))];
+    for (const [x, z] of goals) {
+      const k = key(Math.round(x / cell), Math.round(z / cell));
+      // (Whatever she could reach before, she still can.)
+      if (before.has(k)) expect(after.has(k), `${x},${z}`).toBe(true);
+    }
+    // And nothing's cut off behind the tree: every cell open before is open still, bar the ones the
+    // tree, snowman and presents stand on.
+    const lost = [...before].filter((k) => {
+      const [x, z] = k.split(',').map(Number);
+      return !after.has(k) && !blocked(dressed, width, x ?? 0, z ?? 0);
+    });
+    expect(lost).toEqual([]);
   });
 });

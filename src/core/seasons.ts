@@ -67,6 +67,27 @@ export function seasonFor(params: URLSearchParams, quiet: boolean, data: GameDat
   );
 }
 
+/**
+ * The game's data with a season's tree, snowman and presents made solid (`seasons.dressing`, which
+ * `obstacles` in core/walk.ts reads): she and the unicorns walk round them, as round the barn. The
+ * data as it was when there's no season. (A new object, so the walking rules' cache starts afresh.)
+ */
+export function withSeason(data: GameData, season: Season | null): GameData {
+  if (!season) return data;
+  const dressing = season.decor.flatMap((piece) => {
+    switch (piece.kind) {
+      case 'tree':
+      case 'presents':
+        return [{ at: piece.at, yaw: 0, half: piece.solid }];
+      case 'snowman':
+        return [{ at: piece.at, yaw: piece.yaw, half: piece.solid }];
+      default:
+        return [];
+    }
+  });
+  return { ...data, seasons: { ...data.seasons, dressing } };
+}
+
 /** A smooth 0 to 1 over `t` from 0 to 1 (eased at both ends). */
 function smooth(t: number): number {
   const x = Math.min(1, Math.max(0, t));

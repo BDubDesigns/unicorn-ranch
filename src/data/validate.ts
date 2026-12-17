@@ -174,6 +174,9 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       const own = (...path: Path): Path => at('decor', d, ...path);
       switch (piece.kind) {
         case 'tree':
+          if (Math.max(...piece.solid) > piece.radius) {
+            issue(own('solid'), "Its footprint is wider than the tree's lowest tier");
+          }
           for (const [part, key] of Object.entries(piece.colours))
             colour(key, own('colours', part));
           piece.baubles.colours.forEach((key, i) => {

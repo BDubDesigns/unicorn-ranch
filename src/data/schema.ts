@@ -4243,6 +4243,9 @@ const decorSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('tree'),
     at: vec2,
+    // Its footprint on the ground (half its width and depth, m): what nobody walks through. Less
+    // than the lowest tier's reach (`radius`): a hem of branches is brushed past, the trunk's solid.
+    solid: vec2,
     height: positive,
     radius: positive,
     tiers: z.int().min(1).max(8),
@@ -4267,6 +4270,8 @@ const decorSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('presents'),
     at: vec2,
+    // The heap's footprint (half its width and depth, m, about `at`): nobody walks through it.
+    solid: vec2,
     ribbon: positive,
     boxes: z
       .array(
@@ -4305,6 +4310,8 @@ const decorSchema = z.discriminatedUnion('kind', [
     kind: z.literal('snowman'),
     at: vec2,
     yaw: z.number(),
+    // His footprint (half his width and depth, m): nobody walks through him.
+    solid: vec2,
     height: positive,
     colours: z.object({
       snow: paletteKey,
@@ -4343,6 +4350,10 @@ const decorSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 export const seasonsSchema = z.object({
+  // The ground the dressed-up ranch has made solid (a box each: where, turned, half its width and
+  // depth). Empty here: `withSeason` (core/seasons.ts) fills it with the season's footprints when
+  // the game opens in one, so the walking rules (core/walk.ts) go round its tree and snowman.
+  dressing: z.array(z.object({ at: vec2, yaw: z.number(), half: vec2 })),
   list: z.array(
     z.object({
       id: name,
@@ -4395,6 +4406,18 @@ export const seasonsSchema = z.object({
     }),
     // How far above the ground the drifts lie (m), clear of the grass's own depth.
     driftLift: positive,
+    // The tree's lights are a switch (a tap on it): its tap target is the tree grown by `tapPad` m,
+    // its bulbs ease on and off over `fadeS`, flaring by `flash` (more of their glow, at once) that
+    // dies away over `flashS` as they come on, and dimmed to `dim` of their colour when off; the
+    // chime it makes either way (a recorded sample if it names one, else the notes).
+    tree: z.object({
+      tapPad: z.number().min(0),
+      fadeS: positive,
+      flash: z.number().min(0),
+      flashS: positive,
+      dim: share,
+      chimes: z.object({ on: chimeSchema, off: chimeSchema }),
+    }),
   }),
   // The greeting card: sizes (the page's px), colours (palette) and the pop's timing.
   card: z.object({

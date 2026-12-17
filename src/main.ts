@@ -94,7 +94,7 @@ import {
 } from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { openedOn, withHolidayShirts } from './core/holidays';
-import { greetingDue, seasonFor, snowfall } from './core/seasons';
+import { greetingDue, seasonFor, snowfall, withSeason } from './core/seasons';
 import { isDateKey, localToday, todayOf } from './core/today';
 import {
   freeToLook,
@@ -240,9 +240,25 @@ const photoLink = params.has('photos')
 const perfLink = params.has('perf');
 const sandbox = params.has('guests') || arriving || kin || withFoal || photoLink > 0 || perfLink;
 const guestCount = Math.max(guests, kin ? 2 : 0, photoLink === 2 ? 3 : 0);
-const data = withHolidayShirts(
-  sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
-  params.get('holidayshirts'),
+// The season (core/seasons.ts, data/seasons.ts): from Dec 15 to Jan 2 the ranch is dressed for
+// Christmas, by the calendar and nothing saved. In the tests (?test, ?notitle), the ?perf tour and
+// the stand-ins' sandbox there's none unless a day or the link names one: ?today=2026-12-25 plays as
+// that day, ?season=christmas forces it (and ?season=off forbids it, whatever the day). Set before
+// the first frame, so its shaders are compiled behind the title. ?snow=<0 to 1> forces how hard it
+// snows (to look at), ?greeting=off keeps the greeting card away (tests that tap the ranch).
+const season = seasonFor(
+  params,
+  params.has('test') || params.has('notitle') || perfLink || sandbox,
+  loaded,
+);
+// (Chosen before the data's final form: a season's tree and snowman are solid, and the walking
+// rules read that off the data, see `withSeason`.)
+const data = withSeason(
+  withHolidayShirts(
+    sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
+    params.get('holidayshirts'),
+  ),
+  season,
 );
 // The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
 const firstWild = data.wild.arrivals[0]?.look ?? '';
@@ -638,18 +654,9 @@ const view = await RanchView.create(
     : undefined,
 );
 view.settings = settings;
-// The season (core/seasons.ts, data/seasons.ts): from Dec 15 to Jan 2 the ranch is dressed for
-// Christmas, by the calendar and nothing saved. In the tests (?test, ?notitle), the ?perf tour and
-// the stand-ins' sandbox there's none unless a day or the link names one: ?today=2026-12-25 plays as
-// that day, ?season=christmas forces it (and ?season=off forbids it, whatever the day). Set before
-// the first frame, so its shaders are compiled behind the title. ?snow=<0 to 1> forces how hard it
-// snows (to look at), ?greeting=off keeps the greeting card away (tests that tap the ranch).
-const season = seasonFor(
-  params,
-  params.has('test') || params.has('notitle') || perfLink || sandbox,
-  data,
-);
 view.season = season;
+// Whether the Christmas tree's lights are on: a tap on the tree switches them (this play session).
+let treeLights = true;
 const snowLink = params.has('snow')
   ? Math.min(1, Math.max(0, Number(params.get('snow')) || 0))
   : null;
@@ -827,6 +834,15 @@ view.listen({
     if (state.home) {
       if (tap.kind === 'mirror') state = lookInMirror(state);
       if (tap.kind === 'photo') state = openPhoto(state, tap.index);
+      return;
+    }
+    // The Christmas tree: a tap switches its lights on or off (a sound each way). Only the lights
+    // (never saved: they're on again next time), and she stays where she is.
+    if (tap.kind === 'decor') {
+      treeLights = !treeLights;
+      view.treeLights = treeLights;
+      voice.ring(data.seasons.look.tree.chimes[treeLights ? 'on' : 'off']);
+      logger.log('season.tree', { lights: treeLights });
       return;
     }
     const before = state;
@@ -2409,6 +2425,11 @@ if (params.has('test')) {
     noseInTrough: () => view.noseInTrough(state.trough),
     // Where the gate she came in by (queue 31) is on the screen, half way up it; and the trough.
     gateOnScreen: () => view.screenOf(data.ranch.gate.at, data.ranch.gate.height / 2),
+    // The Christmas tree's middle on the screen (a third of the way up it), or null with no tree.
+    treeOnScreen: () => {
+      const tree = season?.decor.find((piece) => piece.kind === 'tree');
+      return tree ? view.screenOf(tree.at, tree.height * 0.33) : null;
+    },
     // (Its front wall, half way up: the water's middle can be behind a unicorn drinking there.)
     troughOnScreen: () => {
       const trough = data.ranch.spots.trough;

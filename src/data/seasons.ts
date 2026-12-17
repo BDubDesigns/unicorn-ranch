@@ -10,6 +10,8 @@ import type { GameDataInput } from './schema';
 // walks the paths and checks); the tree is on the front lawn's left, where the yard's empty.
 // All of it is a first guess to look at.
 export const seasons = {
+  // (The ground it makes solid: empty here, `withSeason` fills it in once a season's chosen.)
+  dressing: [],
   list: [
     {
       id: 'christmas',
@@ -20,6 +22,8 @@ export const seasons = {
         {
           kind: 'tree',
           at: [-5.0, 4.95],
+          // Nobody walks through its trunk and heart; the hem of its lowest tier, to 1 m out, is brushed.
+          solid: [0.6, 0.6],
           height: 3.3,
           radius: 1.0,
           tiers: 4,
@@ -42,6 +46,7 @@ export const seasons = {
         {
           kind: 'presents',
           at: [-3.75, 5.1],
+          solid: [0.62, 0.4],
           ribbon: 0.05,
           boxes: [
             {
@@ -79,6 +84,7 @@ export const seasons = {
           kind: 'snowman',
           at: [4.9, 5.1],
           yaw: -0.35,
+          solid: [0.36, 0.36],
           height: 1.3,
           colours: {
             snow: 'xmasSnow',
@@ -262,6 +268,38 @@ export const seasons = {
       opacity: 0.9,
     },
     driftLift: 0.03,
+    // Tap the tree and its lights go off or on, like a switch (Brandon, Dec 17: "tapping it should
+    // make some lights on it turn on or off"); the strings along the buildings keep shining.
+    tree: {
+      tapPad: 0.3,
+      fadeS: 0.25,
+      flash: 0.8,
+      flashS: 0.5,
+      dim: 0.4,
+      // On, a bright little run up (the star sample); off, a soft click down.
+      chimes: {
+        on: {
+          sample: 'star',
+          wave: 'sine',
+          notes: [1319, 1760],
+          noteS: 0.08,
+          attackS: 0.008,
+          ringS: 0.4,
+          bend: 1,
+          volume: 0.2,
+        },
+        off: {
+          sample: 'cameraClick',
+          wave: 'triangle',
+          notes: [988],
+          noteS: 0.05,
+          attackS: 0.004,
+          ringS: 0.1,
+          bend: 0.9,
+          volume: 0.18,
+        },
+      },
+    },
   },
   card: {
     widthPx: 300,
