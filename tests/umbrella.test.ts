@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { giftDue, openGift } from '../src/core/gifts';
 import { enterHome, insideHome, lookInMirror, offered, wearAtHome } from '../src/core/home';
 import { newReactions, stepReactions, type Reactions } from '../src/core/reactions';
-import { award } from '../src/core/stickers';
+import { award, type Gift } from '../src/core/stickers';
 import { closePrize, newGame, untiePrize } from '../src/core/state';
 import {
   grantUmbrellas,
@@ -73,6 +73,52 @@ describe('the umbrella designs', () => {
       const first = data.palette[look.colours[0] ?? ''] ?? 0;
       expect(svg.toLowerCase(), id).toContain(`#${first.toString(16).padStart(6, '0')}`);
     }
+  });
+});
+
+describe('the umbrella sets (her mirror’s drawers)', () => {
+  const sets = data.wardrobe.sets.umbrellas;
+  const setIds = sets.map((s) => s.id);
+
+  it('hold every design once, none empty, the everyday set first and the only one a starter is in', () => {
+    expect(setIds[0]).toBe('everyday');
+    expect(new Set(setIds).size).toBe(setIds.length);
+    for (const id of ids) expect(setIds).toContain(umbrellas[id]?.set);
+    for (const set of setIds) expect(ids.some((id) => umbrellas[id]?.set === set)).toBe(true);
+    for (const id of data.wardrobe.starters.umbrellas) expect(umbrellas[id]?.set).toBe('everyday');
+  });
+
+  it('put a holiday’s designs in that holiday’s set (the ids are the holidays’)', () => {
+    for (const id of ids) {
+      const holiday = /^umbrella-([a-z0-9]+)-\d+$/.exec(id)?.[1];
+      if (holiday && holiday !== 'base') expect(umbrellas[id]?.set).toBe(holiday);
+    }
+  });
+
+  it('are checked in the data: a known set, a drawer that holds something, a starter that is everyday', () => {
+    const parse = (change: (w: typeof rawGameData.wardrobe) => unknown): unknown =>
+      parseGameData({ ...rawGameData, wardrobe: change(rawGameData.wardrobe) });
+    const look = (id: string) => umbrellas[id];
+    expect(() =>
+      parse((w) => ({
+        ...w,
+        umbrellas: { ...w.umbrellas, rainbow: { ...look('rainbow'), set: 'nowhere' } },
+      })),
+    ).toThrow(/"nowhere" is not one of the umbrella sets/);
+    expect(() =>
+      parse((w) => ({
+        ...w,
+        sets: {
+          umbrellas: [...w.sets.umbrellas, { id: 'empty', picture: 'star', colour: 'rainbowRed' }],
+        },
+      })),
+    ).toThrow(/No umbrella is in the "empty" set/);
+    expect(() =>
+      parse((w) => ({
+        ...w,
+        starters: { ...w.starters, umbrellas: ['rainbow', 'umbrella-christmas-1'] },
+      })),
+    ).toThrow(/a starter is an everyday one/);
   });
 });
 
@@ -295,12 +341,29 @@ describe('an umbrella in a holiday’s box', () => {
     const { book, gifts } = openGift(waiting);
     expect(gifts).toEqual([]);
     expect(book).toMatchObject({
-      gift: { ...box, say: true },
+      // (Dad's line is a shirt's: none over an umbrella.)
+      gift: { ...box, say: false },
       prize: present,
       untiedS: null,
     });
     const opened = closePrize(untiePrize(openGift(waiting)));
     expect(opened.book).toBeNull();
+  });
+
+  it('rides with a holiday’s shirts in the one box, after them, and Dad’s line is for a shirt', () => {
+    const both: Gift = {
+      holiday: 'christmas',
+      items: [{ kind: 'shirt', shirt: 'sunny' }, present],
+    };
+    const first = openGift({ ...waiting, gifts: [both, box] });
+    expect(first.book?.prize).toEqual({ kind: 'shirt', shirt: 'sunny' });
+    expect(first.book?.gift?.say).toBe(true);
+    // An umbrella-only box first leaves his line for a shirt's box after it.
+    const umbrellaFirst = openGift({ ...waiting, gifts: [box, both] });
+    expect(umbrellaFirst.book?.gift?.say).toBe(false);
+    expect(umbrellaFirst.giftSaid).toBe(false);
+    const next = openGift({ ...umbrellaFirst, book: null });
+    expect(next.book?.gift?.say).toBe(true);
   });
 
   it('goes in her closet by the sticker book’s rule too, once', () => {

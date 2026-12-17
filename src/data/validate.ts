@@ -154,6 +154,39 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         issue(at('mark', 'size'), 'A mark that big overlaps its neighbours');
     }
   }
+  // Sets (her mirror's drawers): each id once, on a palette colour; every umbrella in one that
+  // exists, and every set holds at least one umbrella (an empty drawer could never show). (Their
+  // `picture`s are marks: checked against the marks once the holiday marks have landed, with the
+  // shirts' sets.) No starter is in a holiday's set: her first closet is the everyday ones only.
+  {
+    const ids = new Set<string>();
+    const filled = new Set(Object.values(wardrobe.umbrellas).map((look) => look.set));
+    wardrobe.sets.umbrellas.forEach((set, i) => {
+      const at: Path = ['wardrobe', 'sets', 'umbrellas', i];
+      if (ids.has(set.id)) issue([...at, 'id'], `Two sets are called "${set.id}"`);
+      ids.add(set.id);
+      colour(set.colour, [...at, 'colour']);
+      if (!filled.has(set.id)) issue(at, `No umbrella is in the "${set.id}" set`);
+    });
+    for (const [id, look] of Object.entries(wardrobe.umbrellas)) {
+      if (!ids.has(look.set)) {
+        issue(
+          ['wardrobe', 'umbrellas', id, 'set'],
+          `"${look.set}" is not one of the umbrella sets`,
+        );
+      }
+    }
+    const first = wardrobe.sets.umbrellas[0]?.id;
+    for (const [i, id] of wardrobe.starters.umbrellas.entries()) {
+      const set = wardrobe.umbrellas[id]?.set;
+      if (set !== undefined && set !== first) {
+        issue(
+          ['wardrobe', 'starters', 'umbrellas', i],
+          `"${id}" is in the "${set}" set: a starter is an everyday one (the first set)`,
+        );
+      }
+    }
+  }
   for (const [i, id] of wardrobe.starters.umbrellas.entries()) {
     known(wardrobe.umbrellas, id, ['wardrobe', 'starters', 'umbrellas', i], 'umbrella');
   }

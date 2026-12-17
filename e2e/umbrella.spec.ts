@@ -19,7 +19,7 @@ interface Hooks {
   atHome: () => void;
   atStable: () => void;
   mirrorOnScreen: () => [number, number] | null;
-  outfit: () => { umbrella: string; closet: { umbrellas: string[] } };
+  outfit: () => { umbrella: string; closet: { shirts: string[]; umbrellas: string[] } };
 }
 /** Collects console errors and uncaught exceptions. */
 function watchErrors(page: Page): string[] {
@@ -188,17 +188,19 @@ test(
 );
 
 test(
-  'a holiday umbrella comes as a present: the same ribbon, the umbrella in the box, no voice line',
+  'a holiday umbrella comes in its holiday’s box: the same ribbon, the umbrella in it, no voice line',
   { tag: '@sideways' },
   async ({ page }) => {
     test.setTimeout(90_000);
     const errors = watchErrors(page);
     await page.goto(
-      '/?named&new&test&since=2026-12-17&today=2027-11-26&holidayumbrellas=thanksgiving:umbrella-thanksgiving-1',
+      '/?named&new&test&since=2026-12-17&today=2027-11-26&holidayshirts=-&holidayumbrellas=thanksgiving:umbrella-thanksgiving-1',
     );
     await expectReady(body(page));
     await expect(body(page)).toHaveAttribute('data-book', 'prize', { timeout: 15_000 });
     await expect(body(page)).toHaveAttribute('data-prize', 'umbrella:umbrella-thanksgiving-1');
+    // Its holiday's one box, with the umbrella its only item (the holiday's shirts are none here).
+    await expect(body(page)).toHaveAttribute('data-gift', 'thanksgiving:umbrella-thanksgiving-1');
     await expect(page.locator('#book .spread')).toBeHidden();
     await pullRibbon(page);
     await expect(page.locator('#book .prize .picture.umbrella svg')).toBeVisible();
@@ -212,6 +214,34 @@ test(
     await expect(body(page)).not.toHaveAttribute('data-book', /.*/);
     const { closet } = await page.evaluate(() => (window as unknown as Hooks).outfit());
     expect(closet.umbrellas).toContain('umbrella-thanksgiving-1');
+    expect(errors).toEqual([]);
+  },
+);
+
+test(
+  'a holiday’s shirt and umbrella share its one box: the shirt first, one ✓ takes both',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = watchErrors(page);
+    await page.goto(
+      '/?named&new&test&since=2026-12-17&today=2027-11-26&holidayshirts=thanksgiving:sunny&holidayumbrellas=thanksgiving:umbrella-thanksgiving-1',
+    );
+    await expectReady(body(page));
+    await expect(body(page)).toHaveAttribute(
+      'data-gift',
+      'thanksgiving:sunny,umbrella-thanksgiving-1',
+      { timeout: 15_000 },
+    );
+    await pullRibbon(page);
+    await expect(page.locator('#book .prize .item .picture.umbrella svg')).toBeVisible();
+    await expect(page.locator('#book .prize .item .picture.shirt svg')).toBeVisible();
+    await expect(body(page)).toHaveAttribute('data-unbox', 'shown', { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Yours!' }).click();
+    await expect(body(page)).not.toHaveAttribute('data-book', /.*/);
+    const { closet } = await page.evaluate(() => (window as unknown as Hooks).outfit());
+    expect(closet.umbrellas).toContain('umbrella-thanksgiving-1');
+    expect(closet.shirts).toContain('sunny');
     expect(errors).toEqual([]);
   },
 );

@@ -52,14 +52,15 @@ export function openGift(state: GameState): GameState {
   return {
     ...state,
     gifts: rest,
-    giftSaid: true,
+    // (Dad has no line for an umbrella: a box that opens on one leaves his line for a shirt's.)
+    giftSaid: state.giftSaid || first.kind === 'shirt',
     book: {
       offer: [],
       chosen: null,
       moving: null,
       prize: prizeOf(first),
       untiedS: null,
-      gift: { ...gift, say: !state.giftSaid },
+      gift: { ...gift, say: !state.giftSaid && first.kind === 'shirt' },
     },
   };
 }

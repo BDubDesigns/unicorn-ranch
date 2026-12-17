@@ -8,12 +8,16 @@ import type { GameDataInput } from './schema';
 // holiday gives which (holidays.ts: `umbrellas`), and which to drop. The ones that aren't picked
 // can be deleted from here with nothing else to change.
 //
+// Each design is in one `set` (wardrobe.ts's `sets.umbrellas`: her mirror's drawers, a set for each
+// holiday and the everyday ones), the same ids as the shirts' sets.
+//
 // A canopy's `panels` take their `colours` in turn; `dots` and `mark` go on every panel (see
 // umbrellaLookSchema). Marks are drawn in view/umbrellaMarks.ts (pumpkin, leaf, clover, egg) or are
 // the marks the unicorns and her shirts wear (heart, star, snowflake, flower).
 export const umbrellaLooks = {
   // Everyday.
   rainbow: {
+    set: 'everyday',
     panels: 6,
     colours: [
       'rainbowRed',
@@ -28,6 +32,7 @@ export const umbrellaLooks = {
     tip: 'horn',
   },
   'umbrella-base-1': {
+    set: 'everyday',
     panels: 8,
     colours: ['rainbowBlue'],
     trim: 'snow',
@@ -36,6 +41,7 @@ export const umbrellaLooks = {
     dots: { colour: 'snow', rings: [0.3, 0.62, 0.9], size: 0.045, stagger: true },
   },
   'umbrella-base-2': {
+    set: 'everyday',
     panels: 8,
     colours: ['appleRed'],
     trim: 'umbInk',
@@ -45,6 +51,7 @@ export const umbrellaLooks = {
   },
   // Christmas.
   'umbrella-christmas-1': {
+    set: 'christmas',
     panels: 8,
     colours: ['appleRed', 'snow'],
     trim: 'umbPine',
@@ -52,6 +59,7 @@ export const umbrellaLooks = {
     tip: 'patchGold',
   },
   'umbrella-christmas-2': {
+    set: 'christmas',
     panels: 8,
     colours: ['umbPine'],
     trim: 'appleRed',
@@ -61,6 +69,7 @@ export const umbrellaLooks = {
   },
   // Halloween.
   'umbrella-halloween-1': {
+    set: 'halloween',
     panels: 8,
     colours: ['umbPlum'],
     trim: 'umbOrange',
@@ -69,6 +78,7 @@ export const umbrellaLooks = {
     mark: { shape: 'pumpkin', colour: 'umbOrange', accent: 'umbStem', size: 0.22, at: 0.58 },
   },
   'umbrella-halloween-2': {
+    set: 'halloween',
     panels: 8,
     colours: ['umbOrange', 'umbInk'],
     trim: 'umbInk',
@@ -77,6 +87,7 @@ export const umbrellaLooks = {
   },
   // Thanksgiving.
   'umbrella-thanksgiving-1': {
+    set: 'thanksgiving',
     panels: 8,
     colours: ['umbHarvest'],
     trim: 'umbBrown',
@@ -86,6 +97,7 @@ export const umbrellaLooks = {
   },
   // New Year's.
   'umbrella-newyears-1': {
+    set: 'newyears',
     panels: 8,
     colours: ['umbNight'],
     trim: 'patchGold',
@@ -96,6 +108,7 @@ export const umbrellaLooks = {
   },
   // Valentine's.
   'umbrella-valentines-1': {
+    set: 'valentines',
     panels: 8,
     colours: ['shirtPink'],
     trim: 'patchRose',
@@ -105,6 +118,7 @@ export const umbrellaLooks = {
   },
   // St. Patrick's.
   'umbrella-stpatricks-1': {
+    set: 'stpatricks',
     panels: 8,
     colours: ['umbShamrock'],
     trim: 'snow',
@@ -114,6 +128,7 @@ export const umbrellaLooks = {
   },
   // Easter.
   'umbrella-easter-1': {
+    set: 'easter',
     panels: 8,
     colours: ['shoes', 'rainbowYellow', 'rainbowGreen', 'rainbowBlue'],
     trim: 'snow',
@@ -123,6 +138,7 @@ export const umbrellaLooks = {
   },
   // Fourth of July.
   'umbrella-july4-1': {
+    set: 'july4',
     panels: 8,
     colours: ['umbBlue'],
     trim: 'appleRed',

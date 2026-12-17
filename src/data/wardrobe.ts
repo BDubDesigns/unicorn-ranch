@@ -94,6 +94,24 @@ export const wardrobe = {
   },
   // Every umbrella design (umbrellas.ts: 'rainbow' hers, the rest Design Lab drafts to pick from).
   umbrellas: umbrellaLooks,
+  // The sets (her mirror's drawers), in the order their tabs come: everyday first, then a set for
+  // each holiday. `picture` is the holiday's own drawing (Design Lab's holiday marks), `colour` the
+  // tab it's drawn on: the same ids and pictures as the shirts' sets (Design Lab's PR), so a holiday's
+  // drawer looks alike whichever kind of thing is in it; the tab colours are umbrella palette
+  // colours until the two are joined. The same shape for any kind of thing she'll sort.
+  sets: {
+    umbrellas: [
+      { id: 'everyday', picture: 'star', colour: 'rainbowPurple' },
+      { id: 'christmas', picture: 'tree', colour: 'rainbowRed' },
+      { id: 'halloween', picture: 'pumpkin', colour: 'umbOrange' },
+      { id: 'thanksgiving', picture: 'leaf', colour: 'umbBrown' },
+      { id: 'newyears', picture: 'firework', colour: 'umbNight' },
+      { id: 'valentines', picture: 'heart', colour: 'patchRose' },
+      { id: 'stpatricks', picture: 'shamrock', colour: 'umbPine' },
+      { id: 'easter', picture: 'egg', colour: 'rainbowBlue' },
+      { id: 'july4', picture: 'flag', colour: 'umbBlue' },
+    ],
+  },
   // What's in her closet at a new game (and in every saved one), so she can change at her mirror
   // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
   // 'rainbow' is the rainbow-striped umbrella she starts with.

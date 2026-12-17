@@ -445,6 +445,14 @@ export const frameSchema = z.object({
 });
 
 /**
+ * A set: what goes together, kept in a drawer at her mirror (she can't read, so a drawer is a
+ * picture on a coloured tab). `picture` is a mark, drawn white on the tab's `colour`. Every umbrella
+ * (and every shirt, once the shirts have sets) names the one set it belongs to; a set she owns
+ * nothing of has no tab.
+ */
+export const setSchema = z.object({ id: name, picture: name, colour: paletteKey });
+
+/**
  * An umbrella design (Brandon, Dec 17: "she should be able to choose a few designs"). Its canopy is
  * `panels` wedges round; each takes the next of `colours` in turn (one makes it plain, two stripes,
  * six a rainbow), with a `trim` band at the rim, a `handle` (the stick and its hook) and a `tip`.
@@ -454,6 +462,8 @@ export const frameSchema = z.object({
  * Colours are palette names.
  */
 export const umbrellaLookSchema = z.object({
+  /** The one set it's kept in (`wardrobe.sets.umbrellas`). */
+  set: name,
   panels: z.int().min(4).max(12),
   colours: z.array(paletteKey).min(1),
   trim: paletteKey,
@@ -487,6 +497,8 @@ export const wardrobeSchema = z.object({
   shirts: z.record(z.string(), shirtLookSchema),
   /** Every umbrella design there is (the ones nobody has given her yet are Design Lab drafts). */
   umbrellas: z.record(z.string(), umbrellaLookSchema),
+  /** The sets things are kept in, in the order their tabs come: one list for each kind of thing. */
+  sets: z.object({ umbrellas: z.array(setSchema).min(1) }),
   /** What's in her closet at a new game (and every saved one): never sticker prizes. */
   starters: z.object({
     hair: z.array(name).min(1),
