@@ -3040,6 +3040,8 @@
         bottom: calc(80 * var(--u));
         width: 0;
         height: 0;
+        /* (Its items and sparkles never catch a finger meant for the ribbon under them.) */
+        pointer-events: none;
       }
       #book .prize .item {
         position: absolute;

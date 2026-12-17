@@ -61,6 +61,13 @@ test(
     for (const [holiday, shirts] of boxes) {
       await expect(body(page)).toHaveAttribute('data-gift', `${holiday}:${shirts.join(',')}`);
       await expect(page.locator('#book .prize .item')).toHaveCount(shirts.length);
+      // Nothing in the box's way: a finger on the ribbon reaches it (not an item or its sparkles).
+      const reach = await page.locator('#book .prize .tail').evaluate((tail) => {
+        const r = tail.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * 0.55);
+        return hit !== null && tail.contains(hit);
+      });
+      expect(reach).toBe(true);
       await pullRibbon(page);
       await expect(body(page)).toHaveAttribute('data-unbox', 'shown', { timeout: 10_000 });
       // Every shirt out of the one box, side by side, none over another.
