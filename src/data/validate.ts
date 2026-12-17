@@ -145,7 +145,8 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
           `No mark called "${look.mark.shape}" (there are: ${[...umbrellaMarks].join(', ')})`,
         );
       }
-      if (look.mark.size > 0.5) issue(at('mark', 'size'), 'A mark that big overlaps its neighbours');
+      if (look.mark.size > 0.5)
+        issue(at('mark', 'size'), 'A mark that big overlaps its neighbours');
     }
   }
   for (const [i, id] of wardrobe.starters.umbrellas.entries()) {
