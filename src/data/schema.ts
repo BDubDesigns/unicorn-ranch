@@ -4236,7 +4236,7 @@ export const holidaysSchema = z.array(
  * from the middle of it: `out` m off its wall so the glow isn't cut by it). A piece with no `spot`
  * is in the world.
  */
-const buildingSpot = z.enum(['stable', 'house', 'school']);
+const buildingSpot = z.enum(['stable', 'house', 'school', 'greenhouse']);
 const monthDay = z.tuple([z.int().min(1).max(12), z.int().min(1).max(31)]);
 const decorSchema = z.discriminatedUnion('kind', [
   // A fir of stacked cones with baubles hung over it, a star on top and a spiral of lights.
@@ -4313,6 +4313,25 @@ const decorSchema = z.discriminatedUnion('kind', [
       scarf: paletteKey,
       arms: paletteKey,
     }),
+  }),
+  // Snow lying on a pitched roof: on each of its two slopes (the line from the ridge, at `apexY`,
+  // out `across` m to the eave, `eaveY` high: the roof's own lines, in the building's frame) a
+  // slab `thick` thick, `lift` above that line, `along` m long (the ridge's length, less a margin)
+  // and covering `cover` of the slope from the ridge down (so the eave's colour still shows).
+  // `ridge` is the way the ridge runs: `depth` (a gable to the front: the barn, her house) or
+  // `width` (a slope to the front: the schoolhouse).
+  z.object({
+    kind: z.literal('roofSnow'),
+    spot: buildingSpot,
+    ridge: z.enum(['depth', 'width']),
+    across: positive,
+    apexY: z.number(),
+    eaveY: z.number(),
+    lift: z.number().min(0),
+    along: positive,
+    thick: positive,
+    cover: share,
+    colour: paletteKey,
   }),
   // A flat patch of snow on the grass (an ellipse: `radius` across and along, turned `yaw`).
   z.object({

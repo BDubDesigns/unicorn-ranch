@@ -6,7 +6,7 @@ import { FairyLights, stringBulbs, type Bulb } from './fairyLights';
 import type { Materials } from './materials';
 import { Parts } from './parts';
 
-type Spot = 'stable' | 'house' | 'school';
+type Spot = 'stable' | 'house' | 'school' | 'greenhouse';
 type Piece<K extends Decor['kind']> = Extract<Decor, { kind: K }>;
 
 /** A building's frame: its middle on the ground (x, z) and its turn about y. */
@@ -242,6 +242,35 @@ function snowman(piece: Piece<'snowman'>): Parts {
 }
 
 /**
+ * Snow on a pitched roof: a slab on each slope (data `roofSnow`), rounded, laid on the roof's own line
+ * and covering the top of it, so the colour at the eave shows. Built for a ridge running front to
+ * back (x across the slopes, z along them) in the building's frame; one running across is that turned
+ * a quarter.
+ */
+function roofSnow(piece: Piece<'roofSnow'>, frame: Frame): Parts {
+  const parts = new Parts();
+  const run = piece.across;
+  const fall = piece.apexY - piece.eaveY;
+  const length = Math.hypot(run, fall);
+  for (const side of [-1, 1]) {
+    // Down the slope (unit), and out of it, up and away (unit).
+    const down: [number, number] = [(side * run) / length, -fall / length];
+    const out: [number, number] = [(side * fall) / length, run / length];
+    const slab = piece.cover * length;
+    const middle = slab / 2;
+    const raise = piece.lift + piece.thick / 2;
+    parts.add(
+      new RoundedBoxGeometry(slab, piece.thick, piece.along, 1, piece.thick * 0.45),
+      piece.colour,
+      [down[0] * middle + out[0] * raise, piece.apexY + down[1] * middle + out[1] * raise, 0],
+      [0, 0, Math.atan2(down[1], down[0])],
+    );
+  }
+  if (piece.ridge === 'width') parts.place([0, 0], Math.PI / 2);
+  return parts.place(frame.at, frame.yaw);
+}
+
+/**
  * A patch of snow on the grass: a low mound of three overlapping lumps (flattened balls, half sunk),
  * so its edge wanders and the light shades it as snow, not a flat white disc.
  */
@@ -281,6 +310,7 @@ export class SeasonView {
   constructor(season: Season, look: Seasons['look'], ranch: Ranch, materials: Materials) {
     const solid = new Parts();
     const flat = new Parts();
+    const roofs = new Parts();
     const bulbs: Bulb[] = [];
     const frames = ranch.spots;
     const front = (spot: Spot): number => frames[spot].size[2] / 2;
@@ -303,6 +333,9 @@ export class SeasonView {
         case 'drift':
           flat.take(drift(piece, look.driftLift));
           break;
+        case 'roofSnow':
+          roofs.take(roofSnow(piece, frames[piece.spot]));
+          break;
         case 'lights': {
           const frame: Frame = piece.spot ? frames[piece.spot] : { at: [0, 0], yaw: 0 };
           const path = piece.path.map((p) => toWorld(frame, p));
@@ -319,6 +352,7 @@ export class SeasonView {
       bulb.colour = colours[i % colours.length] ?? 'bulbGold';
     });
     for (const mesh of solid.merge(materials)) this.#add(mesh);
+    for (const mesh of roofs.merge(materials)) this.#add(mesh);
     for (const mesh of flat.merge(materials, { rim: false })) this.#add(mesh);
     this.bulbs = bulbs.length;
     this.#lights = new FairyLights(bulbs, look.lights, materials);

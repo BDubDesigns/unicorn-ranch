@@ -62,6 +62,27 @@ const views = {
       await settle(page, 2500);
     },
   },
+  barn: {
+    at: base,
+    go: async (page) => {
+      await call(page, 'putHero', 0.2, -1.2);
+      await settle(page, 2500);
+    },
+  },
+  school: {
+    at: base,
+    go: async (page) => {
+      await call(page, 'putHero', 4.2, -0.4);
+      await settle(page, 2500);
+    },
+  },
+  greenhouse: {
+    at: base,
+    go: async (page) => {
+      await call(page, 'putHero', 15.6, 4.6);
+      await settle(page, 3000);
+    },
+  },
   orchard: {
     at: base,
     go: async (page) => {

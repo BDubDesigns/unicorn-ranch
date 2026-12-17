@@ -192,7 +192,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
             colour(key, own('colours', part));
           break;
         case 'drift':
+        case 'roofSnow':
           colour(piece.colour, own('colour'));
+          if (piece.kind === 'roofSnow' && piece.eaveY >= piece.apexY) {
+            issue(own('eaveY'), 'The eave is as high as the ridge');
+          }
           break;
         case 'lights':
           break;
