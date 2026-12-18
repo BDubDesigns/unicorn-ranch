@@ -161,6 +161,17 @@ const views = {
       { at: '/?named&new&test&opened&umbrellas=all', go: (page) => hold(page, id, set, false) },
     ]),
   ),
+  // The same, over each of the hairs she has now (it only has to look right on these: no test
+  // holds hair and umbrella apart, so wild wigs can be as big as they like).
+  ...Object.fromEntries(
+    ['pigtails', 'loose', 'buns', 'ponytail', 'braid'].map((hair) => [
+      `mirror-hair-${hair}`,
+      {
+        at: `/?named&new&test&opened&umbrellas=all&hair=${hair}`,
+        go: (page) => hold(page, 'umbrella-christmas-1', 'christmas', false),
+      },
+    ]),
+  ),
   'mirror-held-turning': {
     at: '/?named&new&test&opened&umbrellas=all',
     go: (page) => hold(page, 'umbrella-christmas-1', 'christmas', true),
