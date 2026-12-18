@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { giftDue, openGift } from '../src/core/gifts';
 import { enterHome, insideHome, lookInMirror, offered, wearAtHome } from '../src/core/home';
 import { newReactions, stepReactions, type Reactions } from '../src/core/reactions';
-import { award, type Gift } from '../src/core/stickers';
+import { award, withStarters, type Gift } from '../src/core/stickers';
 import { closePrize, newGame, untiePrize } from '../src/core/state';
 import {
   grantUmbrellas,
@@ -27,7 +27,11 @@ describe('the umbrella designs', () => {
   it('are a dozen or so for Brandon to pick from, her first among them', () => {
     expect(ids.length).toBeGreaterThanOrEqual(12);
     expect(ids).toContain(data.hero.umbrella);
-    expect(data.wardrobe.starters.umbrellas).toEqual(['rainbow']);
+    expect(data.wardrobe.starters.umbrellas).toEqual([
+      'rainbow',
+      'umbrella-base-1',
+      'umbrella-base-2',
+    ]);
     // The drafts are named for the holiday (or "base", an everyday one) and a number.
     for (const id of ids.filter((i) => i !== 'rainbow')) {
       expect(id, id).toMatch(/^umbrella-(base|[a-z0-9]+)-\d+$/);
@@ -304,12 +308,32 @@ describe('the unicorns in the rain', () => {
   });
 });
 
+describe('the two everyday umbrellas as starters', () => {
+  it('are in a new game, and put into a game saved before they were (no save version bump)', () => {
+    expect(newGame(data).closet.umbrellas).toEqual([
+      'rainbow',
+      'umbrella-base-1',
+      'umbrella-base-2',
+    ]);
+    const old = { hair: [], shirts: [], umbrellas: ['rainbow', 'umbrella-christmas-1'] };
+    expect(withStarters(old, data).umbrellas).toEqual([
+      'rainbow',
+      'umbrella-christmas-1',
+      'umbrella-base-1',
+      'umbrella-base-2',
+    ]);
+  });
+});
+
 describe('choosing one at her mirror', () => {
   const closet = grantUmbrellas(newGame(data).closet, ['umbrella-christmas-1'], data).closet;
   const atMirror = lookInMirror(insideHome({ ...newGame(data), closet }));
 
   it('offers the ones in her closet, in the order she got them, none she has not earned', () => {
-    expect(offered(closet, data).umbrellas).toEqual(['rainbow', 'umbrella-christmas-1']);
+    expect(offered(closet, data).umbrellas).toEqual([
+      ...data.wardrobe.starters.umbrellas,
+      'umbrella-christmas-1',
+    ]);
     const odd = { ...closet, umbrellas: ['umbrella-christmas-1', 'umbrella-christmas-1', 'ghost'] };
     expect(offered(odd, data).umbrellas).toEqual(['umbrella-christmas-1']);
   });
@@ -339,7 +363,10 @@ describe('choosing one at her mirror', () => {
     const start = newGame(data).closet;
     expect(grantUmbrellas(start, ['all'], data).closet.umbrellas).toEqual(ids);
     const some = grantUmbrellas(start, ['umbrella-july4-1', 'ghost', 'rainbow'], data);
-    expect(some.closet.umbrellas).toEqual(['rainbow', 'umbrella-july4-1']);
+    expect(some.closet.umbrellas).toEqual([
+      ...data.wardrobe.starters.umbrellas,
+      'umbrella-july4-1',
+    ]);
     expect(some.unknown).toEqual(['ghost']);
   });
 });
@@ -381,7 +408,7 @@ describe('an umbrella in a holiday’s box', () => {
 
   it('goes in her closet by the sticker book’s rule too, once', () => {
     const closet = award(newGame(data).closet, present);
-    expect(closet.umbrellas).toEqual(['rainbow', 'umbrella-christmas-2']);
+    expect(closet.umbrellas).toEqual([...data.wardrobe.starters.umbrellas, 'umbrella-christmas-2']);
     expect(award(closet, present)).toEqual(closet);
   });
 
