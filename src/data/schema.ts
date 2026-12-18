@@ -1412,7 +1412,9 @@ export const sceneSchema = z.object({
    * beside the subject, and keep their full size (Brandon, Dec 10: "The buttons don't have to be
    * half size we can make them the size on both") down to a screen `shortPx` tall and `longPx`
    * wide, the least the sideways layouts are drawn for (a small phone on its side with the
-   * browser's bar showing); only under that do they shrink.
+   * browser's bar showing); only under that do they shrink. On a roomier screen, what wants more
+   * room (her mirror's buttons: Brandon, Dec 17, "the drawer is tiny") grows with it, as many times
+   * its drawn size as the screen has height (or width) over those, up to `maxGrow` times.
    *
    * `turnMe`: the fallback if playing sideways doesn't work on a real phone (Brandon's call after
    * trying it), off unless `on`: a phone on its side (laid out wide, and under `belowPx` on its
@@ -1424,7 +1426,12 @@ export const sceneSchema = z.object({
   page: z.object({
     shortPx: positive,
     tallPx: positive,
-    wide: z.object({ aspect: z.number().min(1), shortPx: positive, longPx: positive }),
+    wide: z.object({
+      aspect: z.number().min(1),
+      shortPx: positive,
+      longPx: positive,
+      maxGrow: z.number().min(1),
+    }),
     turnMe: z.object({
       on: z.boolean(),
       belowPx: positive,

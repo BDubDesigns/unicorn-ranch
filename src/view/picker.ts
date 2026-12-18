@@ -153,7 +153,7 @@ export class MirrorPicker {
     // rail's width is what it'll be), then put it back where she'd swiped it (or at what she's
     // wearing, the first time and in a new drawer).
     for (const { shelf, rail, row, moved } of shelves) {
-      this.#stops.push(railArrows(rail, shelf, this.#arrows, this.#look.arrowPx));
+      this.#stops.push(railArrows(rail, shelf, this.#arrows, this.#look.arrowPx, true));
       const at = moved ? undefined : swiped.get(row);
       if (at === undefined) {
         const on = rail.querySelector<HTMLElement>('[data-on]');

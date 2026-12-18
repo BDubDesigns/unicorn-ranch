@@ -15,6 +15,7 @@
        */
       :root {
         --u: 1px;
+        --grow: 1;
       }
       html,
       body {
@@ -5694,7 +5695,44 @@
        * shirts (or umbrellas: one kind's drawers are out at a time) in columns at the right
        * (between the hearts and the ✓), its tabs in a row along the bottom, left of the ✓. Each
        * rail scrolls along (with arrows) when it holds more than fits.
+       *
+       * Her buttons grow with the screen (Brandon, Dec 17: "it looks good it's just the drawer is
+       * tiny"): `--grow` (scene.page.wide.maxGrow, core/fit.ts) is 1 on the 568 × 320 these are
+       * drawn for and more on a roomier phone on its side, a tablet or a laptop, so a button is
+       * `--pick` (60 drawn), the columns of hair and shirts are as wide as their buttons are big,
+       * and the tabs' row runs from the hair's columns to the ✓ (so more of them show). What's
+       * above the tabs' row clears it as it grows.
        */
+      :root[data-wide] #mirror-tools[data-mirror='home'] {
+        --pick: calc(60 * var(--u) * var(--grow));
+        --pick-gap: calc(6 * var(--u) * var(--grow));
+        --edge-left: max(calc(12 * var(--u)), env(safe-area-inset-left));
+        --edge-right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        --edge-bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        --hair-width: calc(192 * var(--u) * var(--grow));
+      }
+      /* (With the two kind buttons out, her hair starts under them.) */
+      :root[data-wide] #mirror-tools[data-mirror='home']:has(.shelf[data-row='kind']) {
+        --mirror-top: max(
+          calc(
+            max(calc(12 * var(--u)), env(safe-area-inset-top)) + var(--tab-size) + 20 * var(--u)
+          ),
+          calc(max(calc(2 * var(--u)), env(safe-area-inset-top)) + var(--pick) + 16 * var(--u))
+        );
+      }
+      :root[data-wide] #mirror-tools[data-mirror='home'] .wear {
+        width: var(--pick);
+        height: var(--pick);
+        padding: calc(4 * var(--u) * var(--grow));
+        border-width: calc(4 * var(--u) * var(--grow));
+      }
+      :root[data-wide] #mirror-tools[data-mirror='home'] .wear.tab {
+        padding: calc(6 * var(--u) * var(--grow));
+      }
+      :root[data-wide] #mirror-tools[data-mirror='home'] .group,
+      :root[data-wide] #mirror-tools[data-mirror='home'] .rail {
+        gap: var(--pick-gap);
+      }
       :root[data-wide] #mirror-tools[data-mirror='home'] .group.shelf {
         position: absolute;
         display: flex;
@@ -5711,25 +5749,37 @@
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='hair'] {
         top: var(--mirror-top);
-        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
-        left: max(calc(12 * var(--u)), env(safe-area-inset-left));
-        width: calc(192 * var(--u));
+        bottom: var(--edge-bottom);
+        left: var(--edge-left);
+        width: var(--hair-width);
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'],
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='umbrella'] {
         top: calc(max(calc(14 * var(--u)), env(safe-area-inset-top)) + 52 * var(--u));
-        bottom: calc(max(calc(16 * var(--u)), env(safe-area-inset-bottom)) + 96 * var(--u));
-        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        bottom: calc(var(--edge-bottom) + max(calc(96 * var(--u)), var(--pick) + 28 * var(--u)));
+        right: var(--edge-right);
         left: auto;
-        width: calc(264 * var(--u));
+        width: calc(264 * var(--u) * var(--grow));
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='drawers'],
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='umbrella-drawers'] {
         top: auto;
-        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
-        right: calc(max(calc(16 * var(--u)), env(safe-area-inset-right)) + 96 * var(--u));
-        left: auto;
-        width: calc(246 * var(--u));
+        bottom: var(--edge-bottom);
+        right: calc(var(--edge-right) + 96 * var(--u));
+        left: calc(var(--edge-left) + var(--hair-width) + 12 * var(--u));
+      }
+      /* The tabs hug the ✓ (a few of them are by her thumb, not out in the middle). */
+      :root[data-wide]
+        #mirror-tools[data-mirror='home']
+        .shelf[data-row='drawers']
+        .rail
+        > :last-child,
+      :root[data-wide]
+        #mirror-tools[data-mirror='home']
+        .shelf[data-row='umbrella-drawers']
+        .rail
+        > :last-child {
+        margin-right: 0;
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='hair'] .rail,
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] .rail,

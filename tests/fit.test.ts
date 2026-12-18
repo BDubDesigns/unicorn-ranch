@@ -15,6 +15,7 @@ describe('the page on any screen', () => {
       expect(screenShape(width, height, page)).toEqual({
         wide: false,
         unit: 1,
+        grow: 1,
         phoneSideways: false,
       });
     }
@@ -31,7 +32,7 @@ describe('the page on any screen', () => {
       [844, 390],
       [568, 320],
     ] as const) {
-      expect(screenShape(width, height, page)).toEqual({
+      expect(screenShape(width, height, page)).toMatchObject({
         wide: true,
         unit: 1,
         phoneSideways: true,
@@ -44,12 +45,25 @@ describe('the page on any screen', () => {
       [1024, 768],
       [1280, 800],
     ] as const) {
-      expect(screenShape(width, height, page)).toEqual({
+      expect(screenShape(width, height, page)).toMatchObject({
         wide: true,
         unit: 1,
         phoneSideways: false,
       });
     }
+  });
+
+  it('grows what asks to on a roomier wide screen, by its tighter side, never under 1 or over the most', () => {
+    // The least screen the layouts are drawn for, and a phone held upright, don't grow.
+    expect(screenShape(568, 320, page).grow).toBe(1);
+    expect(screenShape(480, 300, page).grow).toBe(1);
+    expect(screenShape(360, 640, page).grow).toBe(1);
+    // A phone on its side: by its height (the width has more to spare).
+    expect(screenShape(915, 412, page).grow).toBeCloseTo(412 / page.wide.shortPx);
+    // A squarer screen runs out of width first.
+    expect(screenShape(1024, 768, page).grow).toBeCloseTo(1024 / page.wide.longPx);
+    // A huge one stops at the most.
+    expect(screenShape(2000, 900, page).grow).toBe(page.wide.maxGrow);
   });
 
   it('shrinks sideways only under the least screen its layouts are drawn for', () => {

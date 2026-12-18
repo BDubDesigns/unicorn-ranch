@@ -3,7 +3,8 @@ import type { GameData } from '../data';
 
 /**
  * The page's shape, from the screen's (scene.page, core/fit.ts): `--u`, one of the page's px as
- * drawn for a phone held upright (index.html sizes everything in these), and data-wide on <html>
+ * drawn for a phone held upright (index.html sizes everything in these), `--grow` (how many times
+ * bigger a roomy sideways screen lets what grows be: 1 upright), and data-wide on <html>
  * while it's laid out sideways (a phone on its side, a tablet, a laptop), which index.html's
  * sideways layouts hang on. Measured by the small viewport (what's left with the browser's bars
  * showing), so nothing's ever under a bar. The title shapes the page before the game's code is in
@@ -25,6 +26,7 @@ export function shapePage(page: GameData['scene']['page']): ScreenShape {
   );
   const root = document.documentElement;
   root.style.setProperty('--u', `${String(shape.unit)}px`);
+  root.style.setProperty('--grow', String(shape.grow));
   root.toggleAttribute('data-wide', shape.wide);
   return shape;
 }

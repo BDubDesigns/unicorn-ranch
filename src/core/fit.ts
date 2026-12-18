@@ -9,6 +9,13 @@ export interface ScreenShape {
    * small for the layout (never more).
    */
   unit: number;
+  /**
+   * How many times bigger than drawn a sideways layout can make what's meant to grow with the
+   * screen (her mirror's buttons): 1 upright and on a screen as small as the layouts are drawn for,
+   * more (never over `scene.page.wide.maxGrow`) on a roomier one, by whichever of its height and
+   * width has less to spare.
+   */
+  grow: number;
   /** A phone on its side: wide, and small enough on its short side to be one (for "turn me"). */
   phoneSideways: boolean;
 }
@@ -17,7 +24,8 @@ export interface ScreenShape {
  * How the page is laid out on a screen `width` × `height` CSS px (its small viewport: what's left
  * with the browser's bars showing), from `scene.page`. Upright, the page's px shrink together on a
  * screen narrower than the phone they're drawn for or too short for the tallest stack; wide, only
- * on one shorter than the sideways layouts are drawn for.
+ * on one shorter than the sideways layouts are drawn for. A roomier wide screen grows what asks
+ * to (`grow`).
  */
 export function screenShape(
   width: number,
@@ -28,7 +36,13 @@ export function screenShape(
   const unit = wide
     ? Math.min(1, height / page.wide.shortPx, width / page.wide.longPx)
     : Math.min(1, Math.min(width, height) / page.shortPx, height / page.tallPx);
-  return { wide, unit, phoneSideways: wide && height < page.turnMe.belowPx };
+  const grow = wide
+    ? Math.min(
+        page.wide.maxGrow,
+        Math.max(1, Math.min(height / page.wide.shortPx, width / page.wide.longPx)),
+      )
+    : 1;
+  return { wide, unit, grow, phoneSideways: wide && height < page.turnMe.belowPx };
 }
 
 const halfTan = (deg: number): number => Math.tan((deg * Math.PI) / 360);
