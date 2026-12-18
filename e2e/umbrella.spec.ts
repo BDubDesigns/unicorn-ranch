@@ -31,6 +31,27 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
+test('in the Christmas season rain wins over snow: the umbrella opens and the snow stops', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  // (The season's tests' own links: ?season=christmas, no greeting card to swallow a tap.)
+  await page.goto('/?named&new&test&season=christmas&greeting=off&weather=rain');
+  await expectReady(body(page));
+  await expect(body(page)).toHaveAttribute('data-season', 'christmas');
+  await expect(body(page)).toHaveAttribute('data-rain', '100', { timeout: 20_000 });
+  await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open', { timeout: 10_000 });
+  // The season's snow eases out as the rain comes in (core/seasons.ts `snowfall`): none now.
+  await expect(body(page)).not.toHaveAttribute('data-snow');
+  // The rain over (the shower's rest at once), the snow comes back and her umbrella goes.
+  await page.evaluate(() => {
+    (window as unknown as Hooks).weatherOn(600);
+  });
+  await expect(body(page)).not.toHaveAttribute('data-umbrella', { timeout: 10_000 });
+  await expect(body(page)).toHaveAttribute('data-snow', /^\d+$/, { timeout: 10_000 });
+  expect(errors).toEqual([]);
+});
+
 test(
   'it rains out of doors: she opens her umbrella by herself, and shuts it when it clears',
   { tag: '@sideways' },
