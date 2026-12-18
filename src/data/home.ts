@@ -153,7 +153,8 @@ export const home = {
   },
   // Her mirror's rows (hair, a tab for each drawer of shirts, the open drawer's shirts) are each a
   // rail to swipe along when it holds more than fits, with the stable's arrows (rest.arrows) but
-  // `arrowPx` across (a row's buttons are 60 tall). A drawer opens in `openMs` ms; a tab that gained
+  // `arrowPx` across (a row's buttons are 60 tall; sideways, on a roomier screen, buttons and arrows grow
+  // with it: scene.page.wide.maxGrow). A drawer opens in `openMs` ms; a tab that gained
   // shirts since she last looked sparkles, a twinkle every `sparkleS` s.
   picks: { arrowPx: 40, openMs: 240, sparkleS: 1.8 },
   camera: {

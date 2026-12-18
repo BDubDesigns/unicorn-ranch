@@ -554,6 +554,44 @@ for (const screen of screens) {
 }
 
 test(
+  "sideways, her mirror's buttons grow on a roomier phone: bigger, whole, apart, and more tabs showing",
+  { tag: '@sideways' },
+  async ({ page }) => {
+    await page.goto('/?named&new&test&closet=all');
+    await expectReady(body(page));
+    await call(page, 'atHome');
+    await expect(body(page)).toHaveAttribute('data-room', 'home');
+    await tapAt(page, 'mirrorOnScreen');
+    await expect(body(page)).toHaveAttribute('data-room', 'homeMirror', { timeout: 20_000 });
+    // How many of the drawers' tabs are whole on the screen, and one of its buttons' size.
+    const tabs = async (view: string): Promise<{ shown: number; size: number }> => {
+      // (Its scroll arrows are a finger's 40 upright, so they're held to that; its picture buttons to 60.)
+      const boxes = await expectLaidOut(page, view, 40);
+      const pictures = boxes.filter((b) => !/ the row$/.test(b.name));
+      const shown = pictures.filter((b) => / shirts$/.test(b.name));
+      return { shown: shown.length, size: Math.min(...pictures.map((b) => b.width)) };
+    };
+    const small = await tabs('mirror 640x360');
+    // The tiny tabs row Brandon saw: its buttons the upright 60 (a little over at this size).
+    expect(small.size).toBeGreaterThanOrEqual(60);
+    for (const [width, height] of [
+      [915, 412],
+      [2000, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('html')).toHaveAttribute('data-wide', '');
+      const grown = await tabs(`mirror ${String(width)}x${String(height)}`);
+      expect(grown.size, `${String(width)}x${String(height)}: buttons`).toBeGreaterThan(small.size);
+      expect(grown.shown, `${String(width)}x${String(height)}: tabs`).toBeGreaterThan(small.shown);
+    }
+    // And upright, nothing has grown.
+    await page.setViewportSize(upright);
+    await expect(page.locator('html')).not.toHaveAttribute('data-wide');
+    expect((await tabs('mirror upright')).size).toBeCloseTo(60, 0);
+  },
+);
+
+test(
   'sideways, the tools are down the left and the ✓ bottom right; upright, along the bottom',
   { tag: '@sideways' },
   async ({ page }) => {

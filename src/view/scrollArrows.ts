@@ -25,8 +25,12 @@ export function arrowStyle(data: GameData): ArrowStyle {
 }
 
 /** Sets an arrow button's look (its size, if it isn't the usual one, in screen units). */
-export function styleArrow(el: HTMLElement, style: ArrowStyle, px = style.px): void {
-  el.style.setProperty('--arrow-px', `calc(${String(px)} * var(--u))`);
+export function styleArrow(el: HTMLElement, style: ArrowStyle, px = style.px, grows = false): void {
+  // (`grows`: bigger on a roomy sideways screen, as her mirror's buttons are: see `--grow`.)
+  el.style.setProperty(
+    '--arrow-px',
+    `calc(${String(px)} * var(--u)${grows ? ' * var(--grow)' : ''})`,
+  );
   el.style.setProperty('--arrow-opacity', String(style.opacity));
   el.style.setProperty('--arrow-grow', String(1 + style.grow));
   el.style.setProperty('--arrow-pulse', `${String(style.pulseS)}s`);
@@ -45,6 +49,7 @@ export function railArrows(
   host: HTMLElement,
   style: ArrowStyle,
   px: number,
+  grows = false,
 ): () => void {
   const arrows = (['left', 'right'] as const).map((way) => {
     const arrow = document.createElement('button');
@@ -54,7 +59,7 @@ export function railArrows(
     arrow.setAttribute('aria-label', way === 'left' ? 'Back along the row' : 'On along the row');
     arrow.hidden = true;
     arrow.append(document.createElement('span'));
-    styleArrow(arrow, style, px);
+    styleArrow(arrow, style, px, grows);
     arrow.addEventListener('click', () => {
       rail.scrollBy({ left: (way === 'left' ? -0.8 : 0.8) * rail.clientWidth, behavior: 'smooth' });
     });

@@ -49,7 +49,7 @@ export const scene = {
   page: {
     shortPx: 360,
     tallPx: 425,
-    wide: { aspect: 1.25, shortPx: 320, longPx: 568 },
+    wide: { aspect: 1.25, shortPx: 320, longPx: 568, maxGrow: 2 },
     turnMe: {
       on: false,
       belowPx: 500,
