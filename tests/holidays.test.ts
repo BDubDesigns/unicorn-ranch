@@ -31,7 +31,7 @@ const data = withHolidayShirts(
 const fresh = (lastOpened: string | null) => ({ ...newGame(data), lastOpened });
 
 describe('the holidays table', () => {
-  it('has every holiday once, and its shirt lists may all be empty', () => {
+  it('has every holiday once, and a shirt list may be empty', () => {
     expect(real.holidays.map((h) => h.id).sort()).toEqual(
       [
         'christmas',
@@ -219,7 +219,12 @@ describe('opening the game', () => {
   });
 
   it('gives an empty table nothing, and no box', () => {
-    const { state } = openedOn({ ...newGame(real), lastOpened: '2020-01-01' }, '2030-01-01', real);
+    const empty = { ...real, holidays: real.holidays.map((h) => ({ ...h, shirts: [] })) };
+    const { state } = openedOn(
+      { ...newGame(empty), lastOpened: '2020-01-01' },
+      '2030-01-01',
+      empty,
+    );
     expect(state.gifts).toEqual([]);
     expect(state.lastOpened).toBe('2030-01-01');
   });
@@ -472,7 +477,11 @@ describe('the umbrellas', () => {
   it('with no shirts to give, add to the closet and bring no box', () => {
     const only = {
       ...real,
-      holidays: real.holidays.map((h) => ({ ...h, umbrellas: h.id === 'july4' ? ['flags'] : [] })),
+      holidays: real.holidays.map((h) => ({
+        ...h,
+        shirts: [],
+        umbrellas: h.id === 'july4' ? ['flags'] : [],
+      })),
     };
     const { state, unlocked } = openedOn(fresh('2027-06-01'), '2027-07-05', only);
     expect(unlocked).toEqual([

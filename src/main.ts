@@ -182,8 +182,9 @@ import { GrownCard } from './view/grownCard';
 import { closeGrownUp, quickGrowth } from './core/growing';
 import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
-import { outfitPicks } from './view/outfits';
+import { OutfitDrawers, outfitPicks } from './view/outfits';
 import { MirrorPicker } from './view/picker';
+import { arrowStyle, styleArrow } from './view/scrollArrows';
 import { PerfTour } from './view/perfTour';
 import type { Screen } from './data/logs';
 import { RanchView, type Tap } from './view/ranch';
@@ -406,7 +407,7 @@ if (params.has('trough')) {
 }
 // ?closet=loose,sunny puts those hair styles and shirts in her closet, as the sticker book's rows
 // would (to try her mirror at home without filling rows first); write hair:name or shirt:name if a
-// name is both. Names that aren't in the wardrobe are left out with a warning.
+// name is both; ?closet=all puts in every one there is. Names that aren't in the wardrobe are left out with a warning.
 const closetLink = params.get('closet');
 if (closetLink !== null) {
   const granted = grantCloset(
@@ -1246,15 +1247,8 @@ const rowLeft = document.getElementById('row-left');
 const rowRight = document.getElementById('row-right');
 if (!rowLeft || !rowRight) throw new Error('Missing #row-left or #row-right');
 {
-  const { px, opacity, grow, pulseS } = data.rest.arrows;
-  for (const arrow of [rowLeft, rowRight]) {
-    arrow.style.setProperty('--arrow-px', `calc(${String(px)} * var(--u))`);
-    arrow.style.setProperty('--arrow-opacity', String(opacity));
-    arrow.style.setProperty('--arrow-grow', String(1 + grow));
-    arrow.style.setProperty('--arrow-pulse', `${String(pulseS)}s`);
-    // The shared see-through green of her cues (the trough's and manger's rims), never a copy.
-    arrow.style.setProperty('--arrow-colour', cssColour(data.palette, data.scene.glow.colour));
-  }
+  const look = arrowStyle(data);
+  for (const arrow of [rowLeft, rowRight]) styleArrow(arrow, look);
 }
 // A swipe can start on an arrow too (it invites one): the row follows the finger, and then the
 // arrow's click is no tap.
@@ -1476,13 +1470,15 @@ doneButton.addEventListener('click', () => {
  */
 const mirrorRoot = document.getElementById('mirror-tools');
 if (!mirrorRoot) throw new Error('Missing #mirror-tools');
-const picker = new MirrorPicker(mirrorRoot);
+const picker = new MirrorPicker(mirrorRoot, arrowStyle(data), data.home.picks);
+// Which of her shirt drawers is open, and which she's looked in: the mirror's, not the save's.
+const drawers = new OutfitDrawers();
 function showPicker(): void {
   picker.show(
     unicornPicks(state, data, (choice) => {
       state = wearAtMirror(state, choice, data);
     }) ??
-      outfitPicks(state, data, view.outfits, (choice) => {
+      outfitPicks(state, data, view.outfits, drawers, (choice) => {
         state = wearAtHome(state, choice, data);
       }),
   );
