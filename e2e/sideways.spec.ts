@@ -517,6 +517,14 @@ const screens: Screen[] = [
       await expect(body(page)).toHaveAttribute('data-naming', '0');
     },
   },
+  {
+    name: 'the seasonal greeting, one big card',
+    at: '/?named&new&test&season=christmas',
+    least: 76,
+    go: async (page) => {
+      await expect(body(page)).toHaveAttribute('data-greeting', 'christmas', { timeout: 10_000 });
+    },
+  },
 ];
 
 for (const screen of screens) {

@@ -4368,12 +4368,229 @@ export const holidaysSchema = z.array(
   }),
 );
 
+/**
+ * The seasons (src/data/seasons.ts; the rules are in core/seasons.ts): a stretch of the calendar
+ * in which the ranch is dressed up by itself (Christmas: a tree, fairy lights, wreaths, presents,
+ * a snowman, snow falling). A season is a window (`from` and `to`, each [month, day], both days
+ * inside it; one that runs over New Year has `to` before `from`), its `decor` (pieces, each its own
+ * kind, built once and merged: see view/season.ts), its snowfall (null: none) and its greeting
+ * card (null: none). Adding a season (Halloween's pumpkins) is adding data. `look` is how the lights
+ * and the snow are drawn, and `card` the greeting card's.
+ *
+ * Positions: `at` is x, z on the ranch's ground (m); a piece on a building (`spot`) is measured
+ * from the building's own middle in its own frame (x across its front, y up, z out of its front
+ * from the middle of it: `out` m off its wall so the glow isn't cut by it). A piece with no `spot`
+ * is in the world.
+ */
+const buildingSpot = z.enum(['stable', 'house', 'school', 'greenhouse']);
+const monthDay = z.tuple([z.int().min(1).max(12), z.int().min(1).max(31)]);
+const decorSchema = z.discriminatedUnion('kind', [
+  // A fir of stacked cones with baubles hung over it, a star on top and a spiral of lights.
+  z.object({
+    kind: z.literal('tree'),
+    at: vec2,
+    // Its footprint on the ground (half its width and depth, m): what nobody walks through. Less
+    // than the lowest tier's reach (`radius`): a hem of branches is brushed past, the trunk's solid.
+    solid: vec2,
+    height: positive,
+    radius: positive,
+    tiers: z.int().min(1).max(8),
+    trunk: z.object({ radius: positive, height: positive }),
+    colours: z.object({
+      leaf: paletteKey,
+      leafLight: paletteKey,
+      trunk: paletteKey,
+      star: paletteKey,
+    }),
+    star: positive,
+    baubles: z.object({
+      count: z.int().min(0),
+      size: positive,
+      colours: z.array(paletteKey).min(1),
+      seed: z.string().min(1),
+    }),
+    lights: z.object({ bulbs: z.int().min(0), turns: positive, out: z.number().min(0) }),
+  }),
+  // Wrapped boxes in a heap: each at an offset from `at`, a size (w, h, d), turned `yaw`, with a
+  // ribbon across it and a bow on top.
+  z.object({
+    kind: z.literal('presents'),
+    at: vec2,
+    // The heap's footprint (half its width and depth, m, about `at`): nobody walks through it.
+    solid: vec2,
+    ribbon: positive,
+    boxes: z
+      .array(
+        z.object({
+          at: vec2,
+          size: vec3,
+          yaw: z.number(),
+          colour: paletteKey,
+          ribbon: paletteKey,
+        }),
+      )
+      .min(1),
+  }),
+  // A wreath with a bow, hung on a building's front.
+  z.object({
+    kind: z.literal('wreath'),
+    spot: buildingSpot,
+    at: vec2,
+    radius: positive,
+    thickness: positive,
+    colours: z.object({ wreath: paletteKey, bow: paletteKey, berries: paletteKey }),
+  }),
+  // A string of lights along `path` (points joined in a row), each stretch between a scallop's
+  // ends hanging `sag` m below the straight line, with a bulb about every `bulbM` m.
+  z.object({
+    kind: z.literal('lights'),
+    spot: buildingSpot.nullable(),
+    path: z.array(vec3).min(2),
+    bulbM: positive,
+    scallopM: positive,
+    sag: z.number().min(0),
+    out: z.number().min(0),
+  }),
+  // A snowman of three balls: a scarf, a carrot nose, coal eyes and buttons.
+  z.object({
+    kind: z.literal('snowman'),
+    at: vec2,
+    yaw: z.number(),
+    // His footprint (half his width and depth, m): nobody walks through him.
+    solid: vec2,
+    height: positive,
+    colours: z.object({
+      snow: paletteKey,
+      nose: paletteKey,
+      coal: paletteKey,
+      scarf: paletteKey,
+      arms: paletteKey,
+    }),
+  }),
+  // Snow lying on a pitched roof: on each of its two slopes (the line from the ridge, at `apexY`,
+  // out `across` m to the eave, `eaveY` high: the roof's own lines, in the building's frame) a
+  // slab `thick` thick, `lift` above that line, `along` m long (the ridge's length, less a margin)
+  // and covering `cover` of the slope from the ridge down (so the eave's colour still shows).
+  // `ridge` is the way the ridge runs: `depth` (a gable to the front: the barn, her house) or
+  // `width` (a slope to the front: the schoolhouse).
+  z.object({
+    kind: z.literal('roofSnow'),
+    spot: buildingSpot,
+    ridge: z.enum(['depth', 'width']),
+    across: positive,
+    apexY: z.number(),
+    eaveY: z.number(),
+    lift: z.number().min(0),
+    along: positive,
+    thick: positive,
+    cover: share,
+    colour: paletteKey,
+  }),
+  // A flat patch of snow on the grass (an ellipse: `radius` across and along, turned `yaw`).
+  z.object({
+    kind: z.literal('drift'),
+    at: vec2,
+    radius: vec2,
+    yaw: z.number(),
+    colour: paletteKey,
+  }),
+]);
+export const seasonsSchema = z.object({
+  // The ground the dressed-up ranch has made solid (a box each: where, turned, half its width and
+  // depth). Empty here: `withSeason` (core/seasons.ts) fills it with the season's footprints when
+  // the game opens in one, so the walking rules (core/walk.ts) go round its tree and snowman.
+  dressing: z.array(z.object({ at: vec2, yaw: z.number(), half: vec2 })),
+  list: z.array(
+    z.object({
+      id: name,
+      from: monthDay,
+      to: monthDay,
+      decor: z.array(decorSchema),
+      // Snow: between `light` and `heavy` of a full fall (0 to 1), a flurry of `heavyS` s every
+      // `cycleS` s of play, easing in and out over `easeS` (never saved: a game opens in light snow).
+      snow: z
+        .object({
+          light: share,
+          heavy: share,
+          cycleS: positive,
+          heavyS: positive,
+          easeS: positive,
+        })
+        .nullable(),
+      // The first greeting of the day: `line`, then her name and !, over `icon`s on a card.
+      greeting: z
+        .object({ line: z.string().min(1), icons: z.array(z.string().min(1)).min(1) })
+        .nullable(),
+    }),
+  ),
+  look: z.object({
+    // The bulbs: a core `bulbM` across with a glow of `glowM` round it (m), `glow` bright (0 to 1),
+    // twinkling `twinkle.hz` times a second (between the two, each bulb its own) by `twinkle.depth`
+    // of its brightness; the colours (palette) go round the string in order.
+    lights: z.object({
+      colours: z.array(paletteKey).min(1),
+      bulbM: positive,
+      glowM: positive,
+      glow: share,
+      twinkle: z.object({ hz: z.tuple([positive, positive]), depth: share }),
+    }),
+    // The snow: `flakes` in a box (m: across, up, deep) ahead of the camera, falling `fall` m/s,
+    // swaying `sway` m across about `swayHz` times a second, `size` m across (never under `minShare`
+    // of its distance, so a far one still shows), none within `near` m of the camera, the colour and
+    // its opacity.
+    snow: z.object({
+      flakes: z.int().min(1),
+      box: vec3,
+      fall: positive,
+      sway: z.number().min(0),
+      swayHz: positive,
+      size: positive,
+      minShare: z.number().min(0),
+      near: z.number().min(0),
+      colour: paletteKey,
+      opacity: share,
+    }),
+    // How far above the ground the drifts lie (m), clear of the grass's own depth.
+    driftLift: positive,
+    // The tree's lights are a switch (a tap on it): its tap target is the tree grown by `tapPad` m,
+    // its bulbs ease on and off over `fadeS`, flaring by `flash` (more of their glow, at once) that
+    // dies away over `flashS` as they come on, and dimmed to `dim` of their colour when off; the
+    // chime it makes either way (a recorded sample if it names one, else the notes).
+    tree: z.object({
+      tapPad: z.number().min(0),
+      fadeS: positive,
+      flash: z.number().min(0),
+      flashS: positive,
+      dim: share,
+      chimes: z.object({ on: chimeSchema, off: chimeSchema }),
+    }),
+  }),
+  // The greeting card: sizes (the page's px), colours (palette) and the pop's timing.
+  card: z.object({
+    widthPx: positive,
+    iconPx: positive,
+    textPx: positive,
+    tickPx: positive,
+    dim: paletteKey,
+    dimShare: share,
+    paper: paletteKey,
+    ink: paletteKey,
+    trim: z.array(paletteKey).min(2),
+    tick: paletteKey,
+  }),
+});
+export type Seasons = z.output<typeof seasonsSchema>;
+export type Season = Seasons['list'][number];
+export type Decor = Season['decor'][number];
+
 export const gameDataShape = z.object({
   hero: heroSchema,
   palette: paletteSchema,
   wardrobe: wardrobeSchema,
   /** The holidays whose shirts unlock by themselves (src/data/holidays.ts). */
   holidays: holidaysSchema,
+  /** The seasons that dress the ranch up by the calendar (src/data/seasons.ts). */
+  seasons: seasonsSchema,
   /** Every unicorn's traits, by name. */
   herd: z.record(z.string(), traitsSchema),
   /** How a foal looks, from its parents. */

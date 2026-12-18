@@ -109,13 +109,13 @@ test('a box carries its holiday’s mark on the bow: Valentine’s heart, in the
 /** The second time she opens the game: a game that was opened once, then opened on `today`. */
 async function secondVisit(page: Page, shirts: string): Promise<void> {
   // The first visit: a new game, only noted (nothing to unlock the first time).
-  await page.goto(`/?named&new&test&today=2026-12-17&holidayshirts=${shirts}`);
+  await page.goto(`/?named&new&test&today=2026-12-17&greeting=off&holidayshirts=${shirts}`);
   await expectReady(body(page));
   await page.waitForTimeout(2500);
   await expect(body(page)).not.toHaveAttribute('data-book', /.*/);
   expect(await call(page, 'holidays')).toMatchObject({ gifts: [] });
   // Saved as it is, and opened again the same day (no ?new this time: the same game).
-  await page.goto(`/?named&test&today=2026-12-17&holidayshirts=${shirts}`);
+  await page.goto(`/?named&test&today=2026-12-17&greeting=off&holidayshirts=${shirts}`);
   await expectReady(body(page));
 }
 
@@ -125,12 +125,12 @@ test(
   async ({ page }) => {
     test.setTimeout(90_000);
     // The first visit: a new game, which has no Christmas drawer (only Everyday: no tabs at all).
-    await page.goto('/?named&new&test&today=2026-12-17');
+    await page.goto('/?named&new&test&today=2026-12-17&greeting=off');
     await expectReady(body(page));
     await page.waitForTimeout(2500);
     expect(await call(page, 'holidays')).toMatchObject({ gifts: [] });
     // The second visit: the box, with the shipped table's five.
-    await page.goto('/?named&test&today=2026-12-17');
+    await page.goto('/?named&test&today=2026-12-17&greeting=off');
     await expectReady(body(page));
     await expect(body(page)).toHaveAttribute(
       'data-gift',
@@ -174,7 +174,9 @@ test('Christmas comes the second time she opens the game, even the same day, not
   await page.getByRole('button', { name: 'Yours!' }).click();
   await expect(body(page)).not.toHaveAttribute('data-book', /.*/);
   // Hers now: a third visit brings nothing.
-  await page.goto(`/?named&test&today=2026-12-17&holidayshirts=christmas:sunny,christmas:stars`);
+  await page.goto(
+    `/?named&test&today=2026-12-17&greeting=off&holidayshirts=christmas:sunny,christmas:stars`,
+  );
   await expectReady(body(page));
   await page.waitForTimeout(2500);
   await expect(body(page)).not.toHaveAttribute('data-book', /.*/);

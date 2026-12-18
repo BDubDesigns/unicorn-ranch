@@ -1753,6 +1753,136 @@
         transform: scale(0.92);
       }
       /*
+       * The seasonal greeting (src/view/seasonCard.ts; sizes and colours from the data,
+       * seasons.card): the first time on a Christmas-season day she's free on the ranch, one big
+       * card over the dimmed game, its pictures bobbing, "Merry Christmas," and her name big under
+       * it, and a ✓. No reading needed: a tap anywhere puts it away. Under the pause card.
+       */
+      #season {
+        position: fixed;
+        inset: 0;
+        z-index: 28;
+        display: grid;
+        place-items: center;
+        background: var(--season-dim);
+        font-family: system-ui, sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #season[hidden] {
+        display: none;
+      }
+      #season .card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(8 * var(--u));
+        width: min(var(--season-width), calc(100vw - 32px));
+        max-height: calc(100% - 16px);
+        box-sizing: border-box;
+        padding: calc(22 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u));
+        border: calc(10 * var(--u)) solid var(--season-trim-a);
+        border-radius: calc(36 * var(--u));
+        background: var(--season-paper);
+        box-shadow:
+          0 0 0 calc(10 * var(--u)) var(--season-trim-b),
+          0 calc(6 * var(--u)) calc(24 * var(--u)) rgb(0 0 0 / 35%);
+        color: var(--season-ink);
+        font: inherit;
+        text-align: center;
+        cursor: inherit;
+        animation: season-pop 0.55s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #season .icons {
+        display: flex;
+        gap: calc(10 * var(--u));
+        font-size: var(--season-icon);
+        line-height: 1;
+      }
+      #season .icon {
+        display: block;
+        animation: season-bob 1.6s ease-in-out infinite;
+      }
+      #season .icon:nth-child(even) {
+        animation-delay: -0.8s;
+      }
+      #season .words {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #season .line {
+        font-size: var(--season-text);
+        font-weight: 900;
+        line-height: 1.1;
+      }
+      #season .name {
+        font-size: calc(var(--season-text) * 1.55);
+        font-weight: 900;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
+      }
+      #season .tick {
+        display: grid;
+        place-items: center;
+        width: var(--season-tick);
+        height: var(--season-tick);
+        margin-top: calc(6 * var(--u));
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: var(--season-tick-colour);
+        box-shadow: 0 calc(3 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 25%);
+        color: #fff;
+        font-size: calc(var(--season-tick) * 0.58);
+        font-weight: 900;
+        line-height: 1;
+        animation: season-pulse 1.2s ease-in-out infinite;
+      }
+      #season .card:active {
+        transform: scale(0.97);
+      }
+      /* Sideways (a phone on its side is short): the pictures and the words side by side. */
+      html[data-wide] #season .card {
+        display: grid;
+        grid-template-columns: auto auto auto;
+        align-items: center;
+        gap: calc(18 * var(--u));
+        width: auto;
+        max-width: calc(100vw - 32px);
+        padding: calc(12 * var(--u)) calc(22 * var(--u));
+      }
+      html[data-wide] #season .icons {
+        flex-direction: column;
+        font-size: calc(var(--season-icon) * 0.5);
+        gap: calc(6 * var(--u));
+      }
+      html[data-wide] #season .tick {
+        margin: 0;
+        width: calc(var(--season-tick) * 0.85);
+        height: calc(var(--season-tick) * 0.85);
+      }
+      @keyframes season-pop {
+        from {
+          opacity: 0;
+          scale: 0.6;
+        }
+        to {
+          opacity: 1;
+          scale: 1;
+        }
+      }
+      @keyframes season-bob {
+        50% {
+          translate: 0 calc(-8 * var(--u));
+          rotate: 6deg;
+        }
+      }
+      @keyframes season-pulse {
+        50% {
+          scale: 1.1;
+        }
+      }
+      /*
        * Paused (the phone's back gesture or button: src/view/backGuard.ts): the game dimmed and
        * stopped (the dimming from the data, scene.pause, set by main.ts), and one big ▶ to play on,
        * the level-up card's round buttons' size and look. Over everything.
@@ -6401,6 +6531,13 @@
       </div>
       <button id="leave" type="button" aria-label="Go out">🚪</button>
       <button id="book-open" type="button" aria-label="Sticker book">📖</button>
+    </div>
+    <div id="season" role="dialog" aria-label="Seasonal greeting" hidden>
+      <button type="button" class="card">
+        <span class="icons" aria-hidden="true"></span>
+        <span class="words"><span class="line"></span><span class="name"></span></span>
+        <span class="tick" aria-hidden="true">✓</span>
+      </button>
     </div>
     <div id="naming" role="dialog" aria-label="Name your unicorn" hidden>
       <div class="top">
