@@ -271,11 +271,17 @@ export class HeroDoll {
 
   /**
    * Holds her umbrella (`design`, a name in the wardrobe) as `frame` says, or puts it away (null):
-   * her arm comes up to hold it, and doesn't swing while she does.
+   * her arm comes up to hold it, and doesn't swing while she does. `turn`: how far it's turned
+   * about its stick (0 to 1, a whole turn; 1 is as it stands).
    */
-  holdUmbrella(design: string, frame: UmbrellaFrame | null): void {
+  holdUmbrella(design: string, frame: UmbrellaFrame | null, turn = 1): void {
     this.#held = frame !== null && frame.scale > 0 ? frame : null;
-    this.#umbrella.show(design, this.#held);
+    this.#umbrella.show(design, this.#held, turn);
+  }
+
+  /** Whether she has her umbrella out now (however far open). */
+  get holdingUmbrella(): boolean {
+    return this.#held !== null;
   }
 
   /**

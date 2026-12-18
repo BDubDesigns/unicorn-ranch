@@ -6,6 +6,7 @@ import { award, type Gift } from '../src/core/stickers';
 import { closePrize, newGame, untiePrize } from '../src/core/state';
 import {
   grantUmbrellas,
+  heldAtMirror,
   stepUmbrella,
   umbrellaFrame,
   wantsUmbrella,
@@ -195,6 +196,17 @@ describe('opening it in the rain', () => {
     expect(wantsUmbrella(closeBelow - 0.01, false, true, data)).toBe(false);
     expect(wantsUmbrella(1, true, false, data)).toBe(false);
     expect(wantsUmbrella(1, true, true, data)).toBe(false);
+  });
+
+  it('holds it up at her mirror while an umbrella is the last thing she picked there, and only there', () => {
+    expect(heldAtMirror('umbrella', true)).toBe(true);
+    // A shirt or hair puts it away; so does nothing picked yet, or leaving the mirror.
+    expect(heldAtMirror('shirt', true)).toBe(false);
+    expect(heldAtMirror('hair', true)).toBe(false);
+    expect(heldAtMirror(null, true)).toBe(false);
+    expect(heldAtMirror('umbrella', false)).toBe(false);
+    // Its own path: the rain's rule still keeps it shut indoors, mirror or not.
+    expect(wantsUmbrella(1, true, false, data)).toBe(false);
   });
 
   it('opens over its time and shuts over its own, a hitch of a frame no jump', () => {

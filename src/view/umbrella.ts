@@ -256,6 +256,8 @@ export function buildUmbrella(
 export class UmbrellaView {
   /** In the doll's body frame: the grip at its origin, so set its place each frame. */
   readonly root = new THREE.Group();
+  /** The stick and canopy, turned about the stick (the one place the whole design spins). */
+  readonly #spin = new THREE.Group();
   readonly #data: UmbrellaData;
   readonly #looks: Record<string, UmbrellaLook>;
   readonly #materials: Materials;
@@ -274,6 +276,7 @@ export class UmbrellaView {
     const cloth = materials.plain('snow');
     cloth.vertexColors = true;
     this.#cloth = cloth;
+    this.root.add(this.#spin);
     this.root.visible = false;
   }
 
@@ -288,7 +291,7 @@ export class UmbrellaView {
     if (!look) throw new Error(`No umbrella design ${design}`);
     for (const group of [this.#canopy, this.#stick]) {
       if (!group) continue;
-      this.root.remove(group);
+      this.#spin.remove(group);
       group.traverse((node) => {
         if (node instanceof THREE.Mesh) (node.geometry as THREE.BufferGeometry).dispose();
       });
@@ -296,15 +299,21 @@ export class UmbrellaView {
     const { canopy, stick } = buildUmbrella(look, this.#data.shape, this.#materials, this.#cloth);
     this.#canopy = canopy;
     this.#stick = stick;
-    this.root.add(stick, canopy);
+    this.#spin.add(stick, canopy);
     this.#design = design;
   }
 
   /**
    * Draws it as `frame` says (`arm` 0 to 1: how far it's been brought up from her side, `canopy`: how
    * far it's open, a little over 1 as it springs, `scale`: it appears as she takes hold), or hides it.
+   * `turn` (0 to 1, default 1: not turning) is how far round it's turned about its stick, a whole
+   * turn at 1 (it looks as it did at 0), so its pattern shows all round as she picks it.
    */
-  show(design: string, frame: { arm: number; canopy: number; scale: number } | null): void {
+  show(
+    design: string,
+    frame: { arm: number; canopy: number; scale: number } | null,
+    turn = 1,
+  ): void {
     if (frame === null || frame.scale <= 0) {
       this.root.visible = false;
       return;
@@ -326,6 +335,7 @@ export class UmbrellaView {
       this.#side * rad(hold.tiltDeg) * arm,
     );
     this.root.scale.setScalar(scale);
+    this.#spin.rotation.y = Math.PI * 2 * turn;
     // The canopy squeezed to a furl about the stick, a little taller while it's shut.
     const wide = lerp(open.furl, 1, canopy);
     this.#canopy?.scale.set(wide, lerp(1.06, 1, Math.min(1, canopy)), wide);
