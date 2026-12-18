@@ -412,18 +412,16 @@ describe('an umbrella in a holiday’s box', () => {
     expect(award(closet, present)).toEqual(closet);
   });
 
-  it('has no line of Dad’s to say: nothing new is recorded (a row can’t give one)', () => {
+  it('has Dad’s line for the kind, since a row past the list can give one (nothing in a holiday’s box)', () => {
     const lines = data.voice.lines.filter((l) => l.on === 'prize');
-    expect(lines.some((l) => l.prize === 'umbrella' || l.prize?.startsWith('umbrella:'))).toBe(
-      false,
-    );
-    const row = {
+    expect(lines.some((l) => l.prize === 'umbrella')).toBe(true);
+    const without = {
       ...rawGameData,
-      stickers: {
-        ...rawGameData.stickers,
-        prizes: [{ kind: 'umbrella' as const, umbrella: 'umbrella-base-1' }],
+      voice: {
+        ...rawGameData.voice,
+        lines: rawGameData.voice.lines.filter((l) => l.prize !== 'umbrella'),
       },
     };
-    expect(() => parseGameData(row)).toThrow(/No prize line for umbrella:umbrella-base-1/);
+    expect(() => parseGameData(without)).toThrow(/No prize line for umbrella/);
   });
 });

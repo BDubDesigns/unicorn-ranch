@@ -1242,7 +1242,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (line.prize !== undefined) {
       if (line.on !== 'prize') issue([...at, 'prize'], 'Only a prize line is about a prize');
       const given = data.stickers.prizes.map(prizeKey);
-      const kinds = data.stickers.prizes.map((p) => p.kind as string);
+      const kinds = [
+        ...data.stickers.prizes.map((p) => p.kind as string),
+        ...data.stickers.prizesAfter.random,
+      ];
       if (!given.includes(line.prize) && !kinds.includes(line.prize)) {
         issue([...at, 'prize'], `No sticker book row gives "${line.prize}"`);
       }
@@ -1957,6 +1960,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       (l) => l.on === 'prize' && (l.prize === key || l.prize === prize.kind),
     );
     if (!named) issue(at(), `No prize line for ${key} (or its kind)`);
+  }
+  // The random prizes after them (`prizesAfter`): each kind once, and a line of Dad's for the kind
+  // (one that comes up can't have a line of its own).
+  const randomKinds = new Set<string>();
+  for (const [index, kind] of stickers.prizesAfter.random.entries()) {
+    const at: Path = ['stickers', 'prizesAfter', 'random', index];
+    if (randomKinds.has(kind)) issue(at, `"${kind}" is listed twice`);
+    randomKinds.add(kind);
+    if (!data.voice.lines.some((l) => l.on === 'prize' && l.prize === kind)) {
+      issue(at, `No prize line for ${kind} (a "${kind}" prize line, whichever one comes up)`);
+    }
   }
   // Every seed basket on the greenhouse's bench is a prize (queue 41: the bench starts bare, so a
   // crop no row gives could never be planted).

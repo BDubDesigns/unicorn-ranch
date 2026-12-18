@@ -53,8 +53,7 @@ export const stickers = {
   // please"). The greenhouse's seeds are prizes too (queue 41; Brandon, Dec 14: "the carrots and
   // strawberries where supposed to be earned from the school", then "Yes that order"): carrot seeds
   // second, strawberry seeds fifth, each putting its seed basket on the greenhouse's bench for good,
-  // and the rest one row later. Past the end, rows still fill with stickers but give no prize, and
-  // no box opens (Claude's reading, easy to change).
+  // and the rest one row later.
   prizes: [
     { kind: 'seed', apple: 'green' },
     { kind: 'crop', crop: 'carrot' },
@@ -68,6 +67,14 @@ export const stickers = {
     { kind: 'hair', hair: 'braid' },
     { kind: 'shirt', shirt: 'snowflake' },
   ],
+  // Past the end of that list (Brandon, Dec 18, "Yes plz": the book should keep rewarding her):
+  // every full row gives one of these kinds at random (seeded by the row, so a replay gives the
+  // same), an everyday one she has not got: never a starter, a holiday's, a fixed prize above or
+  // one already in her closet. The pool is worked out from wardrobe.ts and umbrellas.ts, so a new
+  // everyday design added there joins it with nothing to change here. Today it is empty (every
+  // everyday hair style, shirt and umbrella is a starter or a fixed prize), and then a full row
+  // fills with stickers but gives no prize, and no box opens.
+  prizesAfter: { random: ['hair', 'shirt', 'umbrella'] },
   // The book's look and feel: guesses, for Brandon's feel test of the drag and the squish. Sizes
   // in the page's px (drawn for a 360 px wide phone).
   look: {

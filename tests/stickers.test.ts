@@ -126,10 +126,10 @@ describe('the rows', () => {
 
   it('keeps a sticker where she let go, inside its row, at a slight tilt', () => {
     const rng = new Rng(7);
-    const { placed } = stick([], 'apple', [0.25, 0.8], rng, data);
+    const { placed } = stick([], newCloset(data), 'apple', [0.25, 0.8], rng, data);
     expect(placed[0]?.at).toEqual([0.25, 0.8]);
     expect(Math.abs(placed[0]?.tilt ?? 99)).toBeLessThanOrEqual(data.stickers.look.tiltDeg);
-    const edge = stick([], 'apple', [-3, 4], rng, data).placed[0];
+    const edge = stick([], newCloset(data), 'apple', [-3, 4], rng, data).placed[0];
     expect(edge?.at).toEqual([0, 1]);
   });
 
@@ -190,7 +190,7 @@ describe('the prizes', () => {
     ]);
     // The row after the list ran out filled with stickers and gave nothing.
     expect(state.stickers).toHaveLength(perRow * (prizes.length + 1));
-    expect(prizeFor(prizes.length, data)).toBeNull();
+    expect(prizeFor(prizes.length, state.closet, data)).toBeNull();
   });
 
   it('unlocks clothes once, whatever comes again, and leaves seeds to planting', () => {

@@ -9,7 +9,8 @@ import { Rng } from './rng';
  * the row (Brandon, Dec 9: "if she doesn't like where it lands"); a full row stays as it is. A row
  * holds `stickers.perRow`; each full row gives the next prize on the list (a seed for her to plant,
  * or a hair style or shirt she's unlocked), once, the moment its last sticker sticks; past the end
- * of the list rows still fill, with no prize.
+ * of the list each gives a random everyday hair style, shirt or umbrella she hasn't got
+ * (`prizePool`), and with none left rows still fill, with no prize.
  */
 
 /**
@@ -165,9 +166,69 @@ export function prizeKey(prize: Prize): string {
   return `${prize.kind}:${prizeName(prize)}`;
 }
 
-/** The prize for filling a row (from 0), or null once the list's run out. */
-export function prizeFor(row: number, data: GameData): Prize | null {
-  return data.stickers.prizes[row] ?? null;
+/**
+ * The clothes a random row (one past the fixed list) can give her, in the wardrobe's order: of the
+ * kinds `stickers.prizesAfter` lists, every everyday one (a hair style, or a shirt or umbrella in
+ * the first set: the holidays' drawers are the rest) that's none of: a starter, a holiday's
+ * present, a fixed prize (given by a row above, `stickers.prizes`), or already in her closet. So a
+ * design added to wardrobe.ts or umbrellas.ts joins the pool with nothing else to change; one she
+ * has won leaves it. Empty when she's got them all.
+ */
+export function prizePool(closet: Closet, data: GameData): Prize[] {
+  const { wardrobe, holidays, stickers } = data;
+  const fixed = new Set(stickers.prizes.map(prizeKey));
+  const given = (kind: 'shirts' | 'umbrellas'): Set<string> =>
+    new Set(holidays.flatMap((h) => h[kind]));
+  const everyday = (kind: 'shirts' | 'umbrellas'): string | undefined => wardrobe.sets[kind][0]?.id;
+  const pool: Prize[] = [];
+  for (const kind of stickers.prizesAfter.random) {
+    if (kind === 'hair') {
+      for (const hair of Object.keys(wardrobe.hair)) {
+        const free =
+          !wardrobe.starters.hair.includes(hair) &&
+          !closet.hair.includes(hair) &&
+          !fixed.has(`hair:${hair}`);
+        if (free) pool.push({ kind, hair });
+      }
+    } else if (kind === 'shirt') {
+      const holiday = given('shirts');
+      for (const [shirt, look] of Object.entries(wardrobe.shirts)) {
+        const free =
+          look.set === everyday('shirts') &&
+          !wardrobe.starters.shirts.includes(shirt) &&
+          !closet.shirts.includes(shirt) &&
+          !holiday.has(shirt) &&
+          !fixed.has(`shirt:${shirt}`);
+        if (free) pool.push({ kind, shirt });
+      }
+    } else {
+      const holiday = given('umbrellas');
+      for (const [umbrella, look] of Object.entries(wardrobe.umbrellas)) {
+        const free =
+          look.set === everyday('umbrellas') &&
+          !wardrobe.starters.umbrellas.includes(umbrella) &&
+          !closet.umbrellas.includes(umbrella) &&
+          !holiday.has(umbrella) &&
+          !fixed.has(`umbrella:${umbrella}`);
+        if (free) pool.push({ kind, umbrella });
+      }
+    }
+  }
+  return pool;
+}
+
+/**
+ * The prize for filling a row (from 0): the next on the list, then (`stickers.prizesAfter`) a
+ * random one from `prizePool` for her closet, or null once she has them all. The random pick is
+ * seeded by the game's seed and the row, nothing else, so a replay gives the same prize (and its
+ * place in the pool shifts only as her closet does).
+ */
+export function prizeFor(row: number, closet: Closet, data: GameData): Prize | null {
+  const fixed = data.stickers.prizes[row];
+  if (fixed) return fixed;
+  const pool = prizePool(closet, data);
+  if (pool.length === 0) return null;
+  return new Rng(`${data.walk.seed}:sticker-prize:${String(row)}`).pick(pool);
 }
 
 /** A sticker pressed down `at` where she let go (kept inside the row's room), at a random tilt. */
@@ -181,10 +242,12 @@ function pressed(sticker: string, at: [number, number], rng: Rng, data: GameData
 /**
  * A sticker stuck in the row she's filling, `at` where she let go (shares of the row's room,
  * kept inside it), at a slight random tilt. If it fills the row, that row's prize (null if none),
- * given this once: no other sticker fills that row.
+ * given this once: no other sticker fills that row. A row past the list's end draws its prize
+ * from what's not yet in her `closet`.
  */
 export function stick(
   placed: readonly Placed[],
+  closet: Closet,
   sticker: string,
   at: [number, number],
   rng: Rng,
@@ -193,7 +256,7 @@ export function stick(
   const row = rowNow(placed, data);
   const next = [...placed, pressed(sticker, at, rng, data)];
   const full = next.length % data.stickers.perRow === 0;
-  return { placed: next, prize: full ? prizeFor(row, data) : null };
+  return { placed: next, prize: full ? prizeFor(row, closet, data) : null };
 }
 
 /**
