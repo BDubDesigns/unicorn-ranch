@@ -36,11 +36,16 @@ async function atMirror(page: Page): Promise<void> {
   await expect(body).toHaveAttribute('data-home', 'mirror');
 }
 
-/** What her mirror's buttons offer, in order. */
+/**
+ * What her mirror's buttons offer, in order: the clothes (hair, shirts). Not the two kind buttons
+ * at the top (shirts / umbrellas: she has three umbrellas from the start, so they're always there),
+ * which have a test of their own, e2e/umbrella.spec.ts.
+ */
 async function offered(page: Page): Promise<(string | undefined)[]> {
-  return page
+  const wears = await page
     .locator('#mirror-tools .wear')
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear']));
+  return wears.filter((w) => !w?.startsWith('kind:'));
 }
 
 /** The shirts of a set among `names`, in order (a drawer's, from the data). */
