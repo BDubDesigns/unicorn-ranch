@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameDataError, loadGameData, parseGameData, rawGameData } from '../src/data';
-import { isMarkShape, markPath } from '../src/view/markShape';
+import { isMarkShape, markDetail, markOutline, markPath } from '../src/view/markShape';
 
 describe('game data', () => {
   it('is valid as shipped', () => {
@@ -30,10 +30,32 @@ describe('game data', () => {
     }
   });
 
+  it('draws the holiday marks inside their square, with a detail where a shirt gives an accent', () => {
+    const size = 10;
+    const accented = new Set<string>();
+    for (const look of Object.values(rawGameData.wardrobe.shirts)) {
+      if (typeof look.patch === 'object' && 'mark' in look.patch && look.patch.accent) {
+        accented.add(look.patch.mark);
+      }
+    }
+    for (const mark of rawGameData.marks) {
+      const everything = [...markOutline(mark, size), ...markDetail(mark, size)].flat();
+      for (const [x, y] of everything) {
+        expect(Math.abs(x), mark).toBeLessThanOrEqual(size / 2 + 1e-6);
+        expect(Math.abs(y), mark).toBeLessThanOrEqual(size / 2 + 1e-6);
+      }
+    }
+    // An accent on a mark with nothing drawn over it would be a colour that never shows.
+    for (const mark of accented) expect(markDetail(mark, size).length, mark).toBeGreaterThan(0);
+  });
+
   it('checks the mark sewn on a shirt is one of the marks, in a palette colour', () => {
     const shirts = (patch: unknown): unknown => ({
       ...rawGameData,
-      wardrobe: { ...rawGameData.wardrobe, shirts: { odd: { colour: 'shirt', patch } } },
+      wardrobe: {
+        ...rawGameData.wardrobe,
+        shirts: { odd: { set: 'everyday', colour: 'shirt', patch } },
+      },
     });
     expect(() => parseGameData(shirts({ mark: 'moon', colour: 'heart' }))).toThrow(
       /No mark called "moon"/,
@@ -41,6 +63,9 @@ describe('game data', () => {
     expect(() => parseGameData(shirts({ mark: 'heart', colour: 'plaid' }))).toThrow(
       /No palette colour called "plaid"/,
     );
+    expect(() =>
+      parseGameData(shirts({ mark: 'heart', colour: 'heart', accent: 'plaid' })),
+    ).toThrow(/No palette colour called "plaid"/);
     expect(() => parseGameData(shirts('stripes'))).toThrow(GameDataError);
   });
 
@@ -74,7 +99,10 @@ describe('game data', () => {
   });
 
   it('names only colours that are in the palette', () => {
-    const shirts = { ...rawGameData.wardrobe.shirts, plaid: { colour: 'tartan', patch: 'none' } };
+    const shirts = {
+      ...rawGameData.wardrobe.shirts,
+      plaid: { set: 'everyday', colour: 'tartan', patch: 'none' },
+    };
     const bad = { ...rawGameData, wardrobe: { ...rawGameData.wardrobe, shirts } };
     expect(() => parseGameData(bad)).toThrow(/wardrobe\.shirts\.plaid\.colour/);
   });

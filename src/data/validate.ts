@@ -87,6 +87,29 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     });
     if (!list.includes(own)) issue(at, `Her own (${own}) is one of her starters`);
   }
+  // Sets (her mirror's drawers): each id once, drawn by a mark, on a palette colour; every shirt in
+  // one that exists, and every set holds at least one shirt (an empty drawer could never show).
+  {
+    const ids = new Set<string>();
+    const filled = new Set(Object.values(wardrobe.shirts).map((look) => look.set));
+    const marks = Object.fromEntries(data.marks.map((m) => [m, true]));
+    wardrobe.sets.shirts.forEach((set, i) => {
+      const at: Path = ['wardrobe', 'sets', 'shirts', i];
+      if (ids.has(set.id)) issue([...at, 'id'], `Two sets are called "${set.id}"`);
+      ids.add(set.id);
+      known(marks, set.picture, [...at, 'picture'], 'mark');
+      colour(set.colour, [...at, 'colour']);
+      if (!filled.has(set.id)) issue(at, `No shirt is in the "${set.id}" set`);
+    });
+    for (const [shirtName, look] of Object.entries(wardrobe.shirts)) {
+      if (!ids.has(look.set)) {
+        issue(
+          ['wardrobe', 'shirts', shirtName, 'set'],
+          `"${look.set}" is not one of the shirt sets`,
+        );
+      }
+    }
+  }
   // The holidays (core/holidays.ts): each once, its day a real one (a fixed Feb 29 never comes
   // round most years), its shirts in the wardrobe, and each shirt for one holiday only, never a
   // starter or a sticker prize (a shirt she has already would be no present). An empty list is fine.
@@ -106,7 +129,15 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         `Month ${String(when.month)} has no day ${String(when.day)}`,
       );
     }
-    if (holiday.mark) colour(holiday.mark.colour, at('mark', 'colour'));
+    if (holiday.mark) {
+      colour(holiday.mark.colour, at('mark', 'colour'));
+      known(
+        Object.fromEntries(data.marks.map((m) => [m, true])),
+        holiday.mark.shape,
+        at('mark', 'shape'),
+        'mark',
+      );
+    }
     holiday.shirts.forEach((shirt, i) => {
       known(wardrobe.shirts, shirt, at('shirts', i), 'shirt');
       if (wardrobe.starters.shirts.includes(shirt) || prizes.has(`shirt:${shirt}`)) {
@@ -859,6 +890,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         'mark',
       );
       colour(look.patch.colour, [...at, 'colour']);
+      if (look.patch.accent !== undefined) colour(look.patch.accent, [...at, 'accent']);
     }
   }
   for (const [index, key] of data.hero.doll.rainbow.arcs.entries()) {
