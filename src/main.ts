@@ -118,6 +118,7 @@ import {
   umbrellaFrame,
   wantsUmbrella,
   type UmbrellaFrame,
+  type UmbrellaPlace,
 } from './core/umbrella';
 import { brush, holdBrush } from './core/brush';
 import { feedTreat, fillBasket, holdTreat, holdHand } from './core/treats';
@@ -762,6 +763,8 @@ function cycleUmbrella(dtS: number): void {
 let umbrellaShare = 0;
 let umbrellaUp = false;
 const umbrellaDrawn: UmbrellaFrame = { arm: 0, canopy: 0, scale: 0 };
+const umbrellaPlace: UmbrellaPlace = { turn: 1, lean: 0 };
+let umbrellaLean = 0;
 // At her mirror: the last kind of thing she picked there (an umbrella design has her hold it up;
 // a shirt or hair puts it away), and how long (s) since the umbrella's been picked, which turns it
 // about its stick once, as her twirl turns her, once it's open. Mirror-only; never saved.
@@ -793,16 +796,20 @@ function showWeather(dtS: number): void {
   const atMirror = heldAtMirror(mirrorPick, state.home?.mirror === true);
   umbrellaUp = atMirror || wantsUmbrella(rain, !out, umbrellaShare > 0, data);
   umbrellaShare = stepUmbrella(umbrellaShare, umbrellaUp, state.paused ? 0 : dtS, data);
+  // It turns once it's open, at the pace of her twirl (data's home.twirlS), and is leant in for the
+  // mirror as it comes up (and back as it's put away): none of it in the rain.
+  if (atMirror && umbrellaShare >= 1 && !state.paused) {
+    umbrellaTurnS += Math.min(dtS, data.timing.maxStepS);
+  } else if (!atMirror) umbrellaTurnS = Infinity;
+  umbrellaLean = stepUmbrella(umbrellaLean, atMirror, state.paused ? 0 : dtS, data);
+  umbrellaPlace.turn = twirlTurn(umbrellaTurnS, data);
+  umbrellaPlace.lean = umbrellaLean;
   const hero = state.hero;
   view.holdUmbrella(
     hero.umbrella,
     umbrellaShare > 0 ? umbrellaFrame(umbrellaShare, !umbrellaUp, data, umbrellaDrawn) : null,
-    twirlTurn(umbrellaTurnS, data),
+    umbrellaPlace,
   );
-  // It turns once it's open, at the pace of her twirl (data's home.twirlS).
-  if (atMirror && umbrellaShare >= 1 && !state.paused) {
-    umbrellaTurnS += Math.min(dtS, data.timing.maxStepS);
-  } else if (!atMirror) umbrellaTurnS = Infinity;
   const tags = document.body.dataset;
   if (umbrellaShare <= 0) {
     delete tags['umbrella'];

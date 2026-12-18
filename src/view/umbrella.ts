@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { UmbrellaPlace } from '../core/umbrella';
 import type { UmbrellaData, UmbrellaLook } from '../data';
 import { subdivided } from './hero';
 import type { Materials } from './materials';
@@ -247,6 +248,8 @@ export function buildUmbrella(
   return { canopy: top, stick: handle };
 }
 
+const restingPlace: UmbrellaPlace = { turn: 1, lean: 0 };
+
 /**
  * Her umbrella as the doll holds it: the chosen design's canopy and stick built when it's first
  * needed (and again if she changes it), the canopy squeezed to a furl while it's shut and sprung
@@ -306,13 +309,14 @@ export class UmbrellaView {
   /**
    * Draws it as `frame` says (`arm` 0 to 1: how far it's been brought up from her side, `canopy`: how
    * far it's open, a little over 1 as it springs, `scale`: it appears as she takes hold), or hides it.
-   * `turn` (0 to 1, default 1: not turning) is how far round it's turned about its stick, a whole
-   * turn at 1 (it looks as it did at 0), so its pattern shows all round as she picks it.
+   * `place`: how far round it's turned about its stick (`turn`, a whole turn at 1, when it looks as
+   * it did at 0: its pattern shows all round as she picks it) and how far it's tilted further in
+   * over her head for her mirror (`lean`).
    */
   show(
     design: string,
     frame: { arm: number; canopy: number; scale: number } | null,
-    turn = 1,
+    place: UmbrellaPlace = restingPlace,
   ): void {
     if (frame === null || frame.scale <= 0) {
       this.root.visible = false;
@@ -332,10 +336,10 @@ export class UmbrellaView {
     this.root.rotation.set(
       lerp(rad(hold.pitchedDeg), -rad(hold.leanDeg), arm),
       0,
-      this.#side * rad(hold.tiltDeg) * arm,
+      this.#side * rad(lerp(hold.tiltDeg, hold.mirrorTiltDeg, place.lean)) * arm,
     );
     this.root.scale.setScalar(scale);
-    this.#spin.rotation.y = Math.PI * 2 * turn;
+    this.#spin.rotation.y = Math.PI * 2 * place.turn;
     // The canopy squeezed to a furl about the stick, a little taller while it's shut.
     const wide = lerp(open.furl, 1, canopy);
     this.#canopy?.scale.set(wide, lerp(1.06, 1, Math.min(1, canopy)), wide);

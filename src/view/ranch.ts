@@ -4,7 +4,7 @@ import { inFrame, sideOf } from '../core/care';
 import { screenShape, verticalFov } from '../core/fit';
 import type { Looks } from '../core/mixing';
 import type { Reaction } from '../core/reactions';
-import type { UmbrellaFrame } from '../core/umbrella';
+import type { UmbrellaFrame, UmbrellaPlace } from '../core/umbrella';
 import { archPoint, byBuilding, inWedding } from '../core/wedding';
 import { foalSize, sizeStep } from '../core/growing';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
@@ -927,8 +927,8 @@ export class RanchView {
    * Her umbrella as it's held (core/umbrella.ts: `frame` null puts it away). Test hook: <body>'s
    * data-umbrella is the design while it's up (see main.ts, which says how far open it is).
    */
-  holdUmbrella(design: string, frame: UmbrellaFrame | null, turn = 1): void {
-    this.#hero.holdUmbrella(design, frame, turn);
+  holdUmbrella(design: string, frame: UmbrellaFrame | null, place?: UmbrellaPlace): void {
+    this.#hero.holdUmbrella(design, frame, place);
   }
 
   /**

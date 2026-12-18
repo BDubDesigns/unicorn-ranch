@@ -49,6 +49,23 @@ const mirror = async (page) => {
   await settle(page, 1200);
 };
 const base = '/?named&new&test&opened&friends=midnight&weather=rain';
+/** At her mirror, picks umbrella `id` (from its set's drawer): held open, or caught mid-turn. */
+const hold = async (page, id, set, turning) => {
+  await mirror(page);
+  await page.locator('[data-wear="kind:umbrellas"]').click();
+  await settle(page, 300);
+  await page.locator(`[data-wear="umbrella-drawer:${set}"]`).click();
+  await settle(page, 300);
+  await page.locator(`[data-wear="umbrella:${id}"]`).click();
+  await has(page, 'umbrella-phase', 'open');
+  if (turning) {
+    await has(page, 'umbrella-turning');
+    await settle(page, 350);
+  } else {
+    await page.waitForSelector('body:not([data-umbrella-turning])', { timeout: 10_000 });
+    await settle(page, 400);
+  }
+};
 
 const views = {
   // Up in a shower, her chosen one (the rainbow).
@@ -129,6 +146,24 @@ const views = {
       await page.locator('[data-wear="kind:umbrellas"]').click();
       await settle(page, 600);
     },
+  },
+  // Her umbrella held at the mirror, once she has picked a design (and one caught mid-turn).
+  ...Object.fromEntries(
+    [
+      ['rainbow', 'everyday'],
+      ['umbrella-base-1', 'everyday'],
+      ['umbrella-christmas-1', 'christmas'],
+      ['umbrella-christmas-2', 'christmas'],
+      ['umbrella-halloween-1', 'halloween'],
+      ['umbrella-valentines-1', 'valentines'],
+    ].map(([id, set]) => [
+      `mirror-held-${id.replace('umbrella-', '')}`,
+      { at: '/?named&new&test&opened&umbrellas=all', go: (page) => hold(page, id, set, false) },
+    ]),
+  ),
+  'mirror-held-turning': {
+    at: '/?named&new&test&opened&umbrellas=all',
+    go: (page) => hold(page, 'umbrella-christmas-1', 'christmas', true),
   },
   // A holiday one, from the side (the camera turned round isn't a thing: the same angle).
   'umbrella-christmas': {
