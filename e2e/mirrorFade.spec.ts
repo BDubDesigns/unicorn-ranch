@@ -56,12 +56,67 @@ async function watchNeverSolidWhileShowingOff(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Samples, every frame, how see-through each kind of row is, with <body>'s data-mirror-fade at that
+ * moment. Reading these from the test is a race (a fade-in moves them on a slow machine between
+ * two reads); here every sample is of one frame, so the rows can be compared with each other, and
+ * with the plateau the game says it's holding.
+ */
+async function watchRowOpacities(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const samples: (string | number)[][] = [];
+    (window as unknown as { rowSamples: typeof samples }).rowSamples = samples;
+    const kinds = ['drawer:', 'shirt:', 'umbrella:', 'hair:'];
+    const sample = (): void => {
+      const phase = document.body.dataset['mirrorFade'];
+      if (phase !== undefined) {
+        const row: (string | number)[] = [phase];
+        for (const kind of kinds) {
+          const el = document.querySelector(`#mirror-tools [data-wear^="${kind}"]`);
+          const shelf = el?.closest('.shelf');
+          if (shelf) row.push(kind, Number(getComputedStyle(shelf).opacity));
+        }
+        samples.push(row);
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+}
+
+type RowSample = (string | number)[];
+
+/** The samples taken in a phase (["faded", "drawer:", 0.1, "shirt:", 0.1, ...]). */
+async function rowSamples(page: Page, phase: string): Promise<Map<string, number>[]> {
+  const all = await page.evaluate(
+    () => (window as unknown as { rowSamples: RowSample[] }).rowSamples,
+  );
+  return all
+    .filter((row) => row[0] === phase)
+    .map((row) => {
+      const rows = new Map<string, number>();
+      for (let i = 1; i < row.length; i += 2) rows.set(String(row[i]), Number(row[i + 1]));
+      return rows;
+    });
+}
+
+/** Every sample in every phase had all its rows at one opacity: they dim and return together. */
+async function expectRowsTogether(page: Page): Promise<void> {
+  for (const phase of ['out', 'faded', 'in']) {
+    for (const rows of await rowSamples(page, phase)) {
+      const levels = [...rows.values()];
+      expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(0.001);
+    }
+  }
+}
+
 test(
   'a shirt she picks dims her mirror’s rows through her twirl, a dim tab still works, then they come back solid',
   { tag: '@sideways' },
   async ({ page }) => {
     await watchTag(page, 'mirror-fade');
     await watchNeverSolidWhileShowingOff(page);
+    await watchRowOpacities(page);
     await page.goto('/?named&new&test&closet=all');
     await expectReady(body(page));
     await atMirror(page);
@@ -72,9 +127,8 @@ test(
     // She picks a shirt: the rows dim and stay dim.
     await page.locator('[data-wear^="shirt:"]:not([data-on])').first().click();
     await expectSeen(page, 'mirror-fade', 'faded', { timeout: 10_000 });
-    expect(await opacityOf(page, '[data-wear^="drawer:"]')).toBeCloseTo(opacity, 1);
-    expect(await opacityOf(page, '[data-wear^="shirt:"]')).toBeCloseTo(opacity, 1);
-    expect(await opacityOf(page, '[data-wear^="hair:"]')).toBeCloseTo(opacity, 1);
+    // (The rows are checked below, every frame, not here: by the time this reads, on a slow
+    // machine, the twirl may be over and the fade-in under way.)
     // The ✓ stays solid.
     await expect(page.getByRole('button', { name: 'Done' })).toHaveCSS('opacity', '1');
     // A tap on a dim tab opens its drawer at once.
@@ -86,6 +140,15 @@ test(
     await expectSeen(page, 'mirror-fade', 'in', { timeout: 10_000 });
     await expect(body(page)).not.toHaveAttribute('data-mirror-fade', { timeout: 15_000 });
     expect(await opacityOf(page, '[data-wear^="drawer:"]')).toBe(1);
+    // While the game said they were held dim they were at the data's opacity, and in every frame,
+    // dimming, dim or returning, the tabs, shirts and hair were all at the same one.
+    const held = await rowSamples(page, 'faded');
+    expect(held.length).toBeGreaterThan(0);
+    for (const rows of held) {
+      for (const level of rows.values()) expect(level).toBeCloseTo(opacity, 2);
+      expect([...rows.keys()]).toEqual(expect.arrayContaining(['drawer:', 'shirt:', 'hair:']));
+    }
+    await expectRowsTogether(page);
     // Never was a twirl drawn with the rows solid.
     expect(
       await page.evaluate(
