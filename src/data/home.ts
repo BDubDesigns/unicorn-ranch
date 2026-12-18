@@ -157,6 +157,10 @@ export const home = {
   // with it: scene.page.wide.maxGrow). A drawer opens in `openMs` ms; a tab that gained
   // shirts since she last looked sparkles, a twinkle every `sparkleS` s.
   picks: { arrowPx: 40, openMs: 240, sparkleS: 1.8 },
+  // While she shows off a pick (Brandon, Dec 17: "the drawer icons ... go 90 percent transparent ...
+  // stay mostly fully transparent while she spins, and then slowly fade back in"): the rows dim to
+  // 10% over a quarter second, and come back over a second and a half. First guesses for his feel test.
+  fade: { opacity: 0.1, outS: 0.25, inS: 1.5 },
   camera: {
     // The whole room from inside its front: the wardrobe and bed left, the mirror right with her
     // at it (her face in the glass), the window between.

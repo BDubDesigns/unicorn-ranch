@@ -70,6 +70,17 @@ export class MirrorPicker {
     root.style.setProperty('--tab-twinkle', `${String(look.sparkleS)}s`);
   }
 
+  /**
+   * How see-through her mirror's rows are (1 solid): a CSS variable the dimmed rows read (index.html;
+   * the shirts / umbrellas switch stays solid). `phase` is the test hook, <body>'s data-mirror-fade:
+   * "out" while they dim, "faded" while they stay dim, "in" while they come back; none when solid.
+   */
+  fade(level: number, phase: string): void {
+    this.#root.style.setProperty('--mirror-fade', String(level));
+    if (phase === 'solid') delete document.body.dataset['mirrorFade'];
+    else document.body.dataset['mirrorFade'] = phase;
+  }
+
   /** Shows what's on offer at the mirror she's at (or hides the buttons), changing only what changed. */
   show(offer: Picks | null): void {
     const now = offer?.key ?? '';
