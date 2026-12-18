@@ -47,6 +47,7 @@ describe('her closet at the mirror', () => {
     expect(offered(newGame(data).closet, data)).toEqual({
       hair: data.wardrobe.starters.hair,
       shirts: data.wardrobe.starters.shirts,
+      umbrellas: data.wardrobe.starters.umbrellas,
     });
     expect(data.wardrobe.starters.hair[0]).toBe(data.hero.hair);
     expect(data.wardrobe.starters.shirts[0]).toBe(data.hero.shirt);
@@ -61,6 +62,7 @@ describe('her closet at the mirror', () => {
     expect(offered(closet, data)).toEqual({
       hair: [...starters.hair, 'loose'],
       shirts: [...starters.shirts, 'sunny'],
+      umbrellas: [...starters.umbrellas],
     });
     // A doubled name (an old save) shows once; a name the wardrobe hasn't got, not at all.
     const odd = {
@@ -89,6 +91,7 @@ describe('her closet at the mirror', () => {
     expect(offered(closet, more)).toEqual({
       hair: [...starters.hair, 'bob'],
       shirts: [...starters.shirts, 'dots'],
+      umbrellas: [...starters.umbrellas],
     });
   });
 

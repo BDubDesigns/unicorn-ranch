@@ -1,4 +1,18 @@
 import type { GameDataInput } from './schema';
+import { umbrellaLooks } from './umbrellas';
+
+/** The drawers' tabs, in the order they come: everyday first, then a set for each holiday. */
+const setTabs = [
+  { id: 'everyday', picture: 'star', colour: 'patchLilac' },
+  { id: 'christmas', picture: 'tree', colour: 'patchCherry' },
+  { id: 'halloween', picture: 'pumpkin', colour: 'patchOrange' },
+  { id: 'thanksgiving', picture: 'leaf', colour: 'patchBrown' },
+  { id: 'newyears', picture: 'firework', colour: 'patchInk' },
+  { id: 'valentines', picture: 'heart', colour: 'patchRose' },
+  { id: 'stpatricks', picture: 'shamrock', colour: 'patchPine' },
+  { id: 'easter', picture: 'egg', colour: 'shirtBlue' },
+  { id: 'july4', picture: 'flag', colour: 'patchBlue' },
+] satisfies GameDataInput['wardrobe']['sets']['shirts'];
 
 // Everything that can be worn: the lists unlocks hand out from. Placeholders until the Christmas
 // lists are picked (Owner's checklist).
@@ -253,29 +267,19 @@ export const wardrobe = {
       patch: { mark: 'rocket', colour: 'patchSnow', accent: 'patchCherry', scale: 1.35 },
     },
   },
-  // Sets: what goes together, a drawer at her mirror for each (shirts hold in the ones she owns
-  // one of), in this order. Each shirt names its set. `picture` is one of the marks (she can't read:
-  // the holiday's own drawing), `colour` the tab it's drawn on. The same shape for any kind of
-  // thing she'll sort this way.
-  sets: {
-    shirts: [
-      { id: 'everyday', picture: 'star', colour: 'patchLilac' },
-      { id: 'christmas', picture: 'tree', colour: 'patchCherry' },
-      { id: 'halloween', picture: 'pumpkin', colour: 'patchOrange' },
-      { id: 'thanksgiving', picture: 'leaf', colour: 'patchBrown' },
-      { id: 'newyears', picture: 'firework', colour: 'patchInk' },
-      { id: 'valentines', picture: 'heart', colour: 'patchRose' },
-      { id: 'stpatricks', picture: 'shamrock', colour: 'patchPine' },
-      { id: 'easter', picture: 'egg', colour: 'shirtBlue' },
-      { id: 'july4', picture: 'flag', colour: 'patchBlue' },
-    ],
-  },
+  // Sets: what goes together, a drawer at her mirror for each (a kind holds the ones she owns
+  // something of), in this order. Each shirt and each umbrella names its set. `picture` is one of
+  // the marks (she can't read: the holiday's own drawing), `colour` the tab it's drawn on. Shirts
+  // and umbrellas share the one table, so a holiday's drawer looks the same whichever it holds;
+  // the same shape for any kind of thing she'll sort this way (a kind may have a table of its own).
+  sets: { shirts: setTabs, umbrellas: setTabs },
+  // Every umbrella design (umbrellas.ts: 'rainbow' hers, the rest Design Lab drafts to pick from).
+  umbrellas: umbrellaLooks,
   // What's in her closet at a new game (and in every saved one), so she can change at her mirror
   // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
   // The holiday shirts are no starters (Brandon: her first session stays uncluttered): Christmas's
-  // five arrive in a present box (holidays.ts), the rest after their holidays.
-  // Umbrellas are only ids for now: the designs arrive with the umbrella feature, which adds their
-  // table (and checks these against it). 'rainbow' is the rainbow-striped one she starts with.
+  // five arrive in a present box (holidays.ts), the rest after their holidays. No holiday's
+  // umbrella is one either; 'rainbow' is the rainbow-striped one she starts with.
   starters: {
     hair: ['pigtails', 'ponytail'],
     shirts: ['rainbow', 'pink', 'name'],

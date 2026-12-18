@@ -267,7 +267,10 @@
           0 0 0 calc(4 * var(--u)) rgb(255 210 61 / 85%),
           0 calc(6 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 25%);
       }
-      #mirror-tools .wear.tab[data-fresh]::after {
+      #mirror-tools .wear[data-fresh] {
+        position: relative;
+      }
+      #mirror-tools .wear[data-fresh]::after {
         content: '\2728';
         position: absolute;
         top: calc(-10 * var(--u));
@@ -292,6 +295,37 @@
           translate: 0 calc(14 * var(--u));
           scale: 0.94;
         }
+      }
+      /*
+       * The two buttons that choose which kind of drawers are out (her shirts' or her umbrellas'),
+       * once she owns more than one umbrella: a pill at the top, centre, both ways up, over the
+       * space between her portrait and the hearts, clear of her in the glass.
+       */
+      #mirror-tools[data-mirror='home'] .group.shelf[data-row='kind'],
+      :root[data-wide] #mirror-tools[data-mirror='home'] .group.shelf[data-row='kind'] {
+        position: fixed;
+        inset: max(calc(2 * var(--u)), env(safe-area-inset-top)) auto auto 50%;
+        translate: -50% 0;
+        width: auto;
+        padding: calc(4 * var(--u)) calc(10 * var(--u));
+        border-radius: 999px;
+        background: rgb(255 255 255 / 75%);
+        box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+      }
+      /* Sideways, left of the mirror's middle: clear of her shirts' columns, which start just under it. */
+      :root[data-wide] #mirror-tools[data-mirror='home'] .group.shelf[data-row='kind'] {
+        left: calc(max(calc(12 * var(--u)), env(safe-area-inset-left)) + 100 * var(--u));
+        translate: 0 0;
+      }
+      #mirror-tools .shelf[data-row='kind'] .rail {
+        flex: none;
+        overflow: visible;
+        padding: 0;
+        margin: 0;
+      }
+      #mirror-tools .shelf[data-row='kind'] .rail > :first-child,
+      #mirror-tools .shelf[data-row='kind'] .rail > :last-child {
+        margin-inline: 0;
       }
       /* The end of a row (her hair styles, then her shirts above them). */
       #mirror-tools .row-end {
@@ -3495,9 +3529,2171 @@
         pointer-events: auto;
       }
       /*
+       * The barn (queue 10): the resting unicorn she tapped has stepped forward, with two big picture
+       * buttons, 🪞 to the mirror and ☀️ outside, bottom left (the door button bottom right). Their
+       * size from the data (rest.buttonPx).
+       */
+      #stall-tools {
+        position: fixed;
+        left: max(calc(16 * var(--u)), env(safe-area-inset-left));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(16 * var(--u));
+        animation: answers-in 0.3s ease-out;
+      }
+      #stall-tools[hidden] {
+        display: none;
+      }
+      #stall-tools button {
+        width: var(--stall-button-px);
+        height: var(--stall-button-px);
+        padding: 0;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        font-size: calc(var(--stall-button-px) * 0.5);
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #stall-tools .to-mirror {
+        background: #e3d4fb;
+      }
+      #stall-tools .outside {
+        background: #ffe58f;
+      }
+      #stall-tools button:active {
+        scale: 0.92;
+      }
+      /*
+       * The "who goes to rest?" card (src/view/restCard.ts; sizes and colours from src/data, the
+       * rest section): the game dimmed (an SVG with a hole at each portrait's window, where the view
+       * draws it), a little barn with 💤, two big framed portraits side by side with their names
+       * under them, and a ✗ only when she sent one outside from the barn. Over the game, under the
+       * pause.
+       */
+      #rest {
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(16 * var(--u));
+        font-family: system-ui, sans-serif;
+      }
+      #rest[hidden] {
+        display: none;
+      }
+      body[data-resting] #pause,
+      body[data-resting] #map,
+      body[data-resting] #done,
+      body[data-resting] #hearts,
+      body[data-resting] #tabs,
+      body[data-resting] #stall-tools,
+      body[data-resting] #mirror-tools {
+        visibility: hidden;
+      }
+      #rest .dim {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      #rest.play .barn,
+      #rest.play .choices,
+      #rest.play .close {
+        animation: level-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #rest .barn {
+        display: flex;
+        align-items: flex-start;
+      }
+      #rest .barn .zzz {
+        font-size: calc(var(--rest-barn-px) * 0.4);
+        line-height: 1;
+        animation: zzz 2.4s ease-in-out infinite;
+      }
+      @keyframes zzz {
+        50% {
+          translate: 0 calc(-6 * var(--u));
+        }
+      }
+      #rest .barn svg {
+        width: var(--rest-barn-px);
+        height: calc(var(--rest-barn-px) * 0.8);
+        filter: drop-shadow(0 calc(3 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 30%));
+      }
+      #rest .choices {
+        display: flex;
+        gap: var(--rest-gap-px);
+      }
+      #rest .choice {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(4 * var(--u));
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: scale 0.15s;
+      }
+      #rest .choice:active {
+        scale: 0.94;
+      }
+      #rest .stage {
+        position: relative;
+        width: var(--rest-frame-px);
+        height: var(--rest-frame-px);
+        isolation: isolate;
+      }
+      #rest .stage::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: var(--rest-frame) center / 100% 100% no-repeat;
+        pointer-events: none;
+      }
+      #rest .window {
+        position: absolute;
+        left: calc((var(--rest-frame-px) - var(--rest-window-px)) / 2);
+        top: calc((var(--rest-frame-px) - var(--rest-window-px)) / 2);
+        width: var(--rest-window-px);
+        height: var(--rest-window-px);
+        border-radius: 50%;
+      }
+      #rest .label {
+        color: #fff;
+        font-size: var(--rest-label-px);
+        font-weight: 900;
+        -webkit-text-stroke: calc(4 * var(--u)) var(--rest-ink);
+        paint-order: stroke fill;
+      }
+      #rest .close {
+        width: var(--rest-close-px);
+        height: var(--rest-close-px);
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #ff9fb0;
+        box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+        color: #fff;
+        font:
+          900 calc(var(--rest-close-px) * 0.5) / 1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #rest .close[hidden] {
+        display: none;
+      }
+      /*
+       * The wedding arch's picker (src/view/archCard.ts; sizes and colours from the data,
+       * src/data/wedding.ts): the game dimmed with a hole at each portrait, a little flowered arch,
+       * her grown unmarried unicorns in big framed portraits (a few to a row), names under them,
+       * and a ✗. The one she's picked lifts, ringed. Family: just the two, bouncing together in a
+       * little drawn house.
+       */
+      #wedding {
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(12 * var(--u));
+        font-family: system-ui, sans-serif;
+      }
+      #wedding[hidden] {
+        display: none;
+      }
+      body[data-wedding-card] #pause,
+      body[data-wedding-card] #map,
+      body[data-wedding-card] #done,
+      body[data-wedding-card] #hearts,
+      body[data-wedding-card] #tabs {
+        visibility: hidden;
+      }
+      #wedding .dim {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      #wedding.play .arch,
+      #wedding.play .choices,
+      #wedding.play .close {
+        animation: level-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #wedding .arch {
+        display: flex;
+        align-items: flex-start;
+      }
+      #wedding .arch svg {
+        width: var(--wed-arch-px);
+        height: calc(var(--wed-arch-px) * 0.92);
+        filter: drop-shadow(0 calc(3 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 30%));
+      }
+      #wedding .arch .hearts {
+        font-size: calc(var(--wed-arch-px) * 0.36);
+        line-height: 1;
+        animation: zzz 2.4s ease-in-out infinite;
+      }
+      #wedding .choices {
+        position: relative;
+        display: grid;
+        grid-template-columns: repeat(var(--wed-columns), auto);
+        justify-content: center;
+        gap: var(--wed-gap-px);
+      }
+      #wedding .choice {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(2 * var(--u));
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          scale 0.15s,
+          translate 0.2s;
+      }
+      #wedding .choice:active {
+        scale: 0.94;
+      }
+      #wedding .choice[data-picked] {
+        translate: 0 calc(-8 * var(--u));
+      }
+      #wedding .stage {
+        position: relative;
+        width: var(--wed-frame-px);
+        height: var(--wed-frame-px);
+        border-radius: 50%;
+        isolation: isolate;
+      }
+      #wedding .choice[data-picked] .stage {
+        box-shadow: 0 0 0 calc(6 * var(--u)) var(--wed-picked);
+      }
+      #wedding .stage::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: var(--wed-frame) center / 100% 100% no-repeat;
+        pointer-events: none;
+      }
+      #wedding .window {
+        position: absolute;
+        left: calc((var(--wed-frame-px) - var(--wed-window-px)) / 2);
+        top: calc((var(--wed-frame-px) - var(--wed-window-px)) / 2);
+        width: var(--wed-window-px);
+        height: var(--wed-window-px);
+        border-radius: 50%;
+      }
+      #wedding .label {
+        color: #fff;
+        font-size: var(--wed-label-px);
+        font-weight: 900;
+        -webkit-text-stroke: calc(4 * var(--u)) var(--wed-ink);
+        paint-order: stroke fill;
+      }
+      #wedding .close {
+        width: var(--wed-close-px);
+        height: var(--wed-close-px);
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #ff9fb0;
+        box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+        color: #fff;
+        font:
+          900 calc(var(--wed-close-px) * 0.5) / 1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      /* Family: the two side by side in a little house (drawn behind them), bouncing together. */
+      #wedding.family .choices {
+        grid-template-columns: repeat(2, auto);
+        padding: calc(var(--wed-frame-px) * 0.42) calc(var(--wed-frame-px) * 0.16)
+          calc(var(--wed-frame-px) * 0.12);
+      }
+      #wedding.family .close {
+        visibility: hidden;
+      }
+      #wedding .house {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+      }
+      #wedding .house svg {
+        width: 100%;
+        height: 100%;
+      }
+      #wedding.family .choice {
+        animation: bounce-together 0.7s ease-in-out infinite;
+      }
+      #wedding.family .choice:first-of-type {
+        --toward: 1;
+      }
+      #wedding.family .choice:last-of-type {
+        --toward: -1;
+      }
+      /*
+       * Married ones (Brandon, Dec 11): greyed (through the portrait's window) with a 💍 on the
+       * frame. One tapped: just it and its partner, side by side with a heart between them, the
+       * partner sliding in beside it.
+       */
+      #wedding .choice[data-married] .window {
+        backdrop-filter: grayscale(var(--wed-married-grey));
+        background: rgb(255 255 255 / 10%);
+      }
+      #wedding .choice[data-married] .label {
+        opacity: 0.75;
+      }
+      #wedding .ring {
+        position: absolute;
+        right: calc(var(--wed-ring-px) * -0.1);
+        top: calc(var(--wed-ring-px) * -0.1);
+        z-index: 2;
+        font-size: var(--wed-ring-px);
+        line-height: 1;
+        filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 30%));
+        pointer-events: none;
+      }
+      #wedding.married .choices {
+        grid-template-columns: repeat(3, auto);
+        align-items: center;
+      }
+      #wedding.married .close {
+        visibility: hidden;
+      }
+      #wedding .heart {
+        font-size: calc(var(--wed-frame-px) * 0.42);
+        line-height: 1;
+        animation:
+          level-pop 0.35s 0.25s cubic-bezier(0.3, 1.6, 0.6, 1) both,
+          zzz 1.6s 0.6s ease-in-out infinite;
+      }
+      #wedding.married .choice:last-of-type {
+        animation: slide-beside 0.45s cubic-bezier(0.2, 1.2, 0.5, 1) both;
+      }
+      @keyframes slide-beside {
+        from {
+          translate: calc(var(--wed-frame-px) * 1.4) 0;
+          opacity: 0;
+        }
+      }
+      @keyframes bounce-together {
+        50% {
+          /* Toward each other, never touching: under half the gap each. */
+          translate: calc(var(--toward, 0) * var(--wed-gap-px) * 0.4) calc(-10 * var(--u));
+        }
+      }
+      /*
+       * Naming a unicorn (src/view/namingCard.ts; sizes and colours from the data,
+       * src/data/naming.ts): its head up close in a big window framed as its tab is, the game dimmed
+       * round it (the window's shadow, as the level-up card's), the name she's tapped big and white
+       * under it, then a grid of names (a picture on a colour each, its name small under it) and a
+       * big ✓, greyed out till she's tapped one. On a phone held sideways the grid and ✓ sit beside
+       * the window. It covers the whole screen, under the pause.
+       */
+      #naming {
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(14 * var(--u));
+        font-family: system-ui, sans-serif;
+      }
+      #naming[hidden] {
+        display: none;
+      }
+      /* The card has the whole screen: the corner buttons step aside while it's up. */
+      body[data-naming] #pause,
+      body[data-naming] #map,
+      body[data-naming] #done,
+      body[data-naming] #hearts {
+        visibility: hidden;
+      }
+      #naming .top,
+      #naming .side {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(14 * var(--u));
+      }
+      #naming .stage {
+        position: relative;
+        width: var(--name-frame-px);
+        height: var(--name-frame-px);
+        isolation: isolate;
+      }
+      #naming .stage::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        background: var(--name-frame) center / 100% 100% no-repeat;
+        pointer-events: none;
+      }
+      #naming.play .top,
+      #naming.play .side {
+        animation: level-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #naming .window {
+        position: absolute;
+        left: calc((var(--name-frame-px) - var(--name-window-px)) / 2);
+        top: calc((var(--name-frame-px) - var(--name-window-px)) / 2);
+        width: var(--name-window-px);
+        height: var(--name-window-px);
+        border-radius: 50%;
+        box-shadow: 0 0 0 200vmax var(--name-dim);
+      }
+      /* The name she's tapped: big, white, outlined as Midnight's name is on her introduction. */
+      #naming .chosen {
+        height: calc(40 * var(--u));
+        margin-top: calc(-6 * var(--u));
+        color: #fff;
+        font-size: calc(36 * var(--u));
+        font-weight: 900;
+        line-height: calc(40 * var(--u));
+        -webkit-text-stroke: calc(6 * var(--u)) var(--name-ink);
+        paint-order: stroke fill;
+        text-shadow: 0 calc(4 * var(--u)) 0 var(--name-ink);
+      }
+      #naming .chosen.pop {
+        animation: intro-in 0.3s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+      }
+      #naming .names {
+        display: grid;
+        grid-template-columns: repeat(var(--name-columns), var(--name-button-px));
+        gap: var(--name-gap-px);
+      }
+      #naming .name {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(2 * var(--u));
+        width: var(--name-button-px);
+        height: var(--name-button-px);
+        padding: 0;
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: calc(20 * var(--u));
+        background: var(--name-colour);
+        box-shadow: 0 calc(3 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 22%);
+        color: var(--name-ink);
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: scale 0.15s;
+      }
+      #naming .name .icon {
+        font-size: var(--name-icon-px);
+        line-height: 1;
+      }
+      #naming .name .label {
+        max-width: 100%;
+        overflow: hidden;
+        /* A long name shrinks to fit (view/fitText.ts sets --fit). */
+        font-size: calc(var(--name-label-px) * var(--fit, 1));
+        font-weight: 800;
+        white-space: nowrap;
+      }
+      #naming .name:active {
+        scale: 0.92;
+      }
+      /* The one she's tapped: bigger, with a gold ring. */
+      #naming .name[aria-pressed='true'] {
+        scale: 1.1;
+        border-color: #ffd23d;
+        box-shadow:
+          0 0 0 calc(3 * var(--u)) var(--name-ink),
+          0 calc(3 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 30%);
+      }
+      #naming .keep {
+        width: var(--name-keep-px);
+        height: var(--name-keep-px);
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+        color: #fff;
+        font:
+          900 calc(var(--name-keep-px) * 0.55) / 1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #naming .keep:disabled {
+        background: #c9c3d6;
+        opacity: 0.7;
+        cursor: default;
+      }
+      #naming .keep:not(:disabled):active {
+        transform: scale(0.92);
+      }
+      /*
+       * Paused (the phone's back gesture or button: src/view/backGuard.ts): the game dimmed and
+       * stopped (the dimming from the data, scene.pause, set by main.ts), and one big ▶ to play on,
+       * the level-up card's round buttons' size and look. Over everything.
+       */
+      #paused {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(28 * var(--u));
+        background: var(--pause-dim);
+      }
+      /* Sideways, the ⚙️ beside the ▶ (a phone on its side is short). */
+      html[data-wide] #paused {
+        flex-direction: row;
+        gap: calc(36 * var(--u));
+      }
+      #paused[hidden] {
+        display: none;
+      }
+      #paused .play {
+        display: grid;
+        place-items: center;
+        width: calc(120 * var(--u));
+        height: calc(120 * var(--u));
+        padding: 0 0 0 calc(10 * var(--u));
+        border: calc(6 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 calc(4 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / 25%);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      /* The ▶ drawn, not a character (a phone may draw that as an emoji). */
+      #paused .play span {
+        width: calc(44 * var(--u));
+        height: calc(50 * var(--u));
+        background: #fff;
+        clip-path: polygon(0 0, 100% 50%, 0 100%);
+        pointer-events: none;
+      }
+      #paused button:active {
+        transform: scale(0.92);
+      }
+      /* ⚙️ (queue 43): smaller and quieter than ▶, under it (beside it sideways). */
+      #paused .gear {
+        width: var(--set-button);
+        height: var(--set-button);
+        padding: 0;
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: rgb(255 255 255 / 70%);
+        font-size: calc(36 * var(--u));
+        line-height: 1;
+        box-shadow: 0 calc(3 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 20%);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      /*
+       * The ⚙️ Settings card (queue 43; view/settingsCard.ts): over the paused game, open to her.
+       * A live picture of a fingertip and where things land, the slider under it (👆 off at the
+       * left, far at the right), and ↺ (back to normal) and ✓ (done). Sideways, the picture beside
+       * the controls. Sizes from the data (settings.card), set by the card.
+       */
+      #settings {
+        position: fixed;
+        inset: 0;
+        z-index: 31;
+        display: grid;
+        place-items: center;
+        background: var(--pause-dim);
+        font-family: system-ui, sans-serif;
+        color: var(--set-ink);
+      }
+      #settings[hidden] {
+        display: none;
+      }
+      /* Under it, the pause card's ▶ and ⚙️ step aside (a small card would show them round it). */
+      body[data-settings] #paused > button {
+        visibility: hidden;
+      }
+      #settings .panel {
+        width: min(var(--set-width), calc(100vw - 24px));
+        max-height: calc(100% - 16px);
+        overflow: auto;
+        padding: calc(16 * var(--u));
+        border-radius: calc(24 * var(--u));
+        background: #fff;
+        box-shadow: 0 calc(4 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 25%);
+        box-sizing: border-box;
+      }
+      html[data-wide] #settings .panel {
+        width: auto;
+      }
+      #settings .kid {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: calc(14 * var(--u));
+      }
+      /* Sideways: the picture, the sliders, and the three buttons down the right. */
+      html[data-wide] #settings .kid {
+        flex-direction: row;
+        align-items: center;
+      }
+      /* (Hidden wins over every layout below, sideways ones included.) */
+      #settings [hidden] {
+        display: none !important;
+      }
+      #settings .preview {
+        position: relative;
+        overflow: hidden;
+        height: var(--set-preview-h);
+        border-radius: calc(16 * var(--u));
+        background: var(--set-ground);
+        box-shadow: inset 0 0 0 calc(3 * var(--u)) rgb(255 255 255 / 60%);
+      }
+      html[data-wide] #settings .preview {
+        width: calc(160 * var(--u));
+        flex: none;
+      }
+      #settings .preview > * {
+        position: absolute;
+        left: 50%;
+      }
+      #settings .apple {
+        width: var(--set-apple);
+        height: var(--set-apple);
+        margin-left: calc(var(--set-apple) / -2);
+        top: calc(var(--set-touch) - var(--set-lift) - var(--set-apple) * 0.6);
+        transition: top 0.12s ease-out;
+      }
+      #settings .apple .fruit {
+        fill: var(--set-apple-colour);
+      }
+      #settings .apple .leaf {
+        fill: var(--set-leaf);
+      }
+      #settings .apple .stem {
+        fill: none;
+        stroke: #8b5e3c;
+        stroke-width: 2.5;
+        stroke-linecap: round;
+      }
+      #settings .apple .shine {
+        fill: rgb(255 255 255 / 55%);
+      }
+      /* A dotted line from her fingertip up to where it lands. */
+      #settings .line {
+        width: 0;
+        top: calc(var(--set-touch) - var(--set-lift));
+        height: var(--set-lift);
+        border-left: calc(3 * var(--u)) dotted rgb(255 255 255 / 90%);
+        margin-left: calc(-1.5 * var(--u));
+        transition:
+          top 0.12s ease-out,
+          height 0.12s ease-out;
+      }
+      #settings .finger {
+        width: var(--set-finger);
+        top: calc(var(--set-touch) - var(--set-finger) / 2);
+        bottom: calc(-1 * var(--set-finger));
+        margin-left: calc(var(--set-finger) / -2);
+        border-radius: calc(var(--set-finger) / 2) calc(var(--set-finger) / 2) 0 0;
+        background: var(--set-skin);
+        box-shadow:
+          inset calc(-4 * var(--u)) 0 0 rgb(0 0 0 / 8%),
+          0 calc(2 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 20%);
+      }
+      #settings .nail {
+        position: absolute;
+        left: 22%;
+        right: 22%;
+        top: 10%;
+        height: calc(var(--set-finger) * 0.45);
+        border-radius: 45% 45% 30% 30%;
+        background: rgb(255 255 255 / 55%);
+      }
+      #settings .ring {
+        width: var(--set-ring);
+        height: var(--set-ring);
+        margin-left: calc(var(--set-ring) / -2);
+        top: calc(var(--set-touch) - var(--set-ring) / 2);
+        box-sizing: border-box;
+        border: var(--set-ring-line) solid var(--set-ring-colour);
+        border-radius: 50%;
+        box-shadow:
+          0 0 0 1px rgb(0 0 0 / 18%),
+          inset 0 0 0 1px rgb(0 0 0 / 18%);
+      }
+      #settings:not([data-off]) .ring,
+      #settings[data-off] .line {
+        display: none;
+      }
+      #settings .controls {
+        display: flex;
+        flex-direction: column;
+        gap: calc(14 * var(--u));
+      }
+      html[data-wide] #settings .controls {
+        width: calc(240 * var(--u));
+        gap: calc(6 * var(--u));
+      }
+      #settings .aim,
+      #settings .volume {
+        display: flex;
+        align-items: center;
+        gap: calc(8 * var(--u));
+      }
+      /* The volumes a little smaller than the aim's: three of them under it. */
+      #settings .volume .end {
+        width: calc(32 * var(--u));
+        font-size: calc(24 * var(--u));
+        text-align: center;
+      }
+      #settings .volume input[type='range'] {
+        height: var(--set-volume);
+      }
+      #settings .end {
+        font-size: calc(28 * var(--u));
+        line-height: 1;
+      }
+      #settings input[type='range'] {
+        flex: 1;
+        min-width: 0;
+        height: var(--set-slider);
+        margin: 0;
+        background: transparent;
+        appearance: none;
+        touch-action: none;
+        cursor: pointer;
+      }
+      #settings input[type='range']::-webkit-slider-runnable-track {
+        height: calc(14 * var(--u));
+        border-radius: calc(7 * var(--u));
+        background: linear-gradient(to right, #9b7fc4 0 var(--fill), #e6def2 var(--fill) 100%);
+      }
+      #settings input[type='range']::-moz-range-track {
+        height: calc(14 * var(--u));
+        border-radius: calc(7 * var(--u));
+        background: linear-gradient(to right, #9b7fc4 0 var(--fill), #e6def2 var(--fill) 100%);
+      }
+      #settings input[type='range']::-webkit-slider-thumb {
+        appearance: none;
+        width: var(--set-thumb);
+        height: var(--set-thumb);
+        margin-top: calc((14 * var(--u) - var(--set-thumb)) / 2);
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #9b7fc4;
+        box-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 25%);
+      }
+      #settings input[type='range']::-moz-range-thumb {
+        width: var(--set-thumb);
+        height: var(--set-thumb);
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #9b7fc4;
+        box-shadow: 0 calc(2 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 25%);
+      }
+      #settings .buttons {
+        display: flex;
+        justify-content: space-between;
+      }
+      html[data-wide] #settings .buttons {
+        flex-direction: column;
+        gap: calc(10 * var(--u));
+      }
+      #settings .buttons button,
+      #settings .grown .back {
+        width: var(--set-button);
+        height: var(--set-button);
+        padding: 0;
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        font-size: calc(34 * var(--u));
+        font-weight: 700;
+        line-height: 1;
+        color: #fff;
+        box-shadow: 0 calc(3 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 20%);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #settings .reset {
+        background: #f2a65a;
+      }
+      #settings .done,
+      #settings .back {
+        background: #7fd48a;
+      }
+      /*
+       * The grown-ups' 🔒 (queue 44): pressed and held (settings.grownUps.holdS), a ring fills round
+       * it; let go early and it empties. Quiet: grey, not a colour that calls to her.
+       */
+      #settings .gate {
+        position: relative;
+        background: #c9c3d6;
+        font-size: calc(28 * var(--u));
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      #settings .gate .fill {
+        position: absolute;
+        inset: calc(-4 * var(--u));
+        border-radius: 50%;
+        background: conic-gradient(#9b7fc4 calc(var(--hold, 0) * 360deg), transparent 0);
+        mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+        pointer-events: none;
+      }
+      #settings .gate .lock {
+        position: relative;
+        pointer-events: none;
+      }
+      /* The grown-ups' page and the confirm: plain words, for a grown-up to read. */
+      #settings .grown,
+      #settings .confirm {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: calc(12 * var(--u));
+        min-width: calc(260 * var(--u));
+        font-size: calc(17 * var(--u));
+      }
+      /* Sideways (short): its three buttons in a row. */
+      html[data-wide] #settings .grown {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        min-width: calc(440 * var(--u));
+      }
+      html[data-wide] #settings .grown h2,
+      html[data-wide] #settings .grown .note,
+      html[data-wide] #settings .grown .back {
+        grid-column: 1 / -1;
+      }
+      html[data-wide] #settings .grown .back {
+        justify-self: center;
+      }
+      #settings h2 {
+        margin: 0;
+        font-size: calc(20 * var(--u));
+        text-align: center;
+      }
+      #settings .grown > button:not(.back),
+      #settings .choices button {
+        min-height: calc(56 * var(--u));
+        padding: 0 calc(16 * var(--u));
+        border: none;
+        border-radius: calc(16 * var(--u));
+        background: #efe9f7;
+        color: var(--set-ink);
+        font:
+          600 calc(18 * var(--u)) system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #settings .grown .start-over,
+      #settings .choices .yes {
+        background: #f6c9c9;
+      }
+      #settings .grown .back {
+        align-self: center;
+      }
+      #settings .note {
+        margin: 0;
+        min-height: 1.3em;
+        text-align: center;
+      }
+      #settings .note[data-refused] {
+        color: #b3261e;
+      }
+      #settings .ask {
+        margin: 0;
+        line-height: 1.4;
+      }
+      #settings .choices {
+        display: flex;
+        gap: calc(12 * var(--u));
+      }
+      #settings .choices button {
+        flex: 1;
+      }
+      #settings .grown button:active,
+      #settings .choices button:active {
+        transform: scale(0.96);
+      }
+      #settings .buttons button:active,
+      #settings .grown .back:active {
+        transform: scale(0.92);
+      }
+      /*
+       * The pause button (Brandon, Dec 13): small and quiet in the bottom-left corner, so a grown-up
+       * (or she) can pause without the phone's back gesture. Half see-through white with two soft
+       * bars drawn (not the ⏸ character, which a phone may draw as a loud emoji); the same pause as
+       * the back gesture. Clear of the grown-ups' secret taps in the top corners. Hidden while
+       * paused, on the title, and wherever that corner holds something of the screen's own.
+       */
+      #pause {
+        position: fixed;
+        left: max(calc(16 * var(--u)), env(safe-area-inset-left));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(7 * var(--u));
+        align-items: center;
+        justify-content: center;
+        width: calc(56 * var(--u));
+        height: calc(56 * var(--u));
+        padding: 0;
+        border: calc(3 * var(--u)) solid rgb(255 255 255 / 85%);
+        border-radius: 50%;
+        background: rgb(255 255 255 / 45%);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #pause span {
+        width: calc(7 * var(--u));
+        height: calc(22 * var(--u));
+        border-radius: calc(3 * var(--u));
+        background: #9b7fc4;
+        pointer-events: none;
+      }
+      #pause:active {
+        transform: scale(0.92);
+      }
+      #pause[hidden],
+      body[data-paused] #pause,
+      body[data-level-up] #pause,
+      body[data-title]:not([data-title='going']) #pause {
+        display: none;
+      }
+      /* In class the map, the ✓ and the hearts step aside: the door, top right, is the way out. */
+      body[data-school] #pause,
+      body[data-school] #map,
+      body[data-school] #done,
+      body[data-school] #hearts {
+        visibility: hidden;
+      }
+      #school[hidden],
+      #answers[hidden],
+      #star[hidden],
+      #after[hidden],
+      #leave[hidden] {
+        display: none;
+      }
+      /*
+       * The owl's three big number buttons, along the bottom while he asks: big, round-cornered
+       * and easy to tap, the numbers big enough to read across the room. A wrong one wobbles
+       * gently; the right one glows green and bounces, the others fade back.
+       */
+      #answers {
+        position: fixed;
+        left: 50%;
+        bottom: max(calc(22 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(14 * var(--u));
+        translate: -50% 0;
+        animation: answers-in 0.35s ease-out;
+      }
+      @keyframes answers-in-side {
+        from {
+          opacity: 0;
+          translate: calc(30 * var(--u)) 0;
+        }
+      }
+      #answers .answer {
+        width: calc(84 * var(--u));
+        height: calc(84 * var(--u));
+        padding: 0;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: calc(26 * var(--u));
+        background: #fff6e6;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        color: #6b2d4a;
+        font:
+          900 calc(52 * var(--u))/1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          background 0.2s,
+          opacity 0.3s;
+      }
+      #answers .answer:disabled {
+        cursor: default;
+      }
+      #answers .answer:active:not(:disabled) {
+        transform: scale(0.92);
+      }
+      #answers .answer.wobble {
+        animation: wobble 0.55s ease-in-out;
+      }
+      #answers .answer.right {
+        background: #7fd48a;
+        color: #fff;
+        animation: right-bounce 0.5s ease-out;
+      }
+      #answers .answer.dim {
+        opacity: 0.35;
+      }
+      @keyframes answers-in {
+        from {
+          opacity: 0;
+          translate: -50% calc(30 * var(--u));
+        }
+      }
+      @keyframes wobble {
+        20% {
+          rotate: -9deg;
+        }
+        40% {
+          rotate: 8deg;
+        }
+        60% {
+          rotate: -5deg;
+        }
+        80% {
+          rotate: 3deg;
+        }
+      }
+      @keyframes right-bounce {
+        40% {
+          scale: 1.18;
+        }
+      }
+      /*
+       * The gold star at the end of a lesson: big, in the middle, with a white sticker edge; it
+       * pops in with a turn, then pulses and wiggles till she taps it (src/view/starSwoop.ts sets
+       * the timings and sizes from the data as --vars, and draws its swoop into the 📖).
+       */
+      #star {
+        position: fixed;
+        left: 50%;
+        top: 46%;
+        width: calc(200 * var(--u));
+        height: calc(200 * var(--u));
+        translate: -50% -50%;
+        pointer-events: none;
+        filter: drop-shadow(0 calc(6 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 25%));
+        animation: star-pop var(--star-ready) cubic-bezier(0.3, 1.6, 0.5, 1);
+      }
+      #star svg {
+        width: 100%;
+        height: 100%;
+      }
+      #star.waiting svg {
+        animation: star-invite var(--star-pulse-s) ease-in-out infinite;
+      }
+      @keyframes star-pop {
+        from {
+          scale: 0;
+          rotate: -160deg;
+        }
+      }
+      /* Tap me: a swell and a wiggle. */
+      @keyframes star-invite {
+        20% {
+          rotate: calc(-1 * var(--star-wiggle));
+        }
+        45% {
+          scale: var(--star-pulse);
+          rotate: var(--star-wiggle);
+        }
+        70% {
+          rotate: calc(-0.5 * var(--star-wiggle));
+        }
+      }
+      /* A tap anywhere takes the star: a clear button over the whole classroom. */
+      #star-tap {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #star-tap[hidden] {
+        display: none;
+      }
+      /* Its trail as it swoops to the 📖: four-pointed twinkles that pop, then fade as they turn. */
+      .sparkle {
+        position: fixed;
+        z-index: 26;
+        width: var(--sparkle);
+        height: var(--sparkle);
+        translate: -50% -50%;
+        background: currentcolor;
+        clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+        filter: drop-shadow(0 0 calc(4 * var(--u)) rgb(255 210 61 / 90%));
+        pointer-events: none;
+        animation: twinkle var(--sparkle-s) ease-out forwards;
+      }
+      @keyframes twinkle {
+        from {
+          scale: 0.4;
+        }
+        25% {
+          scale: 1.15;
+        }
+        to {
+          opacity: 0;
+          scale: 0.2;
+          rotate: 120deg;
+        }
+      }
+      /* The door back out of class: the map button's place and size, warm wood, with a door. */
+      #leave {
+        position: fixed;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        top: max(calc(14 * var(--u)), env(safe-area-inset-top));
+        width: calc(72 * var(--u));
+        height: calc(72 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #ebc39a;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        font-size: calc(34 * var(--u));
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #leave:active {
+        transform: scale(0.92);
+      }
+      /*
+       * After the gold star, two big picture buttons along the bottom, under the star (she can't
+       * read yet; the owl asks out loud): 🔁 another lesson, and 🚪 out of the door, pulsing.
+       */
+      #after {
+        position: fixed;
+        left: 50%;
+        bottom: max(calc(26 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(28 * var(--u));
+        translate: -50% 0;
+        animation: answers-in 0.35s ease-out;
+      }
+      #after button {
+        width: calc(104 * var(--u));
+        height: calc(104 * var(--u));
+        padding: 0;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        font-size: calc(52 * var(--u));
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #another {
+        background: #bfe3ff;
+      }
+      #out {
+        background: #ebc39a;
+        animation: pulse 1.1s ease-in-out infinite;
+      }
+      #after button:active {
+        transform: scale(0.92);
+      }
+      /*
+       * A words lesson (queue item 19; src/view/wordLesson.ts sets the sizes from the data as
+       * --vars): a cream card on her desk, just above what she chooses from, with the word (big,
+       * plain lower case), a first sound's letter, or spelling's picture and a slot per letter;
+       * along the bottom three big picture buttons, or the letter tiles to drag up into the slots.
+       */
+      #words[hidden] {
+        display: none;
+      }
+      #words .probe {
+        position: fixed;
+        width: calc(100 * var(--u));
+        height: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #words .card {
+        --below: calc(max(calc(22 * var(--u)), env(safe-area-inset-bottom)) + var(--choice-px));
+        position: fixed;
+        left: 50%;
+        bottom: calc(var(--below) + 24 * var(--u));
+        box-sizing: border-box;
+        display: flex;
+        min-width: var(--card-width);
+        flex-direction: column;
+        align-items: center;
+        gap: calc(12 * var(--u));
+        padding: var(--card-pad);
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: calc(26 * var(--u));
+        background: #fff6e6;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        color: #6b2d4a;
+        font-family: var(--word-font);
+        translate: -50% 0;
+      }
+      #words .card.spell {
+        --below: calc(max(calc(26 * var(--u)), env(safe-area-inset-bottom)) + var(--tile-px));
+      }
+      #words .card.sound,
+      #words .card.spell {
+        cursor: pointer;
+      }
+      #words .card.in {
+        animation: card-in 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      @keyframes card-in {
+        from {
+          opacity: 0;
+          scale: 0.4;
+        }
+      }
+      #words .word,
+      #words .letter {
+        padding: 0 0.12em;
+        font-weight: 700;
+        line-height: 1.05;
+        letter-spacing: 0.05em;
+      }
+      #words .word {
+        font-size: var(--word-px);
+      }
+      #words .letter {
+        font-size: var(--sound-px);
+      }
+      #words .pic {
+        display: grid;
+        place-items: center;
+        line-height: 1;
+      }
+      #words .pic svg,
+      #words .pic img {
+        width: 100%;
+        height: 100%;
+      }
+      #words .card > .pic {
+        width: var(--picture-px);
+        height: var(--picture-px);
+        font-size: calc(var(--picture-px) * 0.85);
+      }
+      #words .slots {
+        display: flex;
+        gap: calc(10 * var(--u));
+      }
+      #words .slot {
+        box-sizing: border-box;
+        display: grid;
+        width: var(--slot-px);
+        height: var(--slot-px);
+        place-items: center;
+        border: calc(4 * var(--u)) dashed #d9b08c;
+        border-radius: calc(16 * var(--u));
+        background: rgb(255 255 255 / 55%);
+        font: 700 var(--tile-letter-px) / 1 var(--word-font);
+      }
+      #words .slot.filled {
+        border: calc(4 * var(--u)) solid #fff;
+        background: #ffe3a3;
+      }
+      #words .slot.pop {
+        animation: right-bounce 0.35s ease-out;
+      }
+      #words.right .slot {
+        background: #7fd48a;
+        color: #fff;
+      }
+      /* The three pictures, along the bottom where the number buttons go. */
+      #words .pictures {
+        position: fixed;
+        left: 50%;
+        bottom: max(calc(22 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: calc(14 * var(--u));
+        translate: -50% 0;
+      }
+      #words .pictures:not(.up),
+      #words .tiles:not(.up) {
+        display: none;
+      }
+      #words .pictures.up,
+      #words .tiles.up {
+        animation: answers-in 0.35s ease-out;
+      }
+      #words .choice {
+        display: grid;
+        width: var(--choice-px);
+        height: var(--choice-px);
+        padding: 0;
+        place-items: center;
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: calc(26 * var(--u));
+        background: #fff6e6;
+        box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 22%);
+        /* Solid: Chrome draws a colour emoji with its text colour's alpha, and a disabled button's
+           is faint grey (the right picture would fade as she got it). */
+        color: #000;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition:
+          background 0.2s,
+          opacity 0.3s;
+      }
+      #words .choice .pic {
+        width: var(--choice-picture-px);
+        height: var(--choice-picture-px);
+        font-size: calc(var(--choice-picture-px) * 0.9);
+      }
+      #words .choice:disabled {
+        cursor: default;
+      }
+      #words .choice:active:not(:disabled) {
+        transform: scale(0.92);
+      }
+      #words .choice.wobble {
+        animation: wobble var(--word-wobble-s) ease-in-out;
+      }
+      #words .choice.right {
+        background: #7fd48a;
+        animation: right-bounce 0.5s ease-out;
+      }
+      #words .choice.dim {
+        opacity: 0.35;
+      }
+      /* The letter tiles: chunky, warm yellow, a letter each; one she's holding rides above her finger. */
+      #words .tiles {
+        position: fixed;
+        left: 50%;
+        bottom: max(calc(26 * var(--u)), env(safe-area-inset-bottom));
+        display: flex;
+        gap: var(--tile-gap);
+        translate: -50% 0;
+      }
+      #words .tile,
+      #words .held {
+        box-sizing: border-box;
+        display: grid;
+        width: var(--tile-px);
+        height: var(--tile-px);
+        place-items: center;
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: calc(16 * var(--u));
+        background: #ffe3a3;
+        box-shadow: 0 calc(3 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 22%);
+        color: #6b2d4a;
+        font: 700 var(--tile-letter-px) / 1 var(--word-font);
+        cursor: grab;
+        touch-action: none;
+      }
+      /* Where a tile was: an empty dashed place (lifted, or in a slot now). */
+      #words .tile.lifted,
+      #words .tile[data-used] {
+        border-style: dashed;
+        border-color: rgb(255 255 255 / 70%);
+        background: transparent;
+        box-shadow: none;
+        color: transparent;
+      }
+      #words .held {
+        position: fixed;
+        z-index: 30;
+        translate: -50% -50%;
+        scale: 1.15;
+        box-shadow: 0 calc(8 * var(--u)) calc(16 * var(--u)) rgb(0 0 0 / 28%);
+        pointer-events: none;
+      }
+      #words .held.back {
+        scale: 1;
+        transition:
+          left var(--word-back-s) ease-out,
+          top var(--word-back-s) ease-out,
+          scale var(--word-back-s) ease-out;
+      }
+      #words .held.wobble {
+        animation: wobble var(--word-wobble-s) ease-in-out;
+      }
+      /* The sticker book's button in class, under the door: a cover with a book on it. */
+      #book-open {
+        position: fixed;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        top: calc(max(calc(14 * var(--u)), env(safe-area-inset-top)) + 84 * var(--u));
+        width: calc(72 * var(--u));
+        height: calc(72 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #e58fb0;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        font-size: calc(34 * var(--u));
+        line-height: 1;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #book-open:active {
+        transform: scale(0.92);
+      }
+      /*
+       * The sticker book (src/view/stickerBook.ts sets its sizes, colours and timings from the data
+       * as --vars): over the classroom, dimmed behind; the page of rows, and the three to pick
+       * from below it (beside it on a wide screen); a big ✓ to shut it; the prize box.
+       */
+      #book {
+        position: fixed;
+        inset: 0;
+        z-index: 24;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        /* Upright, clear of the ✓ in the corner below. */
+        padding-bottom: calc(96 * var(--u));
+        background: var(--book-dim);
+        touch-action: none;
+        animation: book-in 0.3s ease-out;
+      }
+      /* (Hidden wins over each part's own display.) */
+      #book[hidden],
+      #book [hidden] {
+        display: none !important;
+      }
+      @keyframes book-in {
+        from {
+          opacity: 0;
+        }
+      }
+      /* A present from the calendar on the ranch: just its box, none of the book's page. */
+      #book.gift .spread {
+        display: none;
+      }
+      #book .probe {
+        position: absolute;
+        width: calc(100 * var(--u));
+        height: 0;
+        visibility: hidden;
+      }
+      #book .spread {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: calc(14 * var(--u));
+        max-width: calc(100vw - 2 * 12 * var(--u));
+      }
+      #book .page {
+        box-sizing: border-box;
+        width: min(var(--page-w), calc(100vw - 2 * 12 * var(--u)));
+        padding: calc(10 * var(--u));
+        border: calc(8 * var(--u)) solid var(--book-cover);
+        border-radius: calc(22 * var(--u));
+        background: var(--book-page);
+        box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgb(0 0 0 / 28%);
+      }
+      #book .rows {
+        max-height: calc(var(--row-h) * var(--rows-shown));
+        overflow-y: auto;
+        scrollbar-width: none;
+        touch-action: pan-y;
+      }
+      #book .row {
+        position: relative;
+        height: var(--row-h);
+        border-bottom: calc(3 * var(--u)) dashed var(--book-line);
+      }
+      #book .row:last-child {
+        border-bottom: none;
+      }
+      /* The row she's filling glows. */
+      #book .row.now {
+        border-radius: calc(16 * var(--u));
+        background: color-mix(in srgb, var(--book-glow) 35%, transparent);
+        box-shadow: inset 0 0 0 calc(3 * var(--u)) var(--book-glow);
+      }
+      #book .sticker {
+        --s: var(--sticker);
+        display: block;
+        width: var(--s);
+        height: var(--s);
+      }
+      #book .row .sticker {
+        position: absolute;
+        left: calc(var(--x) * (100% - var(--s)));
+        top: calc(var(--y) * (100% - var(--s)));
+        rotate: var(--tilt);
+      }
+      /* In the row she's filling: hers to pick up again and move (never a scroll instead). */
+      #book .row .sticker.movable {
+        cursor: grab;
+        touch-action: none;
+      }
+      #book .sticker img {
+        width: 100%;
+        height: 100%;
+        filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 25%));
+      }
+      /* The stand-in: an emoji on a soft pastel blob with a thick white sticker edge. */
+      #book .sticker .face {
+        box-sizing: border-box;
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        border: calc(var(--s) * 0.08) solid var(--book-edge);
+        border-radius: 42%;
+        background:
+          radial-gradient(circle at 32% 28%, rgb(255 255 255 / 70%) 0 12%, transparent 45%),
+          var(--blob);
+        box-shadow: 0 calc(2 * var(--u)) calc(5 * var(--u)) rgb(0 0 0 / 22%);
+      }
+      #book .sticker .emoji {
+        font-size: calc(var(--s) * 0.5);
+        line-height: 1;
+      }
+      /* Just stuck: it presses down, squashed flat and wide, and springs back. */
+      #book .row .sticker.squish {
+        animation: squish var(--squish) ease-out;
+      }
+      @keyframes squish {
+        0% {
+          scale: var(--lift);
+        }
+        35% {
+          scale: var(--squish-wide) var(--squish-flat);
+        }
+        70% {
+          scale: 0.96 1.05;
+        }
+      }
+      #book .picks {
+        display: flex;
+        gap: calc(18 * var(--u));
+        min-height: var(--pick);
+      }
+      /* Cued (her first time in the book, queue 40): a soft glowing tray round the three. */
+      #book .picks.cued {
+        border-radius: calc(28 * var(--u));
+      }
+      #book .picks .sticker {
+        --s: var(--pick);
+        cursor: grab;
+        touch-action: none;
+        animation:
+          pick-up var(--float) cubic-bezier(0.3, 1.5, 0.5, 1) backwards,
+          bob var(--bob) ease-in-out var(--float) infinite;
+      }
+      @keyframes pick-up {
+        from {
+          opacity: 0;
+          translate: 0 calc(60 * var(--u));
+        }
+      }
+      @keyframes bob {
+        50% {
+          translate: 0 calc(-6 * var(--u));
+        }
+      }
+      /* Once she's taken one, the others float away. */
+      #book .picks .sticker.gone {
+        animation: float-away 0.4s ease-in forwards;
+        pointer-events: none;
+      }
+      @keyframes float-away {
+        to {
+          opacity: 0;
+          translate: 0 calc(-40 * var(--u));
+          scale: 0.6;
+        }
+      }
+      /* On her finger: lifted, bigger, with a deeper shadow. */
+      #book .sticker.held {
+        --s: var(--sticker);
+        position: fixed;
+        z-index: 2;
+        translate: -50% -50%;
+        scale: var(--lift);
+        pointer-events: none;
+        filter: drop-shadow(0 calc(10 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 30%));
+      }
+      #book .sticker.held.back {
+        transition:
+          left var(--back) ease-in-out,
+          top var(--back) ease-in-out;
+      }
+      #book .shut {
+        position: fixed;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        width: calc(84 * var(--u));
+        height: calc(84 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        color: #fff;
+        font:
+          900 calc(48 * var(--u))/1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #book .shut.ready {
+        animation: pulse 1.1s ease-in-out infinite;
+      }
+      #book .shut:active,
+      #book .take:active {
+        transform: scale(0.92);
+      }
+      /*
+       * The prize box (queue 42): a pink present seen from a little above (--box-down) and turned
+       * (--box-turn), its four sides hinged at its floor and its lid on top, a gold ribbon round
+       * it, a bow on top and one tail hanging down its front, glowing (the bow and tail always face
+       * her). Pulled loose (.untied), the ribbon slides off, the lid pops, the sides fall open flat
+       * and the prize rises out, sparkling; then its ✓ comes.
+       */
+      #book .prize {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(18 * var(--u));
+        background: var(--book-dim);
+        animation: book-in 0.25s ease-out;
+      }
+      #book .prize .box {
+        position: relative;
+        width: calc(300 * var(--u));
+        height: calc(270 * var(--u));
+        perspective: calc(900 * var(--u));
+        animation: box-in 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+      }
+      @keyframes box-in {
+        from {
+          translate: 0 calc(40 * var(--u));
+          scale: 0.6;
+          opacity: 0;
+        }
+      }
+      #book .prize .cube {
+        position: absolute;
+        left: 50%;
+        bottom: calc(80 * var(--u));
+        transform-style: preserve-3d;
+        transform: rotateX(calc(-1 * var(--box-down))) rotateY(var(--box-turn));
+      }
+      #book .prize .cube > * {
+        position: absolute;
+        box-sizing: border-box;
+      }
+      #book .prize .floor {
+        left: calc(var(--box-across) / -2);
+        top: calc(var(--box-deep) / -2);
+        width: var(--box-across);
+        height: var(--box-deep);
+        border-radius: calc(6 * var(--u));
+        background: color-mix(in srgb, var(--prize-box) 78%, #000);
+        transform: rotateX(90deg);
+      }
+      #book .prize .side {
+        left: calc(var(--w) / -2);
+        bottom: 0;
+        width: var(--w);
+        height: var(--box-tall);
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: calc(6 * var(--u));
+        background: var(--prize-box);
+        transform-origin: 50% 100%;
+        transform: var(--at) rotateX(0deg);
+        transition: transform var(--sides) cubic-bezier(0.55, 0, 0.6, 1.3) var(--sides-at);
+      }
+      #book .prize .front {
+        --w: var(--box-across);
+        --at: translateZ(calc(var(--box-deep) / 2)) rotateY(0deg);
+      }
+      #book .prize .back {
+        --w: var(--box-across);
+        --at: translateZ(calc(var(--box-deep) / -2)) rotateY(180deg);
+        filter: brightness(0.88);
+      }
+      #book .prize .left {
+        --w: var(--box-deep);
+        --at: translateX(calc(var(--box-across) / -2)) rotateY(-90deg);
+        filter: brightness(0.93);
+      }
+      #book .prize .right {
+        --w: var(--box-deep);
+        --at: translateX(calc(var(--box-across) / 2)) rotateY(90deg);
+        filter: brightness(0.93);
+      }
+      #book .prize.untied .side {
+        transform: var(--at) rotateX(-90deg);
+      }
+      /*
+       * The ribbon (round 2, Brandon, Dec 14: "a box with a ribbon wrapped around"): a band down the
+       * middle of each side, the two crossing on the lid, so it reads as one ribbon round the box
+       * both ways. Untied, the bands slip off: down off the sides, out to the lid's edges.
+       */
+      #book .prize .band {
+        position: absolute;
+        top: calc(-4 * var(--u));
+        bottom: calc(-4 * var(--u));
+        left: 41%;
+        width: 18%;
+        background: var(--prize-ribbon);
+        box-shadow: inset calc(2 * var(--u)) 0 0 rgb(255 255 255 / 45%);
+      }
+      #book .prize .lid .band {
+        top: 0;
+        bottom: 0;
+      }
+      #book .prize .band.across {
+        top: 41%;
+        bottom: auto;
+        left: 0;
+        width: 100%;
+        height: 18%;
+        box-shadow: inset 0 calc(2 * var(--u)) 0 rgb(255 255 255 / 45%);
+      }
+      #book .prize.untied .side .band {
+        animation: band-down var(--bands) ease-in var(--bands-at) forwards;
+      }
+      @keyframes band-down {
+        15% {
+          translate: 0 calc(4 * var(--u));
+          scale: 1.12 1;
+        }
+        80% {
+          opacity: 1;
+        }
+        to {
+          translate: 0 calc(var(--box-tall) * 1.6);
+          scale: 1.12 1;
+          opacity: 0;
+        }
+      }
+      #book .prize.untied .lid .band {
+        animation: band-off-lid var(--bands) ease-in var(--bands-at) forwards;
+      }
+      @keyframes band-off-lid {
+        15% {
+          scale: 1.1 1;
+        }
+        70% {
+          opacity: 1;
+        }
+        to {
+          translate: 0 110%;
+          scale: 1.1 1;
+          opacity: 0;
+        }
+      }
+      #book .prize.untied .lid .band.across {
+        animation-name: band-off-lid-across;
+      }
+      @keyframes band-off-lid-across {
+        15% {
+          scale: 1 1.1;
+        }
+        70% {
+          opacity: 1;
+        }
+        to {
+          translate: 110% 0;
+          scale: 1 1.1;
+          opacity: 0;
+        }
+      }
+      #book .prize .lid {
+        left: calc(var(--box-across) / -2 - 6 * var(--u));
+        top: calc(var(--box-deep) / -2 - 6 * var(--u));
+        width: calc(var(--box-across) + 12 * var(--u));
+        height: calc(var(--box-deep) + 12 * var(--u));
+        border: calc(4 * var(--u)) solid #fff;
+        border-radius: calc(8 * var(--u));
+        background: color-mix(in srgb, var(--prize-box) 88%, #fff);
+        transform: translate3d(0, calc(-1 * var(--box-tall)), 0) rotateX(90deg) rotateZ(0deg);
+      }
+      #book .prize.untied .lid {
+        animation: lid-pop var(--lid) cubic-bezier(0.3, 0.9, 0.6, 1) var(--lid-at) forwards;
+      }
+      @keyframes lid-pop {
+        to {
+          transform: translate3d(
+              calc(110 * var(--u)),
+              calc(-1 * var(--box-tall) - 150 * var(--u)),
+              0
+            )
+            rotateX(60deg) rotateZ(50deg);
+          opacity: 0;
+        }
+      }
+      /* The bow faces her whatever the box's turn: its turn and tilt undone. */
+      /* (Its knot, the picture's middle, exactly over the lid's middle: where the bands cross.) */
+      #book .prize .bow {
+        left: calc(-50 * var(--u));
+        top: calc(-30 * var(--u));
+        width: calc(100 * var(--u));
+        height: calc(60 * var(--u));
+        color: var(--prize-ribbon);
+        /* (Then toward her in its own space: drawn over the lid, never half through it.) */
+        transform: translate3d(0, calc(-1 * var(--box-tall)), 0) rotateY(calc(-1 * var(--box-turn)))
+          rotateX(var(--box-down)) translateZ(calc(36 * var(--u)));
+      }
+      #book .prize .bow svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      #book .prize .bow g {
+        transform-box: view-box;
+        transform-origin: 50% 50%;
+        transition: transform 0.12s ease-out;
+      }
+      /* Pulling the end draws its loop (the right one) through the knot; the other gives a little. */
+      #book .prize .bow .loop.right {
+        transform: scale(calc(1 - 0.8 * var(--pulled, 0)), calc(1 - 0.4 * var(--pulled, 0)));
+      }
+      #book .prize .bow .loop.left {
+        transform: scale(calc(1 - 0.15 * var(--pulled, 0)));
+      }
+      /* Undone: the loops pull through, the knot opens, the ends go limp and slide away. */
+      #book .prize.untied .bow .loop {
+        animation: undo calc(var(--bow) * 0.5) ease-in forwards;
+      }
+      #book .prize.untied .bow .knot {
+        animation: undo calc(var(--bow) * 0.4) ease-in calc(var(--bow) * 0.3) forwards;
+      }
+      @keyframes undo {
+        to {
+          transform: scale(0);
+          opacity: 0;
+        }
+      }
+      #book .prize.untied .bow .other-end {
+        animation: limp var(--bow) ease-in calc(var(--bow) * 0.2) forwards;
+      }
+      @keyframes limp {
+        to {
+          transform: translate(-14%, 50%) rotate(25deg);
+          opacity: 0;
+        }
+      }
+      /*
+       * The bow's loose end: from under the knot over the lid to its front edge (.end-top, lying on
+       * the lid), then down the front (.tail, lying on it: the one she pulls), glowing.
+       */
+      #book .prize .end-top {
+        position: absolute;
+        left: calc(50% - 9 * var(--u));
+        top: 50%;
+        width: calc(18 * var(--u));
+        height: var(--end-long);
+        transform-origin: 50% 0;
+        rotate: calc(-1 * var(--end-turn));
+        background: var(--prize-ribbon);
+        box-shadow:
+          0 0 0 calc(2.5 * var(--u)) #fff,
+          0 0 0 calc(5 * var(--u)) var(--guide-glow);
+        animation: end-glow 1.1s ease-in-out infinite;
+      }
+      @keyframes end-glow {
+        50% {
+          box-shadow:
+            0 0 0 calc(2.5 * var(--u)) #fff,
+            0 0 0 calc(5 * var(--u)) color-mix(in srgb, var(--guide-glow) 35%, transparent);
+        }
+      }
+      #book .prize .tail {
+        position: absolute;
+        left: calc(50% + var(--end-across) - 32 * var(--u));
+        top: calc(-5 * var(--u));
+        width: calc(64 * var(--u));
+        height: calc(var(--box-tall) - 6 * var(--u));
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--prize-ribbon);
+        touch-action: none;
+        cursor: grab;
+        /* Held at the lid's edge, it swings and stretches toward her finger. */
+        transform-origin: 50% 0;
+        transform: rotate(calc(-1 * var(--pull-turn, 0deg))) scaleY(var(--pull-stretch, 1));
+        transition: transform var(--tail-back) cubic-bezier(0.3, 1.6, 0.5, 1);
+      }
+      #book .prize .tail.held {
+        transition: none;
+        cursor: grabbing;
+      }
+      #book .prize .tail svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        transform-origin: 50% 0;
+      }
+      #book .prize .tail .glow {
+        animation: tail-glow 1.1s ease-in-out infinite;
+      }
+      @keyframes tail-glow {
+        50% {
+          stroke-opacity: 0.35;
+        }
+      }
+      /* Waiting, it wiggles (`unbox.wiggleS`, now and then): pull me. */
+      #book .prize.wiggle .tail svg {
+        animation: tail-wiggle var(--wiggle) ease-in-out;
+      }
+      @keyframes tail-wiggle {
+        25% {
+          rotate: 9deg;
+        }
+        50% {
+          rotate: -7deg;
+        }
+        75% {
+          rotate: 4deg;
+        }
+      }
+      /* Undone, the end goes limp and slides off the box with the bow. */
+      #book .prize.untied .tail,
+      #book .prize.untied .end-top {
+        pointer-events: none;
+        animation: end-off var(--bow) ease-in forwards;
+      }
+      @keyframes end-off {
+        to {
+          translate: calc(8 * var(--u)) calc(50 * var(--u));
+          opacity: 0;
+        }
+      }
+      /* The box's items (one, or a holiday's several), each rising out in turn: --i its place, --ix
+         how far from the middle, --item its size. */
+      #book .prize .gift {
+        position: absolute;
+        left: 50%;
+        bottom: calc(80 * var(--u));
+        width: 0;
+        height: 0;
+        /* (Its items and sparkles never catch a finger meant for the ribbon under them.) */
+        pointer-events: none;
+      }
+      #book .prize .item {
+        position: absolute;
+        left: calc(var(--item) * -0.5);
+        bottom: 0;
+        width: var(--item);
+        height: var(--item);
+        translate: var(--ix) calc(40 * var(--u));
+        scale: 0.3;
+        opacity: 0;
+      }
+      #book .prize.untied .item {
+        animation: gift-up var(--rise) cubic-bezier(0.3, 1.6, 0.5, 1)
+          calc(var(--rise-at) + var(--i) * var(--item-gap)) forwards;
+      }
+      @keyframes gift-up {
+        from {
+          translate: var(--ix) calc(40 * var(--u));
+          scale: 0.3;
+          opacity: 1;
+        }
+        to {
+          translate: var(--ix) calc(-10 * var(--u));
+          scale: 1;
+          opacity: 1;
+        }
+      }
+      #book .prize .sparkles {
+        position: absolute;
+        left: var(--ix);
+        bottom: calc(var(--item) * 0.5 - 10 * var(--u));
+      }
+      #book .prize .sparkles span {
+        position: absolute;
+        left: calc(-14 * var(--u));
+        top: calc(-14 * var(--u));
+        font-size: calc(28 * var(--u));
+        line-height: 1;
+        color: var(--book-glow);
+        text-shadow: 0 0 calc(6 * var(--u)) #fff;
+        opacity: 0;
+      }
+      #book .prize.untied .sparkles span {
+        animation: sparkle-out var(--sparkle) ease-out
+          calc(var(--rise-at) + var(--i) * var(--item-gap)) forwards;
+      }
+      @keyframes sparkle-out {
+        0% {
+          translate: 0 0;
+          scale: 0.4;
+          opacity: 0;
+        }
+        25% {
+          opacity: 1;
+        }
+        100% {
+          translate: var(--dx) var(--dy);
+          scale: 1.2;
+          opacity: 0;
+        }
+      }
+      #book .prize .picture {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        place-items: center;
+        font-size: calc(96 * var(--u));
+        line-height: 1;
+        filter: drop-shadow(0 calc(4 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 25%));
+      }
+      #book .prize .picture svg {
+        width: 100%;
+        height: 100%;
+      }
+      #book .prize .take {
+        width: calc(96 * var(--u));
+        height: calc(96 * var(--u));
+        border: calc(5 * var(--u)) solid #fff;
+        border-radius: 50%;
+        background: #7fd48a;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+        color: #fff;
+        font:
+          900 calc(54 * var(--u))/1 system-ui,
+          sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+        animation: take-in 0.35s ease-out backwards;
+      }
+      /* Its place kept till it comes (the box doesn't jump as it does). */
+      #book .prize .take[hidden] {
+        display: block;
+        visibility: hidden;
+      }
+      @keyframes take-in {
+        from {
+          opacity: 0;
+          translate: 0 calc(30 * var(--u));
+        }
+      }
+      /*
+       * Sideways (a phone on its side, a tablet, a laptop: <html data-wide>, set by main.ts from
+       * the data, scene.page.wide). Everything keeps its size and moves to the sides, beside the
+       * subject: tools down the left under the tabs, the ✓ bottom right, cards with their buttons
+       * beside them. Drawn to fit a screen scene.page.wide.shortPx tall.
+       */
+      /* Its card: beside the tabs, not under them (under, it ran off a phone's short side). */
+      :root[data-wide] #card {
+        top: max(calc(12 * var(--u)), env(safe-area-inset-top));
+        left: calc(
+          max(calc(12 * var(--u)), env(safe-area-inset-left)) + var(--tabs, 1) *
+            (var(--tab-size) + 10 * var(--u)) + 8 * var(--u)
+        );
+        padding: calc(8 * var(--u)) calc(14 * var(--u));
+      }
+      :root[data-wide] #card .who,
+      :root[data-wide] #card .level-row {
+        margin-bottom: calc(4 * var(--u));
+      }
+      :root[data-wide] #card .need {
+        margin-top: calc(4 * var(--u));
+      }
+      /*
+       * The tray: a column down the left, under the tabs, its last tool in the bottom corner (on a
+       * screen too short for them all, a second column beside it). The basket's row opens along
+       * the bottom beside it, clear of the ✓.
+       */
+      :root[data-wide] #tray {
+        --tray-top: calc(
+          max(calc(12 * var(--u)), env(safe-area-inset-top)) + var(--tab-size) + 20 * var(--u)
+        );
+        top: var(--tray-top);
+        right: auto;
+        flex-flow: column wrap;
+        justify-content: flex-end;
+        align-items: flex-start;
+        align-content: flex-start;
+        column-gap: var(--tray-gap);
+      }
+      :root[data-wide] #tray .tool {
+        margin-right: 0;
+        margin-top: var(--tray-gap);
+        transition:
+          transform var(--tray-slide),
+          box-shadow var(--tray-slide),
+          opacity var(--tray-slide),
+          height var(--tray-slide),
+          margin var(--tray-slide);
+      }
+      :root[data-wide] #tray.open .tool.hand,
+      :root[data-wide] #tray.open .tool.brush {
+        width: var(--tray-button);
+        height: 0;
+        margin-top: 0;
+      }
+      :root[data-wide] #tray .row {
+        position: absolute;
+        left: calc(var(--tray-button) + var(--tray-gap));
+        bottom: 0;
+        box-sizing: border-box;
+        width: calc(
+          100vw - max(var(--tray-edge), env(safe-area-inset-left)) -
+            max(var(--tray-edge), env(safe-area-inset-right)) - var(--tray-clear) -
+            var(--tray-button) - var(--tray-gap)
+        );
+        justify-content: flex-start;
+      }
+      /*
+       * A mirror's buttons: a block down the left under the tabs, filling in columns from the
+       * bottom corner. Her mirror at home: her hair styles there, her shirts down the right
+       * between the hearts and the ✓, herself in the glass between them.
+       */
+      :root[data-wide] #mirror-tools:not([hidden]),
+      :root[data-wide] #mirror-tools[data-mirror='home']:not([hidden]) {
+        --mirror-top: calc(
+          max(calc(12 * var(--u)), env(safe-area-inset-top)) + var(--tab-size) + 20 * var(--u)
+        );
+        inset: 0;
+        display: block;
+        pointer-events: none;
+      }
+      :root[data-wide] #mirror-tools .group {
+        position: absolute;
+        top: var(--mirror-top);
+        bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
+        left: max(calc(12 * var(--u)), env(safe-area-inset-left));
+        display: flex;
+        flex-flow: column-reverse wrap;
+        align-content: flex-start;
+        gap: calc(10 * var(--u));
+      }
+      :root[data-wide] #mirror-tools[data-mirror='home'] .group {
+        gap: calc(6 * var(--u));
+      }
+      :root[data-wide] #mirror-tools .group ~ .group {
+        top: calc(max(calc(14 * var(--u)), env(safe-area-inset-top)) + 52 * var(--u));
+        bottom: calc(max(calc(16 * var(--u)), env(safe-area-inset-bottom)) + 96 * var(--u));
+        left: auto;
+        right: max(calc(16 * var(--u)), env(safe-area-inset-right));
+        flex-wrap: wrap-reverse;
+      }
+      :root[data-wide] #mirror-tools .wear {
+        pointer-events: auto;
+      }
+      /*
        * Her mirror at home, sideways: her hair styles in columns down the left, her open drawer's
-       * shirts in columns at the right (between the hearts and the ✓), its tabs in a row along the
-       * bottom, left of the ✓. Each rail scrolls along (with arrows) when it holds more than fits.
+       * shirts (or umbrellas: one kind's drawers are out at a time) in columns at the right
+       * (between the hearts and the ✓), its tabs in a row along the bottom, left of the ✓. Each
+       * rail scrolls along (with arrows) when it holds more than fits.
        */
       :root[data-wide] #mirror-tools[data-mirror='home'] .group.shelf {
         position: absolute;
@@ -3519,14 +5715,16 @@
         left: max(calc(12 * var(--u)), env(safe-area-inset-left));
         width: calc(192 * var(--u));
       }
-      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] {
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'],
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='umbrella'] {
         top: calc(max(calc(14 * var(--u)), env(safe-area-inset-top)) + 52 * var(--u));
         bottom: calc(max(calc(16 * var(--u)), env(safe-area-inset-bottom)) + 96 * var(--u));
         right: max(calc(16 * var(--u)), env(safe-area-inset-right));
         left: auto;
         width: calc(264 * var(--u));
       }
-      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='drawers'] {
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='drawers'],
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='umbrella-drawers'] {
         top: auto;
         bottom: max(calc(16 * var(--u)), env(safe-area-inset-bottom));
         right: calc(max(calc(16 * var(--u)), env(safe-area-inset-right)) + 96 * var(--u));
@@ -3534,7 +5732,8 @@
         width: calc(246 * var(--u));
       }
       :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='hair'] .rail,
-      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] .rail {
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] .rail,
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='umbrella'] .rail {
         align-self: stretch;
         flex-flow: column wrap;
         align-content: flex-start;
@@ -3543,7 +5742,8 @@
         flex-flow: column-reverse wrap;
       }
       /* The open drawer's shirts hug the right edge (fewer columns leave her mirror clear); a block too wide scrolls from its left. */
-      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] .rail {
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='shirt'] .rail,
+      :root[data-wide] #mirror-tools[data-mirror='home'] .shelf[data-row='umbrella'] .rail {
         align-content: safe flex-end;
       }
       /*

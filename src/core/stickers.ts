@@ -56,11 +56,11 @@ export interface Book {
 }
 
 /**
- * One thing in a holiday's box. A shirt now; the umbrellas will be another kind: add it here, a
- * picture for it in the sticker book's `#itemPicture` (the compiler points there) and queue it in
- * `core/holidays.ts`'s `openedOn`.
+ * One thing in a holiday's box: a shirt or an umbrella. A new kind goes here, with a picture for it
+ * in the sticker book's `#itemPicture` (the compiler points there), its prize in `core/gifts.ts`'s
+ * `prizeOf`, and a place in `core/holidays.ts`'s `openedOn`.
  */
-export type GiftItem = { kind: 'shirt'; shirt: string };
+export type GiftItem = { kind: 'shirt'; shirt: string } | { kind: 'umbrella'; umbrella: string };
 
 /** A holiday's present, waiting to be unboxed: the holiday (its mark is on the bow) and what's in it. */
 export interface Gift {
@@ -155,6 +155,8 @@ export function prizeName(prize: Prize): string {
       return prize.hair;
     case 'shirt':
       return prize.shirt;
+    case 'umbrella':
+      return prize.umbrella;
   }
 }
 
@@ -230,6 +232,9 @@ export function award(closet: Closet, prize: Prize | null): Closet {
   const add = (list: string[], item: string): string[] =>
     list.includes(item) ? list : [...list, item];
   if (prize.kind === 'hair') return { ...closet, hair: add(closet.hair, prize.hair) };
+  if (prize.kind === 'umbrella') {
+    return { ...closet, umbrellas: add(closet.umbrellas, prize.umbrella) };
+  }
   return { ...closet, shirts: add(closet.shirts, prize.shirt) };
 }
 

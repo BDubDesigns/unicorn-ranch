@@ -96,9 +96,8 @@ const kinds = ['shirts', 'umbrellas'] as const;
 /**
  * The game opens on `today`: the holidays since it was last opened give her their shirts and
  * umbrellas (the ones she has already are skipped, so it never gives one twice): first the dated
- * ones, earliest first, then the ones that come on her return. Each holiday's shirts are one box to
- * unbox (`gifts`); umbrellas just go in her closet (the umbrella feature gives them their own
- * unboxing). Her first ever opening (no day remembered) gives nothing, there's nothing she missed
+ * ones, earliest first, then the ones that come on her return. Each holiday's shirts and umbrellas
+ * are one box to unbox (`gifts`, its shirts first). Her first ever opening (no day remembered) gives nothing, there's nothing she missed
  * (and nothing yet to return to). The day is remembered, but never moved back (a phone's clock
  * behind it).
  */
@@ -135,15 +134,16 @@ export function openedOn(state: GameState, today: DateKey, data: GameData): Open
       shirts: [...state.closet.shirts, ...unlocked.flatMap((u) => u.shirts)],
       umbrellas: [...state.closet.umbrellas, ...unlocked.flatMap((u) => u.umbrellas)],
     },
-    // One box a holiday (none if it gave her no shirt).
+    // One box a holiday (every holiday in `unlocked` gave her something).
     gifts: [
       ...state.gifts,
-      ...unlocked
-        .filter((u) => u.shirts.length > 0)
-        .map((u) => ({
-          holiday: u.holiday,
-          items: u.shirts.map((shirt) => ({ kind: 'shirt' as const, shirt })),
-        })),
+      ...unlocked.map((u) => ({
+        holiday: u.holiday,
+        items: [
+          ...u.shirts.map((shirt) => ({ kind: 'shirt' as const, shirt })),
+          ...u.umbrellas.map((umbrella) => ({ kind: 'umbrella' as const, umbrella })),
+        ],
+      })),
     ],
   };
   return { state: next, unlocked };
@@ -166,5 +166,27 @@ export function withHolidayShirts(data: GameData, link: string | null): GameData
   return {
     ...data,
     holidays: data.holidays.map((h) => ({ ...h, shirts: given.get(h.id) ?? [] })),
+  };
+}
+
+/**
+ * ?holidayumbrellas=halloween:umbrella-halloween-1 (a test hook, and to try the presents): those
+ * holidays hand over those umbrellas (any in the wardrobe) in place of the data's lists, the rest of
+ * the holidays handing over none. Entries that don't name a holiday and an umbrella there is, are
+ * left out. (The shirts are left as they are: pair it with ?holidayshirts to pick those too.)
+ */
+export function withHolidayUmbrellas(data: GameData, link: string | null): GameData {
+  if (link === null) return data;
+  const given = new Map<string, string[]>();
+  for (const entry of link.split(',')) {
+    const [holiday, umbrella] = entry.split(':');
+    if (holiday === undefined || umbrella === undefined || !(umbrella in data.wardrobe.umbrellas)) {
+      continue;
+    }
+    given.set(holiday, [...(given.get(holiday) ?? []), umbrella]);
+  }
+  return {
+    ...data,
+    holidays: data.holidays.map((h) => ({ ...h, umbrellas: given.get(h.id) ?? [] })),
   };
 }

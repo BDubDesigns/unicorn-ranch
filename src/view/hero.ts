@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import type { HairStyle, Hero, Joints, Limb, Wardrobe } from '../data';
+import type { UmbrellaFrame } from '../core/umbrella';
+import type { HairStyle, Hero, Joints, Limb, UmbrellaData, Wardrobe } from '../data';
 import { hairLayout } from './hairLayout';
 import { markDetailGeometry, markGeometry } from './mark';
 import type { Materials } from './materials';
+import { UmbrellaView } from './umbrella';
 
 /** Her shirt's shape (a capsule, squashed front to back), shared by the shirt and its rainbow. */
 const shirt = { radius: 0.16, length: 0.12, y: 0.42, depth: 0.85 };
@@ -33,7 +35,7 @@ const degrees = Math.PI / 180;
 export class HeroDoll {
   readonly root = new THREE.Group();
   readonly #config: Hero['doll'];
-  readonly #wardrobe: Pick<Wardrobe, 'hair' | 'shirts'>;
+  readonly #wardrobe: Pick<Wardrobe, 'hair' | 'shirts' | 'umbrellas'>;
   readonly #materials: Materials;
   readonly #body = new THREE.Group();
   readonly #head = new THREE.Group();
@@ -64,9 +66,15 @@ export class HeroDoll {
   #stride = 0;
   /** How much she's walking (0 standing, 1 walking), eased so she starts and stops softly. */
   #walking = 0;
+  /** Her umbrella, and how it's held now (null: she isn't holding it). */
+  readonly #umbrella: UmbrellaView;
+  readonly #umbrellaData: UmbrellaData;
+  #held: UmbrellaFrame | null = null;
+  readonly #heldLimb: Limb = { out: 0, forward: 0, twist: 0, bend: 0 };
 
-  constructor(hero: Hero, wardrobe: Wardrobe, materials: Materials) {
+  constructor(hero: Hero, wardrobe: Wardrobe, umbrella: UmbrellaData, materials: Materials) {
     this.#config = hero.doll;
+    this.#umbrellaData = umbrella;
     this.#name = hero.name;
     this.#wardrobe = wardrobe;
     this.#materials = materials;
@@ -130,6 +138,9 @@ export class HeroDoll {
     add(this.#head, cap, m('hair'), [0, 0.01, -0.01], [1, 1, 1], [-0.42, 0, 0]);
     add(this.#head, sphere(0.2), m('hair'), [0, 0.15, 0.13], [1.2, 0.42, 0.62], [0.35, 0, 0]);
     this.#head.add(this.#hair);
+    // Her umbrella, held out at her side (it's only shown while she has it up).
+    this.#umbrella = new UmbrellaView(umbrella, wardrobe.umbrellas, materials);
+    this.#body.add(this.#umbrella.root);
     // Face: brown oval eyes with a white glint, pink cheeks and a small smile.
     for (const side of [-1, 1]) {
       const eye = new THREE.Group();
@@ -259,6 +270,15 @@ export class HeroDoll {
   }
 
   /**
+   * Holds her umbrella (`design`, a name in the wardrobe) as `frame` says, or puts it away (null):
+   * her arm comes up to hold it, and doesn't swing while she does.
+   */
+  holdUmbrella(design: string, frame: UmbrellaFrame | null): void {
+    this.#held = frame !== null && frame.scale > 0 ? frame : null;
+    this.#umbrella.show(design, this.#held);
+  }
+
+  /**
    * Moves her stride on by how far she walked this frame (m): her legs and arms swing in time with
    * the ground going by, so her feet don't slide. She eases into walking and out of it.
    */
@@ -285,14 +305,22 @@ export class HeroDoll {
         swing * legSwing * (right ? 1 : -1),
       );
     }
+    const held = this.#held;
+    const holding = this.#umbrellaData.hold;
     for (const [index, arm] of this.#arms.entries()) {
       const right = index === 0;
-      setLimb(
-        arm,
-        right ? arms.right : arms.left,
-        right ? -1 : 1,
-        swing * armSwing * (right ? -1 : 1),
-      );
+      const limb = right ? arms.right : arms.left;
+      const swings = swing * armSwing * (right ? -1 : 1);
+      // The arm that holds her umbrella comes up to its pose and stops swinging as it does.
+      if (held && right === (holding.arm === 'right')) {
+        const mine = this.#heldLimb;
+        const w = held.arm;
+        mine.out = limb.out + (holding.pose.out - limb.out) * w;
+        mine.forward = limb.forward + (holding.pose.forward - limb.forward) * w;
+        mine.twist = limb.twist + (holding.pose.twist - limb.twist) * w;
+        mine.bend = limb.bend + (holding.pose.bend - limb.bend) * w;
+        setLimb(arm, mine, right ? -1 : 1, swings * (1 - w));
+      } else setLimb(arm, limb, right ? -1 : 1, swings);
     }
     this.#body.position.y = Math.abs(Math.sin(this.#stride)) * bob * this.#walking;
     const breathe = Math.sin(timeS * Math.PI * 2 * config.breathe.hz);
@@ -493,7 +521,7 @@ function sewnOn(
 }
 
 /** A triangle soup with each triangle cut into four (by its edges' middles), `times` over. */
-function subdivided(geometry: THREE.BufferGeometry, times: number): THREE.BufferGeometry {
+export function subdivided(geometry: THREE.BufferGeometry, times: number): THREE.BufferGeometry {
   type Point = [number, number, number];
   const source = geometry.getAttribute('position');
   let triangles: [Point, Point, Point][] = [];

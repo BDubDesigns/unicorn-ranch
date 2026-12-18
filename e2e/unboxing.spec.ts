@@ -64,7 +64,9 @@ function rowOf(key: string): number {
           ? p.crop
           : p.kind === 'hair'
             ? p.hair
-            : p.shirt;
+            : p.kind === 'shirt'
+              ? p.shirt
+              : p.umbrella;
     return `${p.kind}:${name}` === key;
   });
   if (row < 0) throw new Error(`No row gives ${key}`);

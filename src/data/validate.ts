@@ -87,26 +87,26 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     });
     if (!list.includes(own)) issue(at, `Her own (${own}) is one of her starters`);
   }
-  // Sets (her mirror's drawers): each id once, drawn by a mark, on a palette colour; every shirt in
-  // one that exists, and every set holds at least one shirt (an empty drawer could never show).
-  {
+  // Sets (her mirror's drawers), for each kind of thing that has them: each id once, drawn by a
+  // mark, on a palette colour; everything in one that exists, and every set holds at least one
+  // (an empty drawer could never show).
+  for (const kind of ['shirts', 'umbrellas'] as const) {
     const ids = new Set<string>();
-    const filled = new Set(Object.values(wardrobe.shirts).map((look) => look.set));
+    const things: Record<string, { set: string }> = wardrobe[kind];
+    const noun = kind.slice(0, -1);
+    const filled = new Set(Object.values(things).map((look) => look.set));
     const marks = Object.fromEntries(data.marks.map((m) => [m, true]));
-    wardrobe.sets.shirts.forEach((set, i) => {
-      const at: Path = ['wardrobe', 'sets', 'shirts', i];
+    wardrobe.sets[kind].forEach((set, i) => {
+      const at: Path = ['wardrobe', 'sets', kind, i];
       if (ids.has(set.id)) issue([...at, 'id'], `Two sets are called "${set.id}"`);
       ids.add(set.id);
       known(marks, set.picture, [...at, 'picture'], 'mark');
       colour(set.colour, [...at, 'colour']);
-      if (!filled.has(set.id)) issue(at, `No shirt is in the "${set.id}" set`);
+      if (!filled.has(set.id)) issue(at, `No ${noun} is in the "${set.id}" set`);
     });
-    for (const [shirtName, look] of Object.entries(wardrobe.shirts)) {
+    for (const [thing, look] of Object.entries(things)) {
       if (!ids.has(look.set)) {
-        issue(
-          ['wardrobe', 'shirts', shirtName, 'set'],
-          `"${look.set}" is not one of the shirt sets`,
-        );
+        issue(['wardrobe', kind, thing, 'set'], `"${look.set}" is not one of the ${noun} sets`);
       }
     }
   }
@@ -157,13 +157,73 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       givenUmbrellas.set(umbrella, holiday.id);
     });
   });
-  // Her umbrella (the umbrella feature defines the designs: till then they're only ids, so none is
-  // checked against a table): the one she starts with is a starter.
+  // The umbrella designs (data/umbrellas.ts): every colour in the palette, a mark that's one of the
+  // marks or an umbrella's own, dots and marks that fit on a panel; none a starter or a holiday's
+  // present twice (above); and every list that names one names one there is. Her own (hero.ts) is
+  // one of her starters, so a new game's umbrella is always in her closet.
+  const umbrellaMarks = new Set([...data.marks, ...data.umbrella.marks]);
+  for (const [id, look] of Object.entries(wardrobe.umbrellas)) {
+    const at = (...path: Path): Path => ['wardrobe', 'umbrellas', id, ...path];
+    look.colours.forEach((key, i) => {
+      colour(key, at('colours', i));
+    });
+    for (const part of ['trim', 'handle', 'tip'] as const) colour(look[part], at(part));
+    if (look.dots) {
+      colour(look.dots.colour, at('dots', 'colour'));
+      if (look.dots.size > 0.12) issue(at('dots', 'size'), 'Dots that big cover a panel');
+    }
+    if (look.mark) {
+      colour(look.mark.colour, at('mark', 'colour'));
+      if (look.mark.accent !== undefined) colour(look.mark.accent, at('mark', 'accent'));
+      if (!umbrellaMarks.has(look.mark.shape)) {
+        issue(
+          at('mark', 'shape'),
+          `No mark called "${look.mark.shape}" (there are: ${[...umbrellaMarks].join(', ')})`,
+        );
+      }
+      if (look.mark.size > 0.5)
+        issue(at('mark', 'size'), 'A mark that big overlaps its neighbours');
+    }
+  }
+  // No umbrella starter is in a holiday's set: her first closet is the everyday ones only.
+  {
+    const first = wardrobe.sets.umbrellas[0]?.id;
+    for (const [i, id] of wardrobe.starters.umbrellas.entries()) {
+      const set = wardrobe.umbrellas[id]?.set;
+      if (set !== undefined && set !== first) {
+        issue(
+          ['wardrobe', 'starters', 'umbrellas', i],
+          `"${id}" is in the "${set}" set: a starter is an everyday one (the first set)`,
+        );
+      }
+    }
+  }
+  for (const [i, id] of wardrobe.starters.umbrellas.entries()) {
+    known(wardrobe.umbrellas, id, ['wardrobe', 'starters', 'umbrellas', i], 'umbrella');
+  }
+  data.holidays.forEach((holiday, h) => {
+    holiday.umbrellas.forEach((id, i) => {
+      known(wardrobe.umbrellas, id, ['holidays', h, 'umbrellas', i], 'umbrella');
+    });
+  });
+  known(wardrobe.umbrellas, data.hero.umbrella, ['hero', 'umbrella'], 'umbrella');
   if (!wardrobe.starters.umbrellas.includes(data.hero.umbrella)) {
     issue(
       ['wardrobe', 'starters', 'umbrellas'],
       `Her own (${data.hero.umbrella}) is one of her starters`,
     );
+  }
+  // How it opens: the arm is up before the canopy is full, the rain's two marks the right way round.
+  const { open, rain } = data.umbrella;
+  if (open.popStart >= 1) issue(['umbrella', 'open', 'popStart'], 'The canopy never opens');
+  if (rain.closeBelow >= rain.openAt) {
+    issue(['umbrella', 'rain', 'closeBelow'], 'It would shut as soon as it opens');
+  }
+  const { reactions } = data.weather;
+  for (const key of ['firstS', 'everyS'] as const) {
+    if (reactions[key][1] < reactions[key][0]) {
+      issue(['weather', 'reactions', key], 'Its most is under its least');
+    }
   }
   // The seasons (core/seasons.ts): each once, its window's days real ones (never a Feb 30), its
   // snow's flurry long enough to ease in and out inside its cycle, and every colour in the palette.
@@ -1882,6 +1942,12 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       known(wardrobe.hair, prize.hair, at('hair'), 'hairstyle');
       if (prize.hair === data.hero.hair) issue(at('hair'), 'She starts with that hair style');
     }
+    if (prize.kind === 'umbrella') {
+      known(wardrobe.umbrellas, prize.umbrella, at('umbrella'), 'umbrella');
+      if (wardrobe.starters.umbrellas.includes(prize.umbrella)) {
+        issue(at('umbrella'), 'She starts with that umbrella');
+      }
+    }
     if (prize.kind === 'shirt') {
       known(wardrobe.shirts, prize.shirt, at('shirt'), 'shirt');
       if (prize.shirt === data.hero.shirt) issue(at('shirt'), 'She starts in that shirt');
@@ -2064,6 +2130,8 @@ function prizeKey(prize: GameData['stickers']['prizes'][number]): string {
       return `hair:${prize.hair}`;
     case 'shirt':
       return `shirt:${prize.shirt}`;
+    case 'umbrella':
+      return `umbrella:${prize.umbrella}`;
   }
 }
 

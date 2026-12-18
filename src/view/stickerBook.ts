@@ -4,6 +4,7 @@ import type { GameData, Prize, Sticker } from '../data';
 import { cssColour } from './frameArt';
 import { hairPicture } from './hairArt';
 import { isMarkShape, markPath } from './markShape';
+import { umbrellaPicture } from './umbrellaPicture';
 import { treatTexture } from './thought';
 
 /** What the sticker book hands back: her taps and drags, and the sounds they make. */
@@ -619,12 +620,14 @@ export class StickerBook {
     return { path: markPath(mark.shape, 22), colour: cssColour(this.#data.palette, mark.colour) };
   }
 
-  /**
-   * What's in the box, as a picture. Only shirts so far: the umbrella feature makes this a switch
-   * on `item.kind` (the compiler points here once `GiftItem` has a second kind).
-   */
+  /** What's in the box, as a picture: a switch on `item.kind` (the compiler points here for a new kind). */
   #itemPicture(item: GiftItem): HTMLElement {
-    return this.#picture({ kind: 'shirt', shirt: item.shirt });
+    switch (item.kind) {
+      case 'shirt':
+        return this.#picture({ kind: 'shirt', shirt: item.shirt });
+      case 'umbrella':
+        return this.#picture({ kind: 'umbrella', umbrella: item.umbrella });
+    }
   }
 
   /** No box (or a fresh one coming): tied again, its ✓ hidden, the tail let go. */
@@ -759,6 +762,12 @@ export class StickerBook {
       el.innerHTML = packetPicture(packet, seed, this.#cropPicture(prize.crop));
       return el;
     }
+    if (prize.kind === 'umbrella') {
+      // (A holiday present: the umbrella open, as her mirror shows it.)
+      const look = wardrobe.umbrellas[prize.umbrella];
+      if (look) el.innerHTML = umbrellaPicture(look, palette);
+      return el;
+    }
     const shirt = wardrobe.shirts[prize.shirt];
     const cloth = cssColour(palette, shirt?.colour ?? stickers.look.colours.page);
     const patch = shirt?.patch ?? 'none';
@@ -889,5 +898,5 @@ function shirtPicture(
 
 /** An item's name, for the test hook. */
 function itemName(item: GiftItem): string {
-  return item.shirt;
+  return item.kind === 'shirt' ? item.shirt : item.umbrella;
 }

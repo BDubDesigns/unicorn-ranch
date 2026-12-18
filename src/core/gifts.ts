@@ -1,11 +1,11 @@
-import type { GameData } from '../data';
+import type { GameData, Prize } from '../data';
 import { busy, lessonRunning } from './guides';
 import type { GameState } from './state';
 import type { GiftItem } from './stickers';
 import { areaAt } from './walk';
 
 /**
- * Presents from the calendar (a holiday's shirts: see core/holidays.ts). A holiday's whole present
+ * Presents from the calendar (a holiday's shirts and umbrellas: see core/holidays.ts). A holiday's whole present
  * is one box, unboxed like a sticker book prize (queue 42) with the book's page left out: the box
  * comes tied, with the holiday's mark on its bow, she pulls its ribbon once, its shirts rise out one
  * after another, and a ✓ takes them. Several holidays' boxes come one at a time (Brandon, Dec 17:
@@ -34,8 +34,10 @@ export function giftDue(state: GameState, data: GameData): boolean {
 }
 
 /** An item as a prize (the one Dad's line and the test hooks go by). */
-function prizeOf(item: GiftItem): { kind: 'shirt'; shirt: string } {
-  return { kind: 'shirt', shirt: item.shirt };
+function prizeOf(item: GiftItem): Prize {
+  return item.kind === 'shirt'
+    ? { kind: 'shirt', shirt: item.shirt }
+    : { kind: 'umbrella', umbrella: item.umbrella };
 }
 
 /**
@@ -50,14 +52,15 @@ export function openGift(state: GameState): GameState {
   return {
     ...state,
     gifts: rest,
-    giftSaid: true,
+    // (Dad has no line for an umbrella: a box that opens on one leaves his line for a shirt's.)
+    giftSaid: state.giftSaid || first.kind === 'shirt',
     book: {
       offer: [],
       chosen: null,
       moving: null,
       prize: prizeOf(first),
       untiedS: null,
-      gift: { ...gift, say: !state.giftSaid },
+      gift: { ...gift, say: !state.giftSaid && first.kind === 'shirt' },
     },
   };
 }

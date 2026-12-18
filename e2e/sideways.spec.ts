@@ -328,6 +328,30 @@ const screens: Screen[] = [
     },
   },
   {
+    name: 'her mirror at home with umbrellas too: the two kind buttons at the top, the shirts out',
+    at: '/?named&new&test&closet=christmas-1,christmas-2,christmas-3,christmas-4,christmas-5&umbrellas=umbrella-base-1,umbrella-christmas-1,umbrella-halloween-1,umbrella-valentines-1',
+    least: 40,
+    go: async (page) => {
+      await call(page, 'atHome');
+      await expect(body(page)).toHaveAttribute('data-room', 'home');
+      await tapAt(page, 'mirrorOnScreen');
+      await expect(body(page)).toHaveAttribute('data-room', 'homeMirror', { timeout: 20_000 });
+    },
+  },
+  {
+    name: 'her mirror at home with her umbrellas out: their drawers where the shirts were',
+    at: '/?named&new&test&closet=christmas-1,christmas-2,christmas-3,christmas-4,christmas-5&umbrellas=umbrella-base-1,umbrella-christmas-1,umbrella-halloween-1,umbrella-valentines-1',
+    least: 40,
+    go: async (page) => {
+      await call(page, 'atHome');
+      await expect(body(page)).toHaveAttribute('data-room', 'home');
+      await tapAt(page, 'mirrorOnScreen');
+      await expect(body(page)).toHaveAttribute('data-room', 'homeMirror', { timeout: 20_000 });
+      await page.locator('[data-wear="kind:umbrellas"]').click();
+      await expect(page.locator('[data-wear="umbrella-drawer:everyday"]')).toBeVisible();
+    },
+  },
+  {
     name: 'her mirror at home with Everyday and Christmas drawers, their two tabs along the bottom',
     at: '/?named&new&test&closet=christmas-1,christmas-2,christmas-3,christmas-4,christmas-5',
     least: 40,

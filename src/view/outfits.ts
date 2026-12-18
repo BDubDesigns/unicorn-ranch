@@ -9,8 +9,10 @@ import { dollStudio } from './likeness';
 import { markDetailPath, markPath } from './markShape';
 import type { Materials } from './materials';
 import type { Pick, Picks } from './picker';
+import { umbrellaPicture } from './umbrellaPicture';
 
-type Kind = OutfitChoice['kind'];
+/** What the doll draws a picture of: her hair and her shirts (an umbrella's picture is its own SVG). */
+type Kind = 'hair' | 'shirt';
 
 /**
  * Pictures of her clothes for her mirror's buttons: her own doll wearing each one, drawn once into
@@ -100,7 +102,7 @@ export class OutfitPictures {
 }
 
 /**
- * Her shirt drawers' state, the mirror's and not the save's: the drawer she last tapped open (till
+ * One kind's drawers' state (her shirts' or her umbrellas'), the mirror's and not the save's: the drawer she last tapped open (till
  * she leaves the mirror, when the one holding what she wears opens again), and what she's looked at
  * in each: a drawer that gained shirts since the game started (a present box handing her a holiday's
  * shirts: they're in her closet when the box comes, and count as new once it's open) twinkles
@@ -140,6 +142,12 @@ export class OutfitDrawers {
     );
   }
 
+  /** The drawers that gained something since she last looked, without her looking now (the kind she isn't at). */
+  peek(drawers: readonly Drawer[], waiting: ReadonlySet<string>): Set<string> {
+    this.watch(drawers, waiting);
+    return freshDrawers(drawers, this.#seen ?? new Map<string, Set<string>>(), null);
+  }
+
   /**
    * The drawers (other than the open one) that gained something since she last looked, then what
    * she's looking at now remembered: the open drawer's things.
@@ -153,6 +161,37 @@ export class OutfitDrawers {
   }
 }
 
+/** The kinds of thing she keeps in drawers at her mirror (hair is always in view, in a row of its own). */
+export type DrawerKind = 'shirts' | 'umbrellas';
+
+/**
+ * Her drawers at the mirror, the mirror's and not the save's: one `OutfitDrawers` for each kind of
+ * thing, and which kind is out (the tabs and the open drawer's things show one kind at a time, so
+ * her mirror never crowds her out of the glass).
+ */
+export class OutfitShelves {
+  readonly shirts = new OutfitDrawers();
+  readonly umbrellas = new OutfitDrawers();
+  #kind: DrawerKind = 'shirts';
+
+  /** The kind that's out. */
+  get kind(): DrawerKind {
+    return this.#kind;
+  }
+
+  /** She tapped a kind's button. */
+  show(kind: DrawerKind): void {
+    this.#kind = kind;
+  }
+
+  /** She's away from the mirror: every drawer shut as it was, the shirts out again. */
+  leave(): void {
+    this.shirts.leave();
+    this.umbrellas.leave();
+    this.#kind = 'shirts';
+  }
+}
+
 /**
  * What her mirror at home offers (for the one picker every mirror shares: see `MirrorPicker`): a
  * big round button for each hair style in her closet, then her shirts in drawers (Brandon, Dec 17:
@@ -162,38 +201,136 @@ export class OutfitDrawers {
  * open to begin with; a tap on another tab opens it. What she has on glows. A tap puts it on. Null
  * while she isn't at her mirror. Test hooks: each button's data-wear ("hair:loose", "shirt:sunny",
  * "drawer:christmas").
+ *
+ * Her umbrellas are kept the same way, in drawers of their own (a picture of each design on its
+ * button, the tabs `umbrella-drawer:christmas`), but only one kind's drawers are out at a time, so
+ * she always sees herself in the glass: once she owns more than one umbrella, two buttons at the
+ * top (`kind:shirts`, `kind:umbrellas`: a picture of her shirt and of her umbrella) choose which.
  */
 export function outfitPicks(
   state: GameState,
   data: GameData,
   pictures: OutfitPictures,
-  shelves: OutfitDrawers,
+  shelves: OutfitShelves,
   choose: (choice: OutfitChoice) => void,
 ): Picks | null {
   const has = offered(state.closet, data);
-  const { hair, shirt } = state.hero;
-  const sets = data.wardrobe.sets.shirts;
-  const drawers = drawersOf(sets, has.shirts, (name) => data.wardrobe.shirts[name]?.set ?? '');
-  // (The box already in her hands, and the ones waiting behind it.)
+  const { hair, shirt, umbrella } = state.hero;
+  const { wardrobe } = data;
+  const shirtDrawers = drawersOf(
+    wardrobe.sets.shirts,
+    has.shirts,
+    (name) => wardrobe.shirts[name]?.set ?? '',
+  );
+  const umbrellaDrawers = drawersOf(
+    wardrobe.sets.umbrellas,
+    has.umbrellas,
+    (name) => wardrobe.umbrellas[name]?.set ?? '',
+  );
+  // (The box already in her hands, and the ones waiting behind it: what's in them is in her closet
+  // already, but she hasn't seen it yet.)
   const boxes = [...(state.book?.gift ? [state.book.gift] : []), ...state.gifts];
-  const waiting = new Set(boxes.flatMap((gift) => gift.items.map((item) => item.shirt)));
+  const inBoxes = boxes.flatMap((gift) => gift.items);
+  const waiting = {
+    shirts: new Set(inBoxes.flatMap((item) => (item.kind === 'shirt' ? [item.shirt] : []))),
+    umbrellas: new Set(
+      inBoxes.flatMap((item) => (item.kind === 'umbrella' ? [item.umbrella] : [])),
+    ),
+  };
   if (!state.home?.mirror) {
     // Away from the mirror: what she owns is noted (the first frame's is what counts as seen).
-    shelves.watch(drawers, waiting);
+    shelves.shirts.watch(shirtDrawers, waiting.shirts);
+    shelves.umbrellas.watch(umbrellaDrawers, waiting.umbrellas);
     shelves.leave();
     return null;
   }
-  const open = openDrawer(drawers, shelves.chosen, shirt);
-  const fresh = shelves.look(drawers, open?.set.id ?? null, waiting);
+  // Her umbrellas are a choice only once she owns more than one; then a button for each kind picks
+  // which one's drawers are out, so her mirror shows hair and one kind at a time.
+  const both = has.umbrellas.length > 1;
+  const kind: DrawerKind = both ? shelves.kind : 'shirts';
+  const out = kind === 'shirts' ? shirtDrawers : umbrellaDrawers;
+  const outShelves = kind === 'shirts' ? shelves.shirts : shelves.umbrellas;
+  const open = openDrawer(out, outShelves.chosen, kind === 'shirts' ? shirt : umbrella);
+  const fresh = outShelves.look(out, open?.set.id ?? null, waiting[kind]);
+  // Whether the kind that isn't out has drawers she hasn't looked in (its button twinkles).
+  const otherFresh =
+    both &&
+    (kind === 'shirts'
+      ? shelves.umbrellas.peek(umbrellaDrawers, waiting.umbrellas)
+      : shelves.shirts.peek(shirtDrawers, waiting.shirts)
+    ).size > 0;
   const key = [
     'home',
     has.hair.join(','),
-    drawers.map((d) => `${d.set.id}:${d.items.join(',')}`).join(' '),
+    kind,
+    both ? 'both' : '',
+    out.map((d) => `${d.set.id}:${d.items.join(',')}`).join(' '),
     open?.set.id ?? '',
     [...fresh].join(','),
+    String(otherFresh),
     hair,
     shirt,
+    umbrella,
   ].join(' ');
+  const items = (): Pick[] =>
+    kind === 'shirts'
+      ? (open?.items ?? []).map((name) => ({
+          row: 'shirt',
+          drawer: open?.set.id ?? '',
+          wear: `shirt:${name}`,
+          on: name === shirt,
+          label: `shirt ${name}`,
+          picture: pictures.picture('shirt', name),
+          choose: () => {
+            choose({ kind: 'shirt', shirt: name });
+          },
+        }))
+      : (open?.items ?? []).flatMap((name): Pick[] => {
+          const look = wardrobe.umbrellas[name];
+          if (!look) return [];
+          return [
+            {
+              row: 'umbrella',
+              drawer: open?.set.id ?? '',
+              wear: `umbrella:${name}`,
+              on: name === umbrella,
+              label: `umbrella ${name}`,
+              picture: umbrellaPicture(look, data.palette),
+              choose: () => {
+                choose({ kind: 'umbrella', umbrella: name });
+              },
+            },
+          ];
+        });
+  // The two kind buttons, side by side: a picture of each (what she wears, what she carries).
+  const kinds = (): Pick[] => {
+    const look = wardrobe.umbrellas[umbrella];
+    if (!both || !look) return [];
+    return [
+      {
+        row: 'kind',
+        wear: 'kind:shirts',
+        on: kind === 'shirts',
+        label: 'shirts',
+        picture: pictures.picture('shirt', shirt),
+        fresh: kind !== 'shirts' && otherFresh,
+        choose: () => {
+          shelves.show('shirts');
+        },
+      },
+      {
+        row: 'kind',
+        wear: 'kind:umbrellas',
+        on: kind === 'umbrellas',
+        label: 'umbrellas',
+        picture: umbrellaPicture(look, data.palette),
+        fresh: kind !== 'umbrellas' && otherFresh,
+        choose: () => {
+          shelves.show('umbrellas');
+        },
+      },
+    ];
+  };
   const picks = (): Pick[] => [
     ...has.hair.map((name) => ({
       row: 'hair',
@@ -205,31 +342,45 @@ export function outfitPicks(
         choose({ kind: 'hair', hair: name });
       },
     })),
-    ...(open?.items ?? []).map((name) => ({
-      row: 'shirt',
-      drawer: open?.set.id,
-      wear: `shirt:${name}`,
-      on: name === shirt,
-      label: `shirt ${name}`,
-      picture: pictures.picture('shirt', name),
-      choose: () => {
-        choose({ kind: 'shirt', shirt: name });
-      },
-    })),
-    // The tabs, over the shirts: none when there's only one drawer to open.
-    ...(drawers.length > 1 ? drawers : []).map(({ set }) => ({
-      row: 'drawers',
-      wear: `drawer:${set.id}`,
-      on: set.id === open?.set.id,
-      label: `${set.id} shirts`,
-      picture: tabPicture(set.picture, set.colour, data),
-      tab: { colour: cssColour(data.palette, set.colour), fresh: fresh.has(set.id) },
-      choose: () => {
-        shelves.choose(set.id);
-      },
-    })),
+    ...items(),
+    // The tabs, over the things: none when there's only one drawer to open.
+    ...tabs(
+      kind === 'shirts' ? 'drawers' : 'umbrella-drawers',
+      kind === 'shirts' ? 'drawer' : 'umbrella-drawer',
+      kind,
+      out,
+      open,
+      fresh,
+      outShelves,
+      data,
+    ),
+    ...kinds(),
   ];
   return { mirror: 'home', key, picks, rails: true };
+}
+
+/** A kind's tabs, in a row of their own: none when there's only one drawer to open. */
+function tabs(
+  row: string,
+  wear: string,
+  noun: string,
+  drawers: readonly Drawer[],
+  open: Drawer | null,
+  fresh: ReadonlySet<string>,
+  shelves: OutfitDrawers,
+  data: GameData,
+): Pick[] {
+  return (drawers.length > 1 ? drawers : []).map(({ set }) => ({
+    row,
+    wear: `${wear}:${set.id}`,
+    on: set.id === open?.set.id,
+    label: `${set.id} ${noun}`,
+    picture: tabPicture(set.picture, set.colour, data),
+    tab: { colour: cssColour(data.palette, set.colour), fresh: fresh.has(set.id) },
+    choose: () => {
+      shelves.choose(set.id);
+    },
+  }));
 }
 
 /** A tab's picture: its mark in white, what's drawn over it (a face, a star) cut out in the tab's colour. */

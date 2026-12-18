@@ -28,6 +28,7 @@ import { sounds } from './sounds';
 import { stickers } from './stickers';
 import { title } from './title';
 import type { GameData, GameDataInput } from './schema';
+import { umbrella } from './umbrella';
 import { unicorn } from './unicorn';
 import { voice } from './voice';
 import { weather } from './weather';
@@ -83,6 +84,7 @@ export const rawGameData: GameDataInput = {
   scene,
   skyline,
   weather,
+  umbrella,
   timing,
   title,
   logs,

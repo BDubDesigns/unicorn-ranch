@@ -78,6 +78,7 @@ describe('the wardrobe’s shirt sets', () => {
     const lost = { ...rawGameData, wardrobe: { ...rawGameData.wardrobe, shirts } };
     expect(() => parseGameData(lost)).toThrow(/nowhere/);
     const sets = {
+      ...rawGameData.wardrobe.sets,
       shirts: [
         ...rawGameData.wardrobe.sets.shirts,
         { id: 'empty', picture: 'heart', colour: 'patchRose' },

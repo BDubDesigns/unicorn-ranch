@@ -93,7 +93,7 @@ import {
   weddingLine,
 } from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
-import { openedOn, withHolidayShirts } from './core/holidays';
+import { openedOn, withHolidayShirts, withHolidayUmbrellas } from './core/holidays';
 import { greetingDue, seasonFor, snowfall, withSeason } from './core/seasons';
 import { isDateKey, localToday, todayOf } from './core/today';
 import {
@@ -110,6 +110,14 @@ import {
   saysRainbow,
   stepWeather,
 } from './core/weather';
+import { newReactions, stepReactions } from './core/reactions';
+import {
+  grantUmbrellas,
+  stepUmbrella,
+  umbrellaFrame,
+  wantsUmbrella,
+  type UmbrellaFrame,
+} from './core/umbrella';
 import { brush, holdBrush } from './core/brush';
 import { feedTreat, fillBasket, holdTreat, holdHand } from './core/treats';
 import { keepReward, meter, putBack, withHearts } from './core/levels';
@@ -184,7 +192,8 @@ import { GrownCard } from './view/grownCard';
 import { closeGrownUp, quickGrowth } from './core/growing';
 import { NamingCard } from './view/namingCard';
 import { unicornPicks } from './view/mirrorTools';
-import { OutfitDrawers, outfitPicks } from './view/outfits';
+import { OutfitShelves, outfitPicks } from './view/outfits';
+import { umbrellaPicture } from './view/umbrellaPicture';
 import { MirrorPicker } from './view/picker';
 import { arrowStyle, styleArrow } from './view/scrollArrows';
 import { PerfTour } from './view/perfTour';
@@ -255,9 +264,12 @@ const season = seasonFor(
 // (Chosen before the data's final form: a season's tree and snowman are solid, and the walking
 // rules read that off the data, see `withSeason`.)
 const data = withSeason(
-  withHolidayShirts(
-    sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
-    params.get('holidayshirts'),
+  withHolidayUmbrellas(
+    withHolidayShirts(
+      sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
+      params.get('holidayshirts'),
+    ),
+    params.get('holidayumbrellas'),
   ),
   season,
 );
@@ -436,6 +448,26 @@ if (closetLink !== null) {
   state = { ...state, closet: granted.closet };
   if (granted.unknown.length > 0)
     console.warn(`Not in the wardrobe: ${granted.unknown.join(', ')}`);
+}
+// ?umbrellas=all puts every umbrella design in her closet (or name some: umbrella-halloween-1,...) to
+// try them at her mirror; ?umbrella=umbrella-halloween-1 puts that one in and has her carrying it
+// (with ?weather=rain, to see it up). Names that aren't in the wardrobe are left out with a warning.
+// ?umbrellacycle (or ?umbrellacycle=5, seconds) gives her every design and changes the one she carries
+// to the next every few seconds, naming it at the top of the screen: to see them all in the rain
+// (with ?weather=rain) without the mirror.
+const umbrellaCycle = params.has('umbrellacycle')
+  ? Math.max(1, Number(params.get('umbrellacycle')) || 4)
+  : null;
+const umbrellasLink = umbrellaCycle === null ? params.get('umbrellas') : 'all';
+const umbrellaLink = params.get('umbrella');
+if (umbrellasLink !== null || umbrellaLink !== null) {
+  const names = [...(umbrellasLink ?? '').split(','), umbrellaLink ?? ''].filter((n) => n !== '');
+  const granted = grantUmbrellas(state.closet, names, data);
+  state = { ...state, closet: granted.closet };
+  if (umbrellaLink !== null && granted.closet.umbrellas.includes(umbrellaLink)) {
+    state = { ...state, hero: { ...state.hero, umbrella: umbrellaLink } };
+  }
+  if (granted.unknown.length > 0) console.warn(`No such umbrella: ${granted.unknown.join(', ')}`);
 }
 // ?basket=red:3,green:2 puts those apples in her basket (to try apples she can't grow yet, or feed
 // without picking first). Apples that aren't in the data are left out with a warning.
@@ -700,7 +732,35 @@ function indoors(): boolean {
  * camera lifting to it if she's free (out walking, her finger up). Test hooks: <body>'s
  * data-weather is "dry", "rain" or "rainbow" (and the view's data-rain and data-rainbow).
  */
+let reactions = newReactions(data);
+// ?umbrellacycle: the design she carries changes every few seconds of play, and its name's shown.
+let cycleS = 0;
+const cycleLabel = umbrellaCycle === null ? null : document.createElement('div');
+if (cycleLabel) {
+  cycleLabel.style.cssText =
+    'position:fixed;top:4px;left:50%;translate:-50% 0;padding:2px 10px;border-radius:12px;' +
+    'background:#fffc;font:600 14px system-ui,sans-serif;z-index:20;pointer-events:none';
+  document.body.appendChild(cycleLabel);
+}
+function cycleUmbrella(dtS: number): void {
+  if (umbrellaCycle === null || !cycleLabel || state.paused) return;
+  const designs = Object.keys(data.wardrobe.umbrellas);
+  cycleS += Math.min(dtS, data.timing.maxStepS);
+  if (cycleS >= umbrellaCycle || cycleLabel.textContent === '') {
+    cycleS = 0;
+    const next = designs[(designs.indexOf(state.hero.umbrella) + 1) % designs.length];
+    if (next !== undefined && cycleLabel.textContent !== '') {
+      state = { ...state, hero: { ...state.hero, umbrella: next } };
+    }
+  }
+  if (cycleLabel.textContent !== state.hero.umbrella) cycleLabel.textContent = state.hero.umbrella;
+}
+/** How far through opening her umbrella is (0 shut, 1 open), and how it's drawn this frame. */
+let umbrellaShare = 0;
+let umbrellaUp = false;
+const umbrellaDrawn: UmbrellaFrame = { arm: 0, canopy: 0, scale: 0 };
 function showWeather(dtS: number): void {
+  cycleUmbrella(dtS);
   const before = weather;
   weather = stepWeather(weather, state, dtS, data);
   state = rainOn(state, weather, dtS, data);
@@ -711,6 +771,30 @@ function showWeather(dtS: number): void {
     rainbow: Math.max(rainbowLink, rainbowShown(weather, data)),
   };
   effects.rain(state.paused ? 0 : rain, data.weather.sound, indoors());
+  // Her umbrella (core/umbrella.ts): she opens it herself when it rains out of doors and shuts it
+  // when it clears. Test hooks: <body>'s data-umbrella is the design while it's up, and
+  // data-umbrella-phase "opening", "open" or "closing".
+  const out = !indoors();
+  umbrellaUp = wantsUmbrella(rain, !out, umbrellaShare > 0, data);
+  umbrellaShare = stepUmbrella(umbrellaShare, umbrellaUp, state.paused ? 0 : dtS, data);
+  const hero = state.hero;
+  view.holdUmbrella(
+    hero.umbrella,
+    umbrellaShare > 0 ? umbrellaFrame(umbrellaShare, !umbrellaUp, data, umbrellaDrawn) : null,
+  );
+  const tags = document.body.dataset;
+  if (umbrellaShare <= 0) {
+    delete tags['umbrella'];
+    delete tags['umbrellaPhase'];
+  } else {
+    const phase = umbrellaShare >= 1 && umbrellaUp ? 'open' : umbrellaUp ? 'opening' : 'closing';
+    if (tags['umbrella'] !== hero.umbrella) tags['umbrella'] = hero.umbrella;
+    if (tags['umbrellaPhase'] !== phase) tags['umbrellaPhase'] = phase;
+  }
+  // The unicorns out in the rain: now and then one shakes its head or shivers.
+  const stirred = stepReactions(reactions, rain, state.unicorns, dtS, state.paused, data);
+  reactions = stirred.reactions;
+  if (stirred.fired) view.rainReact(stirred.fired.look, stirred.fired.kind);
   // The season's snow: none while it rains (core/seasons.ts); the view draws none indoors.
   view.snow = snowLink ?? (season ? snowfall(season, state.elapsedS, rain) : 0);
   if (saysRainbow(before, weather, data)) {
@@ -1507,8 +1591,9 @@ doneButton.addEventListener('click', () => {
 const mirrorRoot = document.getElementById('mirror-tools');
 if (!mirrorRoot) throw new Error('Missing #mirror-tools');
 const picker = new MirrorPicker(mirrorRoot, arrowStyle(data), data.home.picks);
-// Which of her shirt drawers is open, and which she's looked in: the mirror's, not the save's.
-const drawers = new OutfitDrawers();
+// Which of her shirt drawers and umbrella drawers is open, and which she's looked in: the mirror's,
+// not the save's.
+const drawers = new OutfitShelves();
 function showPicker(): void {
   picker.show(
     unicornPicks(state, data, (choice) => {
@@ -2467,6 +2552,20 @@ if (params.has('test')) {
         state = rainOn(state, weather, data.timing.maxStepS, data);
       }
     },
+    // Every unicorn out on the ranch shakes or shivers now (a screenshot of it, mid-reaction).
+    rainReact: (kind: 'shake' | 'shiver') => {
+      for (const u of state.unicorns) view.rainReact(u.look, kind);
+    },
+    // Every umbrella design there is (ids, in the wardrobe's order), for the contact sheet.
+    umbrellaDesigns: () => Object.keys(data.wardrobe.umbrellas),
+    // Each design's picture (the mirror's button and the present box's), by id, for the sheet.
+    umbrellaPictures: () =>
+      Object.fromEntries(
+        Object.entries(data.wardrobe.umbrellas).map(([id, look]) => [
+          id,
+          umbrellaPicture(look, data.palette),
+        ]),
+      ),
     // The trough this full (0 to 1), so a test can see it fill from there.
     setTrough: (level: number) => {
       state = { ...state, trough: level };
@@ -2548,7 +2647,12 @@ if (params.has('test')) {
       state = insideHome(state);
     },
     // What she has on, and what's in her closet.
-    outfit: () => ({ hair: state.hero.hair, shirt: state.hero.shirt, closet: state.closet }),
+    outfit: () => ({
+      hair: state.hero.hair,
+      shirt: state.hero.shirt,
+      umbrella: state.hero.umbrella,
+      closet: state.closet,
+    }),
     // The day she last played, and the holiday presents still to unbox.
     holidays: () => ({ lastOpened: state.lastOpened, gifts: state.gifts }),
     // Straight to the apple tree, in the tree view.

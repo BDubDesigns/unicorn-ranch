@@ -13,9 +13,13 @@ import {
   type Wardrobe,
 } from '../data';
 import type { Colour, Looks } from '../core/mixing';
+import type { Reaction } from '../core/reactions';
 import { Horn } from './horn';
 import { markGeometry } from './mark';
 import type { Materials } from './materials';
+
+/** How it reacts to rain (src/data/weather.ts's `reactions`). */
+export type RainReactions = GameData['weather']['reactions'];
 
 /** How a whinny tosses its head (src/data/sounds.ts's `whinny.toss`). */
 export type WhinnyToss = GameData['sounds']['whinny']['toss'];
@@ -112,6 +116,16 @@ export class Unicorn {
   #declineS: number | null = null;
   /** How far through a happy wiggle (s left). */
   #wiggleS = 0;
+  /**
+   * Shaking off the rain, or shivering in it (core/reactions.ts): which, how long since it began (s)
+   * and how it goes; null when it isn't. Its head's swing, body's roll and turn (radians) and hop
+   * (m) this frame are set as it updates, so nothing is allocated.
+   */
+  #wet: { kind: Reaction; s: number; shape: RainReactions } | null = null;
+  #wetHead = 0;
+  #wetRoll = 0;
+  #wetTurn = 0;
+  #wetHop = 0;
   readonly #hopData: UnicornData['hop'];
   /** How far through its hop over the fence (0 to 1), or null on the ground. */
   #hopT: number | null = null;
@@ -434,6 +448,53 @@ export class Unicorn {
     this.#wiggleS = this.#wiggle.seconds;
   }
 
+  /**
+   * A reaction to the rain (core/reactions.ts): a wet-dog shake of its head, its body rolling a
+   * little with it, or a quick little shiver all over, fading out. Looks only.
+   */
+  rainReact(kind: Reaction, shape: RainReactions): void {
+    this.#wet = { kind, s: 0, shape };
+  }
+
+  /** Which rain reaction it's doing now, or null. */
+  get rainReaction(): Reaction | null {
+    return this.#wet?.kind ?? null;
+  }
+
+  /** Sets this frame's wet shake or shiver (the head's swing, the body's roll, turn and hop). */
+  #drip(dtS: number): void {
+    this.#wetHead = 0;
+    this.#wetRoll = 0;
+    this.#wetTurn = 0;
+    this.#wetHop = 0;
+    const wet = this.#wet;
+    if (!wet) return;
+    wet.s += dtS;
+    const { kind, s, shape } = wet;
+    const { seconds } = kind === 'shake' ? shape.shake : shape.shiver;
+    if (s >= seconds) {
+      this.#wet = null;
+      return;
+    }
+    const u = s / seconds;
+    const rad = THREE.MathUtils.degToRad;
+    if (kind === 'shake') {
+      const { shakes, headDeg, rollDeg } = shape.shake;
+      // Quick in, easing out, so the last shake is the smallest.
+      const fade = Math.sqrt(Math.sin(u * Math.PI));
+      const phase = u * shakes * Math.PI * 2;
+      this.#wetHead = Math.sin(phase) * fade * rad(headDeg);
+      this.#wetRoll = Math.sin(phase + 1.2) * fade * rad(rollDeg);
+      return;
+    }
+    const { hz, rollDeg, turnDeg, hop } = shape.shiver;
+    const fade = Math.min(1, u * 8) * (1 - u) * (1 - u);
+    const phase = s * hz * Math.PI * 2;
+    this.#wetRoll = Math.sin(phase) * fade * rad(rollDeg);
+    this.#wetTurn = Math.sin(phase * 0.8 + 1) * fade * rad(turnDeg);
+    this.#wetHop = Math.abs(Math.sin(phase / 2)) * fade * hop;
+  }
+
   /** A little rear-up (it's gone up a level), about its hind hooves. Looks only. */
   rear(): void {
     this.#rearS = 0;
@@ -583,6 +644,7 @@ export class Unicorn {
       if (this.#whinny.s * this.#whinny.rate >= upS + holdS + downS) this.#whinny = null;
     }
     this.#wiggleS = Math.max(0, this.#wiggleS - dtS);
+    this.#drip(dtS);
     if (this.#rearS !== null) {
       this.#rearS += dtS;
       if (this.#rearS >= this.#rearData.delayS + this.#rearData.seconds) this.#rearS = null;
@@ -644,13 +706,13 @@ export class Unicorn {
     const eaten = this.#drink * this.#drink * (3 - 2 * this.#drink);
     this.#rocker.rotation.set(
       pitch,
-      THREE.MathUtils.degToRad(turnDeg) * sway,
-      THREE.MathUtils.degToRad(rollDeg) * sway,
+      THREE.MathUtils.degToRad(turnDeg) * sway + this.#wetTurn,
+      THREE.MathUtils.degToRad(rollDeg) * sway + this.#wetRoll,
     );
     const hind = rearing.hindShare * this.#height;
     this.#rocker.position.set(
       0,
-      Math.abs(Math.sin(phase)) * hop * fade - hind * Math.sin(rear),
+      Math.abs(Math.sin(phase)) * hop * fade - hind * Math.sin(rear) + this.#wetHop,
       -hind + hind * Math.cos(rear) + this.#shift * eaten,
     );
   }
@@ -730,7 +792,8 @@ export class Unicorn {
       drink === 0 &&
       walk === 0 &&
       shake === 0 &&
-      away === 0
+      away === 0 &&
+      this.#wetHead === 0
     )
       return;
     this.root.updateMatrixWorld(true);
@@ -748,6 +811,7 @@ export class Unicorn {
       THREE.MathUtils.clamp(herWay, -limit, limit) * nuzzle * (1 - away) +
       THREE.MathUtils.degToRad(this.#decline.shakeDeg) * shake +
       whinny.turn +
+      this.#wetHead +
       this.#eatTurn * drink;
     const dip =
       THREE.MathUtils.degToRad(this.#nuzzle.dipDeg) * nuzzle * (1 - away) +
