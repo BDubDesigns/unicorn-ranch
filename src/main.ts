@@ -94,6 +94,7 @@ import {
 } from './core/wedding';
 import { comeToFence, feedWild, join, wildStand } from './core/wild';
 import { openedOn, withHolidayShirts } from './core/holidays';
+import { greetingDue, seasonFor, snowfall, withSeason } from './core/seasons';
 import { isDateKey, localToday, todayOf } from './core/today';
 import {
   freeToLook,
@@ -172,6 +173,7 @@ import { fitText } from './view/fitText';
 import { cssColour, frameImage } from './view/frameArt';
 import { LevelCard } from './view/levelCard';
 import { RestCard } from './view/restCard';
+import { SeasonCard } from './view/seasonCard';
 import { SettingsCard } from './view/settingsCard';
 import { fromSettings, stepAim, toSettings, volumeLevels, type Settings } from './core/settings';
 import { mixer } from './audio/mixer';
@@ -239,9 +241,25 @@ const photoLink = params.has('photos')
 const perfLink = params.has('perf');
 const sandbox = params.has('guests') || arriving || kin || withFoal || photoLink > 0 || perfLink;
 const guestCount = Math.max(guests, kin ? 2 : 0, photoLink === 2 ? 3 : 0);
-const data = withHolidayShirts(
-  sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
-  params.get('holidayshirts'),
+// The season (core/seasons.ts, data/seasons.ts): from Dec 15 to Jan 2 the ranch is dressed for
+// Christmas, by the calendar and nothing saved. In the tests (?test, ?notitle), the ?perf tour and
+// the stand-ins' sandbox there's none unless a day or the link names one: ?today=2026-12-25 plays as
+// that day, ?season=christmas forces it (and ?season=off forbids it, whatever the day). Set before
+// the first frame, so its shaders are compiled behind the title. ?snow=<0 to 1> forces how hard it
+// snows (to look at), ?greeting=off keeps the greeting card away (tests that tap the ranch).
+const season = seasonFor(
+  params,
+  params.has('test') || params.has('notitle') || perfLink || sandbox,
+  loaded,
+);
+// (Chosen before the data's final form: a season's tree and snowman are solid, and the walking
+// rules read that off the data, see `withSeason`.)
+const data = withSeason(
+  withHolidayShirts(
+    sandbox ? withGuests(loaded, guestCount + (arriving ? 1 : 0)) : loaded,
+    params.get('holidayshirts'),
+  ),
+  season,
 );
 // The first wild unicorn to come (Midnight): her friend in the stand-ins' sandbox and the tests.
 const firstWild = data.wild.arrivals[0]?.look ?? '';
@@ -637,6 +655,13 @@ const view = await RanchView.create(
     : undefined,
 );
 view.settings = settings;
+view.season = season;
+// Whether the Christmas tree's lights are on: a tap on the tree switches them (this play session).
+let treeLights = true;
+const snowLink = params.has('snow')
+  ? Math.min(1, Math.max(0, Number(params.get('snow')) || 0))
+  : null;
+logger.log('season.chosen', { season: season?.id ?? 'none', today: todayOf(params) });
 // The weather (core/weather.ts): rain now and then, and the rainbow after it. Never saved: its
 // schedule starts afresh each time the game opens. In the tests (?test) and the ?perf tour there's
 // none unless asked for. ?weather=rain: a shower now; ?weather=rainbow: one just over, the rainbow
@@ -686,6 +711,8 @@ function showWeather(dtS: number): void {
     rainbow: Math.max(rainbowLink, rainbowShown(weather, data)),
   };
   effects.rain(state.paused ? 0 : rain, data.weather.sound, indoors());
+  // The season's snow: none while it rains (core/seasons.ts); the view draws none indoors.
+  view.snow = snowLink ?? (season ? snowfall(season, state.elapsedS, rain) : 0);
   if (saysRainbow(before, weather, data)) {
     voice.say(data.weather.rainbow.line, state.elapsedS);
     if (freeToLook(state) && view.mode === 'follow' && !fingerDown) liftedS = 0;
@@ -808,6 +835,15 @@ view.listen({
     if (state.home) {
       if (tap.kind === 'mirror') state = lookInMirror(state);
       if (tap.kind === 'photo') state = openPhoto(state, tap.index);
+      return;
+    }
+    // The Christmas tree: a tap switches its lights on or off (a sound each way). Only the lights
+    // (never saved: they're on again next time), and she stays where she is.
+    if (tap.kind === 'decor') {
+      treeLights = !treeLights;
+      view.treeLights = treeLights;
+      voice.ring(data.seasons.look.tree.chimes[treeLights ? 'on' : 'off']);
+      logger.log('season.tree', { lights: treeLights });
       return;
     }
     const before = state;
@@ -2033,6 +2069,26 @@ function showPauseButton(): void {
   if (pauseButton && pauseButton.hidden !== hide) pauseButton.hidden = hide;
 }
 /**
+ * The season's greeting (data/seasons.ts): the first time on a Christmas-season day she's free on the
+ * ranch, "Merry Christmas, Lara!" on a big card; a tap anywhere puts it away. Once a play session
+ * and never saved (it's a hello, not a prize), so the game opened again tomorrow says it again.
+ * Test hook: <body>'s data-greeting is the season's id while it's up.
+ */
+const seasonRoot = document.getElementById('season');
+if (!seasonRoot) throw new Error('Missing #season');
+let greeted = season === null || season.greeting === null || params.get('greeting') === 'off';
+const seasonCard = new SeasonCard(seasonRoot, data, () => {
+  seasonCard.hide();
+  logger.log('season.greeting', { shown: false, season: season?.id ?? 'none' });
+});
+function showGreeting(): void {
+  if (greeted || behindTitle() || !greetingDue(state)) return;
+  greeted = true;
+  if (!season) return;
+  seasonCard.show(season, data.hero.name);
+  logger.log('season.greeting', { shown: true, season: season.id });
+}
+/**
  * The ⚙️ Settings card (queue 43), from the pause card: open to her. A change is used at once
  * (the view's tools land where it says) and kept; ✓ (or back) goes back to the pause card.
  */
@@ -2365,6 +2421,11 @@ if (params.has('test')) {
     noseInTrough: () => view.noseInTrough(state.trough),
     // Where the gate she came in by (queue 31) is on the screen, half way up it; and the trough.
     gateOnScreen: () => view.screenOf(data.ranch.gate.at, data.ranch.gate.height / 2),
+    // The Christmas tree's middle on the screen (a third of the way up it), or null with no tree.
+    treeOnScreen: () => {
+      const tree = season?.decor.find((piece) => piece.kind === 'tree');
+      return tree ? view.screenOf(tree.at, tree.height * 0.33) : null;
+    },
     // (Its front wall, half way up: the water's middle can be behind a unicorn drinking there.)
     troughOnScreen: () => {
       const trough = data.ranch.spots.trough;
@@ -3044,6 +3105,7 @@ function frame(now: number): void {
   if (!turnMe.shown) showWeather(dtS);
   showOpening(before);
   showGuide(before);
+  showGreeting();
   if (!turnMe.shown) showWhinnies(state.paused ? 0 : dtS);
   // The barn's and the schoolhouse's doors creak as they swing, and bump as they meet.
   for (const building of buildings) {

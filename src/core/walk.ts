@@ -149,6 +149,8 @@ export function obstacles(data: GameData): Obstacle[] {
     // Her apple crates out on the orchard's lawn (queue 47): solid.
     { spot: null, ...cratesFootprint(data.ranch.appleCrates) },
     ...solidScenery(data),
+    // The season's tree, snowman and presents, while the ranch is dressed for one.
+    ...data.seasons.dressing.map((o): Obstacle => ({ spot: null, ...o })),
   ];
   cache.set(data, list);
   return list;

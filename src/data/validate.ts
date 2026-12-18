@@ -165,6 +165,78 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       `Her own (${data.hero.umbrella}) is one of her starters`,
     );
   }
+  // The seasons (core/seasons.ts): each once, its window's days real ones (never a Feb 30), its
+  // snow's flurry long enough to ease in and out inside its cycle, and every colour in the palette.
+  const { look, card: greeting } = data.seasons;
+  look.lights.colours.forEach((key, i) => {
+    colour(key, ['seasons', 'look', 'lights', 'colours', i]);
+  });
+  colour(look.snow.colour, ['seasons', 'look', 'snow', 'colour']);
+  for (const key of ['dim', 'paper', 'ink', 'tick'] as const)
+    colour(greeting[key], ['seasons', 'card', key]);
+  greeting.trim.forEach((key, i) => {
+    colour(key, ['seasons', 'card', 'trim', i]);
+  });
+  if (look.lights.twinkle.hz[1] < look.lights.twinkle.hz[0]) {
+    issue(['seasons', 'look', 'lights', 'twinkle', 'hz'], 'Its fastest is under its slowest');
+  }
+  if (look.lights.bulbM > look.lights.glowM) {
+    issue(['seasons', 'look', 'lights', 'bulbM'], 'The bulb is bigger than its glow');
+  }
+  data.seasons.list.forEach((season, s) => {
+    const at = (...path: Path): Path => ['seasons', 'list', s, ...path];
+    if (data.seasons.list.findIndex((other) => other.id === season.id) !== s) {
+      issue(at('id'), `Two seasons called "${season.id}"`);
+    }
+    for (const edge of ['from', 'to'] as const) {
+      const [month, day] = season[edge];
+      if (day > (mostDays[month - 1] ?? 0)) {
+        issue(at(edge), `Month ${String(month)} has no day ${String(day)}`);
+      }
+    }
+    const { snow } = season;
+    if (snow) {
+      if (snow.heavy < snow.light)
+        issue(at('snow', 'heavy'), 'Its flurry is lighter than its snow');
+      if (snow.heavyS > snow.cycleS) issue(at('snow', 'heavyS'), 'Longer than its cycle');
+      if (snow.easeS * 2 > snow.heavyS) issue(at('snow', 'easeS'), 'Longer than half a flurry');
+    }
+    season.decor.forEach((piece, d) => {
+      const own = (...path: Path): Path => at('decor', d, ...path);
+      switch (piece.kind) {
+        case 'tree':
+          if (Math.max(...piece.solid) > piece.radius) {
+            issue(own('solid'), "Its footprint is wider than the tree's lowest tier");
+          }
+          for (const [part, key] of Object.entries(piece.colours))
+            colour(key, own('colours', part));
+          piece.baubles.colours.forEach((key, i) => {
+            colour(key, own('baubles', 'colours', i));
+          });
+          break;
+        case 'presents':
+          piece.boxes.forEach((box, b) => {
+            colour(box.colour, own('boxes', b, 'colour'));
+            colour(box.ribbon, own('boxes', b, 'ribbon'));
+          });
+          break;
+        case 'wreath':
+        case 'snowman':
+          for (const [part, key] of Object.entries(piece.colours))
+            colour(key, own('colours', part));
+          break;
+        case 'drift':
+        case 'roofSnow':
+          colour(piece.colour, own('colour'));
+          if (piece.kind === 'roofSnow' && piece.eaveY >= piece.apexY) {
+            issue(own('eaveY'), 'The eave is as high as the ridge');
+          }
+          break;
+        case 'lights':
+          break;
+      }
+    });
+  });
   known(data.frames, data.hero.frame, ['hero', 'frame'], 'frame');
   known(data.herd, data.unicorn.start, ['unicorn', 'start'], 'unicorn in the herd');
   known(data.apples, data.ranch.spots.tree.apple, ['ranch', 'spots', 'tree', 'apple'], 'apple');

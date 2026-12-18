@@ -305,4 +305,26 @@ export const palette = {
   berryLeafLight: 0xa6e89a,
   berryCream: 0xfff3dc,
   berrySparkle: 0xffe680,
+  // The seasons (data/seasons.ts): Christmas's fir greens, baubles, ribbons and the warm light of
+  // the fairy bulbs (their glow reads on the bright pastel walls only when a strong colour), and
+  // the night blue the greeting card dims the game with.
+  xmasLeaf: 0x46a863,
+  xmasLeafLight: 0x6cc57f,
+  xmasTrunk: 0x8a5a44,
+  xmasStar: 0xffd75e,
+  xmasRed: 0xf0536b,
+  xmasRedDeep: 0xc23a52,
+  xmasGold: 0xffc94d,
+  xmasBlue: 0x6cb8f0,
+  xmasPink: 0xff9ec7,
+  xmasMint: 0x8fe3c2,
+  xmasPurple: 0xb99af0,
+  xmasSilver: 0xe4ecf7,
+  xmasSnow: 0xf4f9ff,
+  xmasNight: 0x24324d,
+  bulbGold: 0xffcf5c,
+  bulbRed: 0xff6f84,
+  bulbGreen: 0x7fe58f,
+  bulbBlue: 0x7cc4ff,
+  bulbPink: 0xffa3d1,
 } satisfies GameDataInput['palette'];
