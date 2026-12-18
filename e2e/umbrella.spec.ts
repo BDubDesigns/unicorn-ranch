@@ -31,6 +31,102 @@ function watchErrors(page: Page): string[] {
   return errors;
 }
 
+test(
+  'at her mirror she holds the umbrella she picks, and it turns once about its stick; a shirt puts it away and then she twirls',
+  { tag: '@sideways' },
+  async ({ page }) => {
+    const errors = watchErrors(page);
+    await watchTag(page, 'pose');
+    await watchTag(page, 'umbrella-phase');
+    // Every frame's tags: did she ever twirl with the umbrella up?
+    await page.addInitScript(() => {
+      (window as unknown as { both: boolean }).both = false;
+      new MutationObserver(() => {
+        const tags = document.body.dataset;
+        if (tags['pose'] !== undefined && tags['umbrella'] !== undefined) {
+          (window as unknown as { both: boolean }).both = true;
+        }
+      }).observe(document, { attributes: true, subtree: true });
+    });
+    await page.goto(
+      '/?named&new&test&closet=sunny&umbrellas=umbrella-christmas-1,umbrella-valentines-1',
+    );
+    await expectReady(body(page));
+    await atMirror(page);
+    // Nothing's picked yet: no umbrella, and her own twirl isn't going.
+    await expect(body(page)).not.toHaveAttribute('data-umbrella');
+    await page.locator('[data-wear="kind:umbrellas"]').click();
+    // Switching the kind of drawers isn't a pick: still no umbrella.
+    await page.waitForTimeout(300);
+    await expect(body(page)).not.toHaveAttribute('data-umbrella');
+    // Pick a design: she brings it up and opens it, then it turns (she does not).
+    await page.locator('[data-wear="umbrella-drawer:christmas"]').click();
+    await page.locator('[data-wear="umbrella:umbrella-christmas-1"]').click();
+    await expect(body(page)).toHaveAttribute('data-umbrella', 'umbrella-christmas-1');
+    await expectSeen(page, 'umbrella-phase', 'opening', { timeout: 5000 });
+    await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open');
+    expect((await tagSeen(page, 'pose')).filter((v) => v !== null)).toEqual([]);
+    // It stays held (turned once, then still) while that's the last thing she picked.
+    await page.waitForTimeout(2500);
+    await expect(body(page)).not.toHaveAttribute('data-umbrella-turning');
+    await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open');
+    // Another design: still held, and the design changes, and it turns again.
+    await page.locator('[data-wear="umbrella-drawer:valentines"]').click();
+    await page.locator('[data-wear="umbrella:umbrella-valentines-1"]').click();
+    await expect(body(page)).toHaveAttribute('data-umbrella', 'umbrella-valentines-1');
+    await expect(body(page)).toHaveAttribute('data-umbrella-turning', '');
+    await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open');
+    await expect(body(page)).not.toHaveAttribute('data-umbrella-turning', { timeout: 10_000 });
+    // A shirt: the umbrella's put away first, then she twirls (never with it up).
+    await page.locator('[data-wear="kind:shirts"]').click();
+    await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open');
+    await page.locator('[data-wear="shirt:sunny"]').click();
+    await expectSeen(page, 'umbrella-phase', 'closing', { timeout: 5000 });
+    await expect(body(page)).not.toHaveAttribute('data-umbrella', { timeout: 5000 });
+    await expect(body(page)).toHaveAttribute('data-pose', /.+/, { timeout: 5000 });
+    // (The twirl waited: no frame had a pose and an umbrella both.)
+    expect(await page.evaluate(() => (window as unknown as { both: boolean }).both)).toBe(false);
+    await expect(body(page)).not.toHaveAttribute('data-pose', { timeout: 10_000 });
+    expect(errors).toEqual([]);
+  },
+);
+
+test('at her mirror an umbrella is put away as she leaves the mirror, and not held again when she is back', async ({
+  page,
+}) => {
+  await page.goto('/?named&new&test&umbrellas=umbrella-christmas-1');
+  await expectReady(body(page));
+  await atMirror(page);
+  await page.locator('[data-wear="kind:umbrellas"]').click();
+  await page.locator('[data-wear="umbrella-drawer:christmas"]').click();
+  await page.locator('[data-wear="umbrella:umbrella-christmas-1"]').click();
+  await expect(body(page)).toHaveAttribute('data-umbrella-phase', 'open', { timeout: 5000 });
+  // ✓ ("Done") back to her room puts it away; then out of her door.
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(body(page)).toHaveAttribute('data-home', 'room');
+  await expect(body(page)).not.toHaveAttribute('data-umbrella', { timeout: 5000 });
+  // Back at her mirror it isn't held again by itself (nothing's been picked).
+  const at = await page.evaluate(() => (window as unknown as Hooks).mirrorOnScreen());
+  if (!at) throw new Error('Her mirror is not on the screen');
+  await page.mouse.click(at[0], at[1]);
+  await expect(body(page)).toHaveAttribute('data-room', 'homeMirror');
+  await page.waitForTimeout(800);
+  await expect(body(page)).not.toHaveAttribute('data-umbrella');
+});
+
+test('rain at her mirror with a shirt as the last pick: the umbrella stays shut indoors', async ({
+  page,
+}) => {
+  await page.goto('/?named&new&test&closet=sunny&weather=rain');
+  await expectReady(body(page));
+  await expect(body(page)).toHaveAttribute('data-rain', '100', { timeout: 20_000 });
+  await atMirror(page);
+  await page.locator('[data-wear="shirt:sunny"]').click();
+  await page.waitForTimeout(1500);
+  await expect(body(page)).not.toHaveAttribute('data-umbrella');
+  await expect(body(page)).not.toHaveAttribute('data-umbrella-phase');
+});
+
 test('in the Christmas season rain wins over snow: the umbrella opens and the snow stops', async ({
   page,
 }) => {

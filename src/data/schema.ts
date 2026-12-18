@@ -4311,6 +4311,7 @@ export const umbrellaSchema = z.object({
     at: vec3,
     from: vec3,
     tiltDeg: z.number().min(-45).max(45),
+    mirrorTiltDeg: z.number().min(-45).max(45),
     leanDeg: z.number().min(-45).max(45),
     pitchedDeg: z.number().min(-180).max(180),
     pose: limbSchema,

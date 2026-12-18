@@ -1,4 +1,5 @@
 import type { GameData } from '../data';
+import type { OutfitChoice } from './home';
 import type { Closet } from './stickers';
 
 /**
@@ -19,6 +20,14 @@ export interface UmbrellaFrame {
   scale: number;
 }
 
+/** Where in its turning it is, and how far it's leant in for her mirror (see `UmbrellaView`). */
+export interface UmbrellaPlace {
+  /** How far round it's turned about its stick (0 to 1, a whole turn; 1 is as it stands). */
+  turn: number;
+  /** How far it's tilted in over her head for the mirror (0 as in the rain, 1 at her mirror). */
+  lean: number;
+}
+
 const smooth = (t: number): number => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
@@ -37,6 +46,18 @@ export function wantsUmbrella(
   if (indoors) return false;
   const { openAt, closeBelow } = data.umbrella.rain;
   return rain >= (up ? closeBelow : openAt) && rain > 0;
+}
+
+/**
+ * Whether her mirror has her umbrella up (Brandon, Dec 17: "Lara pull the umbrella out and hold it
+ * while an umbrella type is selected"): the last thing she picked there was an umbrella design
+ * (`lastPick`, null once she's picked nothing, or left), and she's still at her mirror. A path of
+ * its own, not a loosening of `wantsUmbrella`'s rule: in the rain, indoors, she still keeps it
+ * shut. Picking a shirt or hair, or leaving the mirror, puts it away. Switching which kind of
+ * drawers shows (shirts or umbrellas) isn't a pick.
+ */
+export function heldAtMirror(lastPick: OutfitChoice['kind'] | null, atMirror: boolean): boolean {
+  return atMirror && lastPick === 'umbrella';
 }
 
 /** Opening or shutting `dtS` on (clamped as the game's is): `share` moves toward 1 or 0. */

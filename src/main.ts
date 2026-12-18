@@ -113,10 +113,12 @@ import {
 import { newReactions, stepReactions } from './core/reactions';
 import {
   grantUmbrellas,
+  heldAtMirror,
   stepUmbrella,
   umbrellaFrame,
   wantsUmbrella,
   type UmbrellaFrame,
+  type UmbrellaPlace,
 } from './core/umbrella';
 import { brush, holdBrush } from './core/brush';
 import { feedTreat, fillBasket, holdTreat, holdHand } from './core/treats';
@@ -160,7 +162,9 @@ import {
   lookInMirror,
   stepOutOfHome,
   wearAtHome,
+  type OutfitChoice,
 } from './core/home';
+import { twirlTurn } from './core/twirl';
 import {
   cropStage,
   cropThirsty,
@@ -759,6 +763,17 @@ function cycleUmbrella(dtS: number): void {
 let umbrellaShare = 0;
 let umbrellaUp = false;
 const umbrellaDrawn: UmbrellaFrame = { arm: 0, canopy: 0, scale: 0 };
+const umbrellaPlace: UmbrellaPlace = { turn: 1, lean: 0 };
+let umbrellaLean = 0;
+// At her mirror: the last kind of thing she picked there (an umbrella design has her hold it up;
+// a shirt or hair puts it away), and how long (s) since the umbrella's been picked, which turns it
+// about its stick once, as her twirl turns her, once it's open. Mirror-only; never saved.
+let mirrorPick: OutfitChoice['kind'] | null = null;
+let umbrellaTurnS = Infinity;
+function pickedAtMirror(choice: OutfitChoice): void {
+  mirrorPick = choice.kind;
+  if (choice.kind === 'umbrella') umbrellaTurnS = 0;
+}
 function showWeather(dtS: number): void {
   cycleUmbrella(dtS);
   const before = weather;
@@ -775,21 +790,38 @@ function showWeather(dtS: number): void {
   // when it clears. Test hooks: <body>'s data-umbrella is the design while it's up, and
   // data-umbrella-phase "opening", "open" or "closing".
   const out = !indoors();
-  umbrellaUp = wantsUmbrella(rain, !out, umbrellaShare > 0, data);
+  // (At her mirror she holds it up while an umbrella is the last thing she picked: a path of its
+  // own, so the rain's rule keeps it shut indoors, mirror or not.)
+  if (!state.home?.mirror) mirrorPick = null;
+  const atMirror = heldAtMirror(mirrorPick, state.home?.mirror === true);
+  umbrellaUp = atMirror || wantsUmbrella(rain, !out, umbrellaShare > 0, data);
   umbrellaShare = stepUmbrella(umbrellaShare, umbrellaUp, state.paused ? 0 : dtS, data);
+  // It turns once it's open, at the pace of her twirl (data's home.twirlS), and is leant in for the
+  // mirror as it comes up (and back as it's put away): none of it in the rain.
+  if (atMirror && umbrellaShare >= 1 && !state.paused) {
+    umbrellaTurnS += Math.min(dtS, data.timing.maxStepS);
+  } else if (!atMirror) umbrellaTurnS = Infinity;
+  umbrellaLean = stepUmbrella(umbrellaLean, atMirror, state.paused ? 0 : dtS, data);
+  umbrellaPlace.turn = twirlTurn(umbrellaTurnS, data);
+  umbrellaPlace.lean = umbrellaLean;
   const hero = state.hero;
   view.holdUmbrella(
     hero.umbrella,
     umbrellaShare > 0 ? umbrellaFrame(umbrellaShare, !umbrellaUp, data, umbrellaDrawn) : null,
+    umbrellaPlace,
   );
   const tags = document.body.dataset;
   if (umbrellaShare <= 0) {
     delete tags['umbrella'];
     delete tags['umbrellaPhase'];
+    delete tags['umbrellaTurning'];
   } else {
     const phase = umbrellaShare >= 1 && umbrellaUp ? 'open' : umbrellaUp ? 'opening' : 'closing';
     if (tags['umbrella'] !== hero.umbrella) tags['umbrella'] = hero.umbrella;
     if (tags['umbrellaPhase'] !== phase) tags['umbrellaPhase'] = phase;
+    // data-umbrella-turning is there while the design's turning about its stick (its pick's turn).
+    if (umbrellaShare >= 1 && umbrellaTurnS < data.home.twirlS) tags['umbrellaTurning'] = '';
+    else delete tags['umbrellaTurning'];
   }
   // The unicorns out in the rain: now and then one shakes its head or shivers.
   const stirred = stepReactions(reactions, rain, state.unicorns, dtS, state.paused, data);
@@ -1601,6 +1633,7 @@ function showPicker(): void {
     }) ??
       outfitPicks(state, data, view.outfits, drawers, (choice) => {
         state = wearAtHome(state, choice, data);
+        pickedAtMirror(choice);
       }),
   );
 }

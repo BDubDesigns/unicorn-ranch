@@ -4,7 +4,7 @@ import { inFrame, sideOf } from '../core/care';
 import { screenShape, verticalFov } from '../core/fit';
 import type { Looks } from '../core/mixing';
 import type { Reaction } from '../core/reactions';
-import type { UmbrellaFrame } from '../core/umbrella';
+import type { UmbrellaFrame, UmbrellaPlace } from '../core/umbrella';
 import { archPoint, byBuilding, inWedding } from '../core/wedding';
 import { foalSize, sizeStep } from '../core/growing';
 import { thoughtAt, thoughts, wildThoughts, type Thought } from '../core/mood';
@@ -425,6 +425,8 @@ export class RanchView {
   readonly outfits: OutfitPictures;
   /** How long (s) since she last put something on at her mirror (she turns round once). */
   #twirlS = Infinity;
+  /** A twirl that's waiting for her umbrella to be put away. */
+  #twirlWaits = false;
   /**
    * The dance pose she twirls in (one picked at random each twirl, never the last one again, from
    * the seeded randomness), unless a ?pose= link pins one; and her arms and legs as they hang.
@@ -925,8 +927,8 @@ export class RanchView {
    * Her umbrella as it's held (core/umbrella.ts: `frame` null puts it away). Test hook: <body>'s
    * data-umbrella is the design while it's up (see main.ts, which says how far open it is).
    */
-  holdUmbrella(design: string, frame: UmbrellaFrame | null): void {
-    this.#hero.holdUmbrella(design, frame);
+  holdUmbrella(design: string, frame: UmbrellaFrame | null, place?: UmbrellaPlace): void {
+    this.#hero.holdUmbrella(design, frame, place);
   }
 
   /**
@@ -3401,6 +3403,11 @@ export class RanchView {
    * it shows).
    */
   #placeHero(state: GameState, dtS: number): number {
+    if (this.#mode !== 'homeMirror') this.#twirlWaits = false;
+    if (this.#twirlWaits && !this.#hero.holdingUmbrella) {
+      this.#twirlWaits = false;
+      this.#twirl();
+    }
     if (this.#atHome) this.#twirlS += dtS;
     else this.#twirlS = Infinity;
     const twirling = this.#twirlS < twirlLengthS(this.#data);
@@ -4868,7 +4875,11 @@ export class RanchView {
     }
     // At her mirror, she turns round once in each new thing she puts on.
     const changed = state.hero.hair !== this.#hero.hair || state.hero.shirt !== this.#hero.shirt;
-    if (changed && this.#mode === 'homeMirror') this.#twirl();
+    // (Never with her umbrella up: she puts it away first, and the twirl starts as it's gone.)
+    if (changed && this.#mode === 'homeMirror') {
+      if (this.#hero.holdingUmbrella) this.#twirlWaits = true;
+      else this.#twirl();
+    }
     if (state.hero.hair !== this.#hero.hair) this.#hero.wearHair(state.hero.hair);
     if (state.hero.shirt !== this.#hero.shirt) this.#hero.wearShirt(state.hero.shirt);
     for (const unicorn of state.unicorns) {

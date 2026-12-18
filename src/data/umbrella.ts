@@ -34,6 +34,11 @@ export const umbrella = {
     at: [-0.35, 0.66, 0.04],
     from: [-0.23, 0.34, 0.07],
     tiltDeg: 10,
+    // At her mirror (the camera close behind her) it's tilted in only a touch more, so the canopy
+    // stays upright over her hand and clear of her hair (Brandon, Dec 17: it went through her bun
+    // at 28°) while the whole of it still fits a phone held upright. It's no rule about hair:
+    // bigger wigs to come may be as big as they like.
+    mirrorTiltDeg: 8,
     leanDeg: 4,
     pitchedDeg: 100,
     pose: { out: 105, forward: 10, twist: 90, bend: 70 },

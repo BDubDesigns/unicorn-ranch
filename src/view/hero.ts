@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { UmbrellaFrame } from '../core/umbrella';
+import type { UmbrellaFrame, UmbrellaPlace } from '../core/umbrella';
 import type { HairStyle, Hero, Joints, Limb, UmbrellaData, Wardrobe } from '../data';
 import { hairLayout } from './hairLayout';
 import { markDetailGeometry, markGeometry } from './mark';
@@ -271,11 +271,17 @@ export class HeroDoll {
 
   /**
    * Holds her umbrella (`design`, a name in the wardrobe) as `frame` says, or puts it away (null):
-   * her arm comes up to hold it, and doesn't swing while she does.
+   * her arm comes up to hold it, and doesn't swing while she does. `place`: how it's turned
+   * about its stick and leant in at her mirror.
    */
-  holdUmbrella(design: string, frame: UmbrellaFrame | null): void {
+  holdUmbrella(design: string, frame: UmbrellaFrame | null, place?: UmbrellaPlace): void {
     this.#held = frame !== null && frame.scale > 0 ? frame : null;
-    this.#umbrella.show(design, this.#held);
+    this.#umbrella.show(design, this.#held, place);
+  }
+
+  /** Whether she has her umbrella out now (however far open). */
+  get holdingUmbrella(): boolean {
+    return this.#held !== null;
   }
 
   /**
