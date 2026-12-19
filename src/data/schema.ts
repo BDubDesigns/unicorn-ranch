@@ -2362,7 +2362,7 @@ const lineSchema = z.object({
    */
   prize: z
     .string()
-    .regex(/^(seed|crop|hair|shirt)(:[a-z0-9-]+)?$/, 'a prize kind, or kind:name')
+    .regex(/^(seed|crop|hair|shirt|umbrella)(:[a-z0-9-]+)?$/, 'a prize kind, or kind:name')
     .optional(),
 });
 
@@ -3280,14 +3280,32 @@ export const prizeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('crop'), crop: name }),
   z.object({ kind: z.literal('hair'), hair: name }),
   z.object({ kind: z.literal('shirt'), shirt: name }),
-  // (Only a holiday present, so far: Dad has no line for one, so a row can't give it.)
   z.object({ kind: z.literal('umbrella'), umbrella: name }),
 ]);
 
 /**
+ * A prize fixed to a row (`row` counts from 1, the first row she fills): the seeds and crops she
+ * unlocks wild unicorns with, so they stay in order (Brandon, Dec 18).
+ */
+export const fixedPrizeSchema = z.object({ row: z.int().min(1), prize: prizeSchema });
+
+/**
+ * What every other row gives (Brandon, Dec 18: "a random cosmetic back and forth", and the book
+ * keeps rewarding her past the fixed rows): one at random (seeded by the row,
+ * `core/stickers.ts`'s `prizeFor`) of the `random` kinds of clothes she doesn't have yet: an
+ * everyday one, never a starter, a holiday's, one a fixed row gives or one already in her closet
+ * (`prizePool`, from `everydayPrizes`). Nothing left, no prize and no box. Each kind needs its
+ * Dad line (voice.ts, a prize line for the kind).
+ */
+export const prizesAfterSchema = z.object({
+  random: z.array(z.enum(['hair', 'shirt', 'umbrella'])).min(1),
+});
+
+/**
  * The sticker book (queue item 9). Each gold star becomes a sticker: she picks 1 of `choices` from
  * the `pool` (never one already in the row she's filling) and drags it anywhere in that row;
- * `perRow` fill a row, and each full row gives the next of `prizes` (none once they've run out).
+ * `perRow` fill a row; a full row listed in `prizes` gives that prize, any other (`prizesAfter`) a
+ * random everyday item of clothes she hasn't got, if any are left.
  *
  * Its `look` (in the page's px): a placed sticker `size` across, one to pick `pickSize`; a row
  * `rowHeight` tall on a page `pageWidth` wide, `rowsShown` rows tall (more scroll); each sticker
@@ -3317,7 +3335,8 @@ export const stickersSchema = z.object({
   perRow: z.int().min(1),
   choices: z.int().min(1),
   pool: z.array(stickerSchema).min(1),
-  prizes: z.array(prizeSchema),
+  prizes: z.array(fixedPrizeSchema),
+  prizesAfter: prizesAfterSchema,
   look: z.object({
     size: positive,
     pickSize: positive,

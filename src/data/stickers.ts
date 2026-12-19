@@ -48,26 +48,26 @@ export const stickers = {
     { id: 'christmas-tree', art: null, stand: { emoji: '🎄', colour: 'stickerPink' } },
     { id: 'moon', art: null, stand: { emoji: '🌙', colour: 'stickerLilac' } },
   ],
-  // The row prizes, in order (agreed Dec 9): a green apple seed, a hair style, a shirt, a golden
-  // apple seed, then shirts and hair in turn (rows 5 to 9, queue item 23: Brandon, Dec 9, "Yes
-  // please"). The greenhouse's seeds are prizes too (queue 41; Brandon, Dec 14: "the carrots and
-  // strawberries where supposed to be earned from the school", then "Yes that order"): carrot seeds
-  // second, strawberry seeds fifth, each putting its seed basket on the greenhouse's bench for good,
-  // and the rest one row later. Past the end, rows still fill with stickers but give no prize, and
-  // no box opens (Claude's reading, easy to change).
+  // The fixed row prizes: the seeds she plants (agreed Dec 9: a green apple seed, then a golden
+  // one) and the greenhouse's crop seeds (queue 41; Brandon, Dec 14: "the carrots and strawberries
+  // where supposed to be earned from the school", then "Yes that order"), each putting its basket
+  // on the greenhouse's bench for good. They unlock the wild unicorns, so they stay in this order,
+  // on these rows (counting from 1). Every other row gives a random everyday cosmetic (below).
   prizes: [
-    { kind: 'seed', apple: 'green' },
-    { kind: 'crop', crop: 'carrot' },
-    { kind: 'hair', hair: 'loose' },
-    { kind: 'seed', apple: 'golden' },
-    { kind: 'crop', crop: 'strawberry' },
-    { kind: 'shirt', shirt: 'sunny' },
-    { kind: 'shirt', shirt: 'hearts' },
-    { kind: 'hair', hair: 'buns' },
-    { kind: 'shirt', shirt: 'stars' },
-    { kind: 'hair', hair: 'braid' },
-    { kind: 'shirt', shirt: 'snowflake' },
+    { row: 1, prize: { kind: 'seed', apple: 'green' } },
+    { row: 2, prize: { kind: 'crop', crop: 'carrot' } },
+    { row: 4, prize: { kind: 'seed', apple: 'golden' } },
+    { row: 5, prize: { kind: 'crop', crop: 'strawberry' } },
   ],
+  // Every row not listed above (Brandon, Dec 18, "a random cosmetic back and forth": the hair
+  // styles and shirts were fixed rows till then, and the book should keep rewarding her): one of
+  // these kinds at random (seeded by the row, so a replay gives the same), an everyday one she has
+  // not got: never a starter, a holiday's, a fixed prize above or one already in her closet. The
+  // pool is worked out from wardrobe.ts and umbrellas.ts (`everydayPrizes`), so a new everyday
+  // design added there joins it with nothing to change here. Today that is three hair styles and
+  // four shirts (the two everyday umbrellas are starters), so the book lasts 11 rows, in a random
+  // order; with none left, a full row fills with stickers but gives no prize, and no box opens.
+  prizesAfter: { random: ['hair', 'shirt', 'umbrella'] },
   // The book's look and feel: guesses, for Brandon's feel test of the drag and the squish. Sizes
   // in the page's px (drawn for a 360 px wide phone).
   look: {

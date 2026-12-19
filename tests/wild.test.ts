@@ -495,7 +495,10 @@ describe('Honeydrop', () => {
 
   it('can come in real play: the golden seed is a sticker-book prize she can plant', () => {
     expect(data.planting.seeds).toContain('golden');
-    expect(data.stickers.prizes).toContainEqual({ kind: 'seed', apple: 'golden' });
+    expect(data.stickers.prizes.map((p) => p.prize)).toContainEqual({
+      kind: 'seed',
+      apple: 'golden',
+    });
   });
 
   it('comes with the first golden apple picked, after the others are hers', () => {

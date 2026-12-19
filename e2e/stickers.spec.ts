@@ -160,27 +160,20 @@ test(
   },
 );
 
-test("row 7's prize is the hearts shirt and row 8's the space buns, each pictured, in her closet", async ({
+test('the first two random rows each give a hair style or shirt, pictured, a different one, both in her closet', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const errors = watchErrors(page);
   const body = page.locator('body');
-  // (Rows 2 and 5 are the greenhouse's seeds since queue 41: the clothes come a row later.)
-  const rows = stickers.prizes.findIndex((p) => p.kind === 'shirt' && p.shirt === 'hearts') + 1;
-  const fifth = stickers.perRow * rows;
-  await openBook(page, fifth + stickers.perRow);
-  // The rows before and all but the last of the hearts shirt's stuck by the test hook; the last
-  // dragged in.
-  for (let i = 0; i < fifth - 1; i++) await call(page, 'stickFirst');
-  await expect(body).toHaveAttribute('data-placed', String(fifth - 1));
-  await expect(body).toHaveAttribute('data-rows', String(rows));
-  await dragIn(page, 1 - 0.5 / stickers.perRow);
-  await expect(body).toHaveAttribute('data-book', 'prize');
-  await expect(body).toHaveAttribute('data-prize', 'shirt:hearts');
-  await unwrap(page);
-  // The shirt's own picture: pink, with its heart sewn on.
-  await expect(page.locator('#book .prize .picture.shirt svg path')).toHaveCount(2);
+  // The fixed rows are the seeds and crops (1, 2, 4, 5); every other row is a random hair style or
+  // shirt (Brandon, Dec 18), picked by the game's seed: so this reads which from the box.
+  const random: number[] = [];
+  for (let row = 1; random.length < 2; row++) {
+    if (!stickers.prizes.some((p) => p.row === row)) random.push(row);
+  }
+  const [first = 0, second = 0] = random;
+  await openBook(page, stickers.perRow * second);
   const closet = (): Promise<{ hair: string[]; shirts: string[] }> =>
     page.evaluate(
       () =>
@@ -190,17 +183,34 @@ test("row 7's prize is the hearts shirt and row 8's the space buns, each picture
           }
         ).prizes().closet,
     );
-  expect((await closet()).shirts).toEqual([...wardrobe.starters.shirts, 'sunny', 'hearts']);
-  await page.getByRole('button', { name: 'Yours!' }).click();
-  // The next row: the space buns, pictured on her head (not a stand-in emoji).
-  for (let i = 0; i < stickers.perRow - 1; i++) await call(page, 'stickFirst');
-  // (Till the book's drawn them, data-offer still names the stickers offered before the last.)
-  await expect(body).toHaveAttribute('data-placed', String(fifth + stickers.perRow - 1));
-  await dragIn(page, 1 - 0.5 / stickers.perRow);
-  await expect(body).toHaveAttribute('data-prize', 'hair:buns');
-  await unwrap(page);
-  await expect(page.locator('#book .prize .picture.hair svg ellipse').first()).toBeVisible();
-  expect((await closet()).hair).toEqual([...wardrobe.starters.hair, 'loose', 'buns']);
+  /** The rows up to this one's last sticker stuck by the test hook; the last dragged in. */
+  const winRow = async (row: number): Promise<string> => {
+    const before = stickers.perRow * (row - 1);
+    // (The hook sticks what's left of the rows before: from where the last row left off.)
+    const stuck = Number(await body.getAttribute('data-placed'));
+    for (let i = stuck; i < before + stickers.perRow - 1; i++) await call(page, 'stickFirst');
+    await expect(body).toHaveAttribute('data-placed', String(before + stickers.perRow - 1));
+    await dragIn(page, 1 - 0.5 / stickers.perRow);
+    await expect(body).toHaveAttribute('data-book', 'prize');
+    const prize = (await body.getAttribute('data-prize')) ?? '';
+    expect(prize).toMatch(/^(hair|shirt):[a-z0-9-]+$/);
+    await unwrap(page);
+    const [kind = '', name = ''] = prize.split(':');
+    // Pictured (not a stand-in emoji), and hers.
+    await expect(page.locator(`#book .prize .picture.${kind}`)).toBeVisible();
+    const worn = await closet();
+    expect(kind === 'hair' ? worn.hair : worn.shirts).toContain(name);
+    await page.getByRole('button', { name: 'Yours!' }).click();
+    return prize;
+  };
+  const one = await winRow(first);
+  const two = await winRow(second);
+  // Never the same twice: the second is one she hasn't got.
+  expect(two).not.toBe(one);
+  const worn = await closet();
+  expect(worn.hair.length + worn.shirts.length).toBe(
+    wardrobe.starters.hair.length + wardrobe.starters.shirts.length + 2,
+  );
   expect(errors).toEqual([]);
 });
 

@@ -1071,6 +1071,15 @@ export const voice = {
       prize: 'shirt',
       cooldownS: 0,
     },
+    // (A sticker book row after the list: a random everyday one, `stickers.prizesAfter`.)
+    {
+      id: 'prize-umbrella',
+      who: 'narrator',
+      words: 'A new umbrella! Try it at your mirror!',
+      on: 'prize',
+      prize: 'umbrella',
+      cooldownS: 0,
+    },
     // The "who goes to rest?" card (queue 10): Dad asks which goes in, and what to do (she can't
     // read the card). A stand-in for Brandon to rewrite and record.
     {
