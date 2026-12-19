@@ -157,19 +157,35 @@ describe('the prizes', () => {
     ]);
   });
 
-  it('every other row gives a random everyday hair style or shirt, each once: the book lasts 11 rows', () => {
+  it('every other row gives a random everyday hair style, shirt or umbrella, each once: the book lasts as many rows as there are designs', () => {
     // (Brandon, Dec 18: the hair styles and shirts moved from fixed rows into a random pool.)
     const keys = everydayPrizes(data).map(prizeKey);
     expect(keys.sort()).toEqual([
+      'hair:bob',
       'hair:braid',
       'hair:buns',
       'hair:loose',
+      'hair:rainbow-tail',
+      'hair:streaks',
+      'hair:topknot',
+      'hair:twin-braids',
+      'shirt:butterfly',
+      'shirt:cloud',
+      'shirt:cupcake',
+      'shirt:flower',
       'shirt:hearts',
+      'shirt:moon',
       'shirt:snowflake',
       'shirt:stars',
       'shirt:sunny',
+      'shirt:unicorn',
+      'umbrella:umbrella-base-3',
+      'umbrella:umbrella-base-4',
+      'umbrella:umbrella-base-5',
+      'umbrella:umbrella-base-6',
+      'umbrella:umbrella-base-7',
     ]);
-    expect(prizes.length + keys.length).toBe(11);
+    expect(keys).toHaveLength(23);
   });
 
   it('gives each full row its prize, exactly once, and none past the book’s last row', () => {
@@ -190,19 +206,24 @@ describe('the prizes', () => {
     for (const { row, prize } of prizes) expect(given[row - 1]).toEqual(prize);
     // Every other row is a hair style or shirt, and across them every one in the pool exactly once.
     const random = given.filter((_, i) => !prizes.some((p) => p.row === i + 1));
-    expect(random.every((p) => p.kind === 'hair' || p.kind === 'shirt')).toBe(true);
+    expect(random.every((p) => ['hair', 'shirt', 'umbrella'].includes(p.kind))).toBe(true);
     expect(random.map(prizeKey).sort()).toEqual(everydayPrizes(data).map(prizeKey).sort());
     expect(state.seeds).toEqual({ green: 1, golden: 1 });
     expect(state.cropSeeds).toEqual(['carrot', 'strawberry']);
     const { starters } = data.wardrobe;
-    expect(state.closet.hair).toHaveLength(starters.hair.length + 3);
-    expect(state.closet.shirts).toHaveLength(starters.shirts.length + 4);
-    expect([...state.closet.hair].sort()).toEqual(
-      [...starters.hair, 'loose', 'buns', 'braid'].sort(),
+    const won = random.map(prizeKey);
+    const wonOf = (kind: string): string[] =>
+      won.filter((k) => k.startsWith(`${kind}:`)).map((k) => k.slice(kind.length + 1));
+    expect([...state.closet.hair].sort()).toEqual([...starters.hair, ...wonOf('hair')].sort());
+    expect([...state.closet.shirts].sort()).toEqual([...starters.shirts, ...wonOf('shirt')].sort());
+    expect([...state.closet.umbrellas].sort()).toEqual(
+      [...starters.umbrellas, ...wonOf('umbrella')].sort(),
     );
-    expect([...state.closet.shirts].sort()).toEqual(
-      [...starters.shirts, 'sunny', 'hearts', 'stars', 'snowflake'].sort(),
-    );
+    // The original three hair styles and four shirts are all in there.
+    for (const hair of ['loose', 'buns', 'braid']) expect(state.closet.hair).toContain(hair);
+    for (const shirt of ['sunny', 'hearts', 'stars', 'snowflake']) {
+      expect(state.closet.shirts).toContain(shirt);
+    }
     // The row after the last prize filled with stickers and gave nothing.
     expect(state.stickers).toHaveLength(perRow * (rows + 1));
     expect(prizeFor(rows, state.closet, data)).toBeNull();

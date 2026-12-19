@@ -23,7 +23,7 @@ const fixedRows = real.stickers.prizes.map((p) => p.row);
 
 /**
  * The shipped data with a bigger wardrobe, to see the rule with every kind at work (today's pool
- * is hair styles and shirts only). Everyday and not starters or fixed prizes (so added to the
+ * is all three kinds too, but the fakes are the ones it's sure of). Everyday and not starters or fixed prizes (so added to the
  * pool): two shirts, two umbrellas, a hair style. Not in it: an everyday shirt a holiday gives, a Christmas-set shirt and umbrella (a
  * holiday's own drawer), and the ones a row or a starter already gives.
  */
@@ -90,21 +90,43 @@ function winAll(data: typeof fake): string[] {
 }
 
 describe('the random rows today (the shipped data)', () => {
-  it('draw from three hair styles and four shirts: no starter, no holiday present, no fixed prize', () => {
+  it('draw from the everyday hair styles, shirts and umbrellas: no starter, no holiday present, no fixed prize', () => {
+    // Sticker prizes after Dec 18: the first seven are the book's original hair and shirts, the rest
+    // Design Lab's new everyday designs (wardrobe.ts, umbrellas.ts), which Brandon picks from: drop
+    // one by deleting it there and from this list.
     expect(prizePool(newCloset(real), real).map(prizeKey).sort()).toEqual([
+      'hair:bob',
       'hair:braid',
       'hair:buns',
       'hair:loose',
+      'hair:rainbow-tail',
+      'hair:streaks',
+      'hair:topknot',
+      'hair:twin-braids',
+      'shirt:butterfly',
+      'shirt:cloud',
+      'shirt:cupcake',
+      'shirt:flower',
       'shirt:hearts',
+      'shirt:moon',
       'shirt:snowflake',
       'shirt:stars',
       'shirt:sunny',
+      'shirt:unicorn',
+      'umbrella:umbrella-base-3',
+      'umbrella:umbrella-base-4',
+      'umbrella:umbrella-base-5',
+      'umbrella:umbrella-base-6',
+      'umbrella:umbrella-base-7',
     ]);
     // Listed once: nothing a fixed row gives is in the pool too.
     const fixed = real.stickers.prizes.map((p) => prizeKey(p.prize));
     for (const key of everythingReal) expect(fixed).not.toContain(key);
-    for (const kind of ['hair', 'shirt'] as const) {
-      for (const starter of real.wardrobe.starters[kind === 'hair' ? 'hair' : 'shirts']) {
+    for (const kind of ['hair', 'shirt', 'umbrella'] as const) {
+      const starters = real.wardrobe.starters;
+      for (const starter of starters[
+        kind === 'hair' ? 'hair' : kind === 'shirt' ? 'shirts' : 'umbrellas'
+      ]) {
         expect(everythingReal).not.toContain(`${kind}:${starter}`);
       }
     }
@@ -123,13 +145,15 @@ describe('the random rows today (the shipped data)', () => {
     const won = winAll(real);
     expect([...won].sort()).toEqual([...everythingReal].sort());
     expect(new Set(won).size).toBe(won.length);
-    // Seven prized random rows: 3, then 6 to 11. The next gives nothing.
-    expect(won).toHaveLength(7);
+    // A prized random row for each in the pool (row 3, then 6 on); the row after the last gives
+    // nothing.
+    expect(won).toHaveLength(everythingReal.length);
+    const rows = fixedRows.length + won.length;
     const all = closetOf(won);
-    expect(prizeFor(11, all, real)).toBeNull();
-    expect(prizeFor(51, all, real)).toBeNull();
+    expect(prizeFor(rows, all, real)).toBeNull();
+    expect(prizeFor(rows + 40, all, real)).toBeNull();
     const { prize, placed } = stick(
-      Array.from({ length: real.stickers.perRow * 11 + real.stickers.perRow - 1 }, () => ({
+      Array.from({ length: real.stickers.perRow * rows + real.stickers.perRow - 1 }, () => ({
         sticker: 'apple',
         at: [0.5, 0.5] as [number, number],
         tilt: 0,
@@ -140,7 +164,7 @@ describe('the random rows today (the shipped data)', () => {
       new Rng(1),
       real,
     );
-    expect(placed).toHaveLength(real.stickers.perRow * 12);
+    expect(placed).toHaveLength(real.stickers.perRow * (rows + 1));
     expect(prize).toBeNull();
   });
 
@@ -148,7 +172,7 @@ describe('the random rows today (the shipped data)', () => {
     expect(winAll(real)).toEqual(winAll(real));
     // Row 3 of a new game: some hair style or shirt, and always that one.
     const third = prizeFor(2, newCloset(real), real);
-    expect(third && prizeKey(third)).toMatch(/^(hair|shirt):/);
+    expect(third && prizeKey(third)).toMatch(/^(hair|shirt|umbrella):/);
     expect(prizeFor(2, newCloset(real), real)).toEqual(third);
   });
 });

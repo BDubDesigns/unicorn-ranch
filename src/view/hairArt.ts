@@ -17,7 +17,11 @@ export interface HairArtColours {
  * buns) are seen from the front, her face between them; long hair (loose, a braid) from behind,
  * where it hangs. As an SVG, fitted round whatever's drawn.
  */
-export function hairPicture(style: HairStyle, colours: HairArtColours): string {
+export function hairPicture(
+  style: HairStyle,
+  colours: HairArtColours,
+  paint: (key: string) => string,
+): string {
   const front = style.kind === 'pigtails';
   // Her head's space in m to the picture's units (y down, and x mirrored seen from behind).
   const k = 100;
@@ -26,7 +30,13 @@ export function hairPicture(style: HairStyle, colours: HairArtColours): string {
   for (const strand of hairLayout(style)) {
     const [fx, fy, fz] = strand.from;
     for (const p of strand.puffs) {
-      const colour = p.tie ? colours.tie : colours.hair;
+      const colour = p.tie
+        ? style.ribbon !== undefined
+          ? paint(style.ribbon)
+          : colours.tie
+        : p.tint !== null
+          ? paint(p.tint)
+          : colours.hair;
       puffs.push({ ...p, x: fx + p.x, y: fy + p.y, z: fz + p.z, colour });
     }
   }

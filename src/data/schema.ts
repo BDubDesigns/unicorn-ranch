@@ -58,6 +58,17 @@ export const hornLookSchema = z.discriminatedUnion('kind', [
 const swingSchema = z.object({ amount: z.number().min(0), hz: positive });
 
 /**
+ * A hairstyle's colours, all optional: `ribbon` is its tie's colour (else the pink one), and
+ * `tint` takes the puffs' colours (palette keys, 'hair' being her own) in turn, along each strand
+ * (`by: 'puff'`, a rainbow tail) or from one strand to the next (`by: 'strand'`, a streak here and
+ * there); with none, the puffs are her hair colour.
+ */
+const hairColoursSchema = {
+  ribbon: paletteKey.optional(),
+  tint: z.object({ keys: z.array(paletteKey).min(1), by: z.enum(['puff', 'strand']) }).optional(),
+};
+
+/**
  * A hairstyle, on top of the cap and bangs every style has.
  * - pigtails: one each side, from where it ties on (her left; the other mirrors it), its puffs from
  *   the tie outward (radii, m) and the gap between them, how far from straight down the first puff
@@ -75,10 +86,13 @@ const swingSchema = z.object({ amount: z.number().min(0), hz: positive });
  *   (radii, m) the gap between them apart, the first pointing `out` radians back from straight down
  *   (past level, so it springs up and back), each next one curling `curl` back down.
  * Each pigtail, column, braid or ponytail swings from its top, a beat behind her head.
+ * A braid with `at` off her middle (x not 0) is a pair, one each side (`at` her left one, the other
+ * mirrors it). Any style may also be coloured (`hairColoursSchema`).
  */
 export const hairStyleSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('ponytail'),
+    ...hairColoursSchema,
     at: vec3,
     puffs: z.array(positive).min(1),
     step: positive,
@@ -89,6 +103,7 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('pigtails'),
+    ...hairColoursSchema,
     at: vec3,
     puffs: z.array(positive).min(1),
     step: positive,
@@ -99,6 +114,7 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('loose'),
+    ...hairColoursSchema,
     columns: z.array(z.number()).min(1),
     ring: positive,
     top: z.number(),
@@ -108,6 +124,7 @@ export const hairStyleSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('braid'),
+    ...hairColoursSchema,
     at: vec3,
     puffs: z.array(positive).min(1),
     step: positive,

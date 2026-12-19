@@ -74,9 +74,10 @@ describe('unboxing a prize', () => {
       'crop:strawberry': 'prize-strawberry-seeds',
       hair: 'prize-hair',
       shirt: 'prize-shirt',
+      umbrella: 'prize-umbrella',
     };
     // Every row up to the book's last gives a prize Dad names: a fixed row's by its own line, any
-    // random one (a hair style or shirt, whichever the seed picks) by its kind's.
+    // random one (a hair style, shirt or umbrella, whichever the seed picks) by its kind's.
     const rows = prizes.length + everydayPrizes(data).length;
     for (let row = 1; row <= rows; row++) {
       const won = fillRows(row);
