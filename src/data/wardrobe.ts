@@ -95,11 +95,11 @@ export const wardrobe = {
     // A high ponytail striped in the rainbow, tied with a gold ribbon.
     'rainbow-tail': {
       kind: 'ponytail',
-      at: [0, 0.25, -0.16],
+      at: [0, 0.25, -0.14],
       puffs: [0.074, 0.084, 0.084, 0.078, 0.07, 0.056],
       step: 0.064,
-      out: 2.0,
-      curl: 0.4,
+      out: 2.7,
+      curl: 0.52,
       tie: 0.04,
       ribbon: 'patchGold',
       tint: {

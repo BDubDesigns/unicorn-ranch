@@ -49,6 +49,18 @@ const tryOns = [
   ['shirt', 'stars'],
   ['hair', 'braid'],
   ['shirt', 'snowflake'],
+  // The everyday designs the sticker book's later rows give.
+  ['hair', 'rainbow-tail'],
+  ['hair', 'twin-braids'],
+  ['hair', 'bob'],
+  ['hair', 'topknot'],
+  ['hair', 'streaks'],
+  ['shirt', 'unicorn'],
+  ['shirt', 'cloud'],
+  ['shirt', 'moon'],
+  ['shirt', 'butterfly'],
+  ['shirt', 'cupcake'],
+  ['shirt', 'flower'],
 ] as const;
 for (const [kind, name] of tryOns) {
   test(`puts on the ${name} ${kind} from a try-on link`, async ({ page }) => {

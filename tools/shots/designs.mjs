@@ -6,7 +6,7 @@
 //   npx vite --port 4351 --strictPort
 //   timeout 1800 flock /tmp/unicorn-ranch-e2e.lock \
 //     node tools/shots/designs.mjs --out <folder> [--url http://localhost:4351] [--size 360x640] \
-//       [--only shirt:cloud,hair:bob] [--kinds hair,shirt,umbrella]
+//       [--only shirt:cloud,hair:bob] [--kinds hair,shirt,umbrella] [--parts glass,button,prize,ranch]
 //
 // Writes <folder>/<kind>-<name>-{glass,button,prize,ranch}.png and a sheet per kind
 // (<folder>/hair.jpg, shirt.jpg, umbrella.jpg) and one of everything (<folder>/all.jpg).
@@ -27,6 +27,8 @@ if (!out) throw new Error('--out <folder> is needed');
 const [width, height] = arg('size', '360x640').split('x').map(Number);
 const only = arg('only', '').split(',').filter(Boolean);
 const kinds = arg('kinds', 'hair,shirt,umbrella').split(',');
+// Which shots to take (the prize box's is the slow one): glass, button, prize, ranch (hair only).
+const parts = arg('parts', 'glass,button,prize,ranch').split(',');
 
 /** The new designs: [kind, id, a line about it]. */
 const designs = [
@@ -146,73 +148,77 @@ for (const [kind, id, line] of designs) {
   }
   await page.close();
 
-  // The sticker book's prize box: every other design in her closet, so the random row 3 gives it.
-  const query = new URLSearchParams({
-    named: '',
-    new: '',
-    test: '',
-    stars: '9',
-    closet: [
-      ...everything.hair.filter((h) => !(kind === 'hair' && h === id)).map((h) => `hair:${h}`),
-      ...everything.shirts.filter((s) => !(kind === 'shirt' && s === id)).map((s) => `shirt:${s}`),
-    ].join(','),
-    umbrellas: everything.umbrellas.filter((u) => !(kind === 'umbrella' && u === id)).join(','),
-  })
-    .toString()
-    .replace(/=(&|$)/g, '$1');
-  const book = await context.newPage();
-  await book.goto(`${origin}/?${query}`);
-  await has(book, 'view', 'ready');
-  await call(book, 'atSchool');
-  await has(book, 'lesson', 'hello');
-  await book.getByRole('button', { name: 'Sticker book' }).click();
-  await has(book, 'book', 'pick');
-  for (let i = 0; i < 9; i++) await call(book, 'stickFirst');
-  await has(book, 'unbox', 'tied');
-  const prize = await book.evaluate(() => document.body.dataset.prize);
-  if (prize !== `${kind}:${id}`) throw new Error(`Row 3 gave ${prize}, not ${kind}:${id}`);
-  await book.waitForTimeout(700);
-  const tail = await book.locator('#book .prize .tail').boundingBox();
-  if (!tail) throw new Error('No ribbon tail');
-  const [x, y] = [tail.x + tail.width / 2, tail.y + tail.height * 0.7];
-  await book.mouse.move(x, y);
-  await book.mouse.down();
-  for (let i = 1; i <= 16; i++) {
-    await book.mouse.move(x + 3.4 * i, y + 6 * i);
-    await book.waitForTimeout(30);
-  }
-  await book.mouse.up();
-  await has(book, 'unbox', 'open');
-  await book.evaluate(() => {
-    for (const a of document.getAnimations()) {
-      const target = a.effect?.target;
-      if (!(target instanceof Element) || !target.closest('#book .prize .box')) continue;
-      if (a.effect?.getComputedTiming().iterations === Infinity) continue;
-      a.pause();
-      a.currentTime = 4000;
+  if (parts.includes('prize')) {
+    // The sticker book's prize box: every other design in her closet, so the random row 3 gives it.
+    const query = new URLSearchParams({
+      named: '',
+      new: '',
+      test: '',
+      stars: '9',
+      closet: [
+        ...everything.hair.filter((h) => !(kind === 'hair' && h === id)).map((h) => `hair:${h}`),
+        ...everything.shirts
+          .filter((s) => !(kind === 'shirt' && s === id))
+          .map((s) => `shirt:${s}`),
+      ].join(','),
+      umbrellas: everything.umbrellas.filter((u) => !(kind === 'umbrella' && u === id)).join(','),
+    })
+      .toString()
+      .replace(/=(&|$)/g, '$1');
+    const book = await context.newPage();
+    await book.goto(`${origin}/?${query}`);
+    await has(book, 'view', 'ready');
+    await call(book, 'atSchool');
+    await has(book, 'lesson', 'hello');
+    await book.getByRole('button', { name: 'Sticker book' }).click();
+    await has(book, 'book', 'pick');
+    for (let i = 0; i < 9; i++) await call(book, 'stickFirst');
+    await has(book, 'unbox', 'tied');
+    const prize = await book.evaluate(() => document.body.dataset.prize);
+    if (prize !== `${kind}:${id}`) throw new Error(`Row 3 gave ${prize}, not ${kind}:${id}`);
+    await book.waitForTimeout(700);
+    const tail = await book.locator('#book .prize .tail').boundingBox();
+    if (!tail) throw new Error('No ribbon tail');
+    const [x, y] = [tail.x + tail.width / 2, tail.y + tail.height * 0.7];
+    await book.mouse.move(x, y);
+    await book.mouse.down();
+    for (let i = 1; i <= 16; i++) {
+      await book.mouse.move(x + 3.4 * i, y + 6 * i);
+      await book.waitForTimeout(30);
     }
-  });
-  await has(book, 'unbox', 'shown');
-  await book.waitForTimeout(600);
-  shots.prize = `${stem}-prize.png`;
-  const item = await book.locator('#book .prize .item').first().boundingBox();
-  const side = item ? Math.max(item.width, item.height) * 1.1 : 120;
-  const centre = item
-    ? [item.x + item.width / 2, item.y + item.height / 2]
-    : [width / 2, height / 2];
-  await book.screenshot({
-    path: shots.prize,
-    clip: {
-      x: Math.max(0, centre[0] - side / 2),
-      y: Math.max(0, centre[1] - side / 2),
-      width: Math.min(width, side),
-      height: Math.min(height, side),
-    },
-  });
-  await book.close();
+    await book.mouse.up();
+    await has(book, 'unbox', 'open');
+    await book.evaluate(() => {
+      for (const a of document.getAnimations()) {
+        const target = a.effect?.target;
+        if (!(target instanceof Element) || !target.closest('#book .prize .box')) continue;
+        if (a.effect?.getComputedTiming().iterations === Infinity) continue;
+        a.pause();
+        a.currentTime = 4000;
+      }
+    });
+    await has(book, 'unbox', 'shown');
+    await book.waitForTimeout(600);
+    shots.prize = `${stem}-prize.png`;
+    const item = await book.locator('#book .prize .item').first().boundingBox();
+    const side = item ? Math.max(item.width, item.height) * 1.1 : 120;
+    const centre = item
+      ? [item.x + item.width / 2, item.y + item.height / 2]
+      : [width / 2, height / 2];
+    await book.screenshot({
+      path: shots.prize,
+      clip: {
+        x: Math.max(0, centre[0] - side / 2),
+        y: Math.max(0, centre[1] - side / 2),
+        width: Math.min(width, side),
+        height: Math.min(height, side),
+      },
+    });
+    await book.close();
+  }
 
   // A hair style from behind, walking away on the ranch.
-  if (kind === 'hair') {
+  if (kind === 'hair' && parts.includes('ranch')) {
     const ranch = await context.newPage();
     await ranch.goto(`${origin}/?named&new&test&opened&closet=all&hair=${id}`);
     await has(ranch, 'view', 'ready');
@@ -221,7 +227,11 @@ for (const [kind, id, line] of designs) {
     await ranch.waitForSelector('body[data-goal]', { state: 'attached', timeout: 60_000 });
     await ranch.waitForTimeout(1200);
     shots.ranch = `${stem}-ranch.png`;
-    await ranch.screenshot({ path: shots.ranch });
+    // (She stays where the camera holds her: a crop round that, from behind.)
+    await ranch.screenshot({
+      path: shots.ranch,
+      clip: { x: width * 0.5 - 70, y: height * 0.52 - 70, width: 140, height: 140 },
+    });
     await ranch.close();
   }
   done.push({ kind, id, line, shots });
