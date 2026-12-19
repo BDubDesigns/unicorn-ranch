@@ -3681,6 +3681,11 @@ const dollShotSchema = z.object({ at: vec2, half: positive, yaw: z.number() });
  * that scrolls when it holds more than fits, with the stable's arrows `picks.arrowPx` across; a
  * drawer opens over `picks.openMs` ms, and a tab with shirts she hasn't seen twinkles every
  * `picks.sparkleS` s.
+ *
+ * So she can see what she's put on, front and back as she turns (Brandon, Dec 17), her mirror's rows
+ * (all but the shirts / umbrellas switch) dim to `fade.opacity` over `fade.outS` s the moment she
+ * picks a hair style, shirt or umbrella, stay dim through the twirl (or the umbrella's turn), then
+ * come back over `fade.inS` s. Dim, not hidden: a tap on a dim button works at once.
  */
 export const homeSchema = z.object({
   at: vec3,
@@ -3745,6 +3750,11 @@ export const homeSchema = z.object({
     shirt: dollShotSchema,
   }),
   picks: z.object({ arrowPx: positive, openMs: positive, sparkleS: positive }),
+  fade: z.object({
+    opacity: z.number().min(0.02).max(1),
+    outS: positive,
+    inS: positive,
+  }),
   camera: z.object({
     inside: z.object({ eye: vec3, look: vec3, upright: z.object({ eye: vec3, look: vec3 }) }),
     mirror: z.object({ eye: vec3, look: vec3 }),

@@ -165,6 +165,7 @@ import {
   type OutfitChoice,
 } from './core/home';
 import { twirlTurn } from './core/twirl';
+import { fadePhase, stepMirrorFade } from './core/mirrorFade';
 import {
   cropStage,
   cropThirsty,
@@ -1632,10 +1633,40 @@ function showPicker(): void {
       state = wearAtMirror(state, choice, data);
     }) ??
       outfitPicks(state, data, view.outfits, drawers, (choice) => {
+        const was = state;
         state = wearAtHome(state, choice, data);
         pickedAtMirror(choice);
+        // (A hair style or shirt she's already wearing changes nothing, so there's nothing to show
+        // off; an umbrella's turned again each time.)
+        if (state !== was || choice.kind === 'umbrella') mirrorFadeHeld = true;
       }),
   );
+}
+
+/**
+ * Her mirror's rows dim while she shows off what she just picked (core/mirrorFade.ts): held from
+ * the pick until her twirl (or her umbrella's turn) is over, then they come back. Run after the
+ * view's frame (a twirl begins there). Test hook: <body>'s data-mirror-fade is "out", "faded" or
+ * "in" (none when solid), from the frame it's so.
+ */
+let mirrorFadeHeld = false;
+let mirrorFadeLevel = 1;
+let mirrorFadePhase = 'solid';
+function showMirrorFade(dtS: number): void {
+  const showing = state.home?.mirror === true;
+  if (!showing) {
+    // (Looking in the mirror again starts solid.)
+    mirrorFadeHeld = false;
+    mirrorFadeLevel = 1;
+  } else if (mirrorFadeHeld) {
+    const turning = mirrorPick === 'umbrella' && umbrellaTurnS < data.home.twirlS;
+    if (!view.twirling && !turning) mirrorFadeHeld = false;
+  }
+  const level = stepMirrorFade(mirrorFadeLevel, mirrorFadeHeld, dtS, data);
+  const phase = fadePhase(level, mirrorFadeHeld, data);
+  if (level !== mirrorFadeLevel || phase !== mirrorFadePhase) picker.fade(level, phase);
+  mirrorFadeLevel = level;
+  mirrorFadePhase = phase;
 }
 
 /** The map button: the whole of the area she's in to tap on, or back to following Lara. */
@@ -3288,6 +3319,7 @@ function frame(now: number): void {
   // (And behind "turn me", as paused: drawn as it was.)
   // (Not the very first frame, which places the camera.)
   view.render(turnMe.shown && ready ? { ...state, paused: true } : state, dtS);
+  showMirrorFade(dtS);
   showThinking();
   showRowArrows();
 
