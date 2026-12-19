@@ -1,6 +1,7 @@
 import { gestureProblems } from '@qcfailed/kit/debug-menu/gesture';
 import { z } from 'zod';
 import { screens } from './logs';
+import { everydayPrizes, prizeKey } from './prizes';
 import {
   askTriggers,
   cameraModes,
@@ -70,7 +71,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // Her starters: each in the wardrobe, hers among them, and never a sticker prize (a prize she
   // already has would be no prize).
   const prizes = new Set(
-    data.stickers.prizes.flatMap((p) =>
+    data.stickers.prizes.flatMap(({ prize: p }) =>
       p.kind === 'hair' ? [`hair:${p.hair}`] : p.kind === 'shirt' ? [`shirt:${p.shirt}`] : [],
     ),
   );
@@ -1241,9 +1242,13 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     }
     if (line.prize !== undefined) {
       if (line.on !== 'prize') issue([...at, 'prize'], 'Only a prize line is about a prize');
-      const given = data.stickers.prizes.map(prizeKey);
+      // A fixed row's prize, any prize a random row could give (`everydayPrizes`), or their kind.
+      const given = [
+        ...data.stickers.prizes.map((p) => prizeKey(p.prize)),
+        ...everydayPrizes(data).map(prizeKey),
+      ];
       const kinds = [
-        ...data.stickers.prizes.map((p) => p.kind as string),
+        ...data.stickers.prizes.map((p) => p.prize.kind as string),
         ...data.stickers.prizesAfter.random,
       ];
       if (!given.includes(line.prize) && !kinds.includes(line.prize)) {
@@ -1921,8 +1926,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     );
   }
   const prizesSeen = new Set<string>();
-  for (const [index, prize] of stickers.prizes.entries()) {
-    const at = (...path: Path): Path => ['stickers', 'prizes', index, ...path];
+  const rowsSeen = new Set<number>();
+  for (const [index, { row, prize }] of stickers.prizes.entries()) {
+    const at = (...path: Path): Path => ['stickers', 'prizes', index, 'prize', ...path];
+    if (rowsSeen.has(row)) issue(['stickers', 'prizes', index, 'row'], `Row ${String(row)} twice`);
+    rowsSeen.add(row);
     const key = prizeKey(prize);
     if (prizesSeen.has(key)) issue(at(), `The prize "${key}" is given twice`);
     prizesSeen.add(key);
@@ -2133,22 +2141,6 @@ export class GameDataError extends Error {
 }
 
 /** Validates raw game data. Bad data throws with every problem listed, so it fails loudly at startup. */
-/** A prize as 'kind:name' ('seed:green', 'crop:carrot', 'hair:loose'). */
-function prizeKey(prize: GameData['stickers']['prizes'][number]): string {
-  switch (prize.kind) {
-    case 'seed':
-      return `seed:${prize.apple}`;
-    case 'crop':
-      return `crop:${prize.crop}`;
-    case 'hair':
-      return `hair:${prize.hair}`;
-    case 'shirt':
-      return `shirt:${prize.shirt}`;
-    case 'umbrella':
-      return `umbrella:${prize.umbrella}`;
-  }
-}
-
 export function parseGameData(raw: unknown): GameData {
   const result = gameDataSchema.safeParse(raw);
   if (!result.success) {

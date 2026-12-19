@@ -15,8 +15,13 @@ const data = loadGameData();
 const { perRow, prizes } = data.stickers;
 const { invites } = data.guides;
 const body = (page: Page) => page.locator('body');
-const carrotRow = prizes.findIndex((p) => p.kind === 'crop' && p.crop === 'carrot') + 1;
-const strawberryRow = prizes.findIndex((p) => p.kind === 'crop' && p.crop === 'strawberry') + 1;
+const cropRow = (crop: string): number => {
+  const fixed = prizes.find((p) => p.prize.kind === 'crop' && p.prize.crop === crop);
+  if (!fixed) throw new Error(`No row gives ${crop} seeds`);
+  return fixed.row;
+};
+const carrotRow = cropRow('carrot');
+const strawberryRow = cropRow('strawberry');
 const carrotBed = data.greenhouse.beds.findIndex((b) => b.crop === 'carrot');
 const strawberryBed = data.greenhouse.beds.findIndex((b) => b.crop === 'strawberry');
 

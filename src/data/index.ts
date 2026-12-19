@@ -39,6 +39,7 @@ import { wardrobe } from './wardrobe';
 import { wild } from './wild';
 
 export * from './schema';
+export { everydayPrizes, prizeKey } from './prizes';
 export { GameDataError, parseGameData } from './validate';
 
 export const rawGameData: GameDataInput = {

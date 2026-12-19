@@ -36,7 +36,14 @@ import {
   type Placed,
 } from '../src/core/stickers';
 import { standPoint } from '../src/core/walk';
-import { loadGameData, parseGameData, rawGameData } from '../src/data';
+import {
+  everydayPrizes,
+  loadGameData,
+  parseGameData,
+  prizeKey,
+  rawGameData,
+  type Prize,
+} from '../src/data';
 
 const data = loadGameData();
 const { perRow, choices, pool, prizes } = data.stickers;
@@ -140,57 +147,65 @@ describe('the rows', () => {
 });
 
 describe('the prizes', () => {
-  it('are green seed, carrot seeds, a hair style, golden seed, strawberry seeds, 3 stickers a row', () => {
+  it('fixed rows: green seed, carrot seeds, then golden seed and strawberry seeds; 3 stickers a row', () => {
     expect(perRow).toBe(3);
-    expect(prizes.slice(0, 5)).toEqual([
-      { kind: 'seed', apple: 'green' },
-      { kind: 'crop', crop: 'carrot' },
-      { kind: 'hair', hair: 'loose' },
-      { kind: 'seed', apple: 'golden' },
-      { kind: 'crop', crop: 'strawberry' },
+    expect(prizes).toEqual([
+      { row: 1, prize: { kind: 'seed', apple: 'green' } },
+      { row: 2, prize: { kind: 'crop', crop: 'carrot' } },
+      { row: 4, prize: { kind: 'seed', apple: 'golden' } },
+      { row: 5, prize: { kind: 'crop', crop: 'strawberry' } },
     ]);
   });
 
-  it('then rows 6 to 11: sunny shirt, hearts shirt, space buns, stars shirt, braid, snowflake sweater', () => {
-    expect(prizes.slice(5)).toEqual([
-      { kind: 'shirt', shirt: 'sunny' },
-      { kind: 'shirt', shirt: 'hearts' },
-      { kind: 'hair', hair: 'buns' },
-      { kind: 'shirt', shirt: 'stars' },
-      { kind: 'hair', hair: 'braid' },
-      { kind: 'shirt', shirt: 'snowflake' },
+  it('every other row gives a random everyday hair style or shirt, each once: the book lasts 11 rows', () => {
+    // (Brandon, Dec 18: the hair styles and shirts moved from fixed rows into a random pool.)
+    const keys = everydayPrizes(data).map(prizeKey);
+    expect(keys.sort()).toEqual([
+      'hair:braid',
+      'hair:buns',
+      'hair:loose',
+      'shirt:hearts',
+      'shirt:snowflake',
+      'shirt:stars',
+      'shirt:sunny',
     ]);
+    expect(prizes.length + keys.length).toBe(11);
   });
 
-  it('gives each full row the next prize, exactly once, and none past the end of the list', () => {
-    let state = openBook(inClass(perRow * (prizes.length + 1)), data);
-    const given: unknown[] = [];
+  it('gives each full row its prize, exactly once, and none past the book’s last row', () => {
+    const rows = prizes.length + everydayPrizes(data).length;
+    let state = openBook(inClass(perRow * (rows + 1)), data);
+    const given: Prize[] = [];
     let stuck = 0;
     while (state.book && state.book.offer.length > 0) {
       state = placeOne(state);
       stuck++;
       if (state.book?.prize) given.push(state.book.prize);
       // Only the row's last sticker opens the box.
-      expect(state.book?.prize !== null).toBe(
-        stuck % perRow === 0 && stuck / perRow <= prizes.length,
-      );
+      expect(state.book?.prize !== null).toBe(stuck % perRow === 0 && stuck / perRow <= rows);
       state = closePrize(state);
     }
-    expect(given).toEqual(prizes);
+    expect(given).toHaveLength(rows);
+    // The fixed rows come as listed, wherever they sit.
+    for (const { row, prize } of prizes) expect(given[row - 1]).toEqual(prize);
+    // Every other row is a hair style or shirt, and across them every one in the pool exactly once.
+    const random = given.filter((_, i) => !prizes.some((p) => p.row === i + 1));
+    expect(random.every((p) => p.kind === 'hair' || p.kind === 'shirt')).toBe(true);
+    expect(random.map(prizeKey).sort()).toEqual(everydayPrizes(data).map(prizeKey).sort());
     expect(state.seeds).toEqual({ green: 1, golden: 1 });
     expect(state.cropSeeds).toEqual(['carrot', 'strawberry']);
     const { starters } = data.wardrobe;
-    expect(state.closet.hair).toEqual([...starters.hair, 'loose', 'buns', 'braid']);
-    expect(state.closet.shirts).toEqual([
-      ...starters.shirts,
-      'sunny',
-      'hearts',
-      'stars',
-      'snowflake',
-    ]);
-    // The row after the list ran out filled with stickers and gave nothing.
-    expect(state.stickers).toHaveLength(perRow * (prizes.length + 1));
-    expect(prizeFor(prizes.length, state.closet, data)).toBeNull();
+    expect(state.closet.hair).toHaveLength(starters.hair.length + 3);
+    expect(state.closet.shirts).toHaveLength(starters.shirts.length + 4);
+    expect([...state.closet.hair].sort()).toEqual(
+      [...starters.hair, 'loose', 'buns', 'braid'].sort(),
+    );
+    expect([...state.closet.shirts].sort()).toEqual(
+      [...starters.shirts, 'sunny', 'hearts', 'stars', 'snowflake'].sort(),
+    );
+    // The row after the last prize filled with stickers and gave nothing.
+    expect(state.stickers).toHaveLength(perRow * (rows + 1));
+    expect(prizeFor(rows, state.closet, data)).toBeNull();
   });
 
   it('unlocks clothes once, whatever comes again, and leaves seeds to planting', () => {
@@ -213,11 +228,12 @@ describe('the prizes', () => {
   });
 
   it('fills rows past the end of the list gracefully: stickers go in, no box, nothing given', () => {
-    const rows = prizes.length + 2;
+    const given = prizes.length + everydayPrizes(data).length;
+    const rows = given + 2;
     let state = openBook(inClass(perRow * rows), data);
     for (let i = 0; i < perRow * rows; i++) {
       state = placeOne(state);
-      if (i >= perRow * prizes.length) expect(state.book?.prize).toBeNull();
+      if (i >= perRow * given) expect(state.book?.prize).toBeNull();
       state = closePrize(state);
     }
     expect(state.stickers).toHaveLength(perRow * rows);
@@ -431,13 +447,19 @@ describe('the data', () => {
     expect(() => parseGameData(small)).toThrow(/can't always offer/);
     const badPrize = {
       ...rawGameData,
-      stickers: { ...rawGameData.stickers, prizes: [{ kind: 'shirt' as const, shirt: 'cape' }] },
+      stickers: {
+        ...rawGameData.stickers,
+        prizes: [{ row: 1, prize: { kind: 'shirt' as const, shirt: 'cape' } }],
+      },
     };
     expect(() => parseGameData(badPrize)).toThrow(/No shirt called "cape"/);
     // A seed prize is one the orchard grows (the red tree's apples aren't planted).
     const redSeed = {
       ...rawGameData,
-      stickers: { ...rawGameData.stickers, prizes: [{ kind: 'seed' as const, apple: 'red' }] },
+      stickers: {
+        ...rawGameData.stickers,
+        prizes: [{ row: 1, prize: { kind: 'seed' as const, apple: 'red' } }],
+      },
     };
     expect(() => parseGameData(redSeed)).toThrow(/no planting a red seed/);
     const twice = {

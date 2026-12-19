@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { loadGameData } from '../src/data';
+import { loadGameData, prizeKey } from '../src/data';
 import { pullRibbon } from './prize';
 import { expectSeen, tagSeen, watchTag } from './seen';
 import { expectReady } from './ready';
@@ -54,32 +54,37 @@ async function toPrize(page: Page, row: number): Promise<void> {
   await expect(body(page)).toHaveAttribute('data-unbox', 'tied', { timeout: 10_000 });
 }
 
-/** The row (from 1) whose prize is this one ('seed:green', 'hair:loose', 'shirt:sunny'). */
+/** The row (from 1) whose fixed prize is this one ('seed:green'). */
 function rowOf(key: string): number {
-  const row = prizes.findIndex((p) => {
-    const name =
-      p.kind === 'seed'
-        ? p.apple
-        : p.kind === 'crop'
-          ? p.crop
-          : p.kind === 'hair'
-            ? p.hair
-            : p.kind === 'shirt'
-              ? p.shirt
-              : p.umbrella;
-    return `${p.kind}:${name}` === key;
-  });
-  if (row < 0) throw new Error(`No row gives ${key}`);
-  return row + 1;
+  const fixed = prizes.find((p) => prizeKey(p.prize) === key);
+  if (!fixed) throw new Error(`No row gives ${key}`);
+  return fixed.row;
 }
 
-for (const { key, line, picture } of [
-  { key: 'seed:green', line: 'prize-green-seed', picture: 'seed' },
-  { key: 'hair:loose', line: 'prize-hair', picture: 'hair' },
-  { key: 'shirt:sunny', line: 'prize-shirt', picture: 'shirt' },
+/** The first row (from 1) with no fixed prize: it gives a random hair style or shirt. */
+function firstRandomRow(): number {
+  let row = 1;
+  while (prizes.some((p) => p.row === row)) row++;
+  return row;
+}
+
+/** Dad's line for a prize, by its own line or its kind's. */
+const lineFor: Record<string, string> = {
+  'seed:green': 'prize-green-seed',
+  hair: 'prize-hair',
+  shirt: 'prize-shirt',
+};
+
+for (const { title, row, key } of [
+  { title: 'seed:green', row: rowOf('seed:green'), key: /^seed:green$/ },
+  {
+    title: `a random hair style or shirt (row ${String(firstRandomRow())})`,
+    row: firstRandomRow(),
+    key: /^(hair|shirt):[a-z0-9-]+$/,
+  },
 ]) {
   test(
-    `${key}: the box comes tied; the ribbon pulled loose, it falls open, Dad names it, then its ✓`,
+    `${title}: the box comes tied; the ribbon pulled loose, it falls open, Dad names it, then its ✓`,
     { tag: '@sideways' },
     async ({ page }) => {
       test.setTimeout(90_000);
@@ -87,9 +92,13 @@ for (const { key, line, picture } of [
       // Open lasts `unbox.takeAtS` (2.35 s) before its ✓: on a slow CI machine drawing in software
       // the ribbon's drag can outlast it, so it's checked among every value the tag took.
       await watchTag(page, 'unbox');
-      await toPrize(page, rowOf(key));
+      await toPrize(page, row);
       await expect(body(page)).toHaveAttribute('data-book', 'prize');
       await expect(body(page)).toHaveAttribute('data-prize', key);
+      const prize = (await body(page).getAttribute('data-prize')) ?? '';
+      const kind = prize.split(':')[0] ?? '';
+      const line = lineFor[prize] ?? lineFor[kind] ?? '';
+      const picture = kind;
       // Tied: the tail's there to pull, no ✓ yet, nothing said about it.
       await expect(page.getByRole('button', { name: 'Pull the ribbon' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Yours!' })).toBeHidden();

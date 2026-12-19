@@ -13,7 +13,7 @@ import {
 import { prizeKey } from '../src/core/stickers';
 import { moments, newVoice, pickLine } from '../src/core/voice';
 import { standPoint } from '../src/core/walk';
-import { loadGameData, parseGameData, rawGameData } from '../src/data';
+import { everydayPrizes, loadGameData, parseGameData, rawGameData } from '../src/data';
 
 // Unboxing a prize (queue 42; Brandon, Dec 14: "Can we let her pull a ribbon to untie the box and it
 // falls open and reveals the item inside?"): the box comes tied; pulled loose, it falls open, the
@@ -55,7 +55,7 @@ function named(state: GameState): string | null {
 describe('unboxing a prize', () => {
   it('comes tied; pulled loose once, and only with a box to untie', () => {
     const won = fillRows(1);
-    expect(won.book?.prize).toEqual(prizes[0]);
+    expect(won.book?.prize).toEqual(prizes[0]?.prize);
     expect(won.book?.untiedS).toBeNull();
     const untied = untiePrize(won);
     expect(untied.book?.untiedS).toBe(won.elapsedS);
@@ -70,19 +70,20 @@ describe('unboxing a prize', () => {
     const expected: Record<string, string> = {
       'seed:green': 'prize-green-seed',
       'crop:carrot': 'prize-carrot-seeds',
-      'hair:loose': 'prize-hair',
       'seed:golden': 'prize-golden-seed',
       'crop:strawberry': 'prize-strawberry-seeds',
-      'shirt:sunny': 'prize-shirt',
-      'shirt:hearts': 'prize-shirt',
-      'hair:buns': 'prize-hair',
+      hair: 'prize-hair',
+      shirt: 'prize-shirt',
     };
-    for (const [row, prize] of prizes.entries()) {
+    // Every row up to the book's last gives a prize Dad names: a fixed row's by its own line, any
+    // random one (a hair style or shirt, whichever the seed picks) by its kind's.
+    const rows = prizes.length + everydayPrizes(data).length;
+    for (let row = 1; row <= rows; row++) {
+      const won = fillRows(row);
+      const prize = won.book?.prize;
+      if (!prize) throw new Error(`No prize on row ${String(row)}`);
       const key = prizeKey(prize);
-      if (!(key in expected)) continue;
-      const won = fillRows(row + 1);
-      expect(won.book?.prize).toEqual(prize);
-      expect(named(won), key).toBe(expected[key]);
+      expect(named(won), key).toBe(expected[key] ?? expected[prize.kind]);
     }
   });
 
@@ -146,6 +147,6 @@ describe('the unboxing data', () => {
         lines: rawGameData.voice.lines.filter((l) => l.id !== 'prize-shirt'),
       },
     };
-    expect(() => parseGameData(noShirts)).toThrow(/No prize line for shirt:sunny/);
+    expect(() => parseGameData(noShirts)).toThrow(/No prize line for shirt/);
   });
 });
