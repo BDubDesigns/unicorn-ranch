@@ -902,7 +902,7 @@ function shirtPicture(
     <path d="M-18,-36 L-42,-24 L-34,-4 L-24,-8 L-24,38 L24,38 L24,-8 L34,-4 L42,-24 L18,-36 Q0,-24 -18,-36 Z"
       fill="${cloth}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
     ${rings}
-    ${mark ? `<path d="${mark.path}" transform="translate(0,6)" fill="${mark.colour}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>` : ''}
+    ${mark ? `<path d="${mark.path}" transform="translate(0,6)" fill="${mark.colour}" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/>` : ''}
     ${mark?.detail ? `<path d="${mark.detail}" transform="translate(0,6)" fill="${mark.accent}"/>` : ''}
   </svg>`;
 }
