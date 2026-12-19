@@ -1,4 +1,4 @@
-import type { GameData, Prize } from '../data';
+import { everydayPrizes, prizeKey, type GameData, type Prize } from '../data';
 import { Rng } from './rng';
 
 /**
@@ -8,8 +8,10 @@ import { Rng } from './rng';
  * that row's still filling she can pick any sticker in it up again and put it somewhere else in
  * the row (Brandon, Dec 9: "if she doesn't like where it lands"); a full row stays as it is. A row
  * holds `stickers.perRow`; each full row gives the next prize on the list (a seed for her to plant,
- * or a hair style or shirt she's unlocked), once, the moment its last sticker sticks; past the end
- * of the list rows still fill, with no prize.
+ * or a hair style or shirt she's unlocked), once, the moment its last sticker sticks: a few rows give
+ * a fixed prize (the seeds and crops, `stickers.prizes`), every other a random everyday hair style,
+ * shirt or umbrella she hasn't got (`prizePool`), and with none left rows still fill, with no
+ * prize.
  */
 
 /**
@@ -160,14 +162,42 @@ export function prizeName(prize: Prize): string {
   }
 }
 
-/** A prize as 'kind:name' ('seed:green', 'crop:carrot', 'hair:loose'): what its line names. */
-export function prizeKey(prize: Prize): string {
-  return `${prize.kind}:${prizeName(prize)}`;
+export { prizeKey };
+
+/**
+ * The clothes a random row can give her: `everydayPrizes` (every everyday hair style, shirt and
+ * umbrella of the kinds `stickers.prizesAfter` lists that's no starter, holiday present or fixed
+ * prize) less what's already in her closet, in the wardrobe's order. So a design added to
+ * wardrobe.ts or umbrellas.ts joins the pool with nothing else to change; one she has won leaves
+ * it. Empty when she's got them all.
+ */
+export function prizePool(closet: Closet, data: GameData): Prize[] {
+  return everydayPrizes(data).filter((prize) => {
+    switch (prize.kind) {
+      case 'hair':
+        return !closet.hair.includes(prize.hair);
+      case 'shirt':
+        return !closet.shirts.includes(prize.shirt);
+      case 'umbrella':
+        return !closet.umbrellas.includes(prize.umbrella);
+      default:
+        return false;
+    }
+  });
 }
 
-/** The prize for filling a row (from 0), or null once the list's run out. */
-export function prizeFor(row: number, data: GameData): Prize | null {
-  return data.stickers.prizes[row] ?? null;
+/**
+ * The prize for filling a row (from 0): the fixed one for that row if `stickers.prizes` has one
+ * (its `row` counts from 1), else a random one from `prizePool` for her closet, or null once she
+ * has them all. The random pick is seeded by the game's seed and the row, nothing else, so a
+ * replay gives the same prize (and its place in the pool shifts only as her closet does).
+ */
+export function prizeFor(row: number, closet: Closet, data: GameData): Prize | null {
+  const fixed = data.stickers.prizes.find((p) => p.row === row + 1);
+  if (fixed) return fixed.prize;
+  const pool = prizePool(closet, data);
+  if (pool.length === 0) return null;
+  return new Rng(`${data.walk.seed}:sticker-prize:${String(row)}`).pick(pool);
 }
 
 /** A sticker pressed down `at` where she let go (kept inside the row's room), at a random tilt. */
@@ -181,10 +211,12 @@ function pressed(sticker: string, at: [number, number], rng: Rng, data: GameData
 /**
  * A sticker stuck in the row she's filling, `at` where she let go (shares of the row's room,
  * kept inside it), at a slight random tilt. If it fills the row, that row's prize (null if none),
- * given this once: no other sticker fills that row.
+ * given this once: no other sticker fills that row. A random row draws its prize from what's
+ * not yet in her `closet`.
  */
 export function stick(
   placed: readonly Placed[],
+  closet: Closet,
   sticker: string,
   at: [number, number],
   rng: Rng,
@@ -193,7 +225,7 @@ export function stick(
   const row = rowNow(placed, data);
   const next = [...placed, pressed(sticker, at, rng, data)];
   const full = next.length % data.stickers.perRow === 0;
-  return { placed: next, prize: full ? prizeFor(row, data) : null };
+  return { placed: next, prize: full ? prizeFor(row, closet, data) : null };
 }
 
 /**

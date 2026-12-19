@@ -28,8 +28,14 @@ import { guideIds, loadGameData, parseGameData, rawGameData } from '../src/data'
 const data = loadGameData();
 const { perRow, prizes } = data.stickers;
 const frame = 1 / 60;
-const carrotRow = prizes.findIndex((p) => p.kind === 'crop' && p.crop === 'carrot');
-const strawberryRow = prizes.findIndex((p) => p.kind === 'crop' && p.crop === 'strawberry');
+// (Rows from 0, as the rules count them: a fixed prize's `row` counts from 1.)
+const cropRow = (crop: string): number => {
+  const fixed = prizes.find((p) => p.prize.kind === 'crop' && p.prize.crop === crop);
+  if (!fixed) throw new Error(`No row gives ${crop} seeds`);
+  return fixed.row - 1;
+};
+const carrotRow = cropRow('carrot');
+const strawberryRow = cropRow('strawberry');
 const carrotBed = data.greenhouse.beds.findIndex((b) => b.crop === 'carrot');
 const strawberryBed = data.greenhouse.beds.findIndex((b) => b.crop === 'strawberry');
 
@@ -210,7 +216,7 @@ describe('the greenhouse before its seeds', () => {
 
 describe('the data', () => {
   it("every seed basket on the bench is some row's prize, with Dad's line for it", () => {
-    const prizesWithout = rawGameData.stickers.prizes.filter((p) => p.kind !== 'crop');
+    const prizesWithout = rawGameData.stickers.prizes.filter((p) => p.prize.kind !== 'crop');
     const stickers = { ...rawGameData.stickers, prizes: prizesWithout };
     expect(() => parseGameData({ ...rawGameData, stickers })).toThrow(
       /No sticker book row gives carrot seeds/,
@@ -219,7 +225,10 @@ describe('the data', () => {
     expect(() => parseGameData({ ...rawGameData, voice: { ...rawGameData.voice, lines } })).toThrow(
       /No prize line for crop:carrot/,
     );
-    const pumpkin = [...rawGameData.stickers.prizes, { kind: 'crop', crop: 'pumpkin' }];
+    const pumpkin = [
+      ...rawGameData.stickers.prizes,
+      { row: 9, prize: { kind: 'crop', crop: 'pumpkin' } },
+    ];
     expect(() =>
       parseGameData({ ...rawGameData, stickers: { ...rawGameData.stickers, prizes: pumpkin } }),
     ).toThrow(/pumpkin/);

@@ -1,11 +1,11 @@
 import type { GameDataInput } from './schema';
 
 // Every umbrella design (Brandon, Dec 17: "she should be able to choose a few designs", some
-// unlocked by holidays like the holiday shirts). 'rainbow' is the one she starts with (a starter, in
-// wardrobe.ts, with hero.ts naming it hers), and the table below it is Design Lab's draft for
-// Brandon to pick from: every other design, ids umbrella-<holiday|base>-<n>, is reachable only by
-// the ?umbrellas=all test link until he says which are everyday ones (they become starters), which
-// holiday gives which (holidays.ts: `umbrellas`), and which to drop. The ones that aren't picked
+// unlocked by holidays like the holiday shirts). 'rainbow' is hers (hero.ts) and, with the two
+// everyday ones 'umbrella-base-1' and '-2' (Brandon, Dec 18), a starter (wardrobe.ts). The table
+// below is Design Lab's draft for Brandon to pick from: every other design, ids
+// umbrella-<holiday|base>-<n>, is reachable only by the ?umbrellas=all test link until he says
+// which holiday gives which (holidays.ts: `umbrellas`), and which to drop. The ones that aren't picked
 // can be deleted from here with nothing else to change.
 //
 // Each design is in one `set` (wardrobe.ts's `sets.umbrellas`: her mirror's drawers, a set for each

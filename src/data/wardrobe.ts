@@ -279,10 +279,12 @@ export const wardrobe = {
   // from the start: her own (hero.ts) first, then two more of each that are never sticker prizes.
   // The holiday shirts are no starters (Brandon: her first session stays uncluttered): Christmas's
   // five arrive in a present box (holidays.ts), the rest after their holidays. No holiday's
-  // umbrella is one either; 'rainbow' is the rainbow-striped one she starts with.
+  // umbrella is one either. Her umbrellas: 'rainbow' (the rainbow-striped one, hers) and the two
+  // everyday ones (Brandon, Dec 18: "at least a couple basic umbrellas"; the mirror's shirts and
+  // umbrellas switch shows only once she owns more than one).
   starters: {
     hair: ['pigtails', 'ponytail'],
     shirts: ['rainbow', 'pink', 'name'],
-    umbrellas: ['rainbow'],
+    umbrellas: ['rainbow', 'umbrella-base-1', 'umbrella-base-2'],
   },
 } satisfies GameDataInput['wardrobe'];

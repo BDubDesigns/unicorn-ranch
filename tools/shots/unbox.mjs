@@ -7,7 +7,8 @@
 //       [--stars 3]
 //
 // It writes <folder>/<size>/unbox-<n>-<step>.png and <folder>/unbox-<size>.jpg (the strip).
-// `--stars` picks the row: 3 (row 1, a green apple seed), 9 (a hair style), 18 (a shirt).
+// `--stars` picks the row: 3 (row 1, a green apple seed), 9 (row 3, a random hair style or shirt:
+// the first row with no fixed seed), 18 (row 6, the next random one).
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from '@playwright/test';

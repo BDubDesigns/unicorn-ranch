@@ -451,7 +451,7 @@ describe('the data is checked', () => {
     );
     // (Planted from the start, its seeds are no prize: queue 41.)
     const noPrize = rawGameData.stickers.prizes.filter(
-      (p) => !(p.kind === 'crop' && p.crop === 'strawberry'),
+      (p) => !(p.prize.kind === 'crop' && p.prize.crop === 'strawberry'),
     );
     const plantedJars = beds({ planted: true, seeds: undefined }, bed) as typeof rawGameData;
     // (Nor a line naming it: queue 42.)

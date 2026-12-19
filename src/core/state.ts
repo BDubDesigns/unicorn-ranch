@@ -1870,7 +1870,7 @@ export function placeSticker(state: GameState, at: [number, number], data: GameD
   }
   if (!book?.chosen) return state;
   const rng = new Rng(state.rng);
-  const stuck = stick(state.stickers, book.chosen, at, rng, data);
+  const stuck = stick(state.stickers, state.closet, book.chosen, at, rng, data);
   const { prize } = stuck;
   const next: GameState = {
     ...state,

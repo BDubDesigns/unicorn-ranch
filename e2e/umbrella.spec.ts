@@ -228,7 +228,12 @@ test('she opens the one she has chosen, a design from her closet (?umbrella=)', 
   await expect(body(page)).toHaveAttribute('data-umbrella', 'umbrella-halloween-1');
   const { umbrella, closet } = await page.evaluate(() => (window as unknown as Hooks).outfit());
   expect(umbrella).toBe('umbrella-halloween-1');
-  expect(closet.umbrellas).toEqual(['rainbow', 'umbrella-halloween-1']);
+  expect(closet.umbrellas).toEqual([
+    'rainbow',
+    'umbrella-base-1',
+    'umbrella-base-2',
+    'umbrella-halloween-1',
+  ]);
   expect(errors).toEqual([]);
 });
 
@@ -280,16 +285,25 @@ const wearing = (page: Page) =>
     .locator('#mirror-tools .wear')
     .evaluateAll((buttons) => buttons.map((b) => (b as HTMLElement).dataset['wear']));
 
-test('a new game has one umbrella and nothing to choose: no umbrellas and no kind buttons at the mirror', async ({
+test('a new game has three umbrellas (her own and two everyday ones): the kind buttons are there, the shirts out', async ({
   page,
 }) => {
   const errors = watchErrors(page);
   await page.goto('/?named&new&test');
   await expectReady(body(page));
   await atMirror(page);
-  expect(
-    (await wearing(page)).filter((w) => w?.includes('umbrella') || w?.startsWith('kind:')),
-  ).toEqual([]);
+  const wears = await wearing(page);
+  expect(wears.filter((w) => w?.startsWith('kind:'))).toEqual(['kind:shirts', 'kind:umbrellas']);
+  await expect(page.locator('[data-wear="kind:shirts"]')).toHaveAttribute('data-on', '');
+  expect(wears.some((w) => w?.includes('umbrella:') || w?.startsWith('umbrella-drawer:'))).toBe(
+    false,
+  );
+  await page.locator('[data-wear="kind:umbrellas"]').click();
+  expect((await wearing(page)).filter((w) => w?.startsWith('umbrella:'))).toEqual([
+    'umbrella:rainbow',
+    'umbrella:umbrella-base-1',
+    'umbrella:umbrella-base-2',
+  ]);
   expect(errors).toEqual([]);
 });
 
@@ -318,7 +332,11 @@ test(
       'umbrella-drawer:christmas',
       'umbrella-drawer:valentines',
     ]);
-    expect(wears.filter((w) => w?.startsWith('umbrella:'))).toEqual(['umbrella:rainbow']);
+    expect(wears.filter((w) => w?.startsWith('umbrella:'))).toEqual([
+      'umbrella:rainbow',
+      'umbrella:umbrella-base-1',
+      'umbrella:umbrella-base-2',
+    ]);
     // Her shirts are away while the umbrellas are out; her hair stays.
     expect(wears.some((w) => w?.startsWith('shirt:'))).toBe(false);
     expect(wears.some((w) => w?.startsWith('hair:'))).toBe(true);

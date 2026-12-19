@@ -20,7 +20,13 @@ import {
 } from '../src/core/state';
 import { standPoint } from '../src/core/walk';
 import { arrivesNow } from '../src/core/wild';
-import { loadGameData, parseGameData, rawGameData, type GameData } from '../src/data';
+import {
+  everydayPrizes,
+  loadGameData,
+  parseGameData,
+  rawGameData,
+  type GameData,
+} from '../src/data';
 
 const data = loadGameData();
 const frame = 1 / 30;
@@ -123,7 +129,9 @@ describe('her closet at the mirror', () => {
   it('keeps every holiday shirt out of the starters and the prizes (her first session stays uncluttered)', () => {
     const holiday = Object.keys(data.wardrobe.shirts).filter((name) => /-\d+$/.test(name));
     expect(holiday.length).toBeGreaterThan(0);
-    const prizes = data.stickers.prizes.map((p) => (p.kind === 'shirt' ? p.shirt : ''));
+    const prizes = everydayPrizes(data)
+      .concat(data.stickers.prizes.map((p) => p.prize))
+      .map((p) => (p.kind === 'shirt' ? p.shirt : ''));
     for (const name of holiday) {
       expect(starters.shirts).not.toContain(name);
       expect(prizes).not.toContain(name);
@@ -252,9 +260,9 @@ describe('her starters', () => {
     expect(starters.hair).toContain('ponytail');
     expect(data.wardrobe.shirts['pink']?.patch).toBe('none');
     expect(data.wardrobe.shirts['name']?.patch).toMatchObject({ text: 'name' });
-    const prizes = data.stickers.prizes.map((p) =>
-      p.kind === 'hair' ? p.hair : p.kind === 'shirt' ? p.shirt : '',
-    );
+    const prizes = everydayPrizes(data)
+      .concat(data.stickers.prizes.map((p) => p.prize))
+      .map((p) => (p.kind === 'hair' ? p.hair : p.kind === 'shirt' ? p.shirt : ''));
     for (const item of [...starters.hair, ...starters.shirts]) expect(prizes).not.toContain(item);
   });
 
@@ -266,9 +274,22 @@ describe('her starters', () => {
         starters: { ...rawGameData.wardrobe.starters, ...change },
       },
     });
-    expect(() => parseGameData(withStarters({ hair: ['pigtails', 'loose'] }))).toThrow(
-      /"loose" is a sticker prize, not a starter/,
-    );
+    // A row's fixed prize is never a starter. (A random row's can't be: the pool is worked out
+    // leaving the starters out, so a starter that was in it just leaves it.)
+    expect(() =>
+      parseGameData({
+        ...(withStarters({ hair: ['pigtails', 'loose'] }) as typeof rawGameData),
+        stickers: {
+          ...rawGameData.stickers,
+          prizes: [
+            ...rawGameData.stickers.prizes,
+            { row: 3, prize: { kind: 'hair' as const, hair: 'loose' } },
+          ],
+        },
+      }),
+    ).toThrow(/"loose" is a sticker prize, not a starter/);
+    const moved = parseGameData(withStarters({ hair: ['pigtails', 'loose'] }));
+    expect(everydayPrizes(moved)).not.toContainEqual({ kind: 'hair', hair: 'loose' });
     expect(() => parseGameData(withStarters({ shirts: ['rainbow', 'cape'] }))).toThrow(/cape/);
     expect(() => parseGameData(withStarters({ hair: ['ponytail'] }))).toThrow(
       /Her own \(pigtails\) is one of her starters/,
