@@ -328,6 +328,15 @@
       #mirror-tools .shelf[data-row='kind'] .rail > :last-child {
         margin-inline: 0;
       }
+      /*
+       * While she shows off what she just picked, her mirror's rows dim (--mirror-fade, set from
+       * the game: home.fade) so she can see herself, front and back, through them. They stay dim,
+       * never hidden: a tap on one works at once (opacity doesn't touch pointer-events). The
+       * shirts / umbrellas switch stays solid.
+       */
+      #mirror-tools[data-mirror='home'] .group.shelf:not([data-row='kind']) {
+        opacity: var(--mirror-fade, 1);
+      }
       /* The end of a row (her hair styles, then her shirts above them). */
       #mirror-tools .row-end {
         flex-basis: 100%;

@@ -3387,6 +3387,11 @@ export class RanchView {
     return this.#pinnedPose !== null;
   }
 
+  /** Whether she's twirling at her mirror (or about to, once her umbrella's put away). */
+  get twirling(): boolean {
+    return this.#twirlWaits || this.#twirlS < twirlLengthS(this.#data);
+  }
+
   /** She starts turning round once at her mirror, in a dance pose. */
   #twirl(): void {
     this.#twirlS = 0;
