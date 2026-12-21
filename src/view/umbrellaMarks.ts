@@ -1,4 +1,4 @@
-import { markOutline, type Outline } from './markShape';
+import { markDetail, markOutline, type Outline } from './markShape';
 
 /**
  * The drawings only umbrellas wear (data/umbrella.ts `marks`): a pumpkin, a leaf, a shamrock and an
@@ -6,7 +6,7 @@ import { markOutline, type Outline } from './markShape';
  * the 3D umbrella). Each is a list of closed polygons (points x, y, up positive) inside a square
  * `size` wide centred on the origin: `base` in the mark's colour and `accent` over it in the
  * accent's (a pumpkin's stem, a leaf's rib, a clover's creases, an egg's band). The marks the
- * unicorns and her shirts wear (a heart, a star…) are an umbrella's too, with no accent.
+ * unicorns and her shirts wear (a heart, a star, a unicorn…) are an umbrella's too, with the accent they draw (a unicorn's eyes), if any.
  */
 export interface UmbrellaMark {
   base: Outline;
@@ -22,7 +22,7 @@ export function umbrellaMark(shape: string, size: number): UmbrellaMark {
   if (shape === 'leaf') return leaf(s);
   if (shape === 'clover') return clover(s);
   if (shape === 'egg') return egg(s);
-  return { base: markOutline(shape, size), accent: [] };
+  return { base: markOutline(shape, size), accent: markDetail(shape, size) };
 }
 
 /** A polygon round an ellipse (`n` points), its middle at (cx, cy). */

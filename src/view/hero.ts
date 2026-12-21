@@ -351,19 +351,21 @@ export class HeroDoll {
    * columns of puffs hanging down her back; or a braid. Each strand swings from where it hangs.
    */
   #strands(style: HairStyle): THREE.Object3D[] {
-    const hair = this.#materials.get('hair');
-    const tie = this.#materials.get('shoes');
+    const tie = this.#materials.get(style.ribbon ?? 'shoes');
     return hairLayout(style).map((strand) => {
       const group = new THREE.Group();
       group.position.set(...strand.from);
       // Leaning in toward her back: its bottom swings forward (+z), toward her.
       group.rotation.x = -strand.lean;
       for (const puff of strand.puffs) {
-        add(group, sphere(puff.r), puff.tie ? tie : hair, [puff.x, puff.y, puff.z], puff.scale, [
-          0,
-          0,
-          puff.tilt,
-        ]);
+        add(
+          group,
+          sphere(puff.r),
+          puff.tie ? tie : this.#materials.get(puff.tint ?? 'hair'),
+          [puff.x, puff.y, puff.z],
+          puff.scale,
+          [0, 0, puff.tilt],
+        );
       }
       return group;
     });

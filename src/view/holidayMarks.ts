@@ -1,7 +1,8 @@
 import type { Outline } from './markShape';
 
 /**
- * The holiday marks (a tree, a ghost, a pumpkin, a flag...), each as flat outlines like the others
+ * The holiday marks (a tree, a ghost, a pumpkin, a flag...) and the everyday designs' (a unicorn, a
+ * cloud...), each as flat outlines like the others
  * in `markShape.ts`: a `base` in the patch's colour and, for most, a `detail` drawn over it in the
  * patch's accent colour (a tree's star, a ghost's face), so a shirt can say more than one colour
  * of thing. Drawn with chunky features (nothing under a tenth of the mark across), because a
@@ -607,6 +608,135 @@ function rocket(): Drawing {
   };
 }
 
+// Everyday designs (the sticker book's later shirts and her umbrellas: a unicorn, a cloud, a
+// crescent moon, a butterfly, a cupcake), drawn the same way as the holiday marks.
+
+/** A unicorn's face: a white round head with two ears, a tall horn between them and a mane. */
+function unicorn(): Drawing {
+  return {
+    base: [
+      ellipse(0, -0.3, 0.58, 0.52),
+      // The ears, a gap either side of the horn.
+      ellipse(-0.42, 0.22, 0.14, 0.27, 0.4),
+      ellipse(0.42, 0.22, 0.14, 0.27, -0.4),
+      // The horn, tall.
+      [
+        [-0.2, 0.16],
+        [0, 1],
+        [0.2, 0.16],
+      ],
+      // The mane, two curls at each side.
+      disc(-0.6, -0.12, 0.16),
+      disc(-0.64, -0.4, 0.17),
+      disc(-0.52, -0.64, 0.14),
+      disc(0.6, -0.12, 0.16),
+      disc(0.64, -0.4, 0.17),
+      disc(0.52, -0.64, 0.14),
+    ],
+    detail: [
+      ellipse(-0.24, -0.26, 0.09, 0.12),
+      ellipse(0.24, -0.26, 0.09, 0.12),
+      // And a smile.
+      ...stroke(
+        [
+          [-0.14, -0.56],
+          [0, -0.63],
+          [0.14, -0.56],
+        ],
+        0.07,
+      ),
+    ],
+  };
+}
+
+/** A fluffy cloud with a heart on it. */
+function cloud(): Drawing {
+  return {
+    base: [
+      box(-0.55, -0.55, 0.55, -0.05),
+      disc(-0.52, -0.22, 0.33),
+      disc(-0.1, 0.08, 0.5),
+      disc(0.38, -0.08, 0.4),
+      disc(0.58, -0.25, 0.3),
+    ],
+    detail: [heartAt(0, -0.14, 0.34)],
+  };
+}
+
+/** A crescent moon, a star in its curve. */
+function crescent(): Drawing {
+  const outer = { x: 0, y: 0, r: 0.9 };
+  const inner = { x: 0.42, y: 0.1, r: 0.74 };
+  const steps = 64;
+  const arc = (c: typeof outer, from: number, to: number): Ring =>
+    Array.from({ length: steps }, (_, i) => {
+      const a = from + ((to - from) * i) / (steps - 1);
+      return [c.x + Math.cos(a) * c.r, c.y + Math.sin(a) * c.r] as Point;
+    });
+  const far = (p: Point, c: typeof outer): number => Math.hypot(p[0] - c.x, p[1] - c.y);
+  // The outer circle's part outside the inner one, then the inner circle's part inside the outer
+  // one, back the other way.
+  const outside = arc(outer, 0, Math.PI * 2).filter((p) => far(p, inner) > inner.r);
+  const inside = arc(inner, 0, Math.PI * 2).filter((p) => far(p, outer) < outer.r);
+  const ring = [...outside, ...inside.reverse()];
+  return { base: [ring], detail: [starAt(0.5, 0.06, 0.36)] };
+}
+
+/** A butterfly: two big wings over two small, a body and two feelers, spots on the big wings. */
+function butterfly(): Drawing {
+  const wings: Outline = [];
+  for (const side of [-1, 1]) {
+    wings.push(ellipse(side * 0.5, 0.32, 0.5, 0.42, side * 0.45));
+    wings.push(ellipse(side * 0.38, -0.4, 0.34, 0.32, side * -0.3));
+  }
+  return {
+    base: [
+      ...wings,
+      ellipse(0, -0.05, 0.1, 0.62),
+      ...stroke(
+        [
+          [-0.26, 0.92],
+          [-0.06, 0.6],
+        ],
+        0.07,
+      ),
+      ...stroke(
+        [
+          [0.26, 0.92],
+          [0.06, 0.6],
+        ],
+        0.07,
+      ),
+    ],
+    detail: [
+      disc(-0.52, 0.34, 0.17),
+      disc(0.52, 0.34, 0.17),
+      disc(-0.38, -0.4, 0.1),
+      disc(0.38, -0.4, 0.1),
+    ],
+  };
+}
+
+/** A cupcake: swirled frosting with a cherry on top, over a cup. */
+function cupcake(): Drawing {
+  return {
+    base: [
+      ellipse(0, 0.12, 0.72, 0.3),
+      ellipse(0, 0.4, 0.52, 0.26),
+      ellipse(0, 0.64, 0.3, 0.22),
+      disc(0.04, 0.92, 0.12),
+    ],
+    detail: [
+      [
+        [-0.62, -0.02],
+        [0.62, -0.02],
+        [0.44, -0.9],
+        [-0.44, -0.9],
+      ],
+    ],
+  };
+}
+
 const drawings: Record<string, () => Drawing> = {
   tree,
   cane: candyCane,
@@ -630,9 +760,14 @@ const drawings: Record<string, () => Drawing> = {
   carrot,
   flag,
   rocket,
+  unicorn,
+  cloud,
+  crescent,
+  butterfly,
+  cupcake,
 };
 
-/** The holiday marks there are, in the order they're drawn here. */
+/** The marks drawn here (the holidays' and the everyday designs'), in the order they're drawn. */
 export const holidayShapes = Object.keys(drawings);
 
 /** A holiday mark drawn `size` across (null for a shape that isn't one). */

@@ -148,6 +148,12 @@ export const marks = [
   'carrot',
   'flag',
   'rocket',
+  // The everyday shirts' and umbrellas' (drawn in view/holidayMarks.ts too).
+  'unicorn',
+  'cloud',
+  'crescent',
+  'butterfly',
+  'cupcake',
 ] satisfies GameDataInput['marks'];
 
 // The apples the tree grows: every unicorn loves one colour best.

@@ -61,6 +61,10 @@ export const palette = {
   shirtLilac: 0xe8d2ff,
   patchGold: 0xffd23d,
   shirtIce: 0xa9dcf5,
+  // Pastels for the everyday tees later rows give (wardrobe.ts): peach, aqua and dusk lavender.
+  shirtPeach: 0xffd3bd,
+  shirtAqua: 0xa6e6dc,
+  shirtDusk: 0xb7a6ee,
   patchSnow: 0xffffff,
   // The holiday shirts (wardrobe.ts, Design Lab drafts): cloth colours, mid-tones so a white or a
   // dark patch both read on them, and the patches' own colours.

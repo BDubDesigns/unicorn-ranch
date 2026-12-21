@@ -300,7 +300,7 @@ test(
   },
 );
 
-// (Upright only: sideways the shirts' block is four columns wide, which holds all seven.)
+// (Upright only: sideways the shirts' block is four columns wide, which holds more of them.)
 test('a drawer with more shirts than fit scrolls along to its last, which she wears', async ({
   page,
 }) => {

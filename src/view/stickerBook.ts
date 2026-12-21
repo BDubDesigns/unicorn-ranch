@@ -3,7 +3,7 @@ import { inRowNow, prizeName, rowsOf, type GiftItem, type OpenGift } from '../co
 import type { GameData, Prize, Sticker } from '../data';
 import { cssColour } from './frameArt';
 import { hairPicture } from './hairArt';
-import { isMarkShape, markPath } from './markShape';
+import { isMarkShape, markDetailPath, markPath } from './markShape';
 import { umbrellaPicture } from './umbrellaPicture';
 import { treatTexture } from './thought';
 
@@ -739,14 +739,18 @@ export class StickerBook {
       const c = (key: string): string => cssColour(palette, key);
       const shirt = wardrobe.shirts[hero.shirt]?.colour ?? stickers.look.colours.page;
       if (style) {
-        el.innerHTML = hairPicture(style, {
-          hair: c('hair'),
-          skin: c('skin'),
-          tie: c('shoes'),
-          eye: c('eyeBrown'),
-          cheeks: c('cheeks'),
-          shirt: c(shirt),
-        });
+        el.innerHTML = hairPicture(
+          style,
+          {
+            hair: c('hair'),
+            skin: c('skin'),
+            tie: c('shoes'),
+            eye: c('eyeBrown'),
+            cheeks: c('cheeks'),
+            shirt: c(shirt),
+          },
+          c,
+        );
       }
       return el;
     }
@@ -776,7 +780,13 @@ export class StickerBook {
     // (A prize shirt's patch is its rainbow, nothing or a mark: her printed name is a starter's.)
     const mark =
       typeof patch === 'object' && 'mark' in patch
-        ? { path: markPath(patch.mark, 34), colour: cssColour(palette, patch.colour) }
+        ? {
+            path: markPath(patch.mark, 34),
+            colour: cssColour(palette, patch.colour),
+            // What's drawn over it in the accent (a unicorn's eyes, a cupcake's cup), if any.
+            detail: markDetailPath(patch.mark, 34),
+            accent: cssColour(palette, patch.accent ?? patch.colour),
+          }
         : null;
     el.innerHTML = shirtPicture(cloth, arcs, mark);
     return el;
@@ -880,7 +890,7 @@ function packetPicture(paper: string, seed: string, picture: string): string {
 function shirtPicture(
   cloth: string,
   arcs: string[],
-  mark: { path: string; colour: string } | null,
+  mark: { path: string; colour: string; detail: string; accent: string } | null,
 ): string {
   const rings = arcs
     .map(
@@ -892,7 +902,8 @@ function shirtPicture(
     <path d="M-18,-36 L-42,-24 L-34,-4 L-24,-8 L-24,38 L24,38 L24,-8 L34,-4 L42,-24 L18,-36 Q0,-24 -18,-36 Z"
       fill="${cloth}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
     ${rings}
-    ${mark ? `<path d="${mark.path}" transform="translate(0,6)" fill="${mark.colour}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>` : ''}
+    ${mark ? `<path d="${mark.path}" transform="translate(0,6)" fill="${mark.colour}" stroke="#fff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"/>` : ''}
+    ${mark?.detail ? `<path d="${mark.detail}" transform="translate(0,6)" fill="${mark.accent}"/>` : ''}
   </svg>`;
 }
 

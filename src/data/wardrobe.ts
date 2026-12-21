@@ -89,6 +89,82 @@ export const wardrobe = {
       tuft: 0.035,
       swing: { amount: 0.04, hz: 0.6 },
     },
+    // More hair for the sticker book's later rows (Brandon, Dec 18: "make more designs"), Design
+    // Lab's drafts for him to pick from. Each is one of the styles above set differently, or
+    // coloured (`ribbon`, `tint`: see the schema).
+    // A high ponytail striped in the rainbow, tied with a gold ribbon.
+    'rainbow-tail': {
+      kind: 'ponytail',
+      at: [0, 0.25, -0.14],
+      puffs: [0.074, 0.084, 0.084, 0.078, 0.07, 0.056],
+      step: 0.064,
+      out: 2.7,
+      curl: 0.52,
+      tie: 0.04,
+      ribbon: 'patchGold',
+      tint: {
+        keys: [
+          'rainbowRed',
+          'rainbowOrange',
+          'rainbowYellow',
+          'rainbowGreen',
+          'rainbowBlue',
+          'rainbowPurple',
+        ],
+        by: 'puff',
+      },
+      swing: { amount: 0.12, hz: 0.7 },
+    },
+    // Two braids, one each side of her back, with lilac ribbons.
+    'twin-braids': {
+      kind: 'braid',
+      at: [0.15, -0.02, -0.21],
+      puffs: [0.06, 0.058, 0.056, 0.054, 0.052, 0.05],
+      step: 0.043,
+      weave: 0.015,
+      tilt: 0.5,
+      lean: 0.2,
+      tie: 0.029,
+      tuft: 0.032,
+      ribbon: 'rainbowPurple',
+      swing: { amount: 0.05, hz: 0.65 },
+    },
+    // A short bob: loose hair cut at her shoulders.
+    bob: {
+      kind: 'loose',
+      columns: [-1.9, -1.35, -0.6, 0.6, 1.35, 1.9],
+      ring: 0.2,
+      top: -0.02,
+      puffs: [0.11, 0.1, 0.09],
+      step: 0.07,
+      swing: { amount: 0.05, hz: 0.6 },
+    },
+    // A top knot: one big bun on the very top of her head, with a sky-blue tie.
+    topknot: {
+      kind: 'ponytail',
+      at: [0, 0.3, -0.01],
+      puffs: [0.1, 0.064],
+      step: 0.06,
+      out: 2.9,
+      curl: 0,
+      tie: 0.042,
+      ribbon: 'rainbowBlue',
+      swing: { amount: 0.03, hz: 0.75 },
+    },
+    // Her long hair with a few pastel streaks: a strand pink, lilac or blue here and there.
+    streaks: {
+      kind: 'loose',
+      columns: [-1.75, -1.15, -0.45, 0.45, 1.15, 1.75],
+      ring: 0.2,
+      top: -0.02,
+      puffs: [0.11, 0.105, 0.095, 0.075],
+      step: 0.085,
+      tint: {
+        keys: ['hair', 'rainbowRed', 'hair', 'rainbowPurple', 'hair', 'rainbowBlue'],
+        by: 'strand',
+      },
+      swing: { amount: 0.05, hz: 0.6 },
+    },
   },
   shirts: {
     rainbow: { set: 'everyday', colour: 'shirt', patch: 'rainbow' },
@@ -107,6 +183,44 @@ export const wardrobe = {
       set: 'everyday',
       colour: 'shirtIce',
       patch: { mark: 'snowflake', colour: 'patchSnow' },
+    },
+    // More everyday tees for the sticker book's later rows (Brandon, Dec 18: "make more designs"):
+    // pastel cloth with a mark sewn on, each mark drawn in view/holidayMarks.ts (or the flower).
+    // Design Lab's drafts, for him to pick from. A white unicorn with a pink face.
+    unicorn: {
+      set: 'everyday',
+      colour: 'shirtAqua',
+      patch: { mark: 'unicorn', colour: 'patchSnow', accent: 'patchRose', scale: 1.35 },
+    },
+    // A white cloud with a pink heart on it.
+    cloud: {
+      set: 'everyday',
+      colour: 'shirtBlue',
+      patch: { mark: 'cloud', colour: 'patchSnow', accent: 'patchRose', scale: 1.35 },
+    },
+    // A gold crescent moon with a star in it.
+    moon: {
+      set: 'everyday',
+      colour: 'shirtDusk',
+      patch: { mark: 'crescent', colour: 'patchGold', accent: 'patchSnow', scale: 1.35 },
+    },
+    // A pink butterfly with lilac spots.
+    butterfly: {
+      set: 'everyday',
+      colour: 'shirtButter',
+      patch: { mark: 'butterfly', colour: 'patchRose', accent: 'patchLilac', scale: 1.35 },
+    },
+    // A pink-frosted cupcake with a gold cup.
+    cupcake: {
+      set: 'everyday',
+      colour: 'shirtPeach',
+      patch: { mark: 'cupcake', colour: 'patchRose', accent: 'patchGold', scale: 1.35 },
+    },
+    // A big pink flower.
+    flower: {
+      set: 'everyday',
+      colour: 'shirtMint',
+      patch: { mark: 'flower', colour: 'patchRose', scale: 1.35 },
     },
     // The holiday shirts (Design Lab, Dec 17; Brandon: "all of them pretty much", "more choice is
     // better"), named <holiday>-<n> after the holidays in holidays.ts, each in its holiday's set

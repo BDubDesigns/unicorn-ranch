@@ -67,6 +67,14 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   // What she and the unicorns start wearing must be in the wardrobe.
   const { wardrobe } = data;
   known(wardrobe.hair, data.hero.hair, ['hero', 'hair'], 'hairstyle');
+  // A style's own colours (its ribbon and tint) are palette colours.
+  for (const [name, style] of Object.entries(wardrobe.hair)) {
+    const at: Path = ['wardrobe', 'hair', name];
+    if (style.ribbon !== undefined) colour(style.ribbon, [...at, 'ribbon']);
+    style.tint?.keys.forEach((key, i) => {
+      colour(key, [...at, 'tint', 'keys', i]);
+    });
+  }
   known(wardrobe.shirts, data.hero.shirt, ['hero', 'shirt'], 'shirt');
   // Her starters: each in the wardrobe, hers among them, and never a sticker prize (a prize she
   // already has would be no prize).

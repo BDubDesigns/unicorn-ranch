@@ -49,6 +49,57 @@ export const umbrellaLooks = {
     tip: 'umbInk',
     dots: { colour: 'umbInk', rings: [0.42, 0.78], size: 0.058, stagger: true },
   },
+  // More everyday designs for the sticker book's later rows (Brandon, Dec 18: "make more
+  // designs"), pastel and drawn to be nothing like the rainbow or the two basics.
+  // Pink with white polka dots.
+  'umbrella-base-3': {
+    set: 'everyday',
+    panels: 8,
+    colours: ['shirtPink'],
+    trim: 'patchRose',
+    handle: 'patchRose',
+    tip: 'patchRose',
+    dots: { colour: 'snow', rings: [0.28, 0.6, 0.88], size: 0.05, stagger: true },
+  },
+  // Candy stripes: pink and white.
+  'umbrella-base-4': {
+    set: 'everyday',
+    panels: 8,
+    colours: ['shirtBubblegum', 'snow'],
+    trim: 'patchRose',
+    handle: 'patchRose',
+    tip: 'patchGold',
+  },
+  // Sky blue with a white cloud (and a pink heart on it) on every panel.
+  'umbrella-base-5': {
+    set: 'everyday',
+    panels: 8,
+    colours: ['shirtIce'],
+    trim: 'snow',
+    handle: 'snow',
+    tip: 'patchGold',
+    mark: { shape: 'cloud', colour: 'snow', accent: 'patchRose', size: 0.27, at: 0.56 },
+  },
+  // Mint with pink hearts.
+  'umbrella-base-6': {
+    set: 'everyday',
+    panels: 8,
+    colours: ['shirtMint'],
+    trim: 'patchRose',
+    handle: 'patchRose',
+    tip: 'patchRose',
+    mark: { shape: 'heart', colour: 'patchRose', size: 0.24, at: 0.56 },
+  },
+  // Pastel pink, lilac and blue with a white unicorn on every panel, a gold handle and horn tip.
+  'umbrella-base-7': {
+    set: 'everyday',
+    panels: 6,
+    colours: ['shirtPink', 'shirtLilac', 'shirtIce'],
+    trim: 'snow',
+    handle: 'patchGold',
+    tip: 'horn',
+    mark: { shape: 'unicorn', colour: 'snow', accent: 'patchRose', size: 0.22, at: 0.56 },
+  },
   // Christmas.
   'umbrella-christmas-1': {
     set: 'christmas',
