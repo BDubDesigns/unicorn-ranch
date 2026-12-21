@@ -1,5 +1,5 @@
 // The voice recorder (queue 36): npm run voice:record (or voice:pick, to choose takes). A page on
-// this laptop that records each voice's lines, two takes a line, and a little server for it (a
+// this laptop that records each voice's lines, one take a line (`recorder.takes`), and a little server for it (a
 // browser page can't write files): it saves each take as a lossless WAV with a JSON sidecar in the
 // raw folder (never shipped), and picking a take trims it, evens its loudness and encodes the
 // game's mono mp3 into public/voice/, then rewrites the recording list. Offline: nothing leaves
@@ -93,7 +93,7 @@ function state() {
       return {
         ...voice,
         items,
-        counts: plan.takesOf(items, raw),
+        counts: plan.takesOf(items, raw, recorder.takes),
         shipped: items.map((item) => shipped.has(item.file)),
       };
     }),
@@ -269,6 +269,10 @@ async function api(request, response, url) {
   if (url.pathname === '/api/pick' && request.method === 'POST') {
     if (!hasFfmpeg) return send(response, 500, { error: 'ffmpeg isn’t installed on this laptop' });
     if (!existsSync(wav)) return send(response, 404, { error: 'No such take' });
+    // (`unless-shipped`, from "Use every take as is": never over a line that's in the game already.)
+    if (url.searchParams.has('unless-shipped') && existsSync(join(voiceDir, item.file))) {
+      return send(response, 200, { skipped: item.file });
+    }
     try {
       await ship(wav, join(voiceDir, item.file));
     } catch (error) {

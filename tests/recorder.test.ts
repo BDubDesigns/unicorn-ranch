@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  asIsPicks,
   firstUnrecorded,
   recorderItems,
   recorderVoices,
@@ -144,9 +145,43 @@ describe('where it starts', () => {
       takeFile(a, 2, 'json'),
       takeFile(b, 1, 'wav'),
     ]);
-    const takes = takesOf(items, raw);
-    expect(takes).toEqual([2, 0, 0]);
+    // (Two takes saved, but only `recorder.takes` count: a take 2 from the two-take days is kept in
+    // the raw folder and changes nothing.)
+    const takes = takesOf(items, raw, data.recorder.takes);
+    expect(takes).toEqual([data.recorder.takes, 0, 0]);
     expect(firstUnrecorded(takes, data.recorder.takes)).toBe(1);
+    expect(takesOf(items, raw, 2)).toEqual([2, 0, 0]);
+  });
+
+  it('asks for one take a line, so a line with its take 1 is a line recorded', () => {
+    // (Brandon, Dec 20: one take each, play it back, redo it if it's off.)
+    expect(data.recorder.takes).toBe(1);
+    const items = recorderItems(voice('narrator'), data).slice(0, 3);
+    const raw = new Set(
+      items.flatMap((i) => [takeFile(i.file, 1, 'wav'), takeFile(i.file, 1, 'json')]),
+    );
+    const takes = takesOf(items, raw, data.recorder.takes);
+    expect(takes).toEqual([1, 1, 1]);
+    expect(firstUnrecorded(takes, data.recorder.takes)).toBe(3);
+    // A line with only a take 2 (never a take 1) has nothing yet.
+    const only2 = new Set(
+      items.flatMap((i) => [takeFile(i.file, 2, 'wav'), takeFile(i.file, 2, 'json')]),
+    );
+    expect(takesOf(items, only2, data.recorder.takes)).toEqual([0, 0, 0]);
+  });
+
+  it('ships every take as is: the first take of each line with one, not in the game yet', () => {
+    const items = recorderItems(voice('narrator'), data).slice(0, 5);
+    const files = items.map((i) => i.file);
+    // Lines 0 and 1 have takes (1 already shipped), 2 has none, 3 has a take, 4 has none and is shipped.
+    const picks = asIsPicks(items, [1, 1, 0, 1, 0], [false, true, false, false, true]);
+    expect(picks).toEqual([
+      { file: files[0], take: 1 },
+      { file: files[3], take: 1 },
+    ]);
+    // A line with extra takes still goes in by its take 1; nothing recorded, nothing to ship.
+    expect(asIsPicks(items, [2, 0], [false, false])).toEqual([{ file: files[0], take: 1 }]);
+    expect(asIsPicks(items, [0, 0, 0, 0, 0], [false, false, false, false, false])).toEqual([]);
   });
 });
 
