@@ -252,10 +252,10 @@ export function recordingList(data: GameData, files: ReadonlySet<string>): strin
     '3. A quiet room: no TV, no fridge or fan humming, windows shut, phones on silent. Soft things round you (a sofa, curtains) stop the echo.',
     `4. Sit a hand's width from the mic, a little off to one side (so "p" and "b" don't pop), and keep that distance for every line.`,
     '5. Say the big words as the character, with feeling. A note in brackets says how. "⏸ name" means leave the name out, with a short pause where it goes.',
-    '6. Press the big button (or Space), wait a moment, say the line, wait a moment, press it again. Two takes a line, then it moves on. Play a take back, and Redo it if it was off.',
+    '6. Press the big button (or Space), wait a moment, say the line, wait a moment, press it again. One take a line: play it back, and Redo it right away if it was off, then go on to the next line.',
     '7. Watch the meter. "Too loud" in red: move back a little and redo it. "A bit quiet": lean in.',
-    '8. Stop whenever you like: next time it picks up at the first line without both takes. Skip and Back move around the list.',
-    `9. Afterwards, each voice's Pick takes (or \`npm run voice:pick\`): play both takes and choose one. It's trimmed, evened out to the same loudness as every other line, and put in the game (a ✓ below).`,
+    '8. Stop whenever you like: next time it picks up at the first line without a take. Skip and Back move around the list.',
+    `9. Afterwards, each voice's Pick takes (or \`npm run voice:pick\`): press "Use every take as is" and every line with a take goes in the game (it leaves lines already in the game alone; to change one of those, Redo it and press its Use take). Each is trimmed, evened out to the same loudness as every other line, and put in the game (a ✓ below).`,
     '',
     `The raw takes (WAV, with a note of each beside it) are kept beside the repo, in \`${data.recorder.raw.replace(/^\.\.\//, '')}/\`, never in the game.`,
   ];

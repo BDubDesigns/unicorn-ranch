@@ -211,15 +211,38 @@ export function takeFile(file: string, take: number, ext: 'wav' | 'json'): strin
   return `${file.replace(/\.[^./]+$/, '')}.take${String(take)}.${ext}`;
 }
 
-/** How many takes each item has, in order (a take is its `.wav` and its sidecar, both saved). */
-export function takesOf(items: readonly RecorderItem[], raw: ReadonlySet<string>): number[] {
+/**
+ * How many takes each item has, in order (a take is its `.wav` and its sidecar, both saved), no more
+ * than `max` (`recorder.takes`): a take 2 left from when the recorder asked for two is kept in the
+ * raw folder but no longer counts, so a line with its take 1 is a line recorded.
+ */
+export function takesOf(
+  items: readonly RecorderItem[],
+  raw: ReadonlySet<string>,
+  max: number,
+): number[] {
   return items.map((item) => {
     let n = 0;
     const saved = (take: number): boolean =>
       raw.has(takeFile(item.file, take, 'wav')) && raw.has(takeFile(item.file, take, 'json'));
-    while (saved(n + 1)) n++;
+    while (n < max && saved(n + 1)) n++;
     return n;
   });
+}
+
+/**
+ * What "Use every take as is" ships (Brandon, Dec 20): each item with a take that isn't in the game
+ * yet, in order, by its first take. Lines with no take and lines already shipped (picked, or shipped
+ * by an earlier run) are left alone, so it never overwrites a pick.
+ */
+export function asIsPicks(
+  items: readonly RecorderItem[],
+  counts: readonly number[],
+  shipped: readonly boolean[],
+): { file: string; take: number }[] {
+  return items.flatMap((item, i) =>
+    (counts[i] ?? 0) >= 1 && !shipped[i] ? [{ file: item.file, take: 1 }] : [],
+  );
 }
 
 /**

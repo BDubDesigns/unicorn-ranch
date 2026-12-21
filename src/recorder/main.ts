@@ -1,17 +1,25 @@
-import { firstUnrecorded, toDb, type RecorderItem, type RecorderVoice } from '../core/recorder';
+import {
+  asIsPicks,
+  firstUnrecorded,
+  toDb,
+  type RecorderItem,
+  type RecorderVoice,
+} from '../core/recorder';
 import { encodeWav, peakOf } from './wav';
 
 /**
  * The voice recorder's page (queue 36; Brandon, Dec 13): pick a voice, and it starts at that voice's
  * first line without both its takes. The words big, the note in brackets, when it plays and its
  * file; one big button (or Space) starts and stops a take, which is saved at once (so stopping and
- * coming back picks up there); play it back, redo it; take 1, take 2, then the next line. Skip and
- * Back, progress, and a live level meter that warns of clipping. The pick screen plays both takes
- * and ships one. The server (tools/voice/record.mjs) keeps the files; this page only records.
+ * coming back picks up there); play it back, redo it, and only then the next line (a line has
+ * `recorder.takes` takes: one since Dec 20). Skip and Back, progress, and a live level meter that
+ * warns of clipping. The pick screen plays a line's takes and ships one, or "Use every take as is"
+ * ships every line that has a take and isn't in the game yet. The server (tools/voice/record.mjs)
+ * keeps the files; this page only records.
  *
  * Test hooks on <body>: data-screen (voices, record, pick), data-file (the line on screen),
  * data-take (the take the big button records next, or "done"), data-state (ready, recording,
- * saving, saved, error).
+ * saving, saved, error), data-batch ("use every take as is": running, done, or absent).
  */
 
 interface VoiceState extends RecorderVoice {
@@ -42,6 +50,8 @@ let clipped = false;
 /** The last take was too quiet (see `recorder.quietDb`). */
 let quiet = false;
 let error = '';
+/** "Use every take as is": how far along it is, then what it did. */
+let batch: { at: number; of: number; running: boolean; summary: string[] } | null = null;
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -212,6 +222,11 @@ function big(): void {
 function openVoice(id: string, screen: 'record' | 'pick'): void {
   voiceId = id;
   body.dataset['screen'] = screen;
+  // (A finished "use every take as is" is about the voice it ran on.)
+  if (!batch?.running) {
+    batch = null;
+    delete body.dataset['batch'];
+  }
   if (screen === 'record') {
     goTo(firstUnrecorded(voice().counts, state.takes));
     return;
@@ -322,10 +337,13 @@ function renderRecord(): void {
   for (let n = 1; n <= state.takes; n++) {
     takes.append(el('span', { className: n <= saved ? 'dot done' : 'dot' }));
   }
+  const word = state.takes === 1 ? 'Take' : `Take ${String(take)} of ${String(state.takes)}`;
   takes.append(
     take > state.takes
-      ? 'Both takes in'
-      : `Take ${String(take)} of ${String(state.takes)}${recording ? ': recording…' : ''}`,
+      ? state.takes === 1
+        ? 'Saved: play it back, redo it, or go on'
+        : 'All takes in'
+      : `${word}${recording ? ': recording…' : ''}`,
   );
   card.append(takes);
   // A dashed line where loud enough starts (`quietDb`): a take whose loudest stays left of it is too
@@ -365,7 +383,9 @@ function renderRecord(): void {
     ? '■ Stop'
     : take > state.takes
       ? 'Next line →'
-      : `● Record take ${String(take)}`;
+      : state.takes === 1
+        ? '● Record'
+        : `● Record take ${String(take)}`;
   const button = el('button', {
     className: recording ? 'big recording' : take > state.takes ? 'big next' : 'big',
     textContent: label,
@@ -428,6 +448,28 @@ function renderPick(): void {
     );
   }
   if (error) app.append(el('p', { className: 'error', textContent: error }));
+  // One press ships every take as it is (Brandon, Dec 20): the voice's lines with a take and not in
+  // the game yet, each through the same /api/pick as a single pick.
+  const waiting = asIsPicks(v.items, v.counts, v.shipped).length;
+  const all = el('button', {
+    className: 'big',
+    textContent: `Use every take as is (${String(waiting)} to go in the game)`,
+    disabled: !state.ffmpeg || waiting === 0 || batch?.running === true,
+    onclick: () => void pickAll(),
+  });
+  all.dataset['all'] = '';
+  app.append(all);
+  if (batch) {
+    app.append(
+      el('p', {
+        className: 'progress',
+        textContent: batch.running
+          ? `Putting lines in the game: ${String(batch.at)} of ${String(batch.of)}…`
+          : '',
+      }),
+      ...batch.summary.map((line) => el('p', { className: 'hint', textContent: line })),
+    );
+  }
   const table = el('table');
   for (const [i, item] of v.items.entries()) {
     const count = v.counts[i] ?? 0;
@@ -476,6 +518,52 @@ async function pick(file: string, n: number): Promise<void> {
   } else body.dataset['state'] = 'saved';
   await refresh();
   render();
+}
+
+/** Ships every take of this voice as it is, one /api/pick after another, then says what it did. */
+async function pickAll(): Promise<void> {
+  if (batch?.running) return;
+  const v = voice();
+  await refresh();
+  const fresh = voice();
+  const todo = asIsPicks(fresh.items, fresh.counts, fresh.shipped);
+  const none = fresh.counts.filter((n) => n === 0).length;
+  batch = { at: 0, of: todo.length, running: true, summary: [] };
+  body.dataset['batch'] = 'running';
+  body.dataset['state'] = 'saving';
+  const failed: string[] = [];
+  let shipped = 0;
+  let skipped = 0;
+  for (const { file, take: n } of todo) {
+    batch.at += 1;
+    if (body.dataset['screen'] === 'pick' && voiceId === v.id) render();
+    // (`unless-shipped`: if it got into the game since, the server leaves it be.)
+    const query = new URLSearchParams({ file, take: String(n), 'unless-shipped': '' });
+    try {
+      const response = await fetch(`/api/pick?${query.toString()}`, { method: 'POST' });
+      const result = (await response.json()) as { error?: string; skipped?: string };
+      if (!response.ok) failed.push(`${file}: ${result.error ?? 'that didn’t work'}`);
+      else if (result.skipped) skipped += 1;
+      else shipped += 1;
+    } catch {
+      failed.push(`${file}: the recorder stopped answering`);
+    }
+  }
+  await refresh();
+  const already = fresh.shipped.filter(Boolean).length + skipped;
+  batch = {
+    at: todo.length,
+    of: todo.length,
+    running: false,
+    summary: [
+      `Done: ${String(shipped)} put in the game as they were.`,
+      `${String(already)} already in the game (left alone); ${String(none)} with no take yet (skipped).`,
+      ...failed.map((line) => `Didn’t work: ${line}`),
+    ],
+  };
+  body.dataset['batch'] = 'done';
+  body.dataset['state'] = failed.length > 0 ? 'error' : 'saved';
+  if (body.dataset['screen'] === 'pick' && voiceId === v.id) render();
 }
 
 window.addEventListener('keydown', (event) => {

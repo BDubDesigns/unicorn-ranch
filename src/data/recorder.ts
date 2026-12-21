@@ -3,8 +3,8 @@ import type { GameDataInput } from './schema';
 // The voice recorder (queue 36; Brandon, Dec 13: "a script that makes it easy to record a line and
 // save it with proper meta data ... starts at the top with the first unrecorded line, and then it
 // asks for two takes so we can pick the best ones later"): `npm run voice:record`, a page on the
-// laptop that records each voice's lines, `takes` takes a line, then a pick step that ships the
-// best. A tool, never part of the game; its numbers live here like the game's.
+// laptop that records each voice's lines, `takes` takes a line, then a pick step that ships them.
+// A tool, never part of the game; its numbers live here like the game's.
 export const recorder = {
   // The page and its little server, on this port (offline: it needs no network).
   port: 5180,
@@ -12,7 +12,11 @@ export const recorder = {
   // folder, from the main checkout's root (beside it, with the asset packs), mirroring
   // public/voice's paths.
   raw: '../unicorn-ranch-assets/voice-raw',
-  takes: 2,
+  // One take a line (Brandon, Dec 20, the night of the big recording: "just do the one line each and
+  // play it back and rerecord it if needed"): with ~400 lines, two takes doubled the mic time and
+  // left an hour of listening to pick between them. Play it back, redo it at once if it's off, then
+  // "Use every take as is" ships the lot. (Raise it and the page asks for more, with a pick again.)
+  takes: 1,
   // Who records what: the game's speakers, but a unicorn's lines are said by her first unicorn
   // unless they're a wild one's (a line that `likes` the treat it comes for), so each wild unicorn
   // is a voice of its own. Character names only (the family's names stay in Notion).
