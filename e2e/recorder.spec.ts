@@ -146,10 +146,10 @@ test('records one take a line with its sidecar, redoes it, skips, resumes, and s
   await page.locator('[data-voice="narrator"]').getByRole('button', { name: 'Record' }).click();
   await expect(body).toHaveAttribute('data-file', second.file);
   await expect(page.getByText(`2 of ${String(items.length)} for ${dad.label}`)).toBeVisible();
-  // Record the second line's take.
+  // Record the second line's take (the fake mic beeps now and then: long enough to catch one).
   await page.keyboard.press('Space');
   await expect(body).toHaveAttribute('data-state', 'recording');
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(2000);
   await page.keyboard.press('Space');
   await expect(body).toHaveAttribute('data-take', 'done');
   // The pick screen: one take a line (no "Use take 2", though a take 2 is on disk).
