@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "voice:list": "node tools/voice/list.mjs",
     "voice:record": "node tools/voice/record.mjs",
-    "voice:pick": "node tools/voice/record.mjs"
+    "voice:pick": "node tools/voice/record.mjs",
+    "voice:ai": "node tools/voice/ai.mjs"
   },
   "dependencies": {
     "three": "0.187.0",

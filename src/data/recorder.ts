@@ -31,4 +31,38 @@ export const recorder = {
   // evened out to `lufs` loudness (peaks no higher than `peakDb`, so every line sounds as loud as
   // the next) and encoded as the game's mono mp3 at `kbps`, `sampleRate`.
   pick: { trimDb: -45, keepS: 0.1, lufs: -16, peakDb: -1.5, kbps: 64, sampleRate: 44100 },
+  // The AI voices (Brandon, Dec 22, the day she gets the game: "let's just use kokoro for every
+  // voice"; the family recordings didn't happen in time). npm run voice:ai says every line with
+  // Kokoro (Apache 2.0, offline, on this laptop) into its own raw folder (never the family's takes)
+  // and ships each through the recorder's pick step, so it's trimmed and evened like a recording.
+  // Kokoro's model and voice files and its Python live in `dir`, beside the repo (downloaded files,
+  // never committed). Each recorder voice is one of Kokoro's voices at a `speed`; `pitch` raises it
+  // (speed and pitch together, as a tape would; `speed` is the final pace). The unicorns are raised
+  // a touch so they sound younger than Dad and the owl. A first pick, to swap by ear.
+  ai: {
+    dir: '../unicorn-ranch-assets/kokoro',
+    raw: '../unicorn-ranch-assets/voice-ai',
+    model: 'kokoro-v1.0.onnx',
+    voices: 'voices-v1.0.bin',
+    port: 5181,
+    cast: {
+      narrator: { voice: 'am_michael', speed: 0.95, pitch: 1 },
+      owl: { voice: 'bm_george', speed: 0.92, pitch: 1 },
+      unicorn: { voice: 'af_heart', speed: 1, pitch: 1.08 },
+      midnight: { voice: 'af_nicole', speed: 0.95, pitch: 1.05 },
+      cottonCandy: { voice: 'af_bella', speed: 1.02, pitch: 1.12 },
+      honeydrop: { voice: 'bf_emma', speed: 0.97, pitch: 1.08 },
+      sunnysnap: { voice: 'af_sarah', speed: 1.05, pitch: 1.1 },
+      berrybelle: { voice: 'bf_alice', speed: 1, pitch: 1.12 },
+    },
+    // Short vowels, said as the sound (a letter's sound, never its name): spelled out ("ah", "eh")
+    // they come out as other vowels.
+    phonemes: {
+      'sounds/owl-a.mp3': 'ˈæ',
+      'sounds/owl-e.mp3': 'ˈɛ',
+      'sounds/owl-i.mp3': 'ˈɪ',
+      'sounds/owl-o.mp3': 'ˈɑ',
+      'sounds/owl-u.mp3': 'ˈʌ',
+    },
+  },
 } satisfies GameDataInput['recorder'];

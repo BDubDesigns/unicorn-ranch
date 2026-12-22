@@ -2449,7 +2449,10 @@ export const voiceSchema = z.object({
  * the name of her first unicorn's voice); the level that's clipping (`clip`, of full scale), a take
  * too quiet (its loudest under `quietDb`), and the meter's floor (`floorDb`); and how a picked take is made the shipped file (`pick`: trimmed of
  * silence under `trimDb` but `keepS`, evened to `lufs` with peaks under `peakDb`, encoded at `kbps`
- * and `sampleRate`).
+ * and `sampleRate`); and the AI voices (`ai`, npm run voice:ai): Kokoro's model and voices in `dir`
+ * (from the main checkout's root), its takes in `raw`, the recorder's page on `port` to ship them,
+ * each recorder voice's Kokoro `voice`, `speed` and `pitch` (`cast`), and lines said from
+ * phonemes, not words (`phonemes`, by file).
  */
 export const recorderSchema = z.object({
   port: z.int().min(1024).max(65535),
@@ -2466,6 +2469,22 @@ export const recorderSchema = z.object({
     peakDb: z.number().max(0),
     kbps: z.int().min(32).max(320),
     sampleRate: z.int().min(8000).max(48000),
+  }),
+  ai: z.object({
+    dir: z.string().min(1),
+    raw: z.string().min(1),
+    model: z.string().min(1),
+    voices: z.string().min(1),
+    port: z.int().min(1024).max(65535),
+    cast: z.record(
+      z.string(),
+      z.object({
+        voice: z.string().regex(/^[ab][fm]_[a-z]+$/),
+        speed: z.number().min(0.5).max(2),
+        pitch: z.number().min(0.7).max(1.5),
+      }),
+    ),
+    phonemes: z.record(z.string(), z.string().min(1)),
   }),
 });
 

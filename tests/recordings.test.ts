@@ -78,7 +78,8 @@ describe('the list of recordings shipped', () => {
   });
 
   it('has nothing no line plays (a misspelt file would never be heard)', () => {
-    expect(strayFiles(shipped, data)).toEqual([]);
+    // (Bar the voices' credits, kept beside them as every asset folder's are.)
+    expect(strayFiles(shipped, data)).toEqual(['CREDITS.md']);
     expect(strayFiles(['good-job.mp3', 'god-job.mp3', name, 'names/owl-x.mp3'], data)).toEqual([
       'god-job.mp3',
       'names/owl-x.mp3',
