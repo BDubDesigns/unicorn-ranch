@@ -77,7 +77,7 @@ test('a thirsty unicorn far off the screen is quiet, and asks for water by her n
   await expect(body).toHaveAttribute('data-said', 'thirsty');
   const [line] = (await said(page)).filter((l) => l.on === 'thirsty');
   expect(line).toMatchObject({ id: 'thirsty', by: 'first', words: `${hero.name}, I’m thirsty!` });
-  expect(['speech', 'placeholder']).toContain(line?.sound);
+  expect(line?.sound).toBe('recording');
   expect(errors).toEqual([]);
 });
 
@@ -101,16 +101,20 @@ test('a wild unicorn at the fence asks for its favourite apple, in its own name'
   expect(errors).toEqual([]);
 });
 
-test('a line the game ships a recording of plays its file; the next, with none, is spoken', async ({
+test('a line the game ships a recording of plays its file; one whose file won’t load is spoken', async ({
   page,
 }) => {
   const errors = watchErrors(page);
-  // Every voice file it asks for: only those it has (public/voice/level-up.mp3, a stand-in).
+  // Every voice file it asks for. Every line has one (the Kokoro voices, Dec 22), so Dad's offer's
+  // is made broken, as a damaged download would be: its words are spoken instead.
   const asked: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
     if (path.startsWith('/voice/')) asked.push(path);
   });
+  await page.route('**/voice/want-sparkles.mp3', (route) =>
+    route.fulfill({ status: 200, contentType: 'audio/mpeg', body: 'not a sound' }),
+  );
   const loaded = page.waitForResponse((r) => r.url().endsWith('/voice/level-up.mp3'));
   const first = levels.ladder[0]?.hearts ?? NaN;
   await page.goto(`/?named&test&new&hearts=${String(first - 1)}`);
@@ -128,14 +132,15 @@ test('a line the game ships a recording of plays its file; the next, with none, 
   await expect
     .poll(async () => (await said(page)).find((l) => l.id === 'level-up'))
     .toMatchObject({ sound: 'recording', files: ['level-up.mp3'], started: true });
-  // Then Dad offers the reward: there's no file for that, so it's text-to-speech (or, with no
-  // voices in the browser, the chime). Game time runs slow when frames are, so plenty of slack.
+  // Then Dad offers the reward: its file never loaded, so it's text-to-speech (or, with no voices in
+  // the browser, the chime). Game time runs slow when frames are, so plenty of slack.
   await expect(body).toHaveAttribute('data-said', 'want-sparkles', {
     timeout: levels.celebration.offerS * 1000 * 5,
   });
   const offer = (await said(page)).find((l) => l.id === 'want-sparkles');
-  expect(offer).toMatchObject({ files: [], started: true });
+  expect(offer).toMatchObject({ started: true });
   expect(['speech', 'placeholder']).toContain(offer?.sound);
-  expect(asked).toEqual(['/voice/level-up.mp3']);
+  expect(asked).toContain('/voice/level-up.mp3');
+  expect(asked).toContain('/voice/want-sparkles.mp3');
   expect(errors).toEqual([]);
 });

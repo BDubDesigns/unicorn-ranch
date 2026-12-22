@@ -249,14 +249,13 @@ test('petting the unicorn says its lines: a happy sound for a heart, then that i
   await expect(body).toHaveAttribute('data-said', 'pet-heart');
   await strokeUntil(page, async () => (await body.getAttribute('data-full')) !== null);
   await expect(body).toHaveAttribute('data-said', 'full-of-love');
-  // Said once each (petting doesn't chatter), as stand-ins: no recordings yet, and the tap on the
-  // unicorn started the sound. Text-to-speech where the browser has voices (headless Chromium may
-  // have none), the placeholder chimes where it hasn't.
+  // Said once each (petting doesn't chatter), from their recordings (every line has one since the
+  // Kokoro voices, Dec 22): the tap on the unicorn started the sound.
   const said = await page.evaluate(() =>
     (window as unknown as { said: () => { id: string; sound: string }[] }).said(),
   );
   expect(said.map((line) => line.id)).toEqual(['pet-heart', 'full-of-love']);
-  for (const line of said) expect(['speech', 'placeholder']).toContain(line.sound);
+  for (const line of said) expect(line.sound).toBe('recording');
   expect(errors).toEqual([]);
 });
 

@@ -70,7 +70,7 @@ test('a new game: her first tap brings up the naming card; she taps two names, h
     [first.line, `${first.name}!`],
     [second.line, `${second.name}!`],
   ]);
-  for (const line of lines) expect(['speech', 'placeholder']).toContain(line.sound);
+  for (const line of lines) expect(line.sound).toBe('recording');
   // ✓ keeps the last one: the card goes, and the name's on its tab and its card.
   await expect(keep).toBeEnabled();
   await keep.click();

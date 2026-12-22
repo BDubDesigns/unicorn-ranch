@@ -2414,6 +2414,7 @@ const recordingsSchema = z.object({
   ext: z.string().regex(/^[a-z0-9]+$/),
   nameGapS: z.number().min(0),
   keepDecoded: z.int().min(1),
+  loadAtOnce: z.int().min(1).max(16),
   cast: z.array(name),
   pitched: z.object({
     share: z.number().min(0).max(1),
