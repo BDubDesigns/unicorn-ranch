@@ -64,5 +64,23 @@ export const recorder = {
       'sounds/owl-o.mp3': 'ˈɑ',
       'sounds/owl-u.mp3': 'ˈʌ',
     },
+    // Lines that are a real horse's sound, not a voice saying it (Brandon, Dec 22: "a person saying
+    // neigh heehee sounds weird ... add actual horse neighs there instead"): a line's id to a cut,
+    // `startS` to `endS`, of one of craigsmith's CC0 horse recordings (`from`, beside the repo with
+    // the asset packs; see their MANIFEST.md), each unicorn's at its own whinny pitch
+    // (`sounds.whinny.pitch`). The level-up is the ranch's own whinny (tools/audio/sounds.sh's cut);
+    // a pet's heart a short, mild one (Brandon picked it by ear from five, Dec 22).
+    sampled: {
+      'level-up': {
+        from: 'craigsmith-horse-whinnies/G38-15-perfect-horse-whinny-hq.mp3',
+        startS: 10.62,
+        endS: 12.45,
+      },
+      'pet-heart': {
+        from: 'craigsmith-horse-whinnies/G38-07-horse-whinnies-hq.mp3',
+        startS: 12.2,
+        endS: 13.3,
+      },
+    },
   },
 } satisfies GameDataInput['recorder'];

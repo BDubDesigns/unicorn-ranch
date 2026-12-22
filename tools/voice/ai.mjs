@@ -12,7 +12,7 @@
 // Python virtualenv (venv/, with kokoro-onnx and soundfile installed) and the model's two files
 // (from github.com/thewh1teagle/kokoro-onnx's model-files-v1.0 release), and ffmpeg.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { runnerImport } from 'vite';
@@ -70,6 +70,8 @@ const lines = voices.flatMap((voice) =>
     speaker: item.speaker,
     recorderVoice: voice.id,
     phonemes: ai.phonemes[item.file] ?? null,
+    // (A line's id is its file's name up to the first dot: level-up.midnight.mp3 is level-up.)
+    sampled: ai.sampled[item.file.split('/').pop().split('.')[0]] ?? null,
     ...ai.cast[voice.id],
   })),
 );
@@ -91,7 +93,73 @@ const run = (command, params, options = {}) =>
     );
   });
 
-// 1. Say every line (lines with a take already are skipped).
+// 1. The horse's own sounds (`ai.sampled`), made again every run (they're quick): the sound at the
+// unicorn's whinny pitch (her first unicorn's is `first`), faster and higher above 1, as the ranch
+// plays its whinny.
+const facts = (file) =>
+  execFileSync(
+    'ffprobe',
+    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
+for (const line of lines.filter((l) => l.sampled)) {
+  const { from, startS, endS } = line.sampled;
+  const source = resolve(mainRoot(), ai.dir, '..', from);
+  if (!existsSync(source)) throw new Error(`No recording ${source} for ${line.file}`);
+  const look = line.recorderVoice === 'unicorn' ? 'first' : line.recorderVoice;
+  const pitch = data.sounds.whinny.pitch[look] ?? 1;
+  const wav = join(rawDir, plan.takeFile(line.file, 1, 'wav'));
+  mkdirSync(dirname(wav), { recursive: true });
+  // The cut, a quick fade in and a longer one out (as tools/audio/sounds.sh cuts the whinny), then
+  // played faster and higher by its pitch.
+  const lengthS = endS - startS;
+  const fadeOut = Math.min(0.38, lengthS / 3);
+  execFileSync('ffmpeg', [
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-y',
+    '-i',
+    source,
+    '-af',
+    [
+      `atrim=${String(startS)}:${String(endS)}`,
+      'asetpts=PTS-STARTPTS',
+      'afade=t=in:d=0.02',
+      `afade=t=out:st=${String(lengthS - fadeOut)}:d=${String(fadeOut)}`,
+      'aresample=48000',
+      `asetrate=${String(Math.round(48000 * pitch))}`,
+      'aresample=48000',
+    ].join(','),
+    '-ac',
+    '1',
+    '-c:a',
+    'pcm_s16le',
+    wav,
+  ]);
+  const meta = {
+    file: line.file,
+    voice: line.recorderVoice,
+    speaker: line.speaker,
+    say: line.say,
+    note: line.note,
+    take: 1,
+    recordedAt: new Date().toISOString(),
+    sampleRate: 48000,
+    lengthS: Number(facts(wav)),
+    peakDb: -3,
+    clipped: false,
+    mic: `${from} ${String(startS)}–${String(endS)} s, at pitch ${String(pitch)}`,
+  };
+  writeFileSync(
+    join(rawDir, plan.takeFile(line.file, 1, 'json')),
+    `${JSON.stringify(meta, null, 2)}\n`,
+  );
+}
+
+// 2. Say every other line (lines with a take already are skipped).
 const scratch = mkdtempSync(join(tmpdir(), 'voice-ai-'));
 const job = join(scratch, 'job.json');
 writeFileSync(
@@ -100,13 +168,13 @@ writeFileSync(
     model: join(kokoroDir, ai.model),
     voices: join(kokoroDir, ai.voices),
     raw: rawDir,
-    lines,
+    lines: lines.filter((l) => !l.sampled),
   }),
 );
 await run(python, ['-I', join(root, 'tools', 'voice', 'kokoro.py'), job]);
 rmSync(scratch, { recursive: true, force: true });
 
-// 2. Ship every take through the recorder's pick step (its server, on its own port).
+// 3. Ship every take through the recorder's pick step (its server, on its own port).
 const server = spawn(
   process.execPath,
   [

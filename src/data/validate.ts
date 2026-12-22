@@ -2078,6 +2078,11 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue(['recorder', 'ai', 'cast'], `No AI voice for ${id}`);
     }
   }
+  for (const [id, cut] of Object.entries(data.recorder.ai.sampled)) {
+    if (cut.endS <= cut.startS) {
+      issue(['recorder', 'ai', 'sampled', id, 'endS'], 'Ends before it starts');
+    }
+  }
 
   // The horn roots on the forehead, behind where the face's line is measured to.
   const { horn } = data.unicorn;

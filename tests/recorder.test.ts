@@ -230,3 +230,12 @@ describe('the data', () => {
     expect(() => parseGameData(bad)).toThrow(/recorder\.takes/);
   });
 });
+
+describe('the AI voices (npm run voice:ai)', () => {
+  it('has a Kokoro voice for every voice that records, and horse sounds only for real lines', () => {
+    for (const voice of recorderVoices(data))
+      expect(data.recorder.ai.cast).toHaveProperty(voice.id);
+    const ids = new Set(data.voice.lines.map((line) => line.id));
+    for (const id of Object.keys(data.recorder.ai.sampled)) expect(ids).toContain(id);
+  });
+});

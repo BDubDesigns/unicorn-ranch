@@ -2452,7 +2452,9 @@ export const voiceSchema = z.object({
  * and `sampleRate`); and the AI voices (`ai`, npm run voice:ai): Kokoro's model and voices in `dir`
  * (from the main checkout's root), its takes in `raw`, the recorder's page on `port` to ship them,
  * each recorder voice's Kokoro `voice`, `speed` and `pitch` (`cast`), and lines said from
- * phonemes, not words (`phonemes`, by file).
+ * phonemes, not words (`phonemes`, by file); and lines that are a horse's own sound, not words
+ * (`sampled`: a line's id to a cut, `startS` to `endS`, of a CC0 recording `from` the asset packs,
+ * at each unicorn's whinny pitch).
  */
 export const recorderSchema = z.object({
   port: z.int().min(1024).max(65535),
@@ -2485,6 +2487,10 @@ export const recorderSchema = z.object({
       }),
     ),
     phonemes: z.record(z.string(), z.string().min(1)),
+    sampled: z.record(
+      z.string(),
+      z.object({ from: z.string().min(1), startS: z.number().min(0), endS: z.number().gt(0) }),
+    ),
   }),
 });
 
