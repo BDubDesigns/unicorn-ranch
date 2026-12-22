@@ -55,14 +55,31 @@ export const recorder = {
       sunnysnap: { voice: 'af_sarah', speed: 1.05, pitch: 1.1 },
       berrybelle: { voice: 'bf_alice', speed: 1, pitch: 1.12 },
     },
-    // Short vowels, said as the sound (a letter's sound, never its name): spelled out ("ah", "eh")
-    // they come out as other vowels.
+    // Every letter's sound, said from phonemes (IPA), never from its spelling: spelled out, "mmm"
+    // came out as the letter's name three times (Brandon, Dec 22) and "ah" as the wrong vowel.
+    // Short vowels alone; a stop with a light "uh" (it can't be said without one); a sound that can
+    // be held, held (three of it).
     phonemes: {
       'sounds/owl-a.mp3': 'ˈæ',
+      'sounds/owl-b.mp3': 'bə',
+      'sounds/owl-c.mp3': 'kə',
+      'sounds/owl-d.mp3': 'də',
       'sounds/owl-e.mp3': 'ˈɛ',
+      'sounds/owl-f.mp3': 'fff',
+      'sounds/owl-g.mp3': 'ɡə',
+      'sounds/owl-h.mp3': 'hə',
       'sounds/owl-i.mp3': 'ˈɪ',
+      'sounds/owl-l.mp3': 'lll',
+      'sounds/owl-m.mp3': 'mmm',
+      'sounds/owl-n.mp3': 'nnn',
       'sounds/owl-o.mp3': 'ˈɑ',
+      'sounds/owl-p.mp3': 'pə',
+      'sounds/owl-r.mp3': 'ɹː',
+      'sounds/owl-s.mp3': 'sss',
+      'sounds/owl-t.mp3': 'tə',
       'sounds/owl-u.mp3': 'ˈʌ',
+      'sounds/owl-w.mp3': 'wə',
+      'sounds/owl-x.mp3': 'kss',
     },
     // Lines that are a real horse's sound, not a voice saying it (Brandon, Dec 22: "a person saying
     // neigh heehee sounds weird ... add actual horse neighs there instead"): a line's id to a cut,
