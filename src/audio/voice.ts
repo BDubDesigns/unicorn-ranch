@@ -122,10 +122,18 @@ export class VoicePlayer {
 
   /**
    * Starts loading every recorded file some line plays (each cast unicorn's own takes too) that the
-   * game ships, so none waits on the network when it's said.
+   * game ships, `voice.recordings.loadAtOnce` at a time, so none waits on the network when it's
+   * said and the page isn't flooded meanwhile.
    */
   private loadAll(): void {
-    for (const file of wantedFiles(this.data)) if (this.files.has(file)) void this.bytes(file);
+    const queue = [...wantedFiles(this.data)].filter((file) => this.files.has(file));
+    // `loadAtOnce` at a time, each taking the next as it's done.
+    const next = async (): Promise<void> => {
+      for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+        await this.bytes(file);
+      }
+    };
+    for (let i = 0; i < this.data.voice.recordings.loadAtOnce; i++) void next();
   }
 
   /** Whether a unicorn (by name) is a foal: told by the voice, which knows the game's state. */

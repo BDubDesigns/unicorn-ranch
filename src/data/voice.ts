@@ -21,6 +21,10 @@ export const voice = {
     ext: 'mp3',
     nameGapS: 0.05,
     keepDecoded: 6,
+    // Loaded this many at a time after the first tap, in the background (a line said before its
+    // file's in jumps the queue). All ~400 at once (the Kokoro voices, Dec 22) flooded the page as
+    // she petted her unicorn: the care tests took 27 s on CI, not 18.
+    loadAtOnce: 4,
     // Each unicorn in its own voice (queue 39; Brandon, Dec 13, "Yeah go for it"): a unicorn's
     // everyday lines (any unicorn's: "I'm thirsty!") are her first unicorn's recordings, and each
     // unicorn in `cast` records its own takes of them too (`thirsty.midnight.mp3`, its name clip

@@ -9,6 +9,7 @@ import {
   gateSwing,
   lessonTriggers,
   lookParts,
+  speakers,
   spotNames,
   stallPartitions,
   stallX,
@@ -2070,6 +2071,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   }
   if (logs.recorder.minS > logs.recorder.sampleS) {
     issue(['logs', 'recorder', 'minS'], "A sample can't need more than sampleS");
+  }
+  // Every voice that records has an AI voice too (npm run voice:ai says all of them).
+  for (const id of [...speakers, ...data.voice.recordings.cast]) {
+    if (!(id in data.recorder.ai.cast)) {
+      issue(['recorder', 'ai', 'cast'], `No AI voice for ${id}`);
+    }
+  }
+  for (const [id, cut] of Object.entries(data.recorder.ai.sampled)) {
+    if (cut.endS <= cut.startS) {
+      issue(['recorder', 'ai', 'sampled', id, 'endS'], 'Ends before it starts');
+    }
   }
 
   // The horn roots on the forehead, behind where the face's line is measured to.
