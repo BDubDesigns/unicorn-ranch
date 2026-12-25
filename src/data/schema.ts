@@ -1301,8 +1301,8 @@ export const unicornSchema = z.object({
    */
   hop: z.object({ pitchDeg: z.number().min(0).max(45), clip: z.string().min(1) }),
   /**
-   * Its mark, on each flank: `size` m across, its middle `along` of the way from its tail end to
-   * its nose and `up` of its height off the ground, `out` m proud of its coat.
+   * Its mark, on each side: `size` m across, its middle `along` of the way from its hind hooves to
+   * its front ones and `up` of the way from its belly to its back, `out` m proud of its coat.
    */
   mark: z.object({ size: positive, along: share, up: share, out: z.number().min(0) }),
   /**

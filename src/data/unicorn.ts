@@ -37,8 +37,9 @@ export const unicorn = {
   decline: { seconds: 1.2, shakes: 2, shakeDeg: 28 },
   // Hopping the fence: nose up going up, nose down coming down.
   hop: { pitchDeg: 18, clip: 'Gallop' },
-  // Its mark on each flank, over its hip: drawn simply, a flat shape just proud of its coat.
-  mark: { size: 0.17, along: 0.28, up: 0.6, out: 0.004 },
+  // Its mark on each side, in the middle of its barrel (Brandon, Dec 24): a flat shape just proud of
+  // its coat.
+  mark: { size: 0.17, along: 0.5, up: 0.5, out: 0.004 },
   droop: { dipDeg: 18, easeS: 1.2 },
   // Its neck reaches out and down to drink, bending mostly at its base (a share for each nuzzle bone).
   drink: {

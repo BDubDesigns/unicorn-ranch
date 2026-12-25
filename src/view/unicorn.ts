@@ -288,7 +288,7 @@ export class Unicorn {
       if (!end) throw new Error(`The horse has no hoof at ${name}`);
       return end;
     });
-    addMarks(points, traits.mark, config, materials);
+    addMarks(meshes, unicorn.#hooves, traits.mark, config, materials);
     unicorn.#fitReach(model, bone, [...(points.get(bone('Head')) ?? []), hornTip], config.reach);
     unicorn.#neck = config.nuzzle.bones.map(bone);
     unicorn.#nose.position.copy(shape.nose);
@@ -978,38 +978,64 @@ interface Puff {
 }
 
 /**
- * Its mark on each flank, over its hip (Brandon: a heart for her first, a star for Midnight),
- * drawn simply: a flat shape in its mark's colour, just proud of its coat, fixed to the bone under
- * it so it moves with it. Where its coat is comes from the mesh itself (the widest point there,
- * each side), so it sits on it whatever its proportions.
+ * Its mark on each side, in the middle of its barrel (Brandon, Dec 24: centred on its side, not over
+ * its hip): a flat shape in its mark's colour, just proud of its coat, fixed to the bone under it so
+ * it moves with it. Where that is comes from the mesh as it stands now, its plush drop included (a
+ * share of `height`, which is from before the drop, floated it over its back): `along` of the way
+ * from its hind hooves to its front ones, and `up` of the way from its belly to its back there.
  */
 function addMarks(
-  points: Map<THREE.Bone, THREE.Vector3[]>,
+  meshes: THREE.SkinnedMesh[],
+  hooves: readonly THREE.Object3D[],
   mark: Traits['mark'],
   config: UnicornData,
   materials: Materials,
 ): void {
-  const all = [...points.entries()].flatMap(([bone, list]) => list.map((p) => ({ bone, p })));
-  const zs = all.map(({ p }) => p.z);
-  const tail = Math.min(...zs);
-  const nose = Math.max(...zs);
   const { size, along, up, out } = config.mark;
-  const z = tail + (nose - tail) * along;
-  const y = config.height * up;
-  const band = all.filter(
-    ({ p }) => Math.abs(p.z - z) < size * 0.4 && Math.abs(p.y - y) < size * 0.5,
-  );
-  if (band.length === 0) throw new Error('Found no flank for its mark');
+  const far = config.height * 2;
+  const ray = new THREE.Raycaster();
+  const hit = (from: THREE.Vector3, to: THREE.Vector3): THREE.Intersection | undefined => {
+    ray.set(from, to);
+    return ray.intersectObjects(meshes, false)[0];
+  };
+  const zs = hooves.map((hoof) => hoof.getWorldPosition(new THREE.Vector3()).z);
+  const z = THREE.MathUtils.lerp(Math.min(...zs), Math.max(...zs), along);
+  const back = hit(new THREE.Vector3(0, far, z), new THREE.Vector3(0, -1, 0));
+  const belly = hit(new THREE.Vector3(0, -far, z), new THREE.Vector3(0, 1, 0));
+  if (!back || !belly) throw new Error('Found no side for its mark');
+  const y = THREE.MathUtils.lerp(belly.point.y, back.point.y, up);
   const geometry = markGeometry(mark.shape, size);
   const material = materials.get(mark.colour);
+  const corners = geometry.getAttribute('position');
   for (const side of [1, -1]) {
-    const widest = band.reduce((best, here) => (here.p.x * side > best.p.x * side ? here : best));
+    const inward = new THREE.Vector3(-side, 0, 0);
+    const middle = hit(new THREE.Vector3(far * side, y, z), inward);
+    const coat = meshes.find((mesh) => mesh === middle?.object);
+    if (!middle?.face || !coat) throw new Error('Found no side for its mark');
+    // Out past the widest of its coat behind the shape, so none of it sinks in.
+    let widest = middle.point.x * side;
+    for (let i = 0; i < corners.count; i++) {
+      const at = new THREE.Vector3(far * side, y + corners.getY(i), z - corners.getX(i) * side);
+      widest = Math.max(widest, (hit(at, inward)?.point.x ?? 0) * side);
+    }
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(widest.p.x + out * side, y, z);
+    mesh.position.set((widest + out) * side, y, z);
     // Facing out from its side, upright.
     mesh.rotation.y = (side * Math.PI) / 2;
-    widest.bone.attach(mesh);
+    boneUnder(coat, middle.face.a).attach(mesh);
   }
+}
+
+/** The bone that carries this vertex most. */
+function boneUnder(mesh: THREE.SkinnedMesh, vertex: number): THREE.Bone {
+  const joints = mesh.geometry.getAttribute('skinIndex');
+  const weights = mesh.geometry.getAttribute('skinWeight');
+  let best = 0;
+  for (let k = 1; k < 4; k++)
+    if (weights.getComponent(vertex, k) > weights.getComponent(vertex, best)) best = k;
+  const bone = mesh.skeleton.bones[joints.getComponent(vertex, best)];
+  if (!bone) throw new Error('No bone under its mark');
+  return bone;
 }
 
 /** Where the mesh is, in world space, sorted by the bone that carries each vertex most. */
