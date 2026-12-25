@@ -96,6 +96,7 @@ export const unicorn = {
     radius: [0.2, 0.25, 0.28, 0.28, 0.24],
     drop: 0.75,
     back: 0.15,
+    poll: 0.2,
   },
   tail: {
     bones: ['Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6', 'Tail7'],

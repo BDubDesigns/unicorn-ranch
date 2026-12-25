@@ -1359,13 +1359,15 @@ export const unicornSchema = z.object({
   }),
   /**
    * The mane and tail: round puffs on these bones, each puff's radius a share of the head's length.
-   * A mane puff sinks into the neck and sits back by shares of its radius.
+   * A mane puff sinks into the neck and sits back by shares of its radius. The head's sits
+   * on top of it, in the middle, `poll` of the head's length back from its horn.
    */
   mane: z.object({
     bones: z.array(z.string().min(1)).min(1),
     radius: z.array(positive),
     drop: z.number(),
     back: z.number(),
+    poll: share,
   }),
   tail: z.object({
     bones: z.array(z.string().min(1)).min(1),

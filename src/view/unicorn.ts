@@ -277,7 +277,7 @@ export class Unicorn {
     const { horn, tip: hornTip } = addHorn(bone('Head'), shape, config, horns, materials);
     unicorn.#horn = horn;
     horn.wear(traits.horn);
-    unicorn.#puffs = addFluff(bone, points, shape, config, traits.mane, materials);
+    unicorn.#puffs = addFluff(bone, meshes, points, shape, config, traits.mane, materials);
     unicorn.#hooves = [
       'FrontLowerLeg.L',
       'FrontLowerLeg.R',
@@ -1142,6 +1142,21 @@ function addHorn(
   return { horn, tip: base.clone().addScaledVector(axis, length) };
 }
 
+/** The top of its head, in the middle, `mane.poll` of the head's length back from its horn. */
+function crownOf(
+  meshes: THREE.SkinnedMesh[],
+  shape: HeadShape,
+  config: UnicornData,
+): THREE.Vector3 | undefined {
+  const from = shape
+    .profile(config.horn.at)
+    .addScaledVector(shape.forward, -shape.length * config.mane.poll)
+    .setX(0)
+    .setY(config.height * 2);
+  const ray = new THREE.Raycaster(from, new THREE.Vector3(0, -1, 0));
+  return ray.intersectObjects(meshes, false)[0]?.point;
+}
+
 /**
  * A fluffy mane and tail from round puffs, each fixed to the bone it sits on so it moves with every
  * clip: along the crest of the neck (each neck bone's highest point, dropped into the neck a little
@@ -1151,6 +1166,7 @@ function addHorn(
  */
 function addFluff(
   bone: (name: string) => THREE.Bone,
+  meshes: THREE.SkinnedMesh[],
   points: Map<THREE.Bone, THREE.Vector3[]>,
   shape: HeadShape,
   config: UnicornData,
@@ -1191,6 +1207,10 @@ function addFluff(
     const b = bone(name);
     let top: THREE.Vector3 | undefined;
     for (const v of points.get(b) ?? []) if (!top || v.y > top.y) top = v;
+    // The highest point its head bone carries is its brow, off to one side (its ears and the top of
+    // its head ride on other bones), which hung a puff over that eye. So its head's crest is found
+    // from above instead: the top of its head, in the middle, just behind its horn.
+    if (name === 'Head') top = crownOf(meshes, shape, config);
     if (!top) throw new Error(`No mesh on ${name}`);
     const radius = shape.length * (mane.radius[index] ?? 0.25);
     const at = top
