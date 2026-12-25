@@ -1301,8 +1301,8 @@ export const unicornSchema = z.object({
    */
   hop: z.object({ pitchDeg: z.number().min(0).max(45), clip: z.string().min(1) }),
   /**
-   * Its mark, on each flank: `size` m across, its middle `along` of the way from its tail end to
-   * its nose and `up` of its height off the ground, `out` m proud of its coat.
+   * Its mark, on each side: `size` m across, its middle `along` of the way from its hind hooves to
+   * its front ones and `up` of the way from its belly to its back, `out` m proud of its coat.
    */
   mark: z.object({ size: positive, along: share, up: share, out: z.number().min(0) }),
   /**
@@ -1359,13 +1359,15 @@ export const unicornSchema = z.object({
   }),
   /**
    * The mane and tail: round puffs on these bones, each puff's radius a share of the head's length.
-   * A mane puff sinks into the neck and sits back by shares of its radius.
+   * A mane puff sinks into the neck and sits back by shares of its radius. The head's sits
+   * on top of it, in the middle, `poll` of the head's length back from its horn.
    */
   mane: z.object({
     bones: z.array(z.string().min(1)).min(1),
     radius: z.array(positive),
     drop: z.number(),
     back: z.number(),
+    poll: share,
   }),
   tail: z.object({
     bones: z.array(z.string().min(1)).min(1),
