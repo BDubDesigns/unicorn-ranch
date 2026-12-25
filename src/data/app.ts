@@ -13,6 +13,11 @@ export const app = {
   // Full screen, no bars; a browser that can't do that falls back to standalone (still no URL bar).
   display: 'fullscreen',
   displayOverride: ['fullscreen', 'standalone'],
+  // In a browser tab (not installed, or a browser that installs a plain bookmark, like Silk on her
+  // Fire tablet), her tap asks the browser for full screen, and asks again on the next tap if she
+  // leaves it (a back swipe, a parent's). Brandon, Dec 24: "I can't get it to go full screen in
+  // silk internet on her fire tablet. Can't we do it in the game itself?"
+  fullscreenOnTap: true,
   // Upright and sideways both: the game lays itself out for either (queue 29).
   orientation: 'any',
   // The bar's colour (where a phone still shows one) and the splash screen's behind the icon:
