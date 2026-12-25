@@ -3817,6 +3817,7 @@ export const appSchema = z.object({
   description: z.string().min(1),
   display: z.enum(['fullscreen', 'standalone', 'minimal-ui', 'browser']),
   displayOverride: z.array(z.enum(['fullscreen', 'standalone', 'minimal-ui', 'browser'])),
+  fullscreenOnTap: z.boolean(),
   orientation: z.enum(['any', 'natural', 'portrait', 'landscape']),
   themeColour: paletteKey,
   backgroundColour: paletteKey,

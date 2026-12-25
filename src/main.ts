@@ -4,6 +4,7 @@ import { startLogger } from '@qcfailed/kit/logs/browser';
 import { FrameRecorder } from '@qcfailed/kit/perf';
 import { Voice } from './audio/voice';
 import { fillRate } from './audio/sounds';
+import { keepFullscreen } from './offline/fullscreen';
 import { startHomeApp } from './offline/register';
 import { EventWatcher, screenOf } from './core/events';
 import { inTrough } from './core/water';
@@ -291,8 +292,9 @@ const logger = await startLogger({
   start: { save: saveVersion, link: location.search, sandbox },
   screen: () => screenNow(),
 });
-// The home-screen app (queue 32): how it's being shown is logged, and its offline cache registered.
-startHomeApp(logger, params);
+// The home-screen app (queue 32): how it's being shown is logged, and its offline cache registered;
+// in a browser tab, her taps take it full screen.
+keepFullscreen(logger, startHomeApp(logger, params), data.app.fullscreenOnTap, params);
 const host = document.getElementById('app');
 const mapButton = document.getElementById('map');
 const heartBadge = document.getElementById('hearts');
